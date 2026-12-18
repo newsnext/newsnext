@@ -2412,6 +2412,18 @@ func (msgs Messages) Cancel() string {
 	return Catalog.Format(msgs.locale, "cancel", nil)
 }
 
+// ResetAction says "Reset"
+// in the language the app shows.
+func ResetAction() string {
+	return i18n.Say(func(l string) string { return In(l).ResetAction() })
+}
+
+// ResetAction says "Reset"
+// in the language of msgs.
+func (msgs Messages) ResetAction() string {
+	return Catalog.Format(msgs.locale, "resetAction", nil)
+}
+
 // ConfirmClear says "Confirm reset"
 // in the language the app shows.
 func ConfirmClear() string {

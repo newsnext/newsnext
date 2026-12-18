@@ -2,9 +2,10 @@ package app
 
 import (
 	"context"
+	"time"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 )
 
 func (settings *nativeSettings) dataView() {
@@ -17,34 +18,90 @@ func (settings *nativeSettings) dataView() {
 	})
 	settingsHeading("clearData")
 	settingsGroup(func() {
-		settingsRow("clearAllData", "clearDataDescription", func() {
-			settingsAction(settingsText("clearAllData")).Style(s.TextColor(s.Palette.Danger)).OnClick(settings.clearData)
+		settingsResetRow(settings.clearData)
+	})
+}
+
+var settingsConfirmIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>`)
+
+func settingsResetRow(confirm func()) {
+	c := ui.Current()
+	armed := ui.NewSignal(false)
+	label := func() string {
+		if armed.Get() {
+			return settingsText("confirmClear")
+		}
+		return settingsText("resetAction")
+	}
+	ui.Row().Key("clearAllData").Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(12)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+			settingsLabel(settingsText("clearAllData"))
+			ui.Text(settingsText("clearDataDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
+		})
+		button := ui.ButtonBase().Label(label).FocusRing(false).Style(s.NoShrink(true), s.Height(26), s.Padding(0, 10),
+			s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Radius(13), s.BorderWidth(0))
+		settingsButtonSurface(button, true).Style(s.Dynamic(func() s.Attr {
+			if !armed.Get() {
+				return s.Attr{}
+			}
+			danger := c.Theme().Danger
+			return s.Of(s.TextColor(danger), s.Background(danger.Alpha(.12)), s.Hover(s.Background(danger.Alpha(.2)), s.TextColor(danger)))
+		})).Children(func() {
+			ui.Icon(func() *ui.SVG {
+				if armed.Get() {
+					return settingsConfirmIcon
+				}
+				return settingsResetIcon
+			}).Style(s.Width(14), s.Height(14))
+			ui.Text(label).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500))
+		})
+		var armedAt time.Time
+		button.OnClick(func() {
+			if armed.Peek() {
+				// A rapid double-click must not consume both steps.
+				if c.Now().Sub(armedAt) < 350*time.Millisecond {
+					return
+				}
+				armed.Set(false)
+				confirm()
+				return
+			}
+			armedAt = c.Now()
+			button.Focus()
+			armed.Set(true)
+		}).OnFocus(func(on bool) {
+			if !on {
+				armed.Set(false)
+			}
+		}).OnKey(func(event ui.KeyEvent) bool {
+			if event.Key == ui.KeyEscape && armed.Peek() {
+				armed.Set(false)
+				return true
+			}
+			return false
+		})
+		ui.Effect(func() {
+			if armed.Get() {
+				ui.OnCleanup(c.After(3*time.Second, func() { armed.Set(false) }))
+			}
+		})
+		ui.Watch(c.WindowActive().Get, func(active, _ bool) {
+			if !active {
+				armed.Set(false)
+			}
 		})
 	})
 }
 
 func (settings *nativeSettings) clearData() {
-	parent := settings.app.settingsWindow
 	var state settingsSnapshot
-	applied := false
 	settings.run(func(ctx context.Context, rpc nativeRPC) error {
-		index, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: parent, Type: mygo.MessageWarning, Title: settingsText("clearAllData"), Message: settingsText("clearDataDescription"), Buttons: []string{settingsText("cancel"), settingsText("confirmClear")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}})
-		if err != nil || index.Button != 1 {
+		if err := rpc.call(ctx, "app.invalidateFeedRequests", settingsObject{}, nil); err != nil {
 			return err
 		}
-		if err = ctx.Err(); err != nil {
-			return err
-		}
-		if err = rpc.call(ctx, "app.invalidateFeedRequests", settingsObject{}, nil); err != nil {
-			return err
-		}
-		err = rpc.call(ctx, "app.resetData", settingsObject{"boardName": settingsText("myBoard")}, &state)
-		applied = err == nil
-		return err
+		return rpc.call(ctx, "app.resetData", settingsObject{"boardName": settingsText("myBoard")}, &state)
 	}, func() {
-		if applied {
-			settings.app.receiveNativeSettings(state, false)
-			settings.loadStorage()
-		}
+		settings.app.receiveNativeSettings(state, false)
+		settings.loadStorage()
 	})
 }

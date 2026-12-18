@@ -200,8 +200,7 @@ func (settings *nativeSettings) sidebar() {
 	})
 	list.Draw(func(p *ui.Painter, r ui.Rect) {
 		selection := ui.Rect{X: r.X + 10, Y: r.Y + 2 + offset.Peek(), W: r.W - 20, H: rowHeight}
-		p.Fill(selection, p.Theme().Accent, 10)
-		settingsGlassRim(p, selection, 10, .075)
+		settingsSelectionSurface(p, selection, 10)
 	})
 	ui.Effect(func() { offset.Get(); list.Repaint() })
 }
@@ -258,7 +257,7 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 }
 
 func settingsHeading(key string) {
-	ui.Text(settingsText(key)).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(14, 10, 6))
+	ui.Text(settingsText(key)).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextMuted)), s.Padding(14, 12, 6))
 }
 
 func settingsGroup(body func()) {

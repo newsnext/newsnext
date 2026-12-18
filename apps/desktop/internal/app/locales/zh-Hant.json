@@ -197,6 +197,7 @@
   "clearAllData": "重設看板和設定",
   "clearDataDescription": "刪除所有看板、LiveCard、Widget 和共用設定。此操作無法復原。",
   "cancel": "取消",
+  "resetAction": "重設",
   "confirmClear": "確認重設",
   "myBoard": "我的看板",
   "general": "一般",

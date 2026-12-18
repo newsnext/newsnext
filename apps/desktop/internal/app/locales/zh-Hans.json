@@ -197,6 +197,7 @@
   "clearAllData": "重置看板和设置",
   "clearDataDescription": "删除所有看板、LiveCard、Widget 和共享设置。此操作无法撤销。",
   "cancel": "取消",
+  "resetAction": "重置",
   "confirmClear": "确认重置",
   "myBoard": "我的看板",
   "general": "通用",

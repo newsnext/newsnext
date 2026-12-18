@@ -9,6 +9,8 @@ import (
 
 const settingsDemoHeight = 68
 
+var previewSources = [...]s.Color{s.Hex(appIcon("blue").Hex), s.Hex(appIcon("teal").Hex), s.Hex(appIcon("red").Hex), s.Hex(appIcon("indigo").Hex)}
+
 func settingsScrollDemo(key string) {
 	var start time.Time
 	ui.Box().Style(s.Width(s.Fill), s.Height(settingsDemoHeight), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -40,6 +42,10 @@ func settingsScrollDemo(key string) {
 }
 
 func drawBoardDemo(p *ui.Painter, r ui.Rect, x, scroll float32, primary bool) {
+	paper, ink := s.Hex("#ffffff"), s.Hex("#18242b")
+	if p.Theme().Dark {
+		paper, ink = s.Hex("#14171b"), paper
+	}
 	w := (r.W - 32) / 3
 	for i := range 9 {
 		card := ui.Rect{X: x + 10 + float32(i%3)*(w+6), Y: r.Y + 6 + float32(i/3)*32 - scroll, W: w, H: 26}
@@ -47,7 +53,12 @@ func drawBoardDemo(p *ui.Painter, r ui.Rect, x, scroll float32, primary bool) {
 		if !primary {
 			color = previewSources[3]
 		}
-		previewCard(p, card, color, p.Theme().Dark)
+		shell := paper.Mix(color, .4)
+		p.FillGradient(card, ui.LinearGradient{Angle: 165, From: shell.Mix(paper, .16), To: shell}, 4)
+		p.Fill(ui.Rect{X: card.X + 6, Y: card.Y + 6, W: 6, H: 6}, color, 3)
+		p.Fill(ui.Rect{X: card.X + 16, Y: card.Y + 8, W: w * .38, H: 2}, ink.Alpha(settingsInkTextMuted), 1)
+		p.Fill(ui.Rect{X: card.X + 2, Y: card.Y + 16, W: w - 4, H: 8}, shell.Mix(paper, .68), 3)
+		p.Fill(ui.Rect{X: card.X + 6, Y: card.Y + 19, W: w - 12, H: 2}, ink.Alpha(settingsInkTrack), 1)
 		if primary && i == 4 {
 			p.Border(card, p.Theme().Accent, 2, 4)
 		}

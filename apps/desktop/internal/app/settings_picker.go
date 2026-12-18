@@ -12,6 +12,20 @@ const (
 	settingsPickerPanelRadius float32 = 17
 )
 
+func settingsPickerPanel(panel ui.Element) ui.Element {
+	return panel.Style(s.Width(188), s.Padding(4), s.Radius(settingsPickerPanelRadius),
+		s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, .16)})).
+		Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassRim(p, r, settingsPickerPanelRadius, .045) })
+}
+
+func settingsPickerItem(item ui.Element, label string, checked func() bool) ui.Element {
+	return item.Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
+		s.TextColor(settingsInk(settingsInkTextBody))).Children(func() {
+		settingsLabel(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		settingsPickerCheck(checked)
+	})
+}
+
 func settingsPickerChevron(p *ui.Painter, r ui.Rect) {
 	size := min(r.W, r.H)
 	x, y := r.X+(r.W-size)/2, r.Y+(r.H-size)/2
@@ -101,25 +115,20 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 			below = extent - above
 		}
 		pick.Popup(func(panel ui.Element) {
-			panel.Style(s.Width(188), s.Height(34+above+below), s.Padding(4), s.Radius(settingsPickerPanelRadius),
-				s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, .16)})).
-				Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassRim(p, r, settingsPickerPanelRadius, .045) })
+			settingsPickerPanel(panel).Style(s.Height(34 + above + below))
 			scroll := ui.NewScrollState()
 			scroll.ScrollTo(0, max(0, aboveContent-above))
 			ui.ScrollView().Style(s.Width(s.Fill), s.Height(26+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
 				ui.For(options, func(option settingsChoice) string { return option.value }, func(option settingsChoice) {
-					item := pick.Item(option.value).Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
-						s.TextColor(settingsInk(settingsInkTextBody)), s.Dynamic(func() s.Attr {
-							hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
-							return s.Of(s.Hover(hover), s.FocusVisible(hover))
-						})).FocusRing(false).Disabled(option.disabled)
+					item := settingsPickerItem(pick.Item(option.value), option.label, func() bool { return option.value == current() })
+					item.Style(s.Dynamic(func() s.Attr {
+						hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
+						return s.Of(s.Hover(hover), s.FocusVisible(hover))
+					})).FocusRing(false).Disabled(option.disabled)
 					item.DrawOver(func(p *ui.Painter, r ui.Rect) {
 						if item.FocusVisible() {
 							settingsControlFocus(p, r, settingsPickerRadius)
 						}
-					}).Children(func() {
-						settingsLabel(option.label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-						settingsPickerCheck(func() bool { return option.value == current() })
 					})
 				})
 			})

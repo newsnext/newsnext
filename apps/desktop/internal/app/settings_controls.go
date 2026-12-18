@@ -46,6 +46,16 @@ func settingsGlassSurface(p *ui.Painter, r ui.Rect, radius, alpha float32) {
 	settingsGlassRim(p, r, radius, alpha)
 }
 
+func settingsSelectionSurface(p *ui.Painter, r ui.Rect, radius float32) {
+	p.Shadow(r, radius, 0, 1, 3, 0, s.RGBA(0, 0, 0, .1))
+	p.Fill(r, p.Theme().Accent, radius)
+	p.FillGradient(r, ui.LinearGradient{
+		Angle: 180, End: .25,
+		From: s.RGBA(255, 255, 255, .1), To: s.Transparent,
+	}, radius)
+	settingsGlassRim(p, r, radius, .08)
+}
+
 func settingsControlFocus(p *ui.Painter, r ui.Rect, radius float32) {
 	p.Border(ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, p.Theme().Focus, 1, max(0, radius-1))
 }
@@ -165,8 +175,7 @@ func settingsSegments(key string, values, labels []string, selected func() strin
 		settingsGlassSurface(p, r, 15, .045)
 		if w := width.Peek(); w > 0 {
 			selection := ui.Rect{X: r.X + 3 + x.Peek(), Y: r.Y + 3, W: w, H: 24}
-			p.Fill(selection, p.Theme().Accent, 12)
-			settingsGlassRim(p, selection, 12, .09)
+			settingsSelectionSurface(p, selection, 12)
 		}
 	})
 	ui.Effect(func() { x.Get(); width.Get(); group.Repaint() })

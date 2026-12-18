@@ -215,8 +215,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ## LiveCard Surface Language
 
-- Outer `3xl` squircle `bg-theme-400/45`; content panel nested `2xl`
-  `bg-background/70` + matching `zenith-theme-400`. Scope source color class
+- Outer `3xl` squircle `bg-theme-400/45` with a nested `2xl` content panel.
+  Use `zenith-base-background/82 zenith-theme-400/70` in light mode and
+  `zenith-base-background/70 zenith-theme-400` in dark mode. Scope source color class
   at card boundary; consume inherited `--color-theme-*` via static `theme-*`
   utilities, never runtime-built palette classes. Shades 100–900 available.
 - LiveCards and Widgets share a soft upper reflection, a shaded lower edge
@@ -531,8 +532,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   at least 48px. Navigation uses 34px rows, 14px icons, 10px corners and 3px gaps.
   Sidebar and main row labels share `settingsLabel`: 13px/400 and body ink,
   following the restrained typography of System Settings.
-  Selected rows use a solid accent background with white labels
-  and icons, retaining the curved upper reflection without a white surface wash.
+  Selected rows and segmented options share an accent fill with a soft
+  reflection across the upper quarter, a curved rim and a close shadow.
+  Keep labels and icons white over the selected area.
   One shared background and reflection slide between tabs with a 280ms smooth
   spring, continuing from their current position when interrupted. Reduced motion
   switches immediately. Label and icon colors follow the moving background's
@@ -546,8 +548,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   is unavailable or Reduce Transparency is enabled. Use faint ink surfaces and
   capsule controls. The accent follows the selected App
   icon color immediately, including navigation, switches and focus highlights.
-  Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight. Rows
-  have a 52px minimum and 10px/12px insets. Titles are
+  Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight.
+  Keep headings outside the group, aligned with the row labels at 12px.
+  Rows have a 52px minimum and 10px/12px insets. Titles are
   13px/400 and stay on one line with their controls. Optional descriptions use a
   quiet 14px information icon in a 24px slot before the control. Keep that slot
   empty for rows without descriptions so controls align. Hover shows a wrapping,
@@ -560,10 +563,9 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   wrapping 12px regular text at 80% ink with a 6px gap.
   Descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
-  24px high, with a shared solid accent pill, white selected labels and a curved
-  upper reflection. The pill's position and width use the same smooth spring as
-  sidebar selection; label colors follow its coverage and hover leaves options
-  unchanged.
+  24px high, with a shared accent pill. The pill's position and width use the
+  same smooth spring as sidebar selection. Label colors follow its coverage
+  and hover leaves options unchanged.
 - Neutral colors use the shared levels in `settings_palette.go`: text is 40%
   faint, 58% muted, 70% secondary, 80% body/control labels and 90% primary.
   Group fills use 2.5%, controls 4.5%, edges 6%, hover 8.5%, pressed 12% and
@@ -581,19 +583,19 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   only a check for selection. Scrolling browses without changing the saved value.
   Theme color appears only for keyboard focus. Share 14px chevrons and check slots
   with the font picker.
-- The font picker keeps its own editable search field and joined 180px options
-  panel, with regular 13px labels, 26px rows, neutral highlights and a check for
-  the saved font. Limit its scrolling list to 208px. Typing filters without
-  saving; Enter or clicking commits, Escape restores the saved font, and empty
-  searches show localized feedback. Keyboard highlights scroll into view.
+- The font picker keeps its 180px search field and opens the shared 188px
+  panel 5px away on the roomier side. Keep that side while filtering, including
+  empty results. Align option text with the input and limit the list to 208px.
+  Typing filters without saving. Enter or clicking commits, Escape restores
+  the saved font, and empty searches show localized feedback. Keyboard highlights scroll into view.
 - Switches have a 32×18px track and 14px thumb. Shortcuts use 38px rows,
   26px key buttons and 24px quiet resets.
 - Controls follow Player's glass treatment: filled capsule buttons and selected
   segments have a faint curved upper reflection that fades at the sides; quiet
   resets have no reflection. Closed pickers, font fields and text inputs share
   action buttons' translucent neutral fill, hover/press feedback and reflection;
-  never precompose their fill over the opaque window color. Expanded menus and
-  their joined input header stay opaque for legibility. Light controls use a
+  never precompose their fill over the opaque window color. Expanded menus
+  stay opaque for legibility. Light controls use a
   uniform translucent white surface, a diffuse low-opacity shadow and a thin
   white upper reflection,
   following the Header capsule's light glass. Preserve the accent beneath the
@@ -627,8 +629,10 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Now Layer LiveCard Board gutter of 24px. Standard uses 40px and Comfortable
   uses 56px, independent of viewport width. Theme mode and Layout share one
   group with two rows of illustrated radio buttons. Show the same miniature
-  Board in split, dark and light treatments. Use fixed-size cards and quarter-scale
-  gutters for Layout. Outline the confirmed selection in the App accent and
+  Board and centered Island in split, dark and light treatments. Layout uses
+  fixed-size cards with quarter-scale gutters. Both rows scale the Radar Desk
+  Board folder thumbnails, including their corner mark and two lower lines.
+  Outline the confirmed selection in the App accent and
   keep the whole preview and label clickable. Layout uses the information
   tooltip "Applies to Now Layer". Change
   horizontal and vertical card gaps together; card dimensions and internal
@@ -721,8 +725,11 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   and their backing observations in every cleanup path.
 - Data & Storage owns the configuration folder entry under Manual migration.
   Open the active configuration root directly. Use the standard information
-  icon tooltip to remind users to quit the app before migration. Clear data requires a native
-  destructive confirmation, then atomically creates one Board and default settings.
+  icon tooltip to remind users to quit the app before migration. Keep the reset
+  scope and irreversible warning visible beside a neutral Reset button.
+  Confirm inline with a check icon and destructive styling. Ignore rapid
+  double-clicks and disarm on Escape, focus loss or after three seconds.
+  Only a confirmed reset atomically creates one Board and default settings.
 - Shared settings remain daemon-owned. Apply only confirmed revisioned snapshots,
   reject older events, cancel work when the window closes, refresh after SSE
   reconnect, and obtain a fresh desktop session after listener/backend recovery.

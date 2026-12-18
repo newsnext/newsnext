@@ -40,17 +40,8 @@ func settingsFontPicker(current func() string, fonts func() []string, change fun
 				c.Post(restore)
 			}
 		})
-		field.Style(s.Dynamic(func() s.Attr {
-			if combo.Open() {
-				return s.Of(s.Radius(settingsPickerPanelRadius, settingsPickerPanelRadius, 0, 0), s.Background(s.Palette.Background))
-			}
-			return s.Attr{}
-		})).Draw(func(p *ui.Painter, r ui.Rect) {
-			if ui.Untrack(combo.Open) {
-				settingsGlassRim(p, r, settingsPickerPanelRadius, .045)
-			} else {
-				settingsGlassSurface(p, r, settingsPickerRadius, .09)
-			}
+		field.Draw(func(p *ui.Painter, r ui.Rect) {
+			settingsGlassSurface(p, r, settingsPickerRadius, .09)
 		}).DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if combo.Input.FocusVisible() && !ui.Untrack(combo.Open) {
 				settingsControlFocus(p, r, settingsPickerRadius)
@@ -74,27 +65,30 @@ func settingsFontPicker(current func() string, fonts func() []string, change fun
 			}
 			return append(prefix, contains...)
 		}, slices.Equal)
-		combo.Popup(func(panel ui.Element) {
-			panel.Style(s.Width(180), s.Padding(0, 4, 4), s.Radius(0, 0, settingsPickerPanelRadius, settingsPickerPanelRadius),
-				s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 6, Blur: 16, Color: s.RGBA(0, 0, 0, .14)}),
-				s.X(-10))
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(208)).Scrollbars(true).Children(func() {
-				combo.Empty(func() {
-					ui.Text(settingsText("noMatchingFonts")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)), s.Padding(8, 6)).Role(ui.RoleStatus)
-				})
-				ui.For(matches, func(font string) string { return font }, func(font string) {
-					item := combo.Item(font).Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 6), s.Gap(10), s.Radius(settingsPickerRadius),
-						s.TextColor(settingsInk(settingsInkTextBody)), s.Dynamic(func() s.Attr { return s.Checked(s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))) })).OnClick(func() {
-						if font != ui.Untrack(current) {
-							change(font)
-						}
+		ui.Show(combo.Open, func() {
+			// Choose the roomier side once per opening, independent of the match count.
+			anchor := field.Bounds()
+			side := ui.SideBottom
+			if anchor.Y > c.Size().Peek().Height-anchor.Y-anchor.H {
+				side = ui.SideTop
+			}
+			combo.Popup(func(panel ui.Element) {
+				// Anchor to the editable text, accounting for field and panel padding.
+				settingsPickerPanel(panel).Style(s.X(-14))
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(208)).Scrollbars(true).Children(func() {
+					combo.Empty(func() {
+						ui.Text(settingsText("noMatchingFonts")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)), s.Padding(8, 10)).Role(ui.RoleStatus)
 					})
-					item.Children(func() {
-						settingsLabel(font).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-						settingsPickerCheck(func() bool { return font == current() })
+					ui.For(matches, func(font string) string { return font }, func(font string) {
+						item := settingsPickerItem(combo.Item(font), font, func() bool { return font == current() })
+						item.Style(s.Dynamic(func() s.Attr { return s.Checked(s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))) })).OnClick(func() {
+							if font != ui.Untrack(current) {
+								change(font)
+							}
+						})
 					})
 				})
-			})
-		}, ui.Placement{Side: ui.SideBottom, Align: s.Start})
+			}, ui.Placement{Side: side, Align: s.Start, Offset: 5})
+		})
 	})
 }

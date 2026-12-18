@@ -197,6 +197,7 @@
   "clearAllData": "Reset boards and settings",
   "clearDataDescription": "Delete all boards, LiveCards, Widgets, and shared settings. This cannot be undone.",
   "cancel": "Cancel",
+  "resetAction": "Reset",
   "confirmClear": "Confirm reset",
   "myBoard": "My Board",
   "general": "General",

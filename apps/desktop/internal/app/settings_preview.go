@@ -7,7 +7,7 @@ import (
 
 type settingsPreview struct {
 	value, label string
-	gap          float32 // Quarter-scale Now Layer gutters. Theme previews use the header instead.
+	gap          float32 // Quarter-scale Board gutters. Zero indicates a theme preview.
 }
 
 func settingsPreviewRow(key, description string, options []settingsPreview, selected func() string, change func(string)) {
@@ -45,50 +45,71 @@ func settingsPreviewRow(key, description string, options []settingsPreview, sele
 	})
 }
 
-var previewSources = [...]s.Color{s.Hex(appIcon("blue").Hex), s.Hex(appIcon("teal").Hex), s.Hex(appIcon("red").Hex), s.Hex(appIcon("indigo").Hex)}
-
 func (option settingsPreview) draw(p *ui.Painter, r ui.Rect) {
-	if option.gap > 0 {
-		p.Fill(r, settingsInkForTheme(p.Theme(), settingsInkControl), 7)
-		w := min(52, (r.W-34)/2)
-		for i, color := range previewSources {
-			x := r.X + r.W/2 - option.gap/2 - w + float32(i%2)*(w+option.gap)
-			y := r.Y + r.H/2 - option.gap/2 - 18 + float32(i/2)*(18+option.gap)
-			previewCard(p, ui.Rect{X: x, Y: y, W: w, H: 18}, color, p.Theme().Dark)
-		}
-		return
-	}
 	p.Clip(r, 7, func() {
-		for i, color := range previewSources[:2] {
-			dark := option.value == "dark" || option.value == "system" && i == 1
-			bg := s.Hex("#e2e8ef")
-			if dark {
-				bg = s.Hex("#14171b")
-			}
-			half := ui.Rect{X: r.X + float32(i)*r.W/2, Y: r.Y, W: r.W / 2, H: r.H}
-			p.Fill(half, bg, 0)
-			previewCard(p, ui.Rect{X: half.X + 8 - float32(i)*5, Y: r.Y + 20, W: half.W - 11, H: 48}, color, dark)
+		if option.value == "system" {
+			half := r
+			half.W /= 2
+			p.Clip(half, 0, func() { drawBoardPreview(p, r, false, 0) })
+			half.X += half.W
+			p.Clip(half, 0, func() { drawBoardPreview(p, r, true, 0) })
+			return
 		}
-		p.Fill(ui.Rect{X: r.X + r.W/2 - 16, Y: r.Y + 6, W: 32, H: 8}, s.Hex("#080a0e"), 4)
-		p.Fill(ui.Rect{X: r.X + r.W/2 - 10, Y: r.Y + 9, W: 20, H: 2}, s.RGBA(255, 255, 255, settingsInkTextMuted), 1)
+		dark := option.value == "dark" || option.gap > 0 && p.Theme().Dark
+		drawBoardPreview(p, r, dark, option.gap)
 	})
 }
 
-func previewCard(p *ui.Painter, r ui.Rect, color s.Color, dark bool) {
-	paper, ink := s.Hex("#ffffff"), s.Hex("#18242b")
+func drawBoardPreview(p *ui.Painter, r ui.Rect, dark bool, gap float32) {
+	paper := s.Hex("#f7f7f7")
 	if dark {
-		paper, ink = s.Hex("#39414b"), paper
+		paper = s.Hex("#171717")
 	}
-	p.Fill(r, paper, 4)
-	p.Fill(ui.Rect{X: r.X + 6, Y: r.Y + 6, W: 6, H: 6}, color, 3)
-	p.Fill(ui.Rect{X: r.X + 16, Y: r.Y + 8, W: r.W * .38, H: 2}, ink.Alpha(settingsInkTextMuted), 1)
-	if r.H > 18 {
-		for i, length := range []float32{1, .72, .88} {
-			y := 19 + float32(i)*8
-			if y+2 > r.H {
-				break
-			}
-			p.Fill(ui.Rect{X: r.X + 6, Y: r.Y + y, W: (r.W - 12) * length, H: 2}, ink.Alpha(settingsInkTrack), 1)
-		}
+	p.FillGradient(r, ui.LinearGradient{Angle: 180, From: paper.Mix(p.Theme().Accent, .08), To: paper}, 0)
+
+	// Keep the Board's 4:5 cards fixed across densities. Theme samples zoom
+	// in on one row and include the centered island above it.
+	const columns = 4
+	rows, w := 2, float32(16)
+	if gap == 0 {
+		rows, w, gap = 1, min(32, (r.W-24)/columns), 4
+		island := ui.Rect{X: r.X + r.W/2 - 16, Y: r.Y + 6, W: 32, H: 7}
+		p.Shadow(island, 3.5, 0, 1, 2, 0, s.RGBA(0, 0, 0, .14))
+		p.Fill(island, s.Hex("#111114"), 3.5)
+		p.Fill(ui.Rect{X: island.X + 7, Y: island.Y + 3, W: 18, H: 1}, s.RGBA(255, 255, 255, .65), .5)
+		r.Y += 12
+		r.H -= 12
 	}
+	h := w * 1.25
+	left := r.X + (r.W-columns*w-(columns-1)*gap)/2
+	top := r.Y + (r.H-float32(rows-1)*gap-float32(rows)*h)/2
+	for i := range rows * columns {
+		tile := ui.Rect{X: left + float32(i%columns)*(w+gap), Y: top + float32(i/columns)*(h+gap), W: w, H: h}
+		drawFolderThumbnail(p, tile, i%columns, dark, paper)
+	}
+}
+
+// BoardFolder uses theme-400 for the surface and theme-700/300 for the mark.
+var folderTints = [...]struct{ surface, lightMark, darkMark s.Color }{
+	{s.Hex("#51a2ff"), s.Hex("#1447e6"), s.Hex("#8ec5ff")},
+	{s.Hex("#00d5be"), s.Hex("#00786f"), s.Hex("#46ecd5")},
+	{s.Hex("#ff6467"), s.Hex("#c10007"), s.Hex("#ffa2a2")},
+	{s.Hex("#7c86ff"), s.Hex("#432dd7"), s.Hex("#a3b3ff")},
+}
+
+// Scale the 32×40 geometry from board-folder.css as a unit.
+func drawFolderThumbnail(p *ui.Painter, r ui.Rect, index int, dark bool, paper s.Color) {
+	tint := folderTints[index]
+	mark, ink, highlight := tint.lightMark, s.Hex("#404040"), float32(.45)
+	if dark {
+		mark, ink, highlight = tint.darkMark, s.Hex("#d4d4d4"), .14
+	}
+	k := r.W / 32
+	p.FillGradient(r, ui.LinearGradient{Angle: 150, From: paper.Mix(tint.surface, .45), To: paper.Mix(tint.surface, .24)}, 7*k)
+	p.FillGradient(r, ui.LinearGradient{Angle: 180, From: s.RGBA(255, 255, 255, highlight), To: s.Transparent, End: .05}, 7*k)
+	p.Fill(ui.Rect{X: r.X + 6*k, Y: r.Y + 6*k, W: 7 * k, H: 7 * k}, mark, 3.5*k)
+	line := ui.Rect{X: r.X + 6*k, Y: r.Y + 26*k, W: 20 * k, H: 2 * k}
+	p.Fill(line, ink.Alpha(.36), k)
+	line.Y += 5 * k
+	p.Fill(line, ink.Alpha(.2), k)
 }
