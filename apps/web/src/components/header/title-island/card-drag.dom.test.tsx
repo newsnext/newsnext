@@ -18,6 +18,7 @@ let monitor: {
   onDrag: (event: ReturnType<typeof over>) => void
   onDrop: (event: ReturnType<typeof over>) => void
 }
+let enterTrash: (event: { source: { data: object } }) => void
 vi.mock("@/store/board", () => ({ boards: () => boards, moveLiveCard, deleteLiveCard }))
 vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { delete: deleteWidget } } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -27,7 +28,10 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({
     monitor = handlers
     return () => {}
   },
-  dropTargetForElements: () => () => {},
+  dropTargetForElements: ({ onDragEnter }: { onDragEnter?: typeof enterTrash }) => {
+    if (onDragEnter) enterTrash = onDragEnter
+    return () => {}
+  },
 }))
 const { useCardDragFeature } = await import("./card-drag")
 
@@ -57,6 +61,13 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(folder.parentElement!.parentElement!.contains(root.querySelector("button"))).toBe(false)
     expect(root.querySelector("[data-card-trash] [data-folder-name]")?.textContent).toBeTruthy()
     expect(root.querySelector("[data-card-trash] [data-folder-count]")).toBeNull()
+    const shake = vi.fn(() => new EventTarget())
+    Object.defineProperty(root.querySelector("[data-card-trash] svg")!, "animate", { value: shake })
+    enterTrash(card)
+    enterTrash(card)
+    expect(shake).toHaveBeenCalledTimes(1)
+    enterTrash({ source: { data: { ...card.source.data } } })
+    expect(shake).toHaveBeenCalledTimes(2)
     const move = over(folder, { kind: "board", boardId: "to" })
     monitor.onDrag(move)
     flush()

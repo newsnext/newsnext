@@ -1,10 +1,11 @@
 [data-board-folder] {
-  color: color-mix(in srgb, var(--color-theme-200) 35%, #eee);
+  color: var(--foreground);
   transition: opacity 160ms ease-out;
 }
 
 [data-folder-preview] {
-  --folder: color-mix(in srgb, var(--color-theme-400) 14%, #252529);
+  --folder-bottom: var(--background);
+  --folder: color-mix(in srgb, var(--color-theme-400) 16%, var(--background));
   width: 168px;
   transform: scale(0.94);
   transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
@@ -33,32 +34,29 @@
 [data-folder-canvas] {
   margin-top: -1px;
   padding: 13px 14px 14px;
-  background: linear-gradient(transparent, #1b1b1f) var(--folder);
+  background: linear-gradient(transparent, var(--folder-bottom)) var(--folder);
   transition: background-color 160ms ease-out;
   border-radius: 0 16px 18px 18px;
-  box-shadow: 0 2px 5px #0003;
-}
-
-[data-board-folder][data-over] {
-  color: white;
+  box-shadow: var(--shadow-sm);
 }
 
 [data-over] > [data-folder-preview] {
-  --folder: color-mix(in srgb, var(--color-theme-500) 38%, #252529);
+  --folder: color-mix(in srgb, var(--color-theme-400) 36%, var(--background));
   transform: scale(1);
 }
 
-[data-card-trash="folder"] > [data-folder-preview] {
+[data-card-trash] > [data-folder-preview] {
   width: 100%;
   height: 100%;
 }
 
-[data-card-trash="folder"] [data-folder-name] {
+[data-card-trash] [data-folder-name] {
   max-width: calc(100% - 16px);
 }
 
-[data-card-trash="folder"][data-over] > [data-folder-preview] {
-  --folder: color-mix(in srgb, var(--color-theme-500) 75%, #252529);
+[data-card-trash][data-over] > [data-folder-preview] {
+  --folder: var(--color-red-600);
+  --folder-bottom: var(--color-red-800);
 }
 
 [data-folder-thumbnail],
@@ -76,12 +74,13 @@
 [data-folder-thumbnail],
 [data-folder-slot],
 [data-card-drag-preview] {
+  color: var(--foreground);
   background: linear-gradient(
     150deg,
-    color-mix(in srgb, var(--color-theme-400) 37%, #343437),
-    color-mix(in srgb, var(--color-theme-500) 18%, #28282c)
+    color-mix(in srgb, var(--color-theme-400) 45%, var(--background)),
+    color-mix(in srgb, var(--color-theme-400) 24%, var(--background))
   );
-  box-shadow: inset 0 1px #ffffff1a;
+  box-shadow: inset 0 1px var(--control-highlight);
 }
 
 [data-card-drag-preview] {
@@ -95,23 +94,14 @@
   gap: 10px;
   padding: 15px;
   border-radius: 16px;
-  filter: drop-shadow(0 6px 12px #0004);
-  color: #fff;
+  box-shadow:
+    inset 0 1px var(--control-highlight),
+    var(--shadow-lg);
 }
 
+body:has([data-card-trash][data-over]) > [data-card-drag-preview],
 [data-card-drag-preview][data-placing] {
   z-index: 10000;
-}
-
-/* Expose the release hint even when the drag image sits above the island. */
-body:has([data-card-trash][data-over]) > [data-card-drag-preview] {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-card-drag-preview] {
-    transition: opacity 100ms ease-out;
-  }
 }
 
 [data-card-drag-preview] > [data-size] {
@@ -119,14 +109,20 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview] {
   height: 24px;
 }
 
-[data-card-drag-preview]::after {
+:is([data-folder-thumbnail], [data-folder-slot], [data-card-drag-preview])::after {
   content: "";
   position: absolute;
+  inset: auto 6px 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 36%, transparent);
+  box-shadow: 0 var(--line-gap, 5px) color-mix(in srgb, currentColor 20%, transparent);
+}
+
+[data-card-drag-preview]::after {
+  --line-gap: 9px;
   inset: auto 15px 29px;
   height: 4px;
-  border-radius: 2px;
-  background: #ffffff45;
-  box-shadow: 0 9px #ffffff24;
 }
 
 [data-card-drag-preview][data-short] {
@@ -147,17 +143,11 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview] {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-theme-300);
+  background: var(--color-theme-700);
 }
 
-:is([data-folder-thumbnail], [data-folder-slot])::after {
-  content: "";
-  position: absolute;
-  inset: auto 6px 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: #ffffff45;
-  box-shadow: 0 5px #ffffff24;
+.dark :is([data-folder-thumbnail], [data-folder-slot])::before {
+  background: var(--color-theme-300);
 }
 
 :is([data-folder-thumbnail], [data-folder-slot])[data-short]::before {

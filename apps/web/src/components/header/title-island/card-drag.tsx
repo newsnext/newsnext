@@ -6,10 +6,12 @@ import type { SortableTarget } from "@/lib/board/sortable-data"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 import { dropTargetForElements, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { Button } from "@newsnext/ui/components/button"
+import { animateElement } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { BoardFolder, FolderPreview, liveCardFolder } from "@/components/board-folder"
 import { animateCardPlacement } from "@/components/card-shell/drag-preview"
+import { PhTrash } from "@/components/icons/ph"
 import { readWidgetAppearanceSnapshots } from "@/components/next-layer/catalog/widget-appearance"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
@@ -17,7 +19,6 @@ import { getCardDropDestination, getCardDropTargetData } from "@/lib/board/card-
 import { getSortableTarget } from "@/lib/board/sortable-data"
 import { deleteLiveCard, moveLiveCard, boards as storeBoards } from "@/store/board"
 import { TITLE_ISLAND_FEATURE_PRIORITY } from "./feature"
-import { TrashIcon } from "./trash-icon"
 
 export function getCardDragMenuWidth(count: number) {
   // Up to four folders, with a separate full-height trash target.
@@ -72,6 +73,7 @@ export function CardDragTargets(props: {
     observer.observe(element)
     return () => observer.disconnect()
   })
+  const hasBoards = () => props.boards.length > 0
   const isOverTrash = () => props.destination?.kind === "trash"
   const targetBoardId = () => props.destination?.kind === "board" ? props.destination.boardId : undefined
   createEffect(scroll, (element) => {
@@ -85,16 +87,29 @@ export function CardDragTargets(props: {
   createEffect(trash, (element) => {
     if (!element)
       return
+    // getInitialData creates one payload per drag, shared across re-entries.
+    let lastDrag: object | undefined
     return dropTargetForElements({
       element,
       canDrop: event => getSortableTarget(event.source.data) !== undefined,
       getData: () => getCardDropTargetData({ kind: "trash" }),
+      onDragEnter: ({ source }) => {
+        if (lastDrag === source.data) return
+        lastDrag = source.data
+        const icon = element.querySelector("svg")
+        if (icon) animateElement(icon, [
+          { rotate: "0deg" },
+          { rotate: "-6deg" },
+          { rotate: "4deg" },
+          { rotate: "0deg" },
+        ], { duration: 240, easing: "ease-in-out" })
+      },
       getDropEffect: () => "move",
     })
   })
   return (
     <div class="flex size-full gap-2 p-2" onClick={event => event.stopPropagation()}>
-      {props.boards.length > 0 && (
+      {hasBoards() && (
         <div ref={setScroll} class="min-w-0 flex-1 overflow-auto scrollbar-hidden">
           <div ref={setRow} class="flex w-max gap-1" role="group" aria-label={i18n.t("moveCardToBoard")}>
             <For each={props.boards} keyed={board => board.id}>
@@ -108,22 +123,26 @@ export function CardDragTargets(props: {
         type="button"
         variant="ghost"
         aria-label={isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("dropToDelete")}
-        data-card-trash={props.boards.length ? "folder" : "standalone"}
+        data-card-trash
         data-over={isOverTrash() ? "" : undefined}
-        class={cn("h-full shrink-0 rounded-3xl border-0 transition-colors", props.boards.length ? "red w-[108px] px-1 py-1.5" : "w-full gap-3 px-2", isOverTrash() ? "text-white" : "text-red-400", !props.boards.length && (isOverTrash() ? "bg-red-600" : "bg-red-500/10"))}
+        class={cn(
+          "h-full border-0 transition-colors",
+          hasBoards() ? "red w-[108px] px-1 py-1.5" : "w-full gap-3 bg-red-500/10 px-2 data-over:bg-red-600",
+          isOverTrash() ? "text-primary-foreground" : "text-red-700 dark:text-red-400",
+        )}
       >
-        {props.boards.length > 0
+        {hasBoards()
           ? (
               <FolderPreview name={i18n.t("delete")}>
-                <span class="flex h-[84px] flex-col items-center justify-center gap-1.5">
-                  <TrashIcon active={isOverTrash()} />
-                  {isOverTrash() && <span class="text-xs whitespace-normal text-balance">{i18n.t("releaseToDelete")}</span>}
+                <span class="relative grid h-[84px] place-items-center">
+                  <PhTrash class="size-7" />
+                  {isOverTrash() && <span class="absolute inset-x-0 top-[60px] text-xs whitespace-normal text-balance">{i18n.t("releaseToDelete")}</span>}
                 </span>
               </FolderPreview>
             )
           : (
               <>
-                <TrashIcon active={isOverTrash()} />
+                <PhTrash class="size-7" />
                 <span>{isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("delete")}</span>
               </>
             )}
