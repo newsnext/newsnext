@@ -57,7 +57,7 @@ func (a *desktopApp) dispatchRoute(show func(string, string, bool), panel func(s
 	}
 	local, _ := a.webAccessAddresses()
 	if !s.web.Enabled || local == "" {
-		a.selectSettingsTab("network")
+		a.selectSettingsTab("webAccess")
 		a.showSettings()
 		return
 	}

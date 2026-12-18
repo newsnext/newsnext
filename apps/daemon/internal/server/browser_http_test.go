@@ -72,23 +72,39 @@ func TestBrowserOfflineReportsLossOfConnectionWithoutWaitingForCollection(t *tes
 	second := connect("second")
 	connect("unselected").Close()
 	expectEvents(browserEvents{changed: 4, selection: 1})
+	choice := app.browsers.status()["revision"]
 	first.Close()
-	expectEvents(browserEvents{changed: 1, selection: 1})
-	if app.browsers.onlineContext() != online || online.Err() != nil {
-		t.Fatal("Failover interrupted browser availability")
-	}
-	second.Close()
+	expectEvents(browserEvents{changed: 1, offline: 1})
 	if app.browsers.onlineContext() != nil || online.Err() == nil {
-		t.Fatal("Disconnect did not cancel the browser availability context")
+		t.Fatal("Selected browser disconnect did not cancel availability")
 	}
+	connect("third")
+	expectEvents(browserEvents{changed: 1})
+	if status := app.browsers.status(); status["selectedBrowserId"] != "first" || status["revision"] != choice || app.browsers.onlineContext() != nil {
+		t.Fatalf("Another browser replaced the offline selection: %v", status)
+	}
+	reconnected := connect("first")
+	expectEvents(browserEvents{changed: 1})
+	if app.browsers.onlineContext() == nil || app.browsers.status()["revision"] != choice {
+		t.Fatal("Reconnection did not restore the saved selection")
+	}
+	reconnected.Close()
+	expectEvents(browserEvents{changed: 1, offline: 1})
+	if _, err := app.browsers.Select("second"); err != nil {
+		t.Fatal(err)
+	}
+	expectEvents(browserEvents{changed: 1, selection: 1})
+	if app.browsers.onlineContext() == nil {
+		t.Fatal("Manual selection did not restore availability")
+	}
+	connect("first").Close()
+	expectEvents(browserEvents{changed: 2})
+	second.Close()
 	second.Close()
 	expectEvents(browserEvents{changed: 1, offline: 1})
-
-	connect("reconnected").Close()
-	expectEvents(browserEvents{changed: 2, selection: 1, offline: 1})
-	connect("shutdown")
+	connect("second")
 	app.browsers.close()
-	expectEvents(browserEvents{changed: 1, selection: 1})
+	expectEvents(browserEvents{changed: 1})
 }
 
 func TestBrowserIconsUseSharedSettingsOnConnectChangeAndReconnect(t *testing.T) {

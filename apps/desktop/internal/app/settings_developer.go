@@ -37,4 +37,6 @@ func (settings *nativeSettings) developerView() {
 			})
 		})
 	})
+	settingsHeading("networkProxy")
+	settings.proxyView()
 }

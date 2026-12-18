@@ -106,7 +106,7 @@ func (s *Server) start() error {
 	imageTransport := newDirectImageTransport()
 	s.imageTransport = requestTransport{queue: s.imageQueue, base: imageTransport}
 	context.AfterFunc(s.ctx, imageTransport.CloseIdleConnections)
-	s.browsers = newBrowsers(s.Config, &s.events, s.logs, s.networkQueue, s.workspace)
+	s.browsers = newBrowsers(s.Config, &s.events, s.networkQueue, s.workspace)
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
 	if err := s.loadRSSConfig(); err != nil {

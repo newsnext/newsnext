@@ -42,11 +42,10 @@ func (a *desktopApp) syncSettingsConnections() {
 	}
 }
 
-func (settings *nativeSettings) networkView() {
+func (settings *nativeSettings) webAccessView() {
 	connections := settings.connections.Get
 	web := func() webAccessSettings { return connections().web }
 	writable := func() bool { return connections().webAvailable && !connections().webBusy }
-	settingsHeading("webAccess")
 	ui.Box().Style(s.Width(s.Fill)).Disabled(func() bool { return !writable() }).Children(func() {
 		settingsGroup(func() {
 			settingsToggle("webAccessEnabled", "webAccessEnabledDescription", func() bool { return web().Enabled }, func() bool { return web().Readonly },
@@ -98,46 +97,6 @@ func (settings *nativeSettings) networkView() {
 		})
 	})
 	settingsStatus(func() string { return connections().webError }, true)
-	settings.proxyView()
-	settingsHeading("browsers")
-	settingsGroup(func() {
-		mode := func() int {
-			state := connections()
-			if !state.browserLoaded {
-				return 0
-			}
-			if len(state.browsers.Browsers) == 0 {
-				return 1
-			}
-			return 2
-		}
-		ui.DynamicOn(mode, func(mode int) {
-			switch mode {
-			case 0:
-				ui.Text(func() string { return connections().browserStatus }).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(12))
-			case 1:
-				ui.Text(settingsText("noConnectedBrowsers")).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(12))
-			case 2:
-				settingsRow("usingBrowser", "", func() {
-					ui.Box().Disabled(func() bool { state := connections(); return state.browsers.Readonly || state.browserBusy }).Children(func() {
-						settingsPicker("usingBrowser", func() string { return connections().browsers.Selected }, func() []settingsChoice {
-							browsers := connections().browsers
-							options := make([]settingsChoice, 0, len(browsers.Browsers))
-							for _, browser := range browsers.Browsers {
-								label := browsers.label(browser)
-								if !browser.Connected {
-									label += " · " + settingsText("browserDisconnected")
-								}
-								options = append(options, settingsChoice{browser.ID, label, !browser.Connected})
-							}
-							return options
-						}, settings.app.selectBrowser)
-					})
-				})
-			}
-		})
-		settingsStatus(func() string { return connections().browserError }, true)
-	})
 }
 
 func (settings *nativeSettings) address(address string, qrAddress *ui.Signal[string]) {
@@ -311,7 +270,6 @@ func (settings *nativeSettings) proxyView() {
 			settings.app.syncSettingsConnections()
 		})
 	}
-	settingsHeading("networkProxy")
 	ui.Box().Style(s.Width(s.Fill)).Disabled(disabled).Children(func() {
 		settingsGroup(func() {
 			settingsRow("proxyMode", "proxyHelp", func() {

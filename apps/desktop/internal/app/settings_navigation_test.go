@@ -20,7 +20,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	accent := tester.Image().RGBAAt(180, 67)
 	selectionTop := func() int {
 		pixels := tester.Image()
-		for y := 51; y < 343; y++ {
+		for y := 51; y < pixels.Bounds().Max.Y; y++ {
 			if pixels.RGBAAt(180, y) == accent {
 				return y
 			}
@@ -29,13 +29,14 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 		return -1
 	}
 	start := selectionTop()
+	aboutTop := start + settingsTabIndex("about")*37 + 2*12
 	a.selectSettingsTab("about")
 	if selectionTop() != start {
 		t.Fatal("selection jumped instead of starting at its current position")
 	}
 	tester.Advance(80 * time.Millisecond)
 	mid := selectionTop()
-	if mid <= start || mid >= start+6*37+2*12 {
+	if mid <= start || mid >= aboutTop {
 		t.Fatal("selection did not move through an intermediate position")
 	}
 	a.selectSettingsTab("general")
@@ -50,7 +51,7 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 	tester.SetPreferences(ui.Preferences{ReduceMotion: true, TextScale: 1})
 	a.selectSettingsTab("about")
 	tester.Frame()
-	if selectionTop() != start+6*37+2*12 {
+	if selectionTop() != aboutTop {
 		t.Fatal("reduced motion did not switch selection immediately")
 	}
 }

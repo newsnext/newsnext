@@ -256,7 +256,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing selected browser shows the Network action for a loopback daemon
+- A missing selected browser opens Browser integration for a loopback daemon
   and directs remote users to Settings on the host. Browser selection is
   application-wide.
 - Header island expands to 270×110 board-color panel; only control is the
@@ -605,8 +605,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Sliders use a 4.48px neutral track with accent progress and a 16px white thumb,
   sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
   padding so the thumb stays inside the hit area.
-- Categories are General, Appearance, Shortcuts, Network, Data & Storage,
-  Advanced and About. Add space before Network and About. General includes
+- Categories are General, Appearance, Shortcuts, Web access,
+  Browser integration, Data & Storage, Advanced and About. Add space before Web access and About. General includes
   language, login startup, silent startup, startup Board, scrolling and notifications. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.
   Silent startup keeps the tray and backend running. Explicit app activation shows
@@ -619,7 +619,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   Closing Settings cancels pending test delivery. Store per-device overrides in
   `notifications.json` outside shared Workspace settings; default choices come
   from each declaration. The browser connection emits an offline event when the
-  selected extension disconnects and failover cannot restore availability.
+  selected extension disconnects. Keep that selection until the user changes it,
+  even when another extension is connected or connects later.
   The desktop delivers one notification for that transition. Automatic
   collection pauses authored Feeds while offline and reports Feed failures
   once per stream until recovery. Built-in RSS keeps its own schedule.
@@ -658,14 +659,21 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   entry, tray About entry and `/settings/about` open this same native tab. Version
   information and update controls appear only here. About remains readable
   while shared settings load or a daemon request is pending.
-- Network contains Web access, LAN access, validated port changes, live browser
-  selection and proxy settings. Respect read-only and environment-owned host/port
+- Browser integration keeps live extension selection separate from the platform's
+  supported browsers. Check local installation and Native Messaging manifests
+  on entry and on request. Chromium extensions can report the same browser name.
+  Always show Chrome, Firefox and Edge installation buttons with their
+  [Browser Logos](https://github.com/alrra/browser-logos) icons. Disable each
+  until its store URL is set. List only detected supported browsers below,
+  using the system application list and system icons.
+- Web access contains the Web and LAN switches, addresses and validated port
+  changes. Respect read-only and environment-owned host/port
   settings. Copy addresses directly and show inline feedback beside the address
   for two seconds. Copying again resets the duration. Each LAN address can show
   a QR code for opening it from a device on the same network. Debounce port checks.
   Allow only the current available candidate and confirm availability when the
   daemon binds.
-- Network proxy controls outbound daemon requests for feeds,
+- Under Advanced, Network proxy controls outbound daemon requests for feeds,
   Widgets and scripts. Environment uses HTTP_PROXY, HTTPS_PROXY and NO_PROXY.
   Direct bypasses those variables. Manual accepts HTTP, HTTPS or SOCKS5 URLs
   with explicit ports and no credentials. Apply changes to new requests.

@@ -130,9 +130,10 @@ func TestNativeSettingsNavigation(t *testing.T) {
 	}{
 		{"appearance", []string{"appIcon", "typography"}},
 		{"shortcuts", []string{"keyboardShortcutsDescription"}},
-		{"network", []string{"networkProxy", "webAccessEnabled", "browsers"}},
+		{"webAccess", []string{"webAccessEnabled", "webPort"}},
+		{"browser", []string{"browsers", "installExtension", "detectedBrowsers"}},
 		{"data", []string{"manualTransfer", "configurationFolder", "clearData"}},
-		{"developer", []string{"commandLineTool", "consoleTitle", "logs"}},
+		{"developer", []string{"commandLineTool", "consoleTitle", "logs", "networkProxy", "proxyMode"}},
 		{"about", []string{"appTagline"}},
 		{"general", []string{"language", "collectionFailedTitle", "timelineScrollAnchoring", "rememberBoardScrollPosition"}},
 	} {
@@ -140,6 +141,18 @@ func TestNativeSettingsNavigation(t *testing.T) {
 			t.Fatal(err)
 		}
 		tester.Frame()
+		if tab.id == "browser" {
+			for _, name := range []string{"Chrome", "Firefox", "Edge"} {
+				if !tester.HasText(name) {
+					t.Fatalf("missing extension store %s", name)
+				}
+			}
+		}
+		for id, key := range map[string]string{"webAccess": "webAccessEnabled", "developer": "proxyMode", "browser": "browsers"} {
+			if tab.id != id && tester.HasText(settingsText(key)) {
+				t.Fatalf("%s leaked into %s", key, tab.id)
+			}
+		}
 		if tab.id == "developer" && tester.HasText(settingsText("configurationFolder")) {
 			t.Fatal("configuration folder duplicated on Advanced tab")
 		}

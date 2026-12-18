@@ -26,12 +26,15 @@ func settingsIcon(path string) *ui.SVG {
 	return ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`))
 }
 
+var settingsBrowserIcon = settingsIcon(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.01M9 6.5h.01"/>`)
+
 var settingsTabs = [...]settingsTab{
 	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
 	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
 	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
 
-	{id: "network", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
+	{id: "webAccess", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
+	{id: "browser", icon: settingsBrowserIcon},
 	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
 	{id: "developer", icon: settingsIcon(`<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/>`)},
 
@@ -206,6 +209,10 @@ func (settings *nativeSettings) sidebar() {
 }
 
 func (settings *nativeSettings) detail(tab string, manage bool) {
+	if tab == "browser" {
+		settings.browserView()
+		return
+	}
 	if tab == "about" {
 		settings.aboutView()
 		return
@@ -237,8 +244,8 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 				settings.appearanceView()
 			case "shortcuts":
 				settings.shortcutsView()
-			case "network":
-				settings.networkView()
+			case "webAccess":
+				settings.webAccessView()
 			case "developer":
 				settings.developerView()
 			case "data":

@@ -12,7 +12,7 @@ export type LayoutDensity = AppearanceSettings["layoutDensity"]
 
 export const PERSISTED_SETTINGS_VERSION = 1
 
-export const SETTINGS_TABS = ["general", "appearance", "shortcuts", "network", "data", "developer", "about"] as const
+export const SETTINGS_TABS = ["general", "appearance", "shortcuts", "webAccess", "browser", "data", "developer", "about"] as const
 export type SettingsTabId = typeof SETTINGS_TABS[number]
 
 export interface PersistedSettings {

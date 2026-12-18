@@ -14,8 +14,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 it.each(["newsnext", "newsnext-dev"])("opens Web settings in the matching %s App", async (scheme) => {
   state.scheme = scheme
-  await openSettings("network")
-  expect(state.assign).toHaveBeenCalledExactlyOnceWith(`${scheme}:///settings/network`)
+  for (const tab of ["webAccess", "browser", "developer"] as const) {
+    await openSettings(tab)
+    expect(state.assign).toHaveBeenLastCalledWith(`${scheme}:///settings/${tab}`)
+  }
 })
 
 it("blocks native deep links for a selected remote daemon", async () => {

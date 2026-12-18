@@ -27,6 +27,14 @@ func (a *desktopApp) serverMenuItem() *mygo.MenuItem {
 	return &mygo.MenuItem{Label: locales.ServerStatus(status), Submenu: []*mygo.MenuItem{restart}}
 }
 
+func (b browserConnections) statusLabel(browser browserConnection) string {
+	status := locales.BrowserDisconnected()
+	if browser.Connected {
+		status = locales.BrowserConnected()
+	}
+	return b.label(browser) + " · " + status
+}
+
 func (a *desktopApp) browserStatus() string {
 	if a.backendState != "ready" {
 		return locales.BrowserExtensionStatus(locales.BrowserServerUnavailable())
@@ -41,11 +49,7 @@ func (a *desktopApp) browserStatus() string {
 	}
 	for _, browser := range s.browsers.Browsers {
 		if browser.ID == s.browsers.Selected {
-			status := locales.BrowserDisconnected()
-			if browser.Connected {
-				status = locales.BrowserConnected()
-			}
-			return locales.BrowserExtensionStatus(s.browsers.label(browser) + " · " + status)
+			return locales.BrowserExtensionStatus(s.browsers.statusLabel(browser))
 		}
 	}
 	return locales.BrowserExtensionStatus(locales.BrowserDisconnected())
@@ -56,12 +60,7 @@ func (a *desktopApp) browserMenuItem() *mygo.MenuItem {
 	s := a.connections
 	if a.backendState == "ready" && s != nil && s.browserLoaded {
 		for _, browser := range s.browsers.Browsers {
-			label := s.browsers.label(browser)
-			status := locales.BrowserDisconnected()
-			if browser.Connected {
-				status = locales.BrowserConnected()
-			}
-			entry := item(label+" · "+status, "", func() { a.selectBrowser(browser.ID) })
+			entry := item(s.browsers.statusLabel(browser), "", func() { a.selectBrowser(browser.ID) })
 			entry.Type, entry.Checked = mygo.MenuItemRadio, browser.ID == s.browsers.Selected
 			entry.Disabled = !browser.Connected || s.browsers.Readonly || s.browserBusy || entry.Checked
 			menu.Submenu = append(menu.Submenu, entry)
@@ -80,7 +79,7 @@ func (a *desktopApp) browserMenuItem() *mygo.MenuItem {
 		menu.Submenu = append(menu.Submenu, mygo.Separator())
 	}
 	menu.Submenu = append(menu.Submenu, item(locales.BrowserSettings(), "", func() {
-		a.selectSettingsTab("network")
+		a.selectSettingsTab("browser")
 		a.showSettings()
 	}))
 	return menu
@@ -137,7 +136,7 @@ func (a *desktopApp) webAccessMenuItem() *mygo.MenuItem {
 		menu.Submenu = append(menu.Submenu, &mygo.MenuItem{Label: locales.WebAccessError(s.webError), Disabled: true})
 	}
 	menu.Submenu = append(menu.Submenu, mygo.Separator(), item(locales.SettingsMenu(), "", func() {
-		a.selectSettingsTab("network")
+		a.selectSettingsTab("webAccess")
 		a.showSettings()
 	}))
 	return menu

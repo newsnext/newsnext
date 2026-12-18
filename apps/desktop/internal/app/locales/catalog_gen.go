@@ -1344,16 +1344,112 @@ func (msgs Messages) WebApplyPort() string {
 	return Catalog.Format(msgs.locale, "webApplyPort", nil)
 }
 
-// Browsers says "Browsers"
+// Browser says "Browser integration"
+// in the language the app shows.
+func Browser() string {
+	return i18n.Say(func(l string) string { return In(l).Browser() })
+}
+
+// Browser says "Browser integration"
+// in the language of msgs.
+func (msgs Messages) Browser() string {
+	return Catalog.Format(msgs.locale, "browser", nil)
+}
+
+// Browsers says "Extension connection"
 // in the language the app shows.
 func Browsers() string {
 	return i18n.Say(func(l string) string { return In(l).Browsers() })
 }
 
-// Browsers says "Browsers"
+// Browsers says "Extension connection"
 // in the language of msgs.
 func (msgs Messages) Browsers() string {
 	return Catalog.Format(msgs.locale, "browsers", nil)
+}
+
+// DetectedBrowsers says "Detected browsers"
+// in the language the app shows.
+func DetectedBrowsers() string {
+	return i18n.Say(func(l string) string { return In(l).DetectedBrowsers() })
+}
+
+// DetectedBrowsers says "Detected browsers"
+// in the language of msgs.
+func (msgs Messages) DetectedBrowsers() string {
+	return Catalog.Format(msgs.locale, "detectedBrowsers", nil)
+}
+
+// NoDetectedBrowsers says "No supported browsers detected."
+// in the language the app shows.
+func NoDetectedBrowsers() string {
+	return i18n.Say(func(l string) string { return In(l).NoDetectedBrowsers() })
+}
+
+// NoDetectedBrowsers says "No supported browsers detected."
+// in the language of msgs.
+func (msgs Messages) NoDetectedBrowsers() string {
+	return Catalog.Format(msgs.locale, "noDetectedBrowsers", nil)
+}
+
+// InstallExtension says "Install extension"
+// in the language the app shows.
+func InstallExtension() string {
+	return i18n.Say(func(l string) string { return In(l).InstallExtension() })
+}
+
+// InstallExtension says "Install extension"
+// in the language of msgs.
+func (msgs Messages) InstallExtension() string {
+	return Catalog.Format(msgs.locale, "installExtension", nil)
+}
+
+// BrowserRecheck says "Check again"
+// in the language the app shows.
+func BrowserRecheck() string {
+	return i18n.Say(func(l string) string { return In(l).BrowserRecheck() })
+}
+
+// BrowserRecheck says "Check again"
+// in the language of msgs.
+func (msgs Messages) BrowserRecheck() string {
+	return Catalog.Format(msgs.locale, "browserRecheck", nil)
+}
+
+// BridgeValid says "Bridge configured"
+// in the language the app shows.
+func BridgeValid() string {
+	return i18n.Say(func(l string) string { return In(l).BridgeValid() })
+}
+
+// BridgeValid says "Bridge configured"
+// in the language of msgs.
+func (msgs Messages) BridgeValid() string {
+	return Catalog.Format(msgs.locale, "bridgeValid", nil)
+}
+
+// BridgeMissing says "Bridge not configured"
+// in the language the app shows.
+func BridgeMissing() string {
+	return i18n.Say(func(l string) string { return In(l).BridgeMissing() })
+}
+
+// BridgeMissing says "Bridge not configured"
+// in the language of msgs.
+func (msgs Messages) BridgeMissing() string {
+	return Catalog.Format(msgs.locale, "bridgeMissing", nil)
+}
+
+// BridgeInvalid says "Invalid bridge"
+// in the language the app shows.
+func BridgeInvalid() string {
+	return i18n.Say(func(l string) string { return In(l).BridgeInvalid() })
+}
+
+// BridgeInvalid says "Invalid bridge"
+// in the language of msgs.
+func (msgs Messages) BridgeInvalid() string {
+	return Catalog.Format(msgs.locale, "bridgeInvalid", nil)
 }
 
 // NoConnectedBrowsers says "No browser extensions connected."
@@ -2472,18 +2568,6 @@ func (msgs Messages) Appearance() string {
 	return Catalog.Format(msgs.locale, "appearance", nil)
 }
 
-// Network says "Network"
-// in the language the app shows.
-func Network() string {
-	return i18n.Say(func(l string) string { return In(l).Network() })
-}
-
-// Network says "Network"
-// in the language of msgs.
-func (msgs Messages) Network() string {
-	return Catalog.Format(msgs.locale, "network", nil)
-}
-
 // Data says "Data & Storage"
 // in the language the app shows.
 func Data() string {
@@ -3000,25 +3084,25 @@ func (msgs Messages) BrowserExtensionOfflineTitle() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineTitle", nil)
 }
 
-// BrowserExtensionOfflineBody says "Operations that require the NewsNext browser extension will fail until it reconnects."
+// BrowserExtensionOfflineBody says "Reconnect the selected extension or choose another browser to resume browser requests."
 // in the language the app shows.
 func BrowserExtensionOfflineBody() string {
 	return i18n.Say(func(l string) string { return In(l).BrowserExtensionOfflineBody() })
 }
 
-// BrowserExtensionOfflineBody says "Operations that require the NewsNext browser extension will fail until it reconnects."
+// BrowserExtensionOfflineBody says "Reconnect the selected extension or choose another browser to resume browser requests."
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionOfflineBody() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineBody", nil)
 }
 
-// BrowserExtensionOfflineDescription says "Notify when the last available browser extension disconnects."
+// BrowserExtensionOfflineDescription says "Notify when the selected browser extension disconnects."
 // in the language the app shows.
 func BrowserExtensionOfflineDescription() string {
 	return i18n.Say(func(l string) string { return In(l).BrowserExtensionOfflineDescription() })
 }
 
-// BrowserExtensionOfflineDescription says "Notify when the last available browser extension disconnects."
+// BrowserExtensionOfflineDescription says "Notify when the selected browser extension disconnects."
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionOfflineDescription() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineDescription", nil)

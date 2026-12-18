@@ -201,10 +201,10 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			response.WriteHeader(409)
 			return
 		}
-		previous := b.clients[text(b.selection.Browser["id"])]
-		needsSelection := previous == nil || !previous.ready
+		selected := text(b.selection.Browser["id"])
 		client.ready = true
-		if needsSelection {
+		// Only the first connection may establish a choice. Keep an offline selection.
+		if selected == "" || selected == text(client.info["id"]) {
 			if err := b.selectLocked(client.info); err != nil {
 				client.ready = false
 				b.mu.Unlock()

@@ -4,14 +4,14 @@ import "testing"
 
 func TestDeepLinkDestinationsAndEnvironmentIsolation(t *testing.T) {
 	for _, scheme := range []string{"newsnext", "newsnext-dev"} {
-		for _, route := range []string{"/", "/?layer=next", "/settings/network", "/board/main?layer=now", "/board/main?layer=next", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two"} {
+		for _, route := range []string{"/", "/?layer=next", "/settings/webAccess", "/board/main?layer=now", "/board/main?layer=next", "/board/name%20with%20spaces?layer=next#card", "/future/page?value=one%26two"} {
 			value := scheme + "://" + route
 			if href, err := deepLinkRoute(value, scheme); err != nil || href != route {
 				t.Errorf("%s: got %q, %v", value, href, err)
 			}
 		}
 	}
-	for _, value := range []string{"newsnext://rss", "newsnext://rss?add_feed=javascript:alert(1)", "newsnext://rss?add_feed=https://a.test&add_feed=https://b.test", "newsnext://rss?add_feed=https://user@a.test", "https://settings/network", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com", "newsnext://rss:123?add_feed=https://example.com/rss", "newsnext://rss.evil?add_feed=https://example.com/rss", "newsnext://user@rss?add_feed=https://example.com/rss", "newsnext://rss/path?add_feed=https://example.com/rss"} {
+	for _, value := range []string{"newsnext://rss", "newsnext://rss?add_feed=javascript:alert(1)", "newsnext://rss?add_feed=https://a.test&add_feed=https://b.test", "newsnext://rss?add_feed=https://user@a.test", "https://settings/webAccess", "newsnext-dev:///", "newsnext://board/main", "newsnext://user@open", "newsnext://open:123", "newsnext:open", "newsnext:///%zz", "newsnext:////example.com", "newsnext:///%2Fexample.com", "newsnext:///%5Cexample.com", "newsnext://rss:123?add_feed=https://example.com/rss", "newsnext://rss.evil?add_feed=https://example.com/rss", "newsnext://user@rss?add_feed=https://example.com/rss", "newsnext://rss/path?add_feed=https://example.com/rss"} {
 		if _, err := deepLinkRoute(value, "newsnext"); err == nil {
 			t.Errorf("invalid deep link accepted: %s", value)
 		}
@@ -53,7 +53,7 @@ func TestDeepLinkOpensLatestRouteInMainWindow(t *testing.T) {
 func TestStartupDeepLinksAreSeededOnceAndLaterActivationsRemainAvailable(t *testing.T) {
 	a := settingsTest(t)
 	a.deepLinkScheme = "newsnext-dev"
-	first := "newsnext-dev:///settings/network"
+	first := "newsnext-dev:///settings/webAccess"
 	last := "newsnext-dev:///board/main?layer=next"
 	a.prepareDeepLinks([]string{"--flag", "newsnext:///board/other", first, first, last})
 	seed := a.pendingRoute
@@ -79,13 +79,16 @@ func TestSettingsOnlyDeepLinkOpensNativeDestinationWithoutMainPage(t *testing.T)
 		a := settingsTest(t)
 		a.deepLinkScheme = scheme
 		a.requested = true
-		a.prepareDeepLinks([]string{scheme + ":///settings/network"})
-		if a.requested || !a.settingsRequested || a.settingsTab != "network" || a.pendingRoute != "" {
+		a.prepareDeepLinks([]string{scheme + ":///settings/webAccess"})
+		if a.requested || !a.settingsRequested || a.settingsTab != "webAccess" || a.pendingRoute != "" {
 			t.Fatal("cold settings link was routed through the main page")
 		}
 		// The OS replay is consumed; a later settings activation stays native.
-		if err := a.openDeepLink(scheme + ":///settings/network"); err != nil {
+		if err := a.openDeepLink(scheme + ":///settings/webAccess"); err != nil {
 			t.Fatal(err)
+		}
+		if err := a.openDeepLink(scheme + ":///settings/developer"); err != nil || a.settingsTab != "developer" || a.requested {
+			t.Fatal("Advanced did not open its native destination")
 		}
 		if err := a.openDeepLink(scheme + ":///settings/appearance"); err != nil {
 			t.Fatal(err)

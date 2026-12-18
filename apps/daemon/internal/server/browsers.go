@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -37,14 +36,12 @@ type browsers struct {
 	tokens          map[string]*browserClient
 	mu              sync.Mutex
 	clients         map[string]*browserClient
-	order           []string
 	selection       browserSelection
 	sessionRevision string
 	ctx             context.Context
 	cancel          context.CancelFunc
 	config          Config
 	events          *eventBus
-	logs            *logger
 	requests        *requestQueue
 	closed          bool
 	workspace       *Workspace
@@ -53,9 +50,9 @@ type browsers struct {
 	cancelOnline context.CancelFunc
 }
 
-func newBrowsers(config Config, events *eventBus, logs *logger, requests *requestQueue, workspace *Workspace) *browsers {
+func newBrowsers(config Config, events *eventBus, requests *requestQueue, workspace *Workspace) *browsers {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, logs: logs, requests: requests, workspace: workspace}
+	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, requests: requests, workspace: workspace}
 }
 func (b *browsers) status() Object { b.mu.Lock(); defer b.mu.Unlock(); return b.statusLocked() }
 func (b *browsers) statusLocked() Object {
@@ -152,7 +149,6 @@ func (b *browsers) register(peer *Peer, input Object) error {
 		return fail("BROWSER_ALREADY_CONNECTED", "Browser is already connected")
 	}
 	b.clients[browserID] = client
-	b.order = append(b.order, browserID)
 	b.tickets[ticket] = client
 	peer.mu.Lock()
 	if peer.ctx.Err() != nil {
@@ -195,25 +191,14 @@ func (b *browsers) disconnect(client *browserClient) {
 	delete(b.clients, browserID)
 	delete(b.tickets, client.session.ticket)
 	delete(b.tokens, client.session.token)
-	b.order = slices.DeleteFunc(b.order, func(value string) bool { return value == browserID })
 	if b.closed {
 		return
 	}
-	if selected := b.clients[text(b.selection.Browser["id"])]; selected == nil || !selected.ready {
+	if browserID == text(b.selection.Browser["id"]) {
 		b.cancel()
-		for _, id := range b.order {
-			if remaining := b.clients[id]; remaining != nil && remaining.ready {
-				if err := b.selectLocked(remaining.info); err != nil {
-					b.logs.write("error", "newsnext::connection", err.Error())
-				}
-				break
-			}
+		if b.endAvailabilityLocked() {
+			b.events.publish(Event{Name: "browser.offline", Payload: Object{}})
 		}
-	}
-	// End availability only after attempting failover.
-	selected := b.clients[text(b.selection.Browser["id"])]
-	if (selected == nil || !selected.ready) && b.endAvailabilityLocked() {
-		b.events.publish(Event{Name: "browser.offline", Payload: Object{}})
 	}
 	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 }
@@ -227,7 +212,7 @@ func (b *browsers) endAvailabilityLocked() bool {
 	return true
 }
 
-// onlineContext spans failover between ready browsers and ends when availability is lost.
+// onlineContext ends when the selected browser disconnects.
 func (b *browsers) onlineContext() context.Context {
 	if b == nil {
 		return nil

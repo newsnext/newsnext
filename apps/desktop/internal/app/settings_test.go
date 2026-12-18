@@ -38,9 +38,9 @@ func TestDesktopSettingsInstallRetry(t *testing.T) {
 
 func TestDesktopSettingsRequest(t *testing.T) {
 	a := settingsTest(t)
-	a.queueDeepLinkRoute("/settings/network")
+	a.queueDeepLinkRoute("/settings/webAccess")
 	a.openRequestedRoute()
-	if a.requested || !a.settingsRequested || a.settingsTab != "network" {
+	if a.requested || !a.settingsRequested || a.settingsTab != "webAccess" {
 		t.Fatal("settings must stay pending without requesting the browser")
 	}
 	a.quitting = true

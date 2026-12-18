@@ -555,7 +555,7 @@ of specific Bun releases and canary revisions.
   without extra trusted origins or application bindings. Open external links
   in the browser and route Settings to its native window.
   Keep explicit browser and LAN links available. With Web access disabled,
-  direct main window requests to Network settings.
+  direct main window requests to Web access settings.
 - Runtime ownership uses two OS file locks directly under `runtime/`: `shell.lock`
   for the native App and `daemon.lock` for every server using the configuration
   root, including standalone development servers. The server retains its lock
