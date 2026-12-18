@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 52,
+  "protocolVersion": 53,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",
@@ -7573,112 +7573,6 @@
           },
           "version": {
             "type": "number"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "browser.openLogin",
-      "kind": "command",
-      "description": "Open a website login tab in the selected browser profile.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "url"
-        ],
-        "properties": {
-          "url": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "browser.readPage",
-      "kind": "command",
-      "description": "Read bounded DOM selections from an already open page in the selected browser. Does not navigate or execute supplied code.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "url",
-          "selectors"
-        ],
-        "properties": {
-          "url": {
-            "type": "string",
-            "minLength": 1
-          },
-          "selectors": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "select"
-              ],
-              "properties": {
-                "select": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 1024
-                },
-                "attr": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 128
-                },
-                "content": {
-                  "type": "string",
-                  "enum": [
-                    "text",
-                    "html"
-                  ]
-                },
-                "all": {
-                  "type": "boolean"
-                }
-              },
-              "additionalProperties": false
-            },
-            "minItems": 1,
-            "maxItems": 32
-          }
-        },
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "url",
-          "title",
-          "values",
-          "truncated"
-        ],
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "values": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -15763,14 +15657,6 @@
             {
               "type": "string",
               "const": "browser.identify"
-            },
-            {
-              "type": "string",
-              "const": "browser.openLogin"
-            },
-            {
-              "type": "string",
-              "const": "browser.readPage"
             }
           ]
         },

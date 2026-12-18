@@ -9,9 +9,8 @@ import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { openLoginUrl } from "@/lib/browser"
 import { PhInfoDuotone } from "../icons/ph"
-import { FeedErrorState, FeedLoginState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
+import { FeedActionState, FeedErrorState, FeedStatusMessage, FeedStatusPattern } from "./card-feed-state"
 import { LiveCardItems } from "./card-items"
 import { FeedMarkScaleProvider } from "./feed-mark-scale"
 import { LiveCardIdentityContext } from "./live-card-identity-context"
@@ -50,6 +49,10 @@ export function LiveCardFront(props: LiveCardFrontProps) {
     return feed().source.color
   } }
   const [scrollElement, setScrollElement] = createSignal<HTMLDivElement | null>(null)
+  function handleStatusAction() {
+    if (props.feedLoginUrl) window.open(props.feedLoginUrl, "_blank", "noopener")
+    else props.onRefresh()
+  }
   const feedStatusMessage = createMemo(() => props.feedLoginUrl
     ? i18n.t("logInToContinue", { source: feed().source.title })
     : props.feedErrorMessage)
@@ -91,7 +94,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
                 : props.feedRecovery
                   ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div>
                   : props.feedLoginUrl
-                    ? <FeedLoginState sourceTitle={feed().source.title} loginUrl={props.feedLoginUrl} />
+                    ? <FeedActionState label={i18n.t("logIn")} onClick={handleStatusAction} title={i18n.t("logInTo", { source: feed().source.title })} />
                     : props.feedErrorMessage
                       ? <FeedErrorState onRefresh={props.onRefresh} disabled={props.canRefresh === false} />
                       : null}
@@ -103,7 +106,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
             message={feedStatusMessage()}
             action={props.items.length > 0 && (props.canRefresh ?? true)
               ? props.feedRecovery ?? (
-                <Button type="button" variant="secondary" size="xs" onClick={props.feedLoginUrl ? () => openLoginUrl(props.feedLoginUrl!) : props.onRefresh}>
+                <Button type="button" variant="secondary" size="xs" onClick={handleStatusAction}>
                   {props.feedLoginUrl ? i18n.t("logIn") : i18n.t("retry")}
                 </Button>
               )

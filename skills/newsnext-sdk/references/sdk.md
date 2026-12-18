@@ -172,13 +172,7 @@ with RSS LiveCards. The result includes `boardId` and `board`; the configuration
 must provide `rss:feed`. Invalid input, a missing Feed, or a read-only workspace
 leaves existing Boards unchanged.
 
-## Browser page access and diagnostics
-
-`client.browser.openLogin(url)` opens a login tab in the selected browser profile.
-`client.browser.readPage({ url, selectors: [{ select: "article h2", all: true }] })`
-reads bounded text/attributes/HTML from one already open exact-URL tab, returning
-`{ url, title, values, truncated }`. Missing, duplicate or navigated tabs fail;
-this API does not navigate or accept executable code.
+## Request diagnostics
 
 `client.run({ feedId: "example:feed", debug: true })` returns `fetches` with stage,
 browser ID, queue/header/total durations, status and consumed bytes. Failed runs

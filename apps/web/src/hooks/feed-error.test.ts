@@ -11,6 +11,11 @@ describe("getLoginUrlFromError", () => {
     expect(getLoginUrlFromError(error)).toBe("https://x.com")
   })
 
+  it.each(["javascript:alert(1)", "file:///tmp/login", "https://user:pass@example.com", "/login"])("rejects unsafe login URL %s", (loginUrl) => {
+    const error = Object.assign(new Error("Feed login required."), { code: "FEED_LOGIN_REQUIRED", loginUrl })
+    expect(getLoginUrlFromError(error)).toBeUndefined()
+  })
+
   it("ignores ordinary source errors", () => {
     expect(getLoginUrlFromError(new Error("Network request failed."))).toBeUndefined()
   })

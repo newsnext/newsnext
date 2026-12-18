@@ -219,7 +219,7 @@ func (s *Server) scriptHost() script.Host {
 		response, err := s.browsers.Fetch(request, lease)
 		return response, scriptHostError(err)
 	}, RSS: parseRSS, SDK: func(ctx context.Context, request Object, yield func(any) error) error {
-		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
+		return scriptHostError(s.SDK(ctx, request, yield))
 	}}
 }
 func scriptHostError(err error) error {
@@ -526,23 +526,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return s.readCard(ctx, cardID)
 	case "liveCard.readSummaries":
 		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
-	case "browser.openLogin", "browser.readPage":
-		if _, err := parseNetworkURL(text(input["url"])); err != nil {
-			return nil, err
-		}
-		lease, _ := ctx.Value(browserLeaseKey{}).(*BrowserLease)
-		if lease == nil {
-			lease = s.browsers.Capture()
-		}
-		operation, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		data, err := s.browsers.Execute(operation, Object{"name": name, "input": input}, lease, "")
-		if err != nil {
-			return nil, err
-		}
-		var result any
-		err = json.Unmarshal(data, &result)
-		return result, err
 	case "developer.inspectFeed":
 		return s.developerInspect(ctx, input)
 	case "developer.runFeed":

@@ -4,7 +4,6 @@ import { useProxiedImage } from "@newsnext/ui/hooks/use-proxied-image"
 import { createMemo } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { openLoginUrl } from "@/lib/browser"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 import { PhInfo } from "../icons/ph"
 import { useLiveCardIdentity } from "./live-card-identity-context"
@@ -15,7 +14,7 @@ interface FeedActionStateProps {
   onClick: () => void
   title: string
 }
-function FeedActionState(props: FeedActionStateProps) {
+export function FeedActionState(props: FeedActionStateProps) {
   const identity = useLiveCardIdentity()
   const presentation = createMemo(() => createCardPresentation({ card: identity }))
   return (
@@ -26,13 +25,6 @@ function FeedActionState(props: FeedActionStateProps) {
       </Button>
     </div>
   )
-}
-export function FeedLoginState(props: {
-  sourceTitle: string
-  loginUrl: string
-}) {
-  const i18n = useI18n()
-  return (<FeedActionState label={i18n.t("logIn")} onClick={() => openLoginUrl(props.loginUrl)} title={i18n.t("logInTo", { source: props.sourceTitle })} />)
 }
 export function FeedErrorState(props: {
   onRefresh: () => void

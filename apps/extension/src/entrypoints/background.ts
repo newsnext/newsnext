@@ -2,7 +2,6 @@ import type { RadarPageParam } from "@newsnext/application/radar/matcher"
 import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import type { BrowserCommand } from "../browser/http-connection"
-import type { PageSelector } from "../browser/page-reader"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { parseHostMessage } from "@newsnext/internal-contracts/native-protocol"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
@@ -11,7 +10,6 @@ import { defineBackground } from "wxt/utils/define-background"
 import { BrowserHttpConnection } from "../browser/http-connection"
 import { localWebURL } from "../browser/loopback-address"
 import { identifyBrowserPage } from "../browser/page-identity"
-import { openLogin, readPage } from "../browser/page-reader"
 import { RadarBadge } from "../browser/radar-badge"
 import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
@@ -151,8 +149,6 @@ async function receiveCommand(transport: BrowserHttpConnection, message: Browser
   }
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
-  if (name === "browser.openLogin") return openLogin(String(input.url), signal)
-  if (name === "browser.readPage") return readPage(String(input.url), input.selectors as PageSelector[], signal)
   if (name === "browser.identify")
     return identifyBrowserPage(input, signal)
   if (name === "browser.rules") {

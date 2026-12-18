@@ -38,30 +38,6 @@ const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
   widgetServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
-const browserOpenLoginAction = defineActionContract({
-  name: "browser.openLogin",
-  kind: "command",
-  description: "Open a website login tab in the selected browser profile.",
-  params: Type.Object({ url: Identifier }, { additionalProperties: false }),
-  result: Type.Object({}, { additionalProperties: false }),
-})
-
-const browserReadPageAction = defineActionContract({
-  name: "browser.readPage",
-  kind: "command",
-  description: "Read bounded DOM selections from an already open page in the selected browser. Does not navigate or execute supplied code.",
-  params: Type.Object({
-    url: Identifier,
-    selectors: Type.Array(Type.Object({
-      select: Type.String({ minLength: 1, maxLength: 1024 }),
-      attr: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })),
-      content: Type.Optional(stringEnum(["text", "html"] as const)),
-      all: Type.Optional(Type.Boolean()),
-    }, { additionalProperties: false }), { minItems: 1, maxItems: 32 }),
-  }, { additionalProperties: false }),
-  result: Type.Object({ url: Type.String(), title: Type.String(), values: Type.Array(Type.Array(Type.String())), truncated: Type.Boolean() }, { additionalProperties: false }),
-})
-
 const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
   Type.Object({
     debug: Type.Boolean(),
@@ -191,8 +167,6 @@ const liveCardReadSummariesAction = defineActionContract({
 })
 
 export const daemonActionContracts = [
-  browserOpenLoginAction,
-  browserReadPageAction,
   developerRunFeedAction,
   developerInspectFeedAction,
   feedLoadAction,

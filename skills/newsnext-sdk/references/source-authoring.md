@@ -398,7 +398,7 @@ Check the complete result for meaningful titles/URLs, publication times, order,
 ranking/list semantics, collection metadata, authors, stats, and media. Exercise
 relative URLs, redirects, non-ASCII text, missing optional fields, and login
 failures. Results must be non-empty and bounded to 50 items. Use
-[`debug: true`](sdk.md#browser-page-access-and-diagnostics) for bounded request
+[`debug: true`](sdk.md#request-diagnostics) for bounded request
 diagnostics; keep diagnostic probes out of delivered Source files.
 
 If Radar is present, verify matching pages and state variants in the browser.

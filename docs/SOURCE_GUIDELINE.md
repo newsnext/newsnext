@@ -608,14 +608,10 @@ credentials bypass reusable image caches.
   the actual value, so it cannot distinguish two routes by a query value alone.
 - Remote Feed images use the Feed's `imageProxy` rules and a separate concurrency
   limit. App-owned images and the built-in RSS Feed use the app's native policy.
-- `client.browser.readPage({ url, selectors })` reads rendered DOM from exactly one
-  already open tab in the selected browser. Each selector accepts `select`, optional
-  `attr`, `content: "text" | "html"`, and `all`; the result has `values`, `url`, `title`
-  and `truncated`. It never opens or navigates pages. Feed calls require a matching
-  browser route and share the execution's selected-browser lease. Use this only when HTTP
-  extraction is insufficient; do not make ordinary collection open login tabs.
+- Use `extension.render` to collect dynamic HTML. Report required sign-in with
+  `FeedLoginRequiredError` so the user can open the login page from the card.
 - `client.run({ feedId, debug: true })` returns bounded
-  [request diagnostics](../skills/newsnext-sdk/references/sdk.md#browser-page-access-and-diagnostics).
+  [request diagnostics](../skills/newsnext-sdk/references/sdk.md#request-diagnostics).
 - Bump `version` when behavior or collected shape changes.
 - Validate from the app with `bun run sources:validate <directory-or-manifest>`.
   An explicit `source.json` uses its parent directory name as the Source ID.

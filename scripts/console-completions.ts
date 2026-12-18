@@ -10,7 +10,6 @@ type Members = {
 }
 const members = {
   actions: { list: "options?", execute: "name, input, options?" },
-  browser: { openLogin: "url, options?", readPage: "input, options?" },
   cache: { getMany: "query, options?", putMany: "query, options?", getOrComputeMany: "query, compute, options?" },
   fetch: {
     get: "url, options?", post: "url, options?", put: "url, options?", patch: "url, options?",

@@ -500,13 +500,13 @@ func TestConsoleCompletionNavigation(t *testing.T) {
 	v.Type("client.")
 	v.Key(0, ui.KeyDown)
 	v.Key(0, ui.KeyTab)
-	if c.input.Get() != "client.browser." {
+	if c.input.Get() != "client.cache." {
 		t.Fatalf("arrow selection: %q", c.input.Get())
 	}
-	if err := v.Click("readPage"); err != nil {
+	if err := v.Click("getMany"); err != nil {
 		t.Fatal(err, v.Texts())
 	}
-	if c.input.Get() != "client.browser.readPage()" {
+	if c.input.Get() != "client.cache.getMany()" {
 		t.Fatalf("click selection: %q", c.input.Get())
 	}
 	v.Type("client.")

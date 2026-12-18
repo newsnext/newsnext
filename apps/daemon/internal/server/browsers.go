@@ -18,7 +18,6 @@ type browserClient struct {
 	session *browserSession
 	ready   bool
 }
-type browserLeaseKey struct{}
 
 type BrowserLease struct {
 	ID, Revision string

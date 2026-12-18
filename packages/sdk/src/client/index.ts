@@ -86,13 +86,6 @@ export class NewsNextClient {
     return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
   }
 
-  readonly browser = {
-    openLogin: (url: string, options: CallOptions = {}): Promise<ActionResult<"browser.openLogin">> =>
-      this.executeAction("browser.openLogin", { url }, options),
-    readPage: (input: ActionInput<"browser.readPage">, options: CallOptions = {}): Promise<ActionResult<"browser.readPage">> =>
-      this.executeAction("browser.readPage", input, options),
-  }
-
   readonly liveCards = {
     /** Load a saved LiveCard through the daemon with Feed snapshot protection. */
     data: (query: LiveCardDataQuery, options: CallOptions = {}): Promise<LiveCardReadResult> =>

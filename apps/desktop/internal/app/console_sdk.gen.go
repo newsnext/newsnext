@@ -4,8 +4,6 @@ package app
 var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.list", "options?"},
 	{"actions.execute", "name, input, options?"},
-	{"browser.openLogin", "url, options?"},
-	{"browser.readPage", "input, options?"},
 	{"cache.getMany", "query, options?"},
 	{"cache.putMany", "query, options?"},
 	{"cache.getOrComputeMany", "query, compute, options?"},
@@ -72,8 +70,6 @@ var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.liveWidget.list", ""},
 	{"actions.nowLayer.getLiveCards", "{ boardId }"},
 	{"actions.application.replace", "{ boardOrder, boards, liveCards, liveWidgets, version }"},
-	{"actions.browser.openLogin", "{ url }"},
-	{"actions.browser.readPage", "{ url, selectors }"},
 	{"actions.developer.runFeed", "{ debug, params?, feedId } | { debug, params?, source, sourceId, feedId, useSourceSecrets? }"},
 	{"actions.developer.inspectFeed", "{ feedId } | { sourceId, source, feedId }"},
 	{"actions.feed.load", "{ params?, requestId?, feedId }"},

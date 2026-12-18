@@ -12,7 +12,7 @@ describe("native wire validation", () => {
   })
 
   it("only accepts browser environment operations", () => {
-    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar", "browser.identify", "browser.openLogin", "browser.readPage"] as const) {
+    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar", "browser.identify"] as const) {
       expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
     }
     for (const value of [{ name: "board.list", input: {} }, { name: "feed.load", input: {} }, { name: "developer.runFeed", input: {} }, { name: "browser.fetch", input: null }, { type: "action.execute", id: "old", name: "browser.fetch", input: {} }]) {

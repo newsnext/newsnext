@@ -333,8 +333,8 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 		return nil, scriptHostError(err)
 	}
 
-	host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
-		if widget != nil && !(request["method"] == "actions.execute" && (request["name"] == "browser.readPage" || request["name"] == "browser.openLogin")) {
+	if widget != nil {
+		host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
 			if emptyWidgetSearch(request) {
 				return yield(emptyWidgetPage())
 			}
@@ -350,23 +350,8 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 				return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable to Widgets"))
 			}
 
-			return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
+			return scriptHostError(s.SDK(ctx, request, yield))
 		}
-		if request["method"] != "actions.execute" || request["name"] != "browser.readPage" && request["name"] != "browser.openLogin" {
-			return scriptHostError(invalid("SDK operation is unavailable in this Feed"))
-		}
-		address, err := parseNetworkURL(text(object(request["input"])["url"]))
-		if err != nil {
-			return scriptHostError(err)
-		}
-		rule, err := matchFeedNetwork(rules, "GET", address)
-		if err != nil {
-			return scriptHostError(err)
-		}
-		if rule == nil || !rule.usesBrowser() {
-			return scriptHostError(invalid("Feed has no browser network rule for this URL"))
-		}
-		return scriptHostError(s.SDK(context.WithValue(ctx, browserLeaseKey{}, lease), request, yield))
 	}
 	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets, "source": source.Definition, "modules": source.Modules}
 	directory := source.Directory

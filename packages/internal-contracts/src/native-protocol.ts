@@ -14,7 +14,7 @@ const object = <T extends TProperties>(properties: T) => Type.Object(properties,
 
 /** The browser extension owns environment operations only. */
 export const browserOperationSchema = object({
-  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar"), Type.Literal("browser.identify"), Type.Literal("browser.openLogin"), Type.Literal("browser.readPage")]),
+  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar"), Type.Literal("browser.identify")]),
   input: record,
 })
 export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, browser: browserSchema })
