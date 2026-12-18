@@ -3,7 +3,6 @@
   "type": "module",
   "version": "1.0.0-alpha.2",
   "private": true,
-  "packageManager": "bun@1.5.0-canary.1+398997924",
   "license": "MPL-2.0",
   "workspaces": {
     "packages": [
@@ -38,26 +37,22 @@
       "wrangler": "^4.173.1"
     }
   },
-  "engines": {
-    "bun": "1.5.0"
-  },
   "scripts": {
     "dev": "NEWSNEXT_DESKTOP_MODE=native bun scripts/dev.ts",
-    "dev:web": "bun run runtime:check && bun run --cwd apps/web dev",
+    "dev:web": "bun run --cwd apps/web dev",
     "dev:daemon": "bun run build:web && bun run --cwd scripts dev:daemon",
-    "dev:extension": "bun run runtime:check && bun run --cwd apps/extension dev",
-    "dev:landing": "bun run runtime:check && bun run --cwd apps/landing dev",
+    "dev:extension": "bun run --cwd apps/extension dev",
+    "dev:landing": "bun run --cwd apps/landing dev",
     "cli": "NEWSNEXT_CLI_CWD=\"$PWD\" go -C apps/cli run ./cmd/newsnext",
-    "runtime:check": "bun scripts/check-runtime.ts",
     "build": "bun run --parallel build:web build:extension build:landing build:cli build:daemon",
-    "build:web": "bun run runtime:check && bun run --cwd apps/web build",
-    "build:extension": "bun run runtime:check && bun run --cwd apps/extension build",
-    "build:landing": "bun run runtime:check && bun run --cwd apps/landing build",
-    "build:hosted": "bun run runtime:check && bun run --cwd apps/web build:hosted",
-    "build:playground": "bun run runtime:check && bun run --cwd apps/web build:playground",
-    "build:cli": "bun run runtime:check && bun run --cwd scripts build:cli",
-    "build:daemon": "bun run runtime:check && bun run --cwd scripts build:daemon",
-    "build:assets": "bun run runtime:check && bun run --cwd apps/desktop build:assets",
+    "build:web": "bun run --cwd apps/web build",
+    "build:extension": "bun run --cwd apps/extension build",
+    "build:landing": "bun run --cwd apps/landing build",
+    "build:hosted": "bun run --cwd apps/web build:hosted",
+    "build:playground": "bun run --cwd apps/web build:playground",
+    "build:cli": "bun run --cwd scripts build:cli",
+    "build:daemon": "bun run --cwd scripts build:daemon",
+    "build:assets": "bun run --cwd apps/desktop build:assets",
     "build:desktop": "bun run --parallel build:web build:cli build:daemon build:assets",
     "generate": "bun run schemas:generate && bun run --parallel contracts:generate desktop:prepare",
     "contracts:generate": "bun run --cwd scripts generate",

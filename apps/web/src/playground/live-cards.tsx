@@ -99,7 +99,7 @@ export function ParametersFixture() {
   return <StateGrid><For each={["Read only", "Editing unchanged", "Modified", "Validation errors", "Saving", "Save failed"] as const}>{state => <State title={state}><ParameterSample state={state} /></State>}</For></StateGrid>
 }
 
-function CardDetailsSample(props: { state: "Front" | "Details" | "Editing metadata" | "Editing parameters" }) {
+export function CardDetailsSample(props: { dragHandleRef?: (node: HTMLDivElement | null) => void, state: "Front" | "Details" | "Editing metadata" | "Editing parameters" }) {
   const state = untrack(() => props.state)
   const [flipped, setFlipped] = createSignal(state !== "Front")
   const [metadata, setMetadata] = createSignal<LiveCardMetadata>(createSampleFeed().metadata)
@@ -113,12 +113,13 @@ function CardDetailsSample(props: { state: "Front" | "Details" | "Editing metada
       <FlipAnimate
         rotate="y"
         flipped={flipped()}
-        front={<LiveCardFront feed={feed()} items={sampleItems} isContentFetching={false} onRefresh={() => {}} onFlip={() => setFlipped(true)} />}
+        front={<LiveCardFront feed={feed()} items={sampleItems} dragHandleRef={flipped() ? undefined : props.dragHandleRef} isContentFetching={false} onRefresh={() => {}} onFlip={() => setFlipped(true)} />}
         back={(
           <LiveCardBack
             feed={feed()}
             target={{ kind: "draft" }}
             active={flipped()}
+            dragHandleRef={flipped() ? props.dragHandleRef : undefined}
             definitionMissing={false}
             onSaveFeedParams={(next) => {
               setParams(next)

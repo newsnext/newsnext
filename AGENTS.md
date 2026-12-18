@@ -53,16 +53,12 @@ Read the relevant guide before changing its area:
 
 ## Commands and validation
 
-Use the exact Bun canary pinned in root `package.json` for development, builds
-and checks. Install the matching platform binary on your `PATH` and run
-`bun run runtime:check`. Match `bun --revision` to the version
-after `bun@` in `packageManager`. The runtime check verifies both the base
-version and the full commit because different canaries can report Bun 1.5.0.
+Use Bun from `PATH` for development, builds and checks. Keep scripts independent
+of specific Bun releases and canary revisions.
 
 | Command                                              | Purpose                                                                                       |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `bun install --frozen-lockfile`                      | Install this checkout's dependencies                                                          |
-| `bun run runtime:check`                              | Check the pinned development Bun version                                                      |
 | `bun run cli <args>`                                 | Checkout CLI; preserves the invocation directory across `go -C`; never use the global wrapper |
 | `bun run dev`                                        | Native shell and LAN Web development with source watching                                     |
 | `bun run dev:web`                                    | Official standalone Web UI with Vite HMR at `http://localhost:7333`                           |
@@ -242,7 +238,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
 | `packages/internal-contracts`   | Runtime identities, Native Messaging and internal events.                                                                                                                                                                                                                                                                                                                                                                              |
 | `packages/shared`               | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages.                                                                                                                                                                                                                                                                                 |
 | `packages/ui`                   | Styled controls and overlays built on ui-sdk.                                                                                                                                                                                                                                                                                                                                                                                          |
-| `scripts` (`@newsnext/tooling`) | Runtime version checks, asset tooling, Source validation and shared test fixtures. `build/` owns shared artifact publication; `cli/` owns CLI build/contract generation, binary verification and CLI/Native Messaging integration tests in `cli/test`; `daemon/` owns daemon builds, contract generation and development clients in `daemon/dev`.                                                                                      |
+| `scripts` (`@newsnext/tooling`) | Asset tooling, Source validation and shared test fixtures. `build/` owns shared artifact publication; `cli/` owns CLI build/contract generation, binary verification and CLI/Native Messaging integration tests in `cli/test`; `daemon/` owns daemon builds, contract generation and development clients in `daemon/dev`.                                                                                                              |
 
 - The tooling workspace must not depend on application workspaces. Applications
   consume tooling exports for builds and verification; tooling resolves native
@@ -678,8 +674,7 @@ version and the full commit because different canaries can report Bun 1.5.0.
 - On macOS, MyGo assembles and signs the App. Generate the custom DMG and signed
   full update archive from that bundle.
 
-- Development uses the exact Bun version in root `package.json`,
-  Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
+- Development uses Bun, Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
   `v1.0.0-beta.13`, and MyGo npm tooling `1.0.0-beta.10`.
   Linux desktop builds require GTK 4.14+ and WebKitGTK. Keep WebView2
   enabled on Windows.

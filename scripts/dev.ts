@@ -1,4 +1,3 @@
-import "./check-runtime"
 import { lstatSync, readFileSync, readdirSync, watch } from "node:fs"
 import process from "node:process"
 
@@ -29,7 +28,6 @@ const inputs: Record<string, readonly Part[]> = {
   "apps/desktop/scripts/build/artifacts.ts": parts,
   "apps/desktop/scripts/dev/publish.ts": parts,
   "scripts/build": parts,
-  "scripts/check-runtime.ts": parts,
   "scripts/package.json": parts,
   "package.json": parts,
   "bun.lock": parts,

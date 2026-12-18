@@ -11,7 +11,10 @@ vi.mock("@/lib/daemon", async original => ({ ...await original<typeof import("@/
 vi.mock("@/store/daemon-state", () => ({ daemonState: { receive: vi.fn() } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("./radar-deck", () => ({ RadarDeck: (props: { suggestions: unknown[], onCreated: () => void }) => (
-  <button onClick={() => props.onCreated()}>{`Create ${props.suggestions.length}`}</button>
+  <section data-radar-deck>
+    <div data-radar-stack />
+    <div data-radar-controls><button onClick={() => props.onCreated()}>{`Create ${props.suggestions.length}`}</button></div>
+  </section>
 ) }))
 
 let dispose: () => void
@@ -106,6 +109,39 @@ it("dismisses the panel after saving without navigating", async () => {
   })
   document.querySelector<HTMLButtonElement>("[role=dialog] button")!.click()
   await settle()
-  expect(mocks.close).toHaveBeenCalledExactlyOnceWith()
+  expect(mocks.close).not.toHaveBeenCalled()
+  expect(document.querySelector<HTMLElement>("[data-radar-deck]")?.inert).toBe(true)
+  await vi.waitFor(() => expect(mocks.close).toHaveBeenCalledExactlyOnceWith())
   expect(location.replace).not.toHaveBeenCalled()
+})
+
+it("cancels a pending exit when a new launch replaces the panel", async () => {
+  await openRadar()
+  const launch = (value: string) => {
+    mocks.fetch.mockResolvedValueOnce(response([{ id: value }]))
+    window.dispatchEvent(new CustomEvent("newsnext-radar", { cancelable: true, detail: value.repeat(43) }))
+  }
+  launch("a")
+  await vi.waitFor(() => expect(document.querySelector("[data-radar-deck] button")?.textContent).toBe("Create 1"))
+  const first = document.querySelector<HTMLElement>("[data-radar-deck]")!
+  first.querySelector("button")!.click()
+  expect(first.inert).toBe(true)
+  launch("b")
+  await vi.waitFor(() => {
+    expect(first.isConnected).toBe(false)
+    expect(document.querySelector("[data-radar-deck] button")?.textContent).toBe("Create 1")
+  })
+  await settle()
+  expect(location.replace).not.toHaveBeenCalled()
+})
+
+it("skips the exit delay with reduced motion", async () => {
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)")
+  vi.spyOn(media, "matches", "get").mockReturnValue(true)
+  vi.spyOn(window, "matchMedia").mockReturnValue(media)
+  mocks.fetch.mockResolvedValueOnce(response([{ id: "found" }]))
+  await openRadar(ticket)
+  await vi.waitFor(() => expect(document.querySelector("[data-radar-deck] button")?.textContent).toBe("Create 1"))
+  document.querySelector<HTMLButtonElement>("[data-radar-deck] button")!.click()
+  expect(mocks.close).toHaveBeenCalledExactlyOnceWith()
 })

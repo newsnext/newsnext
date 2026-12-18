@@ -1,57 +1,28 @@
-import type { SortableKind } from "@/lib/board/sortable-data"
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
-import { preserveOffsetOnSource } from "@atlaskit/pragmatic-drag-and-drop/utils/preserve-offset-on-source"
-import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/utils/set-custom-native-drag-preview"
 import { createContext, createEffect, createSignal, useContext } from "solid-js"
-import { getSortableData } from "@/lib/board"
+import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
+import { getSortableData } from "@/lib/board/sortable-data"
 
 export const SortableContext = createContext<string | null>(null)
-interface SortableProps {
-  kind?: SortableKind
-  boardId?: string
-  liveWidgetId?: string
-  canDrag?: (target: Element | null) => boolean
-  enabled?: boolean
-  id: string
-  onGenerateDragPreview?: (args: {
-    container: HTMLElement
-    element: HTMLElement
-  }) => void | (() => void)
-}
-export function useSortable(options: SortableProps) {
-  const cardId = useContext(SortableContext)
+type SortableItem = { kind: "card", id: string } | { kind: "widget", id: string, boardId: string }
+
+export function useSortable(item: () => SortableItem | undefined) {
+  const contextId = useContext(SortableContext)
   const [handleRef, setHandleRef] = createSignal<HTMLElement | null>(null)
   const [nodeRef, setNodeRef] = createSignal<HTMLElement | null>(null)
-  createEffect(() => [options.boardId, options.liveWidgetId, options.canDrag, options.enabled, handleRef(), options.id, cardId, options.kind, nodeRef(), options.onGenerateDragPreview] as const, ([currentBoardId, currentLiveWidgetId, currentCanDrag, currentEnabled, currentHandleRef, currentId, currentCardId, currentKind, currentNodeRef, currentOnGenerateDragPreview]) => {
-    if ((currentEnabled ?? true) && currentHandleRef && currentNodeRef && currentCardId) {
-      return draggable({
-        element: currentNodeRef!,
-        dragHandle: currentHandleRef!,
-        // Hit-test at pointer coords: the handle child under cursor differs from the drag element, so plain target checks misfire.
-        canDrag: currentCanDrag
-          ? drag => currentCanDrag!(document.elementFromPoint(drag.input.clientX, drag.input.clientY))
-          : undefined,
-        getInitialData: () => getSortableData({ id: currentId, cardId: currentCardId, kind: currentKind ?? "card", boardId: currentBoardId, liveWidgetId: currentLiveWidgetId }),
-        onGenerateDragPreview(event) {
-          setCustomNativeDragPreview({
-            getOffset: preserveOffsetOnSource({
-              element: currentNodeRef!,
-              input: event.location.current.input,
-            }),
-            render(preview) {
-              return currentOnGenerateDragPreview?.({
-                container: preview.container,
-                element: currentNodeRef!,
-              })
-            },
-            nativeSetDragImage: event.nativeSetDragImage,
-          })
-        },
-      })
-    }
+  createEffect(() => [item(), handleRef(), nodeRef()] as const, ([target, dragHandle, element]) => {
+    if (!contextId || !target || !dragHandle || !element) return
+    return draggable({
+      element,
+      dragHandle,
+      canDrag: canDragCardHeader,
+      getInitialData: () => getSortableData({
+        ...target,
+        cardId: contextId,
+        liveWidgetId: target.kind === "widget" ? target.id : undefined,
+      }),
+      onGenerateDragPreview: generateCardDragPreview,
+    })
   })
-  return {
-    setHandleRef,
-    setNodeRef,
-  }
+  return { setHandleRef, setNodeRef }
 }

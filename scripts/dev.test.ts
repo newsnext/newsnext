@@ -15,7 +15,7 @@ it("watches the Bun development workflow without restarting the shell or publish
     await writeFile(join(root, path), content)
   }
   const { scripts: commands } = JSON.parse(await readFile(join(workspace, "package.json"), "utf8"))
-  await write("package.json", JSON.stringify({ scripts: { ...commands, "runtime:check": "bun --version" } }))
+  await write("package.json", JSON.stringify({ scripts: commands }))
   await write("task.ts", `
 import { appendFileSync, existsSync } from "node:fs"
 import { join } from "node:path"

@@ -7,10 +7,9 @@ import { createLiveCard } from "@/store/board"
 import { RadarDeck } from "./radar-deck"
 
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
-vi.mock("@/components/common/board-select", () => ({ BoardSelect: () => <span>Board</span> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/store/settings", () => ({ currentBoardId: () => "board" }))
-vi.mock("@/store/board", () => ({ boards: () => [{ id: "board" }], createLiveCard: vi.fn() }))
+vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", name: "Reading", color: "blue", nowLayer: { liveCards: [] } }], createLiveCard: vi.fn() }))
 
 const suggestion: ResolvedRadarSuggestion = {
   id: "rss:example",
@@ -33,6 +32,17 @@ async function settle() {
 
 beforeEach(() => vi.clearAllMocks())
 
+function dragCard(root: HTMLElement, end: "drop" | "miss" | "cancel" = "drop") {
+  const handle = root.querySelector<HTMLElement>("[data-radar-active]")!.firstElementChild!
+  const board = root.querySelector<HTMLElement>("[data-board-folder]")!
+  board.parentElement!.getBoundingClientRect = board.getBoundingClientRect = () => new DOMRect(100, 10, 200, 40)
+  const send = (type: string, x: number, y: number) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: y }))
+  send("pointerdown", 200, 90)
+  send("pointermove", 200, 30)
+  if (end === "miss") send("pointermove", 340, 30)
+  send(end === "cancel" ? "pointercancel" : "pointerup", end === "miss" ? 340 : 200, 30)
+}
+
 it("dismisses only after saving and prevents duplicates", async () => {
   const saved = Promise.withResolvers<typeof created>()
   vi.mocked(createLiveCard).mockReturnValueOnce(saved.promise)
@@ -42,17 +52,19 @@ it("dismisses only after saving and prevents duplicates", async () => {
   const dispose = render(() => <RadarDeck suggestions={[suggestion]} onCreated={onCreated} />, root)
   try {
     await settle()
-    const button = root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!
-    button.click()
-    button.click()
+    expect(root.textContent).not.toContain("RSS")
+    dragCard(root)
+    dragCard(root)
     await settle()
     expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "board", feedId: "rss:feed", patch: { params: { url: "https://example.com/rss" } } })
     expect(onCreated).not.toHaveBeenCalled()
     saved.resolve(created)
     await settle()
     expect(onCreated).toHaveBeenCalledOnce()
-    expect(button.disabled).toBe(true)
-    button.click()
+    expect(root.querySelector("[data-radar-closing=created]")).not.toBeNull()
+    await settle()
+    expect(root.querySelector<HTMLElement>("[data-radar-deck]")!.inert).toBe(true)
+    dragCard(root)
     expect(createLiveCard).toHaveBeenCalledOnce()
   } finally {
     dispose()
@@ -68,13 +80,12 @@ it("keeps creation errors open and permits retry", async () => {
   const dispose = render(() => <RadarDeck suggestions={[suggestion]} onCreated={onCreated} />, root)
   try {
     await settle()
-    const button = root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!
-    button.click()
+    dragCard(root)
     await settle()
     expect(root.querySelector("[role=alert]")?.textContent).toBe("Save failed")
-    expect(button.disabled).toBe(false)
+    expect(root.querySelector<HTMLElement>("[data-radar-deck]")!.inert).toBe(false)
     expect(onCreated).not.toHaveBeenCalled()
-    button.click()
+    dragCard(root)
     await settle()
     expect(createLiveCard).toHaveBeenCalledTimes(2)
     expect(onCreated).toHaveBeenCalledOnce()
@@ -104,7 +115,7 @@ it("keeps only front content interactive and creates a selected side card", asyn
     await settle()
     expect(root.querySelector("[data-radar-active]")).toBe(cards[2]!)
     expect(cards.map(card => (card.firstElementChild as HTMLElement).inert)).toEqual([true, true, false])
-    root.querySelector<HTMLButtonElement>("button[aria-label='createLiveCard']")!.click()
+    dragCard(root)
     await settle()
     expect(createLiveCard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patch: { params: { url: "https://example.com/2/rss" } } }))
     expect(onCreated).toHaveBeenCalledOnce()
@@ -130,9 +141,12 @@ it("cancels a swipe without changing selection and cycles completed swipes", asy
   const selected = () => root.querySelector<HTMLElement>("[data-radar-active]")?.dataset.radarCard
   try {
     await settle()
+    const deck = root.querySelector<HTMLElement>("[data-radar-deck]")!
     await swipe(200, 50, "pointercancel")
+    expect(deck.hasAttribute("data-radar-opening")).toBe(true)
     expect(selected()).toBe(suggestion.id)
     await swipe(200, 50, "pointerup")
+    expect(deck.hasAttribute("data-radar-opening")).toBe(false)
     expect(selected()).toBe("second")
     await swipe(200, 50, "pointerup")
     expect(selected()).toBe(suggestion.id)
@@ -228,6 +242,32 @@ it("leaves interactive descendants alone and releases capture on disposal", asyn
   } finally {
     if (!disposed)
       dispose()
+    root.remove()
+  }
+})
+
+it("only creates on release inside the destination, including for a single card", async () => {
+  vi.mocked(createLiveCard).mockResolvedValueOnce(created)
+  const root = document.createElement("div")
+  document.body.append(root)
+  const dispose = render(() => <RadarDeck suggestions={[suggestion]} onCreated={() => {}} />, root)
+  try {
+    await settle()
+    expect(root.querySelector("button[aria-label='createLiveCard']")).toBeNull()
+    const card = root.querySelector<HTMLElement>("[data-radar-active]")!
+    card.click()
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+    dragCard(root, "miss")
+    await settle()
+    dragCard(root, "cancel")
+    await settle()
+    expect(createLiveCard).not.toHaveBeenCalled()
+    expect(card.style.transform).toContain("scale(1)")
+    dragCard(root)
+    await settle()
+    expect(createLiveCard).toHaveBeenCalledOnce()
+  } finally {
+    dispose()
     root.remove()
   }
 })

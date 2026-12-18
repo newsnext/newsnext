@@ -1,0 +1,123 @@
+/** @jest-environment happy-dom */
+import type { CardDropDestination } from "@/lib/board/card-drop-target"
+import { render } from "@solidjs/web"
+import { flush, resolve } from "solid-js"
+import { expect, it, vi } from "bun:test"
+import { getCardDropTargetData } from "@/lib/board/card-drop-target"
+import { getSortableData } from "@/lib/board/sortable-data"
+
+const moveLiveCard = vi.fn()
+const deleteLiveCard = vi.fn()
+const deleteWidget = vi.fn()
+const boards = [
+  { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ cardId: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "widget", widgetId: "prices", layout: { width: 3, height: 1 } }] } },
+  { id: "to", color: "blue", name: "Target", nowLayer: { liveCards: [{ cardId: "two", source: { color: "teal" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "wide", widgetId: "chart", layout: { width: 4, height: 2 } }, { liveWidgetId: "small", widgetId: "time", layout: { width: 2, height: 1 } }] } },
+]
+let monitor: {
+  onDragStart: (event: { source: { data: ReturnType<typeof getSortableData> } }) => void
+  onDrag: (event: ReturnType<typeof over>) => void
+  onDrop: (event: ReturnType<typeof over>) => void
+}
+vi.mock("@/store/board", () => ({ boards: () => boards, moveLiveCard, deleteLiveCard }))
+vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { delete: deleteWidget } } }))
+vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }))
+vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({
+  monitorForElements: (handlers: typeof monitor) => {
+    monitor = handlers
+    return () => {}
+  },
+  dropTargetForElements: () => () => {},
+}))
+const { useCardDragFeature } = await import("./card-drag")
+
+function over(element: Element, target: CardDropDestination) {
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
+  return { location: { current: { input: { clientX: 50, clientY: 50 }, dropTargets: [{ element, data: getCardDropTargetData(target) }] } } }
+}
+
+it("shows other Boards, keeps trash outside the scroller and routes move and delete separately", async () => {
+  const root = document.createElement("div")
+  const notify = vi.fn()
+  function Island() {
+    const feature = useCardDragFeature(notify)
+    return <>{feature()?.content}</>
+  }
+  const dispose = render(() => <Island />, root)
+  try {
+    flush()
+    await resolve(() => undefined)
+    const card = { source: { data: getSortableData({ id: "one", cardId: "one" }) } }
+    monitor.onDragStart(card)
+    flush()
+    expect(root.querySelectorAll("[data-board-folder]")).toHaveLength(1)
+    const folder = root.querySelector("[data-board-folder=\"to\"]")!
+    expect(folder.querySelector("[data-folder-thumbnail]")?.classList.contains("teal")).toBe(true)
+    expect(folder.querySelector("[data-folder-slot]")?.classList.contains("orange")).toBe(true)
+    expect(folder.parentElement!.parentElement!.contains(root.querySelector("button"))).toBe(false)
+    expect(root.querySelector("[data-card-trash] [data-folder-name]")?.textContent).toBeTruthy()
+    expect(root.querySelector("[data-card-trash] [data-folder-count]")).toBeNull()
+    const move = over(folder, { kind: "board", boardId: "to" })
+    monitor.onDrag(move)
+    flush()
+    expect(folder.hasAttribute("data-over")).toBe(true)
+    expect(folder.querySelector("[data-folder-count]")?.textContent).toBe("1")
+    const preview = document.createElement("div")
+    preview.setAttribute("data-card-drag-preview", "")
+    preview.getBoundingClientRect = () => new DOMRect(20, 50, 96, 120)
+    folder.querySelector<HTMLElement>("[data-folder-slot]")!.getBoundingClientRect = () => new DOMRect(10, 20, 32, 40)
+    const landing = Promise.withResolvers<void>()
+    const animation = Object.assign(new EventTarget(), { finished: landing.promise })
+    const animate = vi.fn(() => animation)
+    Object.defineProperty(preview, "animate", { value: animate })
+    document.body.append(preview)
+    monitor.onDrop(move)
+    flush()
+    expect(animate).toHaveBeenCalledTimes(1)
+    expect(root.contains(folder)).toBe(true)
+    expect(preview.hasAttribute("data-placing")).toBe(true)
+    expect(folder.querySelector("[data-folder-slot][data-landing]")).not.toBeNull()
+    expect(moveLiveCard).toHaveBeenCalledTimes(1)
+    animation.dispatchEvent(new Event("finish"))
+    landing.resolve()
+    await landing.promise
+    flush()
+    expect(preview.isConnected).toBe(false)
+    expect(folder.querySelector("[data-landing]")).toBeNull()
+    expect(root.contains(folder)).toBe(false)
+    expect(moveLiveCard).toHaveBeenCalledWith({ cardId: "one", boardId: "to" })
+    await Promise.resolve()
+    expect(notify).not.toHaveBeenCalled()
+    expect(deleteLiveCard).not.toHaveBeenCalled()
+    moveLiveCard.mockRejectedValueOnce(new Error("offline"))
+    monitor.onDragStart(card)
+    flush()
+    monitor.onDrop(over(root.querySelector("[data-board-folder]")!, { kind: "board", boardId: "to" }))
+    await Promise.resolve()
+    expect(notify).toHaveBeenCalledWith({ title: "moveCardFailed", description: "offline", tone: "error" })
+    monitor.onDragStart(card)
+    flush()
+    monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
+    flush()
+    expect(deleteLiveCard).toHaveBeenCalledWith("one")
+    monitor.onDragStart({ source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } })
+    flush()
+    const widgetFolder = root.querySelector("[data-board-folder]")!
+    const sizes = () => Array.from(widgetFolder.querySelectorAll<HTMLElement>("[data-folder-thumbnail]"), item => [item.style.width, item.style.height])
+    expect(sizes()).toEqual([["65.92px", "40px"], ["32px", "19.04px"]])
+    const slot = widgetFolder.querySelector<HTMLElement>("[data-folder-slot]")!
+    const initialSlot = slot.style.cssText
+    expect(slot.hasAttribute("data-short")).toBe(true)
+    monitor.onDrag(over(widgetFolder, { kind: "board", boardId: "to" }))
+    flush()
+    expect(widgetFolder.querySelector("[data-folder-count]")?.textContent).toBe("2")
+    expect(slot.style.cssText).toBe(initialSlot)
+    expect([slot.style.width, slot.style.height]).toEqual(["48.96px", "19.04px"])
+    expect(sizes()).toEqual([["65.92px", "40px"], ["32px", "19.04px"]])
+    monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
+    expect(deleteWidget).toHaveBeenCalledWith({ liveWidgetId: "widget" })
+    expect(deleteLiveCard).toHaveBeenCalledTimes(1)
+  } finally {
+    dispose()
+  }
+})

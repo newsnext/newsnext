@@ -1,5 +1,6 @@
 import type { RadarDeckCardProps, RadarDeckViewProps } from "./radar-deck-view"
 import { createMemo } from "solid-js"
+import { liveCardFolder } from "@/components/board-folder"
 import { LiveCard } from "@/components/live-card"
 import { boards, createLiveCard } from "@/store/board"
 import { currentBoardId } from "@/store/settings"
@@ -10,6 +11,6 @@ function RadarLiveCard(props: RadarDeckCardProps) {
 }
 
 export function RadarDeck(props: Pick<RadarDeckViewProps, "suggestions" | "onCreated">) {
-  const initialBoardId = createMemo(() => boards().find(board => board.id === currentBoardId())?.id ?? boards()[0]?.id)
-  return <RadarDeckView suggestions={props.suggestions} onCreated={props.onCreated} boards={boards()} initialBoardId={initialBoardId()} onCreate={createLiveCard} Card={RadarLiveCard} />
+  const destinations = createMemo(() => boards().map(liveCardFolder))
+  return <RadarDeckView suggestions={props.suggestions} onCreated={props.onCreated} boards={destinations()} initialBoardId={currentBoardId() ?? undefined} onCreate={createLiveCard} Card={RadarLiveCard} />
 }

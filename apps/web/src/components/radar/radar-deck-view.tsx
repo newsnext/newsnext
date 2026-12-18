@@ -1,35 +1,29 @@
 import type { JSX } from "@solidjs/web"
-import type { Board } from "@/lib/board"
+import type { BoardFolderModel } from "@/components/board-folder"
 import type { LiveCardPatch } from "@/lib/feed"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
 import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
+import { DynamicIslandBackdrop } from "@newsnext/ui/components/dynamic-island"
 import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
-import { createMemo, createSignal, For, onCleanup } from "solid-js"
-import { BoardSelect } from "@/components/common/board-select"
-import { PhArrowCircleLeft, PhCircleDashed, PhPlusCircle } from "@/components/icons/ph"
+import { createMemo, createSignal, For, onCleanup, onSettled } from "solid-js"
+import { BoardFolder } from "@/components/board-folder"
+import { PhArrowCircleLeftRegular } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { mergeLiveCardPatch } from "@/lib/feed"
 import { createRadarLiveCard, createRadarLiveCardInput } from "@/lib/radar"
+import { animateRadarDeck } from "./radar-motion"
+import "./radar-motion.css"
 
+const RADAR_LIFT_THRESHOLD = 6
+// A preview can overlap the initial press, so require a deliberate lift to drop.
+const RADAR_DROP_THRESHOLD = 18
 const RADAR_SWIPE_THRESHOLD = 90
 const RADAR_SWIPE_VELOCITY_THRESHOLD = 500
 const RADAR_DECK_NAV_BUTTON_CLASS_NAME = "border-0 text-xl opacity-50 enabled:hover:opacity-85 enabled:active:not-aria-[haspopup]:translate-y-0"
-interface RadarActionStyle extends JSX.CSSProperties {
-  "--radar-action-card-bg": string
-  "--radar-action-card-bg-hover": string
-  "--radar-action-chip-text": string
-}
 type RadarDragHandlers = Pick<JSX.HTMLAttributes<HTMLDivElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture">
-function getRadarActionStyle(color: LiveCardViewModel["source"]["color"]): RadarActionStyle {
-  return {
-    "--radar-action-card-bg": `color-mix(in oklab, var(--color-${color}-400) 40%, transparent)`,
-    "--radar-action-card-bg-hover": `color-mix(in oklab, var(--color-${color}-400) 52%, transparent)`,
-    "--radar-action-chip-text": `var(--color-${color}-400)`,
-  }
-}
 interface RadarStackCardProps {
   index: number
   activeIndex: number
@@ -37,6 +31,7 @@ interface RadarStackCardProps {
   suggestionId: string
   liveCard: LiveCardViewModel
   dragOffset: number
+  lift: number
   dragging: boolean
   Card: RadarDeckViewProps["Card"]
   onSelect: () => void
@@ -53,22 +48,25 @@ function RadarStackCard(props: RadarStackCardProps) {
   })
   const depth = createMemo(() => Math.min(Math.abs(distance()), 2))
   const active = createMemo(() => distance() === 0)
+  const verticalOffset = createMemo(() => active() ? `calc(${-props.lift * 29}% + ${props.lift} * var(--radar-clearance, 48px))` : `${depth() * 12}px`)
   const offset = createMemo(() => active() ? props.dragOffset : Math.sign(distance()) * (depth() === 1 ? 80 : 132))
   return (
     <div
       data-radar-card={props.suggestionId}
+      data-radar-depth={depth()}
       data-radar-active={active() ? "" : undefined}
       hidden={Math.abs(distance()) > 2}
       aria-hidden={active() ? undefined : "true"}
-      class="absolute inset-0 min-w-0 origin-center transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none"
+      class="absolute inset-0 min-w-0 origin-center drop-shadow-xl drop-shadow-black/20 transition-[transform,opacity] duration-300 ease-out will-change-transform motion-reduce:transition-none"
       style={{
-        "transform": `translate3d(${offset()}px, ${depth() * 12}px, 0) rotate(${active() ? props.dragOffset / 30 : Math.sign(distance()) * (depth() === 1 ? 8 : 14)}deg) scale(${1 - depth() * 0.06})`,
+        "transform": `var(--radar-fold, translate3d(${offset()}px, ${verticalOffset()}, 0) rotate(${active() ? props.dragOffset / 30 : Math.sign(distance()) * (depth() === 1 ? 8 : 14)}deg) scale(${active() ? 1 - props.lift * 0.58 : 1 - depth() * 0.06}))`,
         "z-index": 10 - depth(),
         "transition-duration": active() && props.dragging ? "0ms" : undefined,
       }}
     >
       <div inert={!active()} class="h-full w-full" style={{ "touch-action": "pan-y" }} {...props.dragHandlers}>
-        <Card feed={props.liveCard} onPatchChange={props.onPatchChange} class="h-full w-full overflow-hidden rounded-3xl bg-background shadow-xl shadow-black/20" />
+        {/* Keep the opaque backing on each rotating face so the deck stays transparent mid-flip. */}
+        <Card feed={props.liveCard} onPatchChange={props.onPatchChange} class="h-full w-full [&_[data-card-surface]]:bg-[color-mix(in_srgb,var(--color-theme-400)_45%,var(--background))]" />
       </div>
       {!active() && <button type="button" tabindex={-1} class="absolute inset-0 rounded-3xl outline-none" onClick={props.onSelect} />}
     </div>
@@ -80,9 +78,9 @@ export interface RadarDeckCardProps {
   class?: string
 }
 export interface RadarDeckViewProps {
-  onCreated: () => void
+  onCreated: (arrival: Animation[]) => void
   suggestions: ResolvedRadarSuggestion[]
-  boards: Pick<Board, "id" | "name">[]
+  boards: BoardFolderModel[]
   initialBoardId?: string
   onCreate: (input: ReturnType<typeof createRadarLiveCardInput> & { boardId: string }) => Promise<unknown>
   Card: (props: RadarDeckCardProps) => JSX.Element
@@ -93,19 +91,42 @@ export function RadarDeckView(props: RadarDeckViewProps) {
 }
 function RadarDeckContent(props: RadarDeckViewProps) {
   const i18n = useI18n()
-  const [targetBoardId, setTargetBoardId] = createSignal(() => props.initialBoardId)
+  // Keep the preview stable when the store publishes the newly inserted card.
+  const [savingBoards, setSavingBoards] = createSignal<BoardFolderModel[]>()
+  const destinations = createMemo(() => {
+    const snapshot = savingBoards()
+    if (snapshot) return snapshot
+    const current = props.boards.find(board => board.id === props.initialBoardId)
+    return current ? [current, ...props.boards.filter(board => board.id !== current.id)] : props.boards
+  })
   const [activeIndex, setActiveIndex] = createSignal(0)
   const [draftPatches, setDraftPatches] = createSignal<Record<string, LiveCardPatch>>({})
   const [dragOffset, setDragOffset] = createSignal(0)
+  const [lift, setLift] = createSignal(0)
+  const [overBoard, setOverBoard] = createSignal<string>()
+  let destination: HTMLDivElement | undefined
   const [dragging, setDragging] = createSignal(false)
   const [isCreated, setIsCreated] = createSignal(false)
   const createAction = useAsyncAction(() => i18n.t("createLiveCardFailed"))
+  let deck: HTMLElement | undefined
+  onSettled(() => {
+    if (!deck) return
+    const entrance = animateRadarDeck(deck, "enter")
+    void Promise.allSettled(entrance.map(animation => animation.finished))
+    return () => {
+      for (const animation of entrance) animation.cancel()
+    }
+  })
+  let arrival: Animation[] = []
   let disposed = false
   onCleanup(() => {
     disposed = true
+    for (const animation of arrival) animation.cancel()
   })
-  let drag: { element: HTMLDivElement, pointerId: number, start: number, started: number, last: number } | undefined
+  let drag: { element: HTMLDivElement, pointerId: number, start: number, startY: number, centerX: number, vertical: boolean, ready: boolean, started: number, last: number } | undefined
+  let scrollFrame = 0
   const releaseDrag = () => {
+    cancelAnimationFrame(scrollFrame)
     const current = drag
     drag = undefined
     if (current?.element.hasPointerCapture(current.pointerId))
@@ -119,13 +140,15 @@ function RadarDeckContent(props: RadarDeckViewProps) {
     }))
   })
   const activeSuggestion = createMemo(() => props.suggestions[activeIndex()])
-  const discoveryLabel = createMemo(() => activeSuggestion()?.kind === "rss" ? "RSS" : undefined)
   const activeLiveCard = createMemo(() => radarLiveCards()[activeIndex()]?.liveCard ?? null)
-  const canDragDeck = createMemo(() => props.suggestions.length > 1)
+  const hasMultipleCards = createMemo(() => props.suggestions.length > 1)
   const selectCard = (index: number) => {
+    if (index !== activeIndex()) deck?.removeAttribute("data-radar-opening")
     releaseDrag()
     setDragging(false)
     setDragOffset(0)
+    setLift(0)
+    setOverBoard(undefined)
     setActiveIndex(index)
   }
   const moveDeck = (direction: number) => selectCard((activeIndex() + direction + props.suggestions.length) % props.suggestions.length)
@@ -134,44 +157,114 @@ function RadarDeckContent(props: RadarDeckViewProps) {
     if (ownsDrag(event))
       selectCard(activeIndex())
   }
+  const boardAt = (x: number, y: number) => {
+    if (!destination) return
+    const bounds = destination.getBoundingClientRect()
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return
+    for (const target of destination.querySelectorAll<HTMLElement>("[data-board-folder]")) {
+      const rect = target.getBoundingClientRect()
+      if (rect.width && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)
+        return target.dataset.boardFolder
+    }
+  }
+  // Pointer capture keeps the gesture on the card, so scroll the Board strip at its edges.
+  const scrollBoards = (x: number, y: number) => {
+    cancelAnimationFrame(scrollFrame)
+    if (!destination || destination.scrollWidth <= destination.clientWidth) return
+    const bounds = destination.getBoundingClientRect()
+    if (y < bounds.top || y > bounds.bottom) return
+    const delta = x < bounds.left + 28 ? -6 : x > bounds.right - 28 ? 6 : 0
+    if (!delta) return
+    scrollFrame = requestAnimationFrame(() => {
+      if (!destination || !drag?.vertical) return
+      const before = destination.scrollLeft
+      destination.scrollLeft += delta
+      if (before === destination.scrollLeft) return
+      setOverBoard(boardAt(x, y))
+      scrollBoards(x, y)
+    })
+  }
+  const handleCreate = async (boardId: string) => {
+    const suggestion = activeSuggestion()
+    if (isCreated() || !suggestion || !boardId) {
+      return
+    }
+    setSavingBoards(destinations())
+    const saved = await createAction.run(async () => {
+      await props.onCreate({
+        boardId,
+        ...createRadarLiveCardInput(suggestion, draftPatches()[suggestion.id]),
+      })
+    })
+    if (disposed || deck?.hasAttribute("data-radar-closing")) return
+    if (!saved) {
+      setSavingBoards(undefined)
+      selectCard(activeIndex())
+      return
+    }
+    setIsCreated(true)
+    if (deck) {
+      arrival = animateRadarDeck(deck, "created", boardId)
+      void Promise.allSettled(arrival.map(animation => animation.finished))
+    }
+    props.onCreated(arrival)
+  }
   const dragHandlers: RadarDragHandlers = {
     onPointerDown: (event) => {
-      if (drag || !canDragDeck() || event.button !== 0 || (event.target instanceof Element && event.target.closest("input,textarea,select,button,a,[role=button]")))
+      if (drag || deck?.hasAttribute("data-radar-closing") || createAction.isPending || isCreated() || event.button !== 0 || (event.target instanceof Element && event.target.closest("input,textarea,select,button,a,[role=button],[data-card-drag-excluded]")))
         return
+      createAction.resetError()
       event.currentTarget.setPointerCapture(event.pointerId)
-      drag = { element: event.currentTarget, pointerId: event.pointerId, start: event.clientX, started: performance.now(), last: event.clientX }
+      const rect = event.currentTarget.getBoundingClientRect()
+      // Wrapped Board names can make the strip taller. Measure once per gesture.
+      if (destination) deck?.style.setProperty("--radar-clearance", `${Math.max(48, destination.offsetHeight - 46)}px`)
+      drag = { element: event.currentTarget, pointerId: event.pointerId, start: event.clientX, startY: event.clientY, centerX: rect.left + rect.width / 2, vertical: false, ready: false, started: performance.now(), last: event.clientX }
       event.preventDefault()
       setDragging(true)
     },
     onPointerMove: (event) => {
       if (!ownsDrag(event)) return
       drag!.last = event.clientX
-      setDragOffset(drag!.last - drag!.start)
+      const dx = event.clientX - drag!.start
+      const dy = drag!.startY - event.clientY
+      if (destinations().length && dy > RADAR_LIFT_THRESHOLD && (dy > 22 || dy > Math.abs(dx))) drag!.vertical = true
+      if (drag!.vertical) {
+        // Crossing a taller label should not disarm an intentional lift.
+        drag!.ready = dy > (drag!.ready ? RADAR_LIFT_THRESHOLD : RADAR_DROP_THRESHOLD)
+        setOverBoard(drag!.ready ? boardAt(event.clientX, event.clientY) : undefined)
+        if (drag!.ready) scrollBoards(event.clientX, event.clientY)
+        else cancelAnimationFrame(scrollFrame)
+        const progress = drag!.ready ? 1 : Math.max(0, dy / RADAR_DROP_THRESHOLD)
+        setLift(progress)
+        setDragOffset((event.clientX - drag!.centerX) * 0.85 * progress)
+      } else if (hasMultipleCards()) {
+        setDragOffset(dx)
+      }
     },
     onPointerUp: (event) => {
       if (!ownsDrag(event)) return
+      if (deck?.hasAttribute("data-radar-closing")) {
+        releaseDrag()
+        return
+      }
+      if (drag!.vertical) {
+        const boardId = boardAt(event.clientX, event.clientY)
+        if (boardId && drag!.ready && drag!.startY - event.clientY > RADAR_LIFT_THRESHOLD) {
+          setOverBoard(boardId)
+          releaseDrag()
+          void handleCreate(boardId)
+        } else {
+          selectCard(activeIndex())
+        }
+        return
+      }
       const offset = drag!.last - drag!.start
       const velocity = offset / Math.max(performance.now() - drag!.started, 1) * 1000
-      const shouldMove = Math.abs(offset) > RADAR_SWIPE_THRESHOLD || Math.abs(velocity) > RADAR_SWIPE_VELOCITY_THRESHOLD
+      const shouldMove = Math.abs(offset) > RADAR_SWIPE_THRESHOLD || (Math.abs(offset) > 8 && Math.abs(velocity) > RADAR_SWIPE_VELOCITY_THRESHOLD)
       moveDeck(shouldMove ? -Math.sign(offset) : 0)
     },
     onPointerCancel: cancelDrag,
     onLostPointerCapture: cancelDrag,
-  }
-  const handleCreate = async () => {
-    const suggestion = activeSuggestion()
-    const boardId = targetBoardId()
-    if (isCreated() || !suggestion || !boardId) {
-      return
-    }
-    await createAction.run(async () => {
-      await props.onCreate({
-        boardId,
-        ...createRadarLiveCardInput(suggestion, draftPatches()[suggestion.id]),
-      })
-      setIsCreated(true)
-      if (!disposed) props.onCreated()
-    })
   }
   const handleDraftFeedChange = (suggestionId: string, patch: LiveCardPatch) => {
     setDraftPatches((prev) => {
@@ -185,57 +278,54 @@ function RadarDeckContent(props: RadarDeckViewProps) {
       }
     })
   }
-  const radarActionStyle = createMemo(() => getRadarActionStyle(activeLiveCard()?.source.color ?? "blue"))
   function Controls() {
     return (
-      <div class={cn("relative z-20 flex items-center gap-3 px-1", props.suggestions.length > 1 || discoveryLabel() ? "justify-between" : "justify-end")}>
-        {(props.suggestions.length > 1 || discoveryLabel()) && (
+      <div data-radar-controls class="relative z-20 mx-auto flex w-fit max-w-full items-center justify-center gap-2 rounded-full bg-background px-2 py-1 ring-1 ring-foreground/10">
+        {hasMultipleCards() && (
           <div class="flex shrink-0 items-center gap-1">
-            {props.suggestions.length > 1 && (
-              <>
-                <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME)}>
-                  <PhArrowCircleLeft />
-                </Button>
-                <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                  {`${activeIndex() + 1}/${props.suggestions.length}`}
-                </span>
-                <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180")}>
-                  <PhArrowCircleLeft />
-                </Button>
-              </>
-            )}
-            {discoveryLabel() && <span class="ml-1 text-xs font-medium text-muted-foreground">{discoveryLabel()}</span>}
+            <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME)}>
+              <PhArrowCircleLeftRegular />
+            </Button>
+            <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
+              {`${activeIndex() + 1}/${props.suggestions.length}`}
+            </span>
+            <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180")}>
+              <PhArrowCircleLeftRegular />
+            </Button>
           </div>
         )}
-        <div class="flex min-w-0 items-center gap-1.5 rounded-full bg-background p-1 ring-1 ring-foreground/10" style={radarActionStyle()}>
-          <BoardSelect
-            boards={props.boards}
-            value={targetBoardId()}
-            onValueChange={setTargetBoardId}
-            ariaLabel={i18n.t("destinationBoard")}
-            class="max-w-36 bg-foreground/5 text-xs hover:bg-foreground/8 data-open:bg-foreground/8"
-          />
-          <Button size="sm" onClick={handleCreate} disabled={isCreated() || createAction.isPending || targetBoardId() === undefined} aria-label={i18n.t("createLiveCard")} title={i18n.t("createLiveCard")} class="flex h-8 shrink-0 items-center gap-1 rounded-3xl bg-(--radar-action-card-bg) px-3.5 py-0.5 text-xs font-semibold transition-colors enabled:hover:bg-(--radar-action-card-bg-hover) enabled:hover:text-foreground">
-            {createAction.isPending
-              ? <PhCircleDashed class="animate-spin text-sm text-(--radar-action-chip-text)" />
-              : <PhPlusCircle class="text-sm text-(--radar-action-chip-text)" />}
-            {i18n.t("createLiveCard")}
-          </Button>
-          {createAction.error && <span role="alert" class="text-xs text-destructive">{createAction.error}</span>}
-        </div>
+        {!!destinations().length && !createAction.error && (
+          <span aria-live="polite" class={cn("px-2 py-0.5 text-center text-xs font-medium text-muted-foreground", hasMultipleCards() && "border-l border-foreground/15 pl-3")}>
+            {i18n.t(overBoard() ? "radarReleaseToCreate" : "radarDragToCreate")}
+          </span>
+        )}
+        {createAction.error && <span role="alert" class="rounded-full bg-background px-3 py-1 text-xs text-destructive">{createAction.error}</span>}
       </div>
     )
   }
   return (
     <>
       {activeLiveCard() && (
-        <section class="relative mx-auto min-w-0 w-full max-w-100 space-y-4" aria-label={i18n.t("radarSuggestions")} inert={createAction.isPending || isCreated()} aria-busy={createAction.isPending ? "true" : "false"}>
-          <div class="flex min-w-0 justify-center">
-            <div class={cn("relative isolate min-w-0 w-full overflow-visible", canDragDeck() && "cursor-grab active:cursor-grabbing")} style={{ height: "min(31.25rem, calc(100dvh - 8rem))" }}>
-              <For each={radarLiveCards()} keyed={card => card.suggestion.id}>{(card, index) => <RadarStackCard index={index()} activeIndex={activeIndex()} count={props.suggestions.length} suggestionId={card().suggestion.id} liveCard={card().liveCard} Card={props.Card} dragOffset={dragOffset()} dragging={dragging()} onSelect={() => selectCard(index())} dragHandlers={dragHandlers} onPatchChange={patch => handleDraftFeedChange(card().suggestion.id, patch)} />}</For>
+        <section ref={deck} data-radar-deck data-radar-opening data-radar-lifting={lift() > 0 ? "" : undefined} class="relative mx-auto min-w-0 w-full max-w-100 space-y-4" aria-label={i18n.t("radarSuggestions")} inert={createAction.isPending || isCreated()} aria-busy={createAction.isPending ? "true" : "false"}>
+          <div data-radar-destinations role="group" aria-label={i18n.t("destinationBoard")} class="relative z-20 h-14">
+            <div data-radar-strip inert={destinations().length > 0 && !lift()} class="absolute -top-4 left-1/2 w-max -translate-x-1/2">
+              {!!destinations().length && <DynamicIslandBackdrop />}
+              <div ref={destination} class="relative flex items-stretch gap-1 overflow-x-auto rounded-[32px] px-2 py-1 scrollbar-hidden">
+                <For each={destinations()} keyed={board => board.id}>
+                  {board => (
+                    <BoardFolder board={board()} over={overBoard() === board().id} incoming={activeLiveCard()!.source.color} />
+                  )}
+                </For>
+                {!destinations().length && <span class="rounded-full bg-background px-4 py-2 text-sm">{i18n.t("noBoards")}</span>}
+              </div>
             </div>
           </div>
-          <Controls />
+          <div data-radar-stack class="flex min-w-0 justify-center">
+            <div class="relative isolate min-w-0 w-full overflow-visible [&_[data-card-header]]:cursor-grab [&_[data-card-header]]:touch-none [&_[data-card-header]]:active:cursor-grabbing" style={{ height: "min(31.25rem, calc(100dvh - 8rem))" }}>
+              <For each={radarLiveCards()} keyed={card => card.suggestion.id}>{(card, index) => <RadarStackCard index={index()} activeIndex={activeIndex()} count={props.suggestions.length} suggestionId={card().suggestion.id} liveCard={card().liveCard} Card={props.Card} dragOffset={dragOffset()} lift={lift()} dragging={dragging()} onSelect={() => selectCard(index())} dragHandlers={dragHandlers} onPatchChange={patch => handleDraftFeedChange(card().suggestion.id, patch)} />}</For>
+            </div>
+          </div>
+          {(hasMultipleCards() || destinations().length > 0 || createAction.error) && <Controls />}
         </section>
       )}
     </>

@@ -13,7 +13,11 @@ import { sampleItems } from "./live-cards"
 import { Section, State } from "./section"
 
 const names = ["Technology", "Design", "Science", "Games", "Open source", "Culture", "Photography", "Reading", "Music", "Travel", "Research", "Daily notes"]
-const sampleBoards = [{ id: "reading", name: "Morning reading" }, { id: "research", name: "Research" }]
+const sampleBoards: RadarDeckViewProps["boards"] = [
+  { id: "reading", name: "Morning reading", color: "amber", total: 128, preview: ["orange", "blue", "red", "teal", "indigo", "pink", "amber", "green"] },
+  { id: "research", name: "Research", color: "blue", total: 2, preview: ["blue", "teal"] },
+  { id: "later", name: "Later", color: "purple", total: 0, preview: [] },
+]
 const suggestions: ResolvedRadarSuggestion[] = names.map((name, index) => ({
   id: `playground:${index}`,
   ruleId: "playground",
@@ -118,7 +122,7 @@ export function RadarFixture() {
             Reset cards
           </Button>
         </div>
-        <p class="text-xs text-muted-foreground">Drag the card header, use the arrows, or click a side card. Edits and creation stay in this preview.</p>
+        <p class="text-xs text-muted-foreground">Drag the header into the Board above to create a card. Swipe sideways or use the arrows to switch cards. Edits and creation stay in this preview.</p>
       </Section>
       <State title="Interactive fan" flush>
         <div class="overflow-x-auto">

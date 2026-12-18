@@ -17,24 +17,7 @@ export function getSortableData(input: {
   boardId?: string
   liveWidgetId?: string
 }): SortableData {
-  return {
-    [sortableDataKey]: true,
-    get kind() {
-      return input.kind ?? "card"
-    },
-    get boardId() {
-      return input.boardId
-    },
-    get liveWidgetId() {
-      return input.liveWidgetId
-    },
-    get id() {
-      return input.id
-    },
-    get cardId() {
-      return input.cardId
-    },
-  }
+  return { ...input, kind: input.kind ?? "card", [sortableDataKey]: true }
 }
 export function isSortableData(data: Record<string | symbol, unknown>, kind: SortableKind = "card"): data is SortableData {
   return data[sortableDataKey] === true

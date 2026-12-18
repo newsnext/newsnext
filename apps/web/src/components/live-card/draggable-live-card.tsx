@@ -5,7 +5,6 @@ import type { LiveCard as LiveCardModel } from "@/lib/feed"
 import type { FeedDescriptor } from "@/types/feed"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
-import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
 import { useSortable } from "@/hooks/use-sortable"
 import { createLiveCard } from "@/lib/feed"
 import { LiveCard } from "./index"
@@ -24,20 +23,7 @@ interface SortableLiveCardProps extends Pick<LiveCardProps, "class" | "eager" | 
 }
 export function SortableLiveCard(props: SortableLiveCardProps): JSX.Element {
   const id = createMemo(() => props.feed.id)
-  const sortable = useSortable({
-    get canDrag() {
-      return canDragCardHeader
-    },
-    get enabled() {
-      return props.sortable ?? true
-    },
-    get id() {
-      return id()
-    },
-    get onGenerateDragPreview() {
-      return generateCardDragPreview
-    },
-  })
+  const sortable = useSortable(() => props.sortable === false ? undefined : { kind: "card", id: id() })
   return (<LiveCard feed={props.feed} target={{ kind: "card", cardId: id() }} eager={props.eager} visibilityRef={props.visibilityRef} nodeRef={sortable.setNodeRef} dragHandleRef={props.sortable ?? true ? sortable.setHandleRef : undefined} class={cn(props.class, (props.dragging ?? false) && "card-drag-placeholder")} />)
 }
 export function DraggableLiveCard(props: DraggableLiveCardProps) {

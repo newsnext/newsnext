@@ -9,7 +9,7 @@ export function CardShell(props: {
   class?: string
 }): JSX.Element {
   return (
-    <div class={cn("relative h-full min-h-0 [text-autospace:normal] **:scrollbar-hidden", props.class)}>
+    <div data-card-shell class={cn("relative h-full min-h-0 [text-autospace:normal] **:scrollbar-hidden", props.class)}>
       <CardSurface />
       <div class="relative flex h-full min-h-0 flex-col p-2">
         {props.header}

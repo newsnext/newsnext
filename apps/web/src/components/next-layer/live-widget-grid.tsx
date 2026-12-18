@@ -13,7 +13,6 @@ import { createEffect, createMemo, createSignal, deep, For, onSettled, snapshot,
 import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { CardContentBackground } from "@/components/card-shell/card-refresh"
-import { canDragCardHeader, generateCardDragPreview } from "@/components/card-shell/drag-preview"
 import { CardBackContent, CardShell } from "@/components/card-shell/index"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
@@ -79,29 +78,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const previewColor = createMemo(() => previewMetadata()?.color ?? color())
   const [isFlipped, setIsFlipped] = createSignal(false)
   const containerColor = createMemo(() => isFlipped() ? previewColor() : color())
-  const sortable = useSortable({
-    get id() {
-      return frame.liveWidgetId
-    },
-    get kind() {
-      return "widget" as const
-    },
-    get boardId() {
-      return frame.boardId
-    },
-    get liveWidgetId() {
-      return frame.liveWidgetId
-    },
-    get enabled() {
-      return frame.active
-    },
-    get canDrag() {
-      return canDragCardHeader
-    },
-    get onGenerateDragPreview() {
-      return generateCardDragPreview
-    },
-  })
+  const sortable = useSortable(() => frame.active ? { kind: "widget", id: frame.liveWidgetId, boardId: frame.boardId } : undefined)
   const [iframeElement, setIframeElement] = createSignal<HTMLIFrameElement>()
   const iframeRef = { current: null as HTMLIFrameElement | null }
   const loadedRef = { current: false }
@@ -526,7 +503,7 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
       if (!widget()?.usesBoard) return []
       return board()?.nowLayer.liveCards.map(card => card.cardId) ?? []
     })
-    return <>{widget() ? <LiveWidgetCard visibilityRef={visibilityRef} boardId={props.boardId} widgetId={placement().widgetId} liveWidgetId={placement().liveWidgetId} active={props.viewReady && connection.state === "connected"} connectionError={connectionError()} color={widget()!.color} cardIds={cardIds()} cardLabels={Object.fromEntries((board()?.nowLayer.liveCards ?? []).map(card => [card.cardId, `${card.source.title} · ${card.feedId}`]))} title={widget()!.title} url={widget()!.url} ui={widget()!.view} icon={widget()!.icon} cardParams={widget()!.cardParams} params={widget()!.params} paramsValue={placement().patch?.params} metadata={placement().patch?.metadata} dataRevision={widget()!.dataRevision} viewRevision={widget()!.viewRevision} dataFiles={widget()!.dataFiles} on={widget()!.on} hasData={widget()!.hasData} layout={displayLayout()} /> : <MissingWidgetCard boardId={props.boardId} liveWidgetId={placement().liveWidgetId} widgetId={placement().widgetId} snapshot={appearanceSnapshots()[placement().widgetId]} />}</>
+    return <>{widget() ? <LiveWidgetCard visibilityRef={visibilityRef} boardId={props.boardId} widgetId={placement().widgetId} liveWidgetId={placement().liveWidgetId} active={props.viewReady && connection.state === "connected"} connectionError={connectionError()} color={widget()!.color} cardIds={cardIds()} cardLabels={Object.fromEntries((board()?.nowLayer.liveCards ?? []).map(card => [card.cardId, `${card.source.title} · ${card.feedId}`]))} title={widget()!.title} url={widget()!.url} ui={widget()!.view} icon={widget()!.icon} cardParams={widget()!.cardParams} params={widget()!.params} paramsValue={placement().patch?.params} metadata={placement().patch?.metadata} dataRevision={widget()!.dataRevision} viewRevision={widget()!.viewRevision} dataFiles={widget()!.dataFiles} on={widget()!.on} hasData={widget()!.hasData} layout={displayLayout()} /> : <MissingWidgetCard liveWidgetId={placement().liveWidgetId} widgetId={placement().widgetId} snapshot={appearanceSnapshots()[placement().widgetId]} />}</>
   }
   createEffect(() => [catalog().error, connection.isLoading, connection.serverOrigin, connection.state, props.onReady, placements().size] as const, ([currentError, currentIsLoading, currentServerOrigin, currentState, currentOnReady, currentLength]) => {
     // Readiness comes from the manifest and grid mount only; widget data queries start after restoration and must not gate it.
@@ -550,41 +527,17 @@ export function LiveWidgetGrid(props: LiveWidgetGridProps) {
   )
 }
 function MissingWidgetCard(props: {
-  boardId: string
   liveWidgetId: string
   widgetId: string
   snapshot: WidgetAppearanceSnapshot | undefined
 }): JSX.Element {
   const i18n = useI18n()
-  const sortable = useSortable({
-    get id() {
-      return props.liveWidgetId
-    },
-    get kind() {
-      return "widget" as const
-    },
-    get boardId() {
-      return props.boardId
-    },
-    get liveWidgetId() {
-      return props.liveWidgetId
-    },
-    get enabled() {
-      return false
-    },
-    get canDrag() {
-      return canDragCardHeader
-    },
-    get onGenerateDragPreview() {
-      return generateCardDragPreview
-    },
-  })
   const title = createMemo(() => props.snapshot?.title ?? props.widgetId)
   const color = createMemo(() => props.snapshot?.color ?? "slate")
   // A removed definition is an error: snapshot data must never render.
   return (
-    <article ref={element => sortable.setNodeRef(element)} class={`relative h-full min-h-0 select-none ${color()}`}>
-      <WidgetFace avatarSeed={props.widgetId} title={title()} headerRef={sortable.setHandleRef} actions={<DeleteWidgetButton liveWidgetId={props.liveWidgetId} />}>
+    <article class={`relative h-full min-h-0 select-none ${color()}`}>
+      <WidgetFace avatarSeed={props.widgetId} title={title()} actions={<DeleteWidgetButton liveWidgetId={props.liveWidgetId} />}>
         <div class="relative flex size-full flex-col items-center justify-center gap-1 p-4 text-center">
           <p class="text-sm font-medium">{title()}</p>
           <p class="text-xs text-muted-foreground">{i18n.t("widgetDefinitionMissing")}</p>

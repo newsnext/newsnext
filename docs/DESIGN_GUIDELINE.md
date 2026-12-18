@@ -261,12 +261,18 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   never the board icon palette). LiveCards: no color editing (palette always
   from source).
 - During drag, the island shows Board destinations and a separate trash target.
-  Reuse Board pills in a 256px-wide vertical menu with centered 56px rows; align
-  the trash label to the same centerline. Height follows destination count, with
-  edge scrolling and a pinned trash row that turns red on drag-enter. Keep normal
-  Board Nav visible; omit the source Board and highlight only valid destinations.
+  Use the same Board folders as Radar in a horizontal strip. Preview the
+  matching layer and reserve the first slot on hover. Show the layer total at
+  the top right, excluding the incoming item. Pack Widget thumbnails
+  and the incoming slot using their saved spans on an eight-column, four-row
+  miniature grid. Cap tall Widgets at the preview height. Omit the source Board.
+  Show up to four folders with edge scrolling. Keep the full-height trash
+  target fixed on the right and highlight it in red on drag-enter. Keep
+  normal Board Nav visible and highlight only valid destinations.
   A Board drop moves the item to its matching layer without changing the current
-  view; report success/failure through the island. Only trash deletes. Entering
+  view. Commit immediately and shrink the drag preview into the reserved slot
+  before closing the island. Skip the animation for reduced motion.
+  Report only failures through the island. Only trash deletes. Entering
   the island cancels list ordering preview; drag end restores the title.
 - Reference: `CardSurface` in
   `apps/web/src/components/card-shell/card-surface.tsx`.
@@ -433,17 +439,17 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Snapshot order/geometry at drag start. Resolve nearest row and slot midpoint
   from that snapshot, not animated positions. Neighbor translations use native
   180ms ease on outer items; navigation owns the inner wrapper. The list is the
-  drop target, so valid releases dismiss the native preview without returning it.
+  drop target, so valid releases dismiss the preview without returning it.
 - Auto-scroll root Now Layer container vertically near viewport edges (fast PDD
   profile, perceptible beside full-height cards). Auto-scroll narrow rows horizontally.
 - Leaving the list or entering trash clears preview and restores original order;
   re-entry resolves from the snapshot. Commit requires an active list target and
   in-bounds pointer; internal gaps may retain the last valid placement.
 - Dragged card stays in layout at reduced opacity (original position readable).
-- Drag preview stays in source theme scope: native previews mount outside
-  card tree, so clone a compact header with pre-composed translucent surfaces
-  over opaque app background (before browser drag-image treatment). Offset so
-  pointer stays at corresponding clone position.
+- Use a compact Board-style thumbnail for the home drag preview. Keep the
+  active header icon, theme and approximate proportions without a title. Track the
+  viewport pointer during scrolling and leave card bodies, frames and canvases
+  mounted only in the original slot.
 
 ## Dialog Patterns
 
@@ -752,12 +758,24 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 ### Radar dialog
 
 - Radar uses a transparent launcher panel on desktop. Keep the
-  hidden accessible title/description and opaque card backgrounds. Board selection
-  and creation sit in a neutral floating capsule; source color stays on the card
-  and primary action. Board picker uses a rounded faint pill, hover/open wash and
-  focus ring, without resting outline or caret.
+  hidden accessible title/description and opaque card backgrounds. Leave the space above
+  the cards clear at rest and during horizontal swipes. Reveal the Board strip
+  only on upward drag, keeping its targets stationary. Use the expanded
+  island background behind the folders. Collapse it on cancellation.
+  Show the current Board first. Preview up to eight cards in Board order
+  using their source colors. Keep the full wrapping Board name in a tab
+  joined to the opaque preview so it stays legible over any desktop.
+  Enlarge the hovered preview and make room for the incoming card at the
+  start of its first row. Scroll targets
+  at the edges while dragging. Highlight the Board under the pointer and create
+  only on release over that Board. Canceled and missed drops reset
+  the card without saving. Center multi-card navigation below the deck.
   Keep destination selection local. Hide the desktop panel on Escape, blur
   or successful creation. Hide previous/next controls for one suggestion.
+  Lift the stack into place, fan out the side cards and reveal controls last.
+  Gather the cards on dismissal. After successful creation, shrink the selected
+  card into the first slot and fade out the Board with it.
+  Blur and reduced motion dismiss immediately.
 - Use a 400px-wide preview, up to 500px tall, fitting within the viewport. Show
   loading feedback in the panel during discovery. Empty results dismiss the
   panel. Failures show retry controls. Fan suggestions to both sides of the

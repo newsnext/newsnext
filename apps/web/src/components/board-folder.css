@@ -1,0 +1,198 @@
+[data-board-folder] {
+  color: color-mix(in srgb, var(--color-theme-200) 35%, #eee);
+  transition: opacity 160ms ease-out;
+}
+
+[data-folder-preview] {
+  --folder: color-mix(in srgb, var(--color-theme-400) 14%, #252529);
+  width: 168px;
+  transform: scale(0.94);
+  transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
+}
+
+[data-folder-name] {
+  min-width: 58%;
+  max-width: calc(100% - 30px);
+  border-radius: 16px 16px 0 0;
+  background: var(--folder);
+  transition: background-color 160ms ease-out;
+}
+
+/* Continue the tab into the shoulder of the Board. */
+[data-folder-name]::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 1px);
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  mask-image: radial-gradient(circle at top right, transparent 12.5px, black 13.5px);
+}
+
+[data-folder-canvas] {
+  margin-top: -1px;
+  padding: 13px 14px 14px;
+  background: linear-gradient(transparent, #1b1b1f) var(--folder);
+  transition: background-color 160ms ease-out;
+  border-radius: 0 16px 18px 18px;
+  box-shadow: 0 2px 5px #0003;
+}
+
+[data-board-folder][data-over] {
+  color: white;
+}
+
+[data-over] > [data-folder-preview] {
+  --folder: color-mix(in srgb, var(--color-theme-500) 38%, #252529);
+  transform: scale(1);
+}
+
+[data-card-trash="folder"] > [data-folder-preview] {
+  width: 100%;
+  height: 100%;
+}
+
+[data-card-trash="folder"] [data-folder-name] {
+  max-width: calc(100% - 16px);
+}
+
+[data-card-trash="folder"][data-over] > [data-folder-preview] {
+  --folder: color-mix(in srgb, var(--color-theme-500) 75%, #252529);
+}
+
+[data-folder-thumbnail],
+[data-folder-slot] {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 32px;
+  height: 40px;
+  border-radius: 7px;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1),
+    opacity 140ms ease-out;
+}
+
+[data-folder-thumbnail],
+[data-folder-slot],
+[data-card-drag-preview] {
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--color-theme-400) 37%, #343437),
+    color-mix(in srgb, var(--color-theme-500) 18%, #28282c)
+  );
+  box-shadow: inset 0 1px #ffffff1a;
+}
+
+[data-card-drag-preview] {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 40;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 16px;
+  filter: drop-shadow(0 6px 12px #0004);
+  color: #fff;
+}
+
+[data-card-drag-preview][data-placing] {
+  z-index: 10000;
+}
+
+/* Expose the release hint even when the drag image sits above the island. */
+body:has([data-card-trash][data-over]) > [data-card-drag-preview] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-card-drag-preview] {
+    transition: opacity 100ms ease-out;
+  }
+}
+
+[data-card-drag-preview] > [data-size] {
+  width: 24px;
+  height: 24px;
+}
+
+[data-card-drag-preview]::after {
+  content: "";
+  position: absolute;
+  inset: auto 15px 29px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff45;
+  box-shadow: 0 9px #ffffff24;
+}
+
+[data-card-drag-preview][data-short] {
+  flex-direction: row;
+  align-items: center;
+}
+
+[data-card-drag-preview][data-short]::after {
+  position: static;
+  flex: 1;
+  box-shadow: none;
+}
+
+:is([data-folder-thumbnail], [data-folder-slot])::before {
+  content: "";
+  position: absolute;
+  inset: 6px auto auto 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-theme-300);
+}
+
+:is([data-folder-thumbnail], [data-folder-slot])::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: #ffffff45;
+  box-shadow: 0 5px #ffffff24;
+}
+
+:is([data-folder-thumbnail], [data-folder-slot])[data-short]::before {
+  inset: 6px auto auto 5px;
+  width: 6px;
+  height: 6px;
+}
+
+:is([data-folder-thumbnail], [data-folder-slot])[data-short]::after {
+  inset: 8px 5px auto 15px;
+  box-shadow: none;
+}
+
+[data-folder-slot] {
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
+
+:where([data-board-folder][data-over]) [data-folder-slot] {
+  opacity: 0.52;
+  transition: opacity 160ms ease-out 35ms;
+}
+
+:where([data-board-folder][data-over]) [data-folder-slot]:where([data-landing]) {
+  opacity: 1;
+  transition: opacity 100ms ease-out 100ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-board-folder],
+  [data-folder-preview],
+  [data-folder-name],
+  [data-folder-canvas],
+  [data-folder-thumbnail],
+  [data-folder-slot] {
+    transition: none;
+  }
+}

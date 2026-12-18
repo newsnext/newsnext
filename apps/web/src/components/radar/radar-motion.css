@@ -1,0 +1,66 @@
+/* Use the same transform transition for fanning out and switching cards.
+   A new destination then picks up at the current angle, even mid-entrance. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-radar-opening] [data-radar-card]:not([data-radar-active]) {
+    transition-duration: 340ms;
+    transition-delay: 45ms;
+    transition-timing-function: cubic-bezier(0.2, 0.85, 0.22, 1);
+
+    @starting-style {
+      --radar-fold: translate3d(0, 0, 0) rotate(0deg) scale(0.92);
+    }
+  }
+
+  [data-radar-opening] [data-radar-depth="2"] {
+    transition-delay: 85ms;
+  }
+
+  :is([data-radar-lifting], [data-radar-closing]) [data-radar-card]:not([data-radar-active]) {
+    --radar-fold: translate3d(0, 0, 0) rotate(0deg) scale(0.92);
+    transition-duration: 135ms;
+    transition-delay: 0ms;
+    transition-timing-function: cubic-bezier(0.32, 0, 0.5, 1);
+  }
+}
+
+[data-radar-strip] {
+  max-width: min(48rem, 100dvw - 1.5rem);
+  transition: opacity 150ms ease-out;
+}
+
+[data-radar-strip] > .dynamic-island-shell {
+  transition: opacity 160ms ease-out;
+}
+
+[data-radar-closing="created"] [data-radar-strip] > .dynamic-island-shell,
+[data-radar-strip][inert],
+[data-radar-closing="created"] [data-board-folder]:not([data-over]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-radar-strip][inert] [data-folder-preview] {
+  transform: translateY(-12px) scale(0.8);
+}
+
+/* Measure the final slot even when the pointer is released mid-expansion. */
+[data-radar-closing="created"] :is([data-folder-preview], [data-folder-slot]) {
+  transition: none;
+}
+
+[data-radar-closing="created"] [data-radar-stack] {
+  position: relative;
+  z-index: 30;
+}
+
+[data-radar-lifting] [data-radar-card]:not([data-radar-active]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-radar-strip],
+  [data-radar-strip] > .dynamic-island-shell {
+    transition: none;
+  }
+}

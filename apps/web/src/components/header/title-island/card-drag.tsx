@@ -1,35 +1,39 @@
 import type { HeaderNotification } from "../notification"
 import type { TitleIslandFeature } from "./feature"
-import type { Board } from "@/lib/board"
+import type { BoardFolderItem, BoardFolderModel } from "@/components/board-folder"
 import type { CardDropDestination } from "@/lib/board/card-drop-target"
 import type { SortableTarget } from "@/lib/board/sortable-data"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 import { dropTargetForElements, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { Button } from "@newsnext/ui/components/button"
-import { PillGroupIndicator } from "@newsnext/ui/components/pill-group"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
+import { BoardFolder, FolderPreview, liveCardFolder } from "@/components/board-folder"
+import { animateCardPlacement } from "@/components/card-shell/drag-preview"
+import { readWidgetAppearanceSnapshots } from "@/components/next-layer/catalog/widget-appearance"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
 import { getCardDropDestination, getCardDropTargetData } from "@/lib/board/card-drop-target"
 import { getSortableTarget } from "@/lib/board/sortable-data"
 import { deleteLiveCard, moveLiveCard, boards as storeBoards } from "@/store/board"
-import { BoardNavItem } from "../board-nav-item"
 import { TITLE_ISLAND_FEATURE_PRIORITY } from "./feature"
 import { TrashIcon } from "./trash-icon"
 
-export const CARD_DRAG_MENU_WIDTH = 256
-const DROP_TARGET_ROW_CLASS_NAME = "h-14 w-full justify-center rounded-full px-4 py-3 text-center text-base"
+export function getCardDragMenuWidth(count: number) {
+  // Up to four folders, with a separate full-height trash target.
+  return count ? Math.min(count, 4) * 180 + 128 : 216
+}
 
-export function getCardDragMenuHeight(destinationCount: number): number {
-  return destinationCount > 0 ? destinationCount * 60 + 93 : 72
+export function getCardDragMenuHeight(count: number, rowHeight = 158) {
+  return count ? rowHeight + 16 : 72
 }
 
 function BoardDropTarget(props: {
-  board: Pick<Board, "id" | "name">
+  board: BoardFolderModel
+  incoming: BoardFolderItem
   active: boolean
 }) {
-  const [element, setElement] = createSignal<HTMLButtonElement | null>(null)
+  const [element, setElement] = createSignal<HTMLDivElement | null>(null)
   const i18n = useI18n()
   createEffect(() => [element(), props.board.id] as const, ([node, boardId]) => {
     if (!node)
@@ -42,27 +46,32 @@ function BoardDropTarget(props: {
     })
   })
   return (
-    <BoardNavItem
-      ref={setElement}
-      name={props.board.name}
-      active={props.active}
-      class={DROP_TARGET_ROW_CLASS_NAME}
-      labelClass="max-w-full sm:max-w-full"
-      data-selected={props.active ? "" : undefined}
-      aria-label={i18n.t("releaseToMoveToBoard", { board: props.board.name })}
+    <BoardFolder
+      elementRef={setElement}
+      board={props.board}
+      incoming={props.incoming}
+      over={props.active}
+      label={i18n.t("releaseToMoveToBoard", { board: props.board.name })}
     />
   )
 }
 
 export function CardDragTargets(props: {
-  boards: Pick<Board, "id" | "name">[]
-  sourceBoardId: string | null
+  boards: BoardFolderModel[]
+  incoming: BoardFolderItem
+  onRowHeight: (height: number) => void
   destination?: CardDropDestination
 }) {
   const i18n = useI18n()
   const [scroll, setScroll] = createSignal<HTMLDivElement | null>(null)
   const [trash, setTrash] = createSignal<HTMLButtonElement | null>(null)
-  const destinationBoards = createMemo(() => props.boards.filter(board => board.id !== props.sourceBoardId))
+  const [row, setRow] = createSignal<HTMLDivElement | null>(null)
+  createEffect(row, (element) => {
+    if (!element) return
+    const observer = new ResizeObserver(() => props.onRowHeight(element.offsetHeight))
+    observer.observe(element)
+    return () => observer.disconnect()
+  })
   const isOverTrash = () => props.destination?.kind === "trash"
   const targetBoardId = () => props.destination?.kind === "board" ? props.destination.boardId : undefined
   createEffect(scroll, (element) => {
@@ -71,7 +80,6 @@ export function CardDragTargets(props: {
     return autoScrollForElements({
       element,
       canScroll: event => getSortableTarget(event.source.data) !== undefined,
-      getAllowedAxis: () => "vertical",
     })
   })
   createEffect(trash, (element) => {
@@ -85,29 +93,40 @@ export function CardDragTargets(props: {
     })
   })
   return (
-    <div class="flex size-full flex-col gap-2 p-2" onClick={event => event.stopPropagation()}>
-      {destinationBoards().length > 0 && (
-        <>
-          <div ref={setScroll} class="min-h-0 flex-1 overflow-y-auto scrollbar-hidden">
-            <div class="relative isolate flex w-full flex-col gap-1 p-1" role="group" aria-label={i18n.t("moveCardToBoard")}>
-              {targetBoardId() && <PillGroupIndicator orientation="vertical" />}
-              <For each={destinationBoards()} keyed={board => board.id}>
-                {board => <BoardDropTarget board={board()} active={targetBoardId() === board().id} />}
-              </For>
-            </div>
+    <div class="flex size-full gap-2 p-2" onClick={event => event.stopPropagation()}>
+      {props.boards.length > 0 && (
+        <div ref={setScroll} class="min-w-0 flex-1 overflow-auto scrollbar-hidden">
+          <div ref={setRow} class="flex w-max gap-1" role="group" aria-label={i18n.t("moveCardToBoard")}>
+            <For each={props.boards} keyed={board => board.id}>
+              {board => <BoardDropTarget board={board()} incoming={props.incoming} active={targetBoardId() === board().id} />}
+            </For>
           </div>
-          <div aria-hidden="true" class="mx-4 h-px shrink-0 bg-foreground/10" />
-        </>
+        </div>
       )}
       <Button
         ref={setTrash}
         type="button"
         variant="ghost"
         aria-label={isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("dropToDelete")}
-        class={cn(DROP_TARGET_ROW_CLASS_NAME, "relative shrink-0 px-12 text-red-600 dark:text-red-400", isOverTrash() && "bg-red-500/20 ring-2 ring-inset ring-red-500/60")}
+        data-card-trash={props.boards.length ? "folder" : "standalone"}
+        data-over={isOverTrash() ? "" : undefined}
+        class={cn("h-full shrink-0 rounded-3xl border-0 transition-colors", props.boards.length ? "red w-[108px] px-1 py-1.5" : "w-full gap-3 px-2", isOverTrash() ? "text-white" : "text-red-400", !props.boards.length && (isOverTrash() ? "bg-red-600" : "bg-red-500/10"))}
       >
-        <span aria-hidden="true" class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2"><TrashIcon active={isOverTrash()} /></span>
-        <span class="min-w-0 truncate">{isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("delete")}</span>
+        {props.boards.length > 0
+          ? (
+              <FolderPreview name={i18n.t("delete")}>
+                <span class="flex h-[84px] flex-col items-center justify-center gap-1.5">
+                  <TrashIcon active={isOverTrash()} />
+                  {isOverTrash() && <span class="text-xs whitespace-normal text-balance">{i18n.t("releaseToDelete")}</span>}
+                </span>
+              </FolderPreview>
+            )
+          : (
+              <>
+                <TrashIcon active={isOverTrash()} />
+                <span>{isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("delete")}</span>
+              </>
+            )}
       </Button>
     </div>
   )
@@ -115,8 +134,9 @@ export function CardDragTargets(props: {
 
 export function useCardDragFeature(onNotify: (notification: HeaderNotification) => void) {
   const i18n = useI18n()
-  const [drag, setDrag] = createSignal<{ target: SortableTarget, boardId: string | null } | null>(null)
+  const [drag, setDrag] = createSignal<{ target: SortableTarget, boardId: string | null, incoming: BoardFolderItem, folders: BoardFolderModel[] } | null>(null)
   const [destination, setDestination] = createSignal<CardDropDestination | undefined>(undefined)
+  const [rowHeight, setRowHeight] = createSignal(158)
   const [viewport, setViewport] = createSignal({ width: window.innerWidth, height: window.innerHeight })
   onSettled(() => {
     const update = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
@@ -130,13 +150,10 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
           await actions.liveWidget.delete({ liveWidgetId: target.liveWidgetId })
         else
           await deleteLiveCard(target.cardId)
+      } else if (target.kind === "widget") {
+        await actions.liveWidget.move({ liveWidgetId: target.liveWidgetId, boardId: destination.boardId })
       } else {
-        if (target.kind === "widget")
-          await actions.liveWidget.move({ liveWidgetId: target.liveWidgetId, boardId: destination.boardId })
-        else
-          await moveLiveCard({ cardId: target.cardId, boardId: destination.boardId })
-        const board = storeBoards().find(board => board.id === destination.boardId)
-        onNotify({ title: i18n.t("cardMovedToBoard", { board: board?.name ?? i18n.t("boards") }), tone: "default" })
+        await moveLiveCard({ cardId: target.cardId, boardId: destination.boardId })
       }
     } catch (error) {
       onNotify({
@@ -152,10 +169,30 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
       const target = getSortableTarget(event.source.data)
       if (!target)
         return
-      const boardId = target.kind === "widget"
-        ? target.boardId
-        : storeBoards().find(board => board.nowLayer.liveCards.some(card => card.cardId === target.cardId))?.id ?? null
-      setDrag({ target, boardId })
+      // Freeze the order for this gesture, including the island's exit.
+      const boards = storeBoards()
+      setRowHeight(158)
+      if (target.kind === "card") {
+        const source = boards.find(board => board.nowLayer.liveCards.some(card => card.cardId === target.cardId))
+        const incoming = source?.nowLayer.liveCards.find(card => card.cardId === target.cardId)?.source.color
+        setDrag({ target, boardId: source?.id ?? null, incoming: incoming ?? "slate", folders: boards.filter(board => board.id !== source?.id).map(liveCardFolder) })
+      } else {
+        const appearances = readWidgetAppearanceSnapshots()
+        const source = boards.find(board => board.id === target.boardId)
+        const widget = source?.nextLayer.liveWidgets.find(item => item.liveWidgetId === target.liveWidgetId)
+        const incoming = {
+          color: (widget && appearances[widget.widgetId]?.color) ?? source?.color ?? "slate",
+          layout: widget?.layout ?? { width: 2, height: 2 },
+        }
+        const folders = boards.filter(board => board.id !== target.boardId).map(({ id, name, color, nextLayer }) => ({
+          id,
+          name,
+          color,
+          total: nextLayer.liveWidgets.length,
+          preview: nextLayer.liveWidgets.slice(0, 16).map(item => ({ color: appearances[item.widgetId]?.color ?? color, layout: item.layout })),
+        }))
+        setDrag({ target, boardId: target.boardId, incoming, folders })
+      }
       setDestination(undefined)
     },
     onDropTargetChange: event => setDestination(getCardDropDestination(event)),
@@ -163,10 +200,23 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
     onDrop: (event) => {
       const currentDrag = drag()
       const target = getCardDropDestination(event)
-      setDrag(null)
-      setDestination(undefined)
-      if (currentDrag && target && (target.kind !== "board" || target.boardId !== currentDrag.boardId))
-        void drop(currentDrag.target, target)
+      const close = () => {
+        if (drag() !== currentDrag) return
+        setDrag(null)
+        setDestination(undefined)
+      }
+      if (!currentDrag || !target || (target.kind === "board" && target.boardId === currentDrag.boardId)) {
+        close()
+        return
+      }
+      const placement = target.kind === "board" && animateCardPlacement(event, target.boardId)
+      if (placement) {
+        setDestination(target)
+        void placement.finished.then(close, close)
+      } else {
+        close()
+      }
+      void drop(currentDrag.target, target)
     },
   }))
   return createMemo<TitleIslandFeature | null>(() => {
@@ -175,15 +225,14 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
       ? {
           blockOutsideInteraction: false,
           get content() {
-            return <CardDragTargets boards={storeBoards()} sourceBoardId={currentDrag.boardId} destination={destination()} />
+            return <CardDragTargets boards={currentDrag.folders} incoming={currentDrag.incoming} onRowHeight={setRowHeight} destination={destination()} />
           },
           get height() {
-            const count = storeBoards().filter(board => board.id !== currentDrag.boardId).length
-            return Math.min(viewport().height - 58, getCardDragMenuHeight(count))
+            return Math.min(viewport().height - 58, getCardDragMenuHeight(currentDrag.folders.length, rowHeight()))
           },
           priority: TITLE_ISLAND_FEATURE_PRIORITY.interaction,
           get width() {
-            return Math.min(CARD_DRAG_MENU_WIDTH, viewport().width - 32)
+            return Math.min(getCardDragMenuWidth(currentDrag.folders.length), viewport().width - 32)
           },
         }
       : null

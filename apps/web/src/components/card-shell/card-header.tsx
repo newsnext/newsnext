@@ -62,6 +62,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
         <HoverCard disabled={!description()}>
           <HoverCardButton
             data-card-drag-excluded
+            data-card-icon
             aria-label={headerTitle()}
             aria-description={description() || undefined}
             class={buttonClassName({ variant: "ghost", size: "icon", class: cn("size-8 shrink-0 rounded-full transition-transform hover:scale-105", props.home ? "cursor-pointer" : "cursor-auto") })}
