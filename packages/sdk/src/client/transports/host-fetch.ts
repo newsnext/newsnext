@@ -4,7 +4,7 @@ import { NewsNextError } from "../protocol.js"
 /** Selects the Go browser transport while retaining moejs's native streamed Response. */
 export async function browserFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = new Request(input, init)
-  request.headers.set("x-newsnext-transport", "extension.background")
+  request.headers.set("x-newsnext-transport", "extension.fetch")
   request.headers.set("x-newsnext-credentials", request.credentials)
   request.headers.set("x-newsnext-redirect", request.redirect)
   return fetchThroughHost(globalThis.fetch, request)

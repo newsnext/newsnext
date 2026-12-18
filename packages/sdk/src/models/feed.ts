@@ -169,28 +169,40 @@ export function isFeedMetadataKey(
   return FEED_METADATA_KEY_SET.has(value)
 }
 
-export type FeedNetworkTransport = "direct" | "extension.background" | "extension.tab"
+export type FeedNetworkTransport = "direct" | "extension.fetch" | "extension.render"
 
-interface FeedRequestTarget {
+interface FeedRequestAddress {
   /** Exact host, or a `*.` prefix to include the domain and its subdomains. */
   host: string
   /** Defaults to HTTPS. */
   scheme?: "http" | "https"
   path?: string
   pathPrefix?: string
+}
+
+interface FeedFetchTarget extends FeedRequestAddress {
   /** Defaults to direct. */
-  transport?: FeedNetworkTransport
-  /** Page to open when no same-origin tab is available. Required for extension.tab. */
-  tabUrl?: string
+  transport?: Exclude<FeedNetworkTransport, "extension.render">
+  /** For extension.fetch, reuse a tab on this origin or open this URL. Omit to fetch in the background. */
+  context?: string
+  /** Only for extension.fetch. */
   credentials?: "include"
 }
 
-export interface FeedNetworkRule extends FeedRequestTarget {
+interface FeedRenderTarget extends FeedRequestAddress {
+  transport: "extension.render"
+  /** CSS selector to wait for after navigation. */
+  waitFor?: string
+  context?: never
+  credentials?: never
+}
+
+export type FeedNetworkRule = (FeedFetchTarget | FeedRenderTarget) & {
   /** Defaults to GET. */
   methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[]
 }
 
-export interface FeedImageProxyOptions extends FeedRequestTarget {
+export interface FeedImageProxyOptions extends FeedFetchTarget {
   headers?: Record<string, string>
 }
 

@@ -46,6 +46,7 @@ export const zhCN = {
   networkDirect: "直连",
   networkBackground: "扩展后台",
   networkTab: "浏览器标签页",
+  networkRender: "浏览器渲染",
   localStorageAccess: "本地存储",
   networkPathPrefix: "路径前缀",
   networkTargets: "网络",

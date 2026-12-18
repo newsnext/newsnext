@@ -71,7 +71,7 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 
 	transport := cmp.Or(rule.Transport, networkDirect)
 	lifetime := s.ctx
-	keyParts := []any{address, transport, rule.TabURL, rule.Credentials, rule.Headers}
+	keyParts := []any{address, transport, rule.Context, rule.Credentials, rule.Headers}
 	var lease *BrowserLease
 	if rule.usesBrowser() {
 		lease = s.browsers.Capture()

@@ -1,4 +1,5 @@
 import { loopbackHttpOrigin } from "./loopback-address"
+import { renderPage } from "./render-page"
 import { tabFetch } from "./tab-fetch"
 
 export type BrowserCommand =
@@ -134,9 +135,11 @@ export class BrowserHttpConnection {
       redirect: input.redirect as RequestRedirect,
       signal,
     }
-    const response = typeof input.tabUrl === "string"
-      ? await tabFetch(input.tabUrl, url, init, deadline, MAX_BODY_BYTES, signal)
-      : await fetch(url, init)
+    const response = input.render !== undefined
+      ? await renderPage(url, input, deadline, MAX_BODY_BYTES, signal)
+      : typeof input.context === "string"
+        ? await tabFetch(input.context, url, init, deadline, MAX_BODY_BYTES, signal)
+        : await fetch(url, init)
     const reader = response.body?.getReader()
     try {
       if (Number(response.headers.get("content-length")) > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")

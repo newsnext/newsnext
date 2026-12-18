@@ -46,6 +46,7 @@ export const zhTW = {
   networkDirect: "直連",
   networkBackground: "擴充功能背景",
   networkTab: "瀏覽器分頁",
+  networkRender: "瀏覽器算繪",
   localStorageAccess: "本機儲存",
   networkPathPrefix: "路徑前綴",
   networkTargets: "網路",

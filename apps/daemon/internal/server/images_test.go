@@ -35,7 +35,7 @@ func TestImageRejectsInvalidURLs(t *testing.T) {
 func TestImageExposesTransportAndCacheLifetimeToCrossOriginClients(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")
 	resources, _ := filepath.Abs("../../dist")
-	for _, transport := range []string{networkDirect, networkExtensionBackground} {
+	for _, transport := range []string{networkDirect, networkExtensionFetch} {
 		t.Run(transport, func(t *testing.T) {
 			app, err := Start(Options{Root: t.TempDir(), Resources: resources, Create: true})
 			if err != nil {
@@ -106,7 +106,7 @@ func TestImageExposesTransportAndCacheLifetimeToCrossOriginClients(t *testing.T)
 
 func imageTestSource(t *testing.T, app *Server, referer string) {
 	t.Helper()
-	rule := Object{"host": "example.test", "transport": networkExtensionBackground}
+	rule := Object{"host": "example.test", "transport": networkExtensionFetch}
 	if referer != "" {
 		rule["headers"] = Object{"Referer": referer}
 	}
@@ -137,7 +137,7 @@ func writeImageTestSource(t *testing.T, app *Server, rule Object) {
 
 func TestImageWithBrowserCredentialsSkipsReusableCaches(t *testing.T) {
 	app := browserTestApp(t)
-	writeImageTestSource(t, app, Object{"host": "example.test", "transport": networkExtensionBackground, "credentials": "include"})
+	writeImageTestSource(t, app, Object{"host": "example.test", "transport": networkExtensionFetch, "credentials": "include"})
 	var generation atomic.Int32
 	connectTestBrowser(t, app, "images", func(_ context.Context, name string, input Object) (any, error) {
 		if name != "browser.fetch" || input["credentials"] != "include" {

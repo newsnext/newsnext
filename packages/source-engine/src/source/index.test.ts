@@ -244,16 +244,16 @@ describe("source templates", () => {
       feeds: [{ use: ["common"], id: "test", loader: {
         type: "custom",
         load: async () => ({ items: [] }),
-      }, network: [{ host: "api.example.com", transport: "extension.background" }] }],
+      }, network: [{ host: "api.example.com", transport: "extension.fetch" }] }],
     })
 
     const feed = requireFeed(source.feeds.test, "test")
     expect(feed.secrets).toHaveLength(1)
-    expect(feed.network).toEqual([{ host: "api.example.com", transport: "extension.background" }])
+    expect(feed.network).toEqual([{ host: "api.example.com", transport: "extension.fetch" }])
   })
 
   it("validates network targets, credentials, image proxy options and duplicates", () => {
-    const rule = { host: "example.com", transport: "extension.background", credentials: "include" } satisfies FeedNetworkRule
+    const rule = { host: "example.com", transport: "extension.fetch", credentials: "include" } satisfies FeedNetworkRule
     const resolveRules = (network: FeedNetworkRule[], imageProxy?: FeedImageProxyOptions[]) => resolveSource("test", {
       title: "Source",
       color: "blue",
@@ -261,12 +261,24 @@ describe("source templates", () => {
       feeds: [{ use: ["common"], id: "test", loader: { type: "rss", url: "https://example.com/feed.xml" } }],
     })
     expect(resolveRules([rule]).feeds.test?.network).toEqual([rule])
-    expect(() => resolveRules([{ ...rule, transport: "direct" }])).toThrow(/requires an extension transport/)
-    const tab = { host: rule.host, transport: "extension.tab", tabUrl: "https://page.example/" } satisfies FeedNetworkRule
+    expect(() => resolveRules([{ ...rule, transport: "direct" }])).toThrow(/requires extension.fetch/)
+    const render = { host: rule.host, transport: "extension.render", waitFor: "article a" } satisfies FeedNetworkRule
+    expect(resolveRules([render]).feeds.test?.network).toEqual([render])
+    const defaultRender = { host: rule.host, transport: "extension.render" } satisfies FeedNetworkRule
+    expect(resolveRules([defaultRender]).feeds.test?.network).toEqual([defaultRender])
+    expect(() => resolveRules([{ ...defaultRender, scheme: "http" }])).toThrow(/exact HTTPS host/)
+    // @ts-expect-error Rendering always uses the selected browser session.
+    expect(() => resolveRules([{ ...render, credentials: "include" }])).toThrow(/credentials/)
+    expect(() => resolveRules([{ ...render, methods: ["POST"] }])).toThrow(/GET/)
+    expect(() => resolveRules([{ ...render, host: "*.example.com" }])).toThrow(/exact HTTPS host/)
+    expect(() => resolveRules([{ ...render, transport: "extension.fetch" }])).toThrow(/transport|waitFor/)
+    // @ts-expect-error Render opens the requested URL directly.
+    expect(() => resolveRules([{ ...render, context: "https://example.com" }])).toThrow(/context/)
+    const tab = { host: rule.host, transport: "extension.fetch", context: "https://page.example/" } satisfies FeedNetworkRule
     expect(resolveRules([tab]).feeds.test?.network).toEqual([tab])
-    expect(() => resolveRules([{ host: tab.host, transport: "extension.tab" }])).toThrow(/tabUrl/)
-    expect(() => resolveRules([{ ...tab, tabUrl: "https://user:pass@page.example/" }])).toThrow(/tabUrl/)
-    expect(() => resolveRules([{ ...tab, transport: "extension.background" }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([{ ...tab, context: "tab" }])).toThrow(/context/)
+    expect(() => resolveRules([{ ...tab, context: "https://user:pass@page.example/" }])).toThrow(/context/)
+    expect(() => resolveRules([{ ...tab, transport: "direct" }])).toThrow(/context/)
     expect(() => resolveRules([rule, rule])).toThrow(/duplicate request selector/)
     expect(() => resolveRules([{ ...rule, scheme: "https" }, rule])).toThrow(/duplicate request selector/)
     expect(() => resolveRules([{ ...rule, methods: ["GET"] }, rule])).toThrow(/duplicate request selector/)
@@ -278,11 +290,11 @@ describe("source templates", () => {
     expect(() => resolveRules([{ host: "api.*.example.com" }])).toThrow(/canonical host/)
     expect(() => resolveRules([{ host: "https://example.com" }])).toThrow(/canonical host/)
     expect(() => resolveRules([{ ...rule, pathPrefix: "/items/../" }])).toThrow(/normalized literal path/)
-    const imageProxy: FeedImageProxyOptions[] = [{ host: "*.example.com", transport: "extension.background", headers: { Referer: "https://example.com/" } }]
+    const imageProxy: FeedImageProxyOptions[] = [{ host: "*.example.com", transport: "extension.fetch", headers: { Referer: "https://example.com/" } }]
     expect(resolveRules([rule], imageProxy).feeds.test?.imageProxy).toEqual(imageProxy)
     expect(() => resolveRules([rule], [...imageProxy, ...imageProxy])).toThrow(/duplicate request selector/)
     expect(() => resolveRules([rule], [{ ...imageProxy[0]!, credentials: "include" }])).toThrow(/exact HTTPS host/)
-    expect(() => resolveRules([rule], [{ ...tab, tabUrl: undefined }])).toThrow(/tabUrl/)
+    expect(() => resolveRules([rule], [{ ...tab, context: "file:///tmp/test" }])).toThrow(/context/)
     expect(() => resolveRules([rule], [{ host: rule.host, headers: { Cookie: "session=value" } }])).toThrow(/invalid or duplicate header/)
   })
 

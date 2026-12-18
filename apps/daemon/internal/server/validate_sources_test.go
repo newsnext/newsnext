@@ -14,7 +14,7 @@ func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	write := func(name, route string, duplicate bool) {
 		t.Helper()
-		rule := fmt.Sprintf(`{"host":"*.example.test","pathPrefix":%q,"transport":"extension.background"}`, route)
+		rule := fmt.Sprintf(`{"host":"*.example.test","pathPrefix":%q,"transport":"extension.fetch"}`, route)
 		rules := rule
 		if duplicate {
 			rules += "," + rule
@@ -51,7 +51,7 @@ func TestValidateSourceManifestChecksStaticRequests(t *testing.T) {
 		{"static POST", `{"host":"example.test","path":"/articles","methods":["POST"]}`, `"url":"/articles","fetchOptions":{"method":"post"}`, "", ""},
 		{"templated URL", `{"host":"example.test","path":"/articles"}`, `"url":"/{{ feed.params.route }}"`, `,"params":{"route":{"type":"text","title":"Route","default":"elsewhere"}}`, ""},
 		{"custom request", `{"host":"example.test","path":"/articles"}`, `"url":"/article","request":"./loaders.js#request"`, "", ""},
-		{"first matching rule", `{"host":"example.test"},{"host":"example.test","path":"/articles","transport":"extension.background"}`, `"url":"/articles"`, `,"secrets":[{"type":"cookie","key":"session","origin":"https://example.test","itemKey":"session"}]`, "requires an extension transport"},
+		{"first matching rule", `{"host":"example.test"},{"host":"example.test","path":"/articles","transport":"extension.fetch"}`, `"url":"/articles"`, `,"secrets":[{"type":"cookie","key":"session","origin":"https://example.test","itemKey":"session"}]`, "requires an extension transport"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			body := fmt.Sprintf(`{"title":"Example","color":"blue","baseUrl":"https://example.test/","feeds":[{"id":"latest","network":[%s],"loader":{"type":"json",%s,"fields":{"title":"title","url":"url"}}%s}]}`, test.route, test.request, test.extra)

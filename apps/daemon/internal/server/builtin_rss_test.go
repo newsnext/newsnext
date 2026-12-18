@@ -282,7 +282,7 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	root := t.TempDir()
 	resources, _ := filepath.Abs("../../dist")
 	config := `{
-  "network":[{"host":"forum.test","path":"/forum.php","transport":"extension.background","credentials":"include"}]
+  "network":[{"host":"forum.test","path":"/forum.php","transport":"extension.fetch","credentials":"include"}]
  }`
 	if err := os.WriteFile(filepath.Join(root, "rss.json"), []byte(config), 0600); err != nil {
 		t.Fatal(err)
@@ -358,8 +358,9 @@ func TestRSSConfigRejectsInvalidRules(t *testing.T) {
 	cat := testCatalog(t)
 	app := &Server{Config: cat.config, engine: cat.engine, ctx: t.Context()}
 	for _, config := range []string{
-		`{"network":[{"host":"*.forum.test","transport":"extension.background","credentials":"include"}]}`,
+		`{"network":[{"host":"*.forum.test","transport":"extension.fetch","credentials":"include"}]}`,
 		`{"network":[{"host":"forum.test","transport":"unsupported"}]}`,
+		`{"network":[{"host":"forum.test","transport":"extension.render"}]}`,
 		`{"radar":[]}`,
 		`{"feeds":[]}`,
 	} {

@@ -25,7 +25,7 @@ func TestSecretFeedCanLoadDirectMediaWithoutGivingItsLoaderDirectAccess(t *testi
 		"id":      "feed",
 		"loader":  Object{"type": "custom", "load": "./loader.js#load"},
 		"secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}},
-		"network": append(testNetwork("https://example.test", networkExtensionBackground), testNetwork("https://media.example.test", networkDirect)...),
+		"network": append(testNetwork("https://example.test", networkExtensionFetch), testNetwork("https://media.example.test", networkDirect)...),
 	}}}
 	if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestSourceRetriesMatchingTabHTTPErrorWithRenewedCredential(t *testing.T) {
 					"type": "localStorage", "key": "token", "origin": "https://example.test", "itemKey": "token", "cache": false, "refreshWhen": test.refreshWhen,
 				}},
 				"network": []any{Object{
-					"host": "api.example.test", "methods": []string{"POST"}, "transport": "extension.tab", "tabUrl": page,
+					"host": "api.example.test", "methods": []string{"POST"}, "transport": "extension.fetch", "context": page,
 				}},
 			}}}
 			if err := writePrivate(filepath.Join(directory, "source.json"), definition); err != nil {
@@ -203,7 +203,7 @@ export const rejected = async(_,ctx)=>{
     ctx.secrets.token = 'temporary-rejected-token';
     return {items:[{title:'Business data',url:'https://example.test/post'}]};
    };`
-	definition := Object{"title": "Private", "color": "blue", "snippets": Object{"common": Object{"network": testNetwork("https://example.test", networkExtensionBackground), "loader": Object{"type": "custom"}, "secrets": []any{
+	definition := Object{"title": "Private", "color": "blue", "snippets": Object{"common": Object{"network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom"}, "secrets": []any{
 		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
 		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
 		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
@@ -315,7 +315,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
+			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

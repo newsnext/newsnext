@@ -16,7 +16,7 @@ type scriptFetchTransport struct {
 }
 
 func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if !t.sourceLoad && request.Header.Get("X-NewsNext-Transport") != "extension.background" {
+	if !t.sourceLoad && request.Header.Get("X-NewsNext-Transport") != "extension.fetch" {
 		if t.native == nil {
 			return nil, errors.New("Native fetch is unavailable")
 		}

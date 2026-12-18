@@ -306,9 +306,12 @@ of specific Bun releases and canary revisions.
   and retry at expiry. Foreground reuse remains 70 seconds. Frontend Feed loading
   and Widget triggers remain independent of Board background collection settings.
   Direct RSS subscriptions and Feeds with a `direct` rule can attempt collection offline.
-  A matching rule defaults to `direct`. The `extension.background` and
-  `extension.tab` transports use the selected browser for that execution.
+  A matching rule defaults to `direct`. The `extension.fetch` and `extension.render` transports use the selected browser for that execution.
+  Fetch runs in the background unless `context` supplies a page URL.
   Tab requests use a fixed script in an isolated world and follow page CORS.
+  Render requests require an exact HTTPS GET. Use a temporary background tab
+  in a regular window with the selected browser session. Read the rendered
+  document only at the requested URL. Render rules do not accept credentials.
 - Go owns durable state, transport, scheduling, caches and final validation;
   moejs owns authored JavaScript and continuous JS transformations. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,

@@ -113,7 +113,7 @@ async function readWebsiteSecrets(definitions: FeedSecretDefinition[], signal: A
       if (requestPage) {
         await withRequestTab(requestPage, signal, read)
       } else {
-        const [tab] = await browser.tabs.query({ url: `${origin}/*` })
+        const tab = (await browser.tabs.query({ url: `${origin}/*` })).find(tab => !tab.incognito)
         if (tab?.id !== undefined) await read(tab.id, false)
       }
     } catch {

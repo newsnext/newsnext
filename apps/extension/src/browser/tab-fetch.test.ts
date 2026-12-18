@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 let session: Record<string, unknown>
 vi.mock("@wxt-dev/browser", () => ({
   browser: {
+    windows: { getAll: async () => [{ id: 3, incognito: true, focused: true }, { id: 5, incognito: false }] },
     tabs: { query: mocks.query, create: mocks.create, get: mocks.get, remove: mocks.remove },
     scripting: { executeScript: mocks.inject },
     alarms: { create: mocks.createAlarm, clear: mocks.clearAlarm },
@@ -65,7 +66,7 @@ it("opens the configured page when necessary and runs the fetch in that tab", as
     headers: [["content-type", "application/octet-stream"]],
     body: new Uint8Array([1, 254]).buffer,
   }, Date.now() + 1000, maxBody, signal)
-  expect(mocks.create).toHaveBeenCalledWith({ url: page, active: false })
+  expect(mocks.create).toHaveBeenCalledWith({ url: page, active: false, windowId: 5 })
   expect(mocks.inject).toHaveBeenCalledWith(expect.objectContaining({ target: { tabId: 7 } }))
   expect(fetch).toHaveBeenCalledWith(address.href, expect.objectContaining({ method: "POST", credentials: "include", redirect: "error", body: new Uint8Array([1, 254]) }))
   expect([...new Uint8Array(await new Response(response.body).arrayBuffer())]).toEqual([0, 255, 10])
@@ -147,4 +148,10 @@ it("leaves user tabs open, including request tabs adopted by the user", async ()
   await expireRequestTabAlarm(alarmName)
   expect(mocks.clearAlarm).toHaveBeenCalledExactlyOnceWith(alarmName)
   expect(mocks.remove).not.toHaveBeenCalled()
+})
+
+it("does not reuse private render tabs for regular tab requests", async () => {
+  mocks.query.mockResolvedValue([{ ...tab, incognito: true, id: 9 }, tab])
+  const used = await withRequestTab(requestPage, new AbortController().signal, async id => id)
+  expect(used).toBe(tab.id)
 })

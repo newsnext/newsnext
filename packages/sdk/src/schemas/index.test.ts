@@ -141,8 +141,8 @@ describe("portable manifest schemas", () => {
   it("validates secret and network rule structures", () => {
     const feed = { loader: { type: "rss", url: "https://example.com" } }
     const secret = { type: "cookie", key: "session", origin: "https://example.com", itemKey: "session" }
-    const rule = { host: "example.com", transport: "extension.background" }
-    const imageProxy = [{ host: rule.host, headers: { Referer: "https://example.com" } }, { host: "cdn.example.com", transport: "extension.background" }]
+    const rule = { host: "example.com", transport: "extension.fetch" }
+    const imageProxy = [{ host: rule.host, headers: { Referer: "https://example.com" } }, { host: "cdn.example.com", transport: "extension.fetch" }]
     expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, secrets: [secret], network: [rule], imageProxy })).toBeUndefined()
     expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ host: rule.host }] })).toBeUndefined()
     expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, network: [{ ...rule, transport: "direct" }] })).toBeUndefined()

@@ -24,7 +24,7 @@ func TestRSSFetchHostBoundary(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			request, _ := http.NewRequestWithContext(ctx, "GET", "https://example.test/feed", nil)
-			request.Header.Set("X-NewsNext-Transport", "extension.background")
+			request.Header.Set("X-NewsNext-Transport", "extension.fetch")
 			request.Header.Set("X-NewsNext-Format", "rss")
 			body := &observedBody{Reader: strings.NewReader("<rss/>")}
 			if mode == "oversized" {

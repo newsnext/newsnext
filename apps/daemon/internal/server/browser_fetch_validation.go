@@ -36,10 +36,16 @@ func validateBrowserFetch(input Object) error {
 			return invalid("Browser-managed or reserved header")
 		}
 	}
-	switch text(input["credentials"]) {
-	case "include", "omit", "same-origin":
-	default:
-		return invalid("Invalid fetch credentials")
+	if input["render"] != nil {
+		if _, ok := input["credentials"]; ok {
+			return invalid("Render does not accept credentials")
+		}
+	} else {
+		switch text(input["credentials"]) {
+		case "include", "omit", "same-origin":
+		default:
+			return invalid("Invalid fetch credentials")
+		}
 	}
 	switch text(input["redirect"]) {
 	case "follow", "manual", "error":

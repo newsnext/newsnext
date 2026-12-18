@@ -155,18 +155,22 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
     "id":"mixed",
     "params":{"route":{"type":"text","title":"Route","default":"public"}},
     "network":[
-      {"host":"api.example","path":"/private","methods":["GET"],"transport":"extension.background","credentials":"include"},
-      {"host":"api.example","pathPrefix":"/tab","transport":"extension.tab","tabUrl":"https://page.example/"},
+      {"host":"api.example","path":"/private","methods":["GET"],"transport":"extension.fetch","credentials":"include"},
+      {"host":"api.example","pathPrefix":"/tab","transport":"extension.fetch","context":"https://page.example/"},
       {"host":"api.example"}
     ],
     "imageProxy":[
-      {"host":"*.images.example","pathPrefix":"/covers/","transport":"extension.background","headers":{"User-Agent":"Example"}},
-      {"host":"api.example","pathPrefix":"/tab","transport":"extension.tab","tabUrl":"https://page.example/"}
+      {"host":"*.images.example","pathPrefix":"/covers/","transport":"extension.fetch","headers":{"User-Agent":"Example"}},
+      {"host":"api.example","pathPrefix":"/tab","transport":"extension.fetch","context":"https://page.example/"}
     ],
     "loader":{"type":"json","url":"https://api.example/{{ feed.params.route | url_path }}","fetchOptions":{"headers":{"Origin":"https://api.example","Referer":"https://api.example/","X-Route":"{{ feed.params.route }}"}},"fields":{"title":"title","url":"url"}}
   },{
+    "id":"render",
+    "network":[{"host":"api.example","path":"/render","transport":"extension.render","waitFor":"article a"}],
+    "loader":{"type":"html","url":"https://api.example/render","items":"article","fields":{"title":"h2","url":{"select":"a","attr":"href"}}}
+  },{
     "id":"browser-only",
-    "network":[{"host":"api.example","transport":"extension.background"}],
+    "network":[{"host":"api.example","transport":"extension.fetch"}],
     "imageProxy":[{"host":"images.example","headers":{"Referer":"https://api.example/"}}],
     "loader":{"type":"json","url":"https://api.example/private","fields":{"title":"title","url":"url"}}
   }]
@@ -207,6 +211,9 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 			return nil, nil
 		case "browser.fetch":
 			address := text(input["url"])
+			if address == "https://api.example/render" {
+				return testHTTPResponse(address, 200, []byte(`<article><h2>Rendered title</h2><a href="https://api.example/item">Link</a></article>`)), nil
+			}
 			if strings.Contains(address, "/covers/") || strings.HasSuffix(address, ".png") {
 				response := testHTTPResponse(address, 200, []byte("image"))
 				response.Header.Set("Content-Type", "image/png")
@@ -273,24 +280,65 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	trace := array(jsonValue(result)["fetches"])
-	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionTab || object(trace[0])["browserId"] != "scoped" {
+	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionFetch || object(trace[0])["browserId"] != "scoped" {
 		t.Fatalf("Tab diagnostics lost the transport or browser: %s", raw(trace))
 	}
-	if _, transport, err := app.loadImage(ctx, "https://api.example/tab/photo.png", feedID); err != nil || transport != networkExtensionTab {
+	if _, transport, err := app.loadImage(ctx, "https://api.example/tab/photo.png", feedID); err != nil || transport != networkExtensionFetch {
 		t.Fatalf("Tab image did not use the matching rule: %s, %v", transport, err)
 	}
 	for _, wantHeader := range []bool{true, false} {
 		if len(operations) == 0 {
-			t.Fatal("Missing tab transport command")
+			t.Fatal("Missing tab fetch command")
 		}
 		fetch := <-operations
 		command := object(fetch["input"])
-		if fetch["name"] != "browser.fetch" || command["tabUrl"] != "https://page.example/" || command["redirect"] != "error" ||
+		if fetch["name"] != "browser.fetch" || command["context"] != "https://page.example/" || command["redirect"] != "error" ||
 			strings.Contains(strings.ToLower(string(raw(command["headers"]))), "x-route") != wantHeader {
-			t.Fatalf("Unexpected tab transport command: %s", raw(fetch))
+			t.Fatalf("Unexpected tab fetch command: %s", raw(fetch))
 		}
 	}
 	if len(operations) != 0 {
-		t.Fatal("Tab transport installed background rules")
+		t.Fatal("Tab fetch installed background rules")
+	}
+	rendered, err := app.developerRun(ctx, Object{"feedId": "example:render", "debug": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw(rendered)), "Rendered title") || len(operations) != 1 {
+		t.Fatalf("Unexpected render: %s, operations %d", raw(rendered), len(operations))
+	}
+	op := <-operations
+	input := object(op["input"])
+	if op["name"] != "browser.fetch" || object(input["render"])["waitFor"] != "article a" || input["credentials"] != nil || input["context"] != nil {
+		t.Fatalf("Unexpected render operation: %s", raw(op))
+	}
+	trace = array(jsonValue(rendered)["fetches"])
+	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionRender || object(trace[0])["browserId"] != "scoped" {
+		t.Fatalf("Unexpected render trace: %s", raw(trace))
+	}
+}
+
+func TestRenderRequiresExactGET(t *testing.T) {
+	request, err := http.NewRequest(http.MethodGet, "https://api.example/render", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := feedNetworkRule{Transport: networkExtensionRender, Host: "api.example"}
+	for _, bad := range []feedNetworkRule{
+		{Transport: networkExtensionRender, Host: rule.Host, Credentials: "include"},
+		{Transport: networkExtensionRender, Host: "*.example"},
+		{Transport: networkExtensionRender, Host: rule.Host, Context: "https://api.example/"},
+	} {
+		if validateFeedNetworkAccess("render", request.Method, request.URL, &bad, false) == nil {
+			t.Fatalf("accepted invalid rule: %+v", bad)
+		}
+	}
+	if validateFeedNetworkAccess("render", http.MethodPost, request.URL, &rule, false) == nil {
+		t.Fatal("accepted POST render")
+	}
+	request.Header.Set("X-Custom", "value")
+	server := &Server{browsers: &browsers{}}
+	if _, err := server.sendNetworkRequest(request, &rule, &BrowserLease{}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "headers") {
+		t.Fatalf("unexpected custom header result: %v", err)
 	}
 }

@@ -333,8 +333,8 @@ describe("solid presentation contracts", () => {
           id: "test:latest", version: 1, metadata: {},
           source: { title: "Test", category: "social", color: "blue" },
           network: [
-            { host: "example.com", transport: "extension.tab", credentials: "include", path: "/page" },
-            { host: "example.com", transport: "extension.background", pathPrefix: "/api/" },
+            { host: "example.com", transport: "extension.fetch", context: "https://example.com/", credentials: "include", path: "/page" },
+            { host: "example.com", transport: "extension.fetch", pathPrefix: "/api/" },
           ],
           imageProxy: [{ host: "*.example.com" }],
           secrets: [

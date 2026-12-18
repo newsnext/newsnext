@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	networkDirect              = "direct"
-	networkExtensionBackground = "extension.background"
-	networkExtensionTab        = "extension.tab"
+	networkDirect          = "direct"
+	networkExtensionFetch  = "extension.fetch"
+	networkExtensionRender = "extension.render"
 )
 
 type feedNetworkRule struct {
@@ -25,7 +25,8 @@ type feedNetworkRule struct {
 	PathPrefix  string   `json:"pathPrefix"`
 	Methods     []string `json:"methods"`
 	Transport   string   `json:"transport"`
-	TabURL      string   `json:"tabUrl"`
+	Context     string   `json:"context"`
+	WaitFor     string   `json:"waitFor"`
 	Credentials string   `json:"credentials"`
 	// Only imageProxy entries carry headers. Feed network rules select the transport.
 	Headers map[string]string `json:"headers"`
@@ -114,12 +115,19 @@ func matchFeedNetwork(rules []feedNetworkRule, method string, address *url.URL) 
 }
 
 func (rule feedNetworkRule) usesBrowser() bool {
-	return rule.Transport == networkExtensionBackground || rule.Transport == networkExtensionTab
+	return rule.Transport == networkExtensionFetch || rule.Transport == networkExtensionRender
+}
+
+func (rule feedNetworkRule) usesTab() bool {
+	return rule.Transport == networkExtensionFetch && rule.Context != ""
 }
 
 func validateFeedNetworkAccess(feedID, method string, address *url.URL, rule *feedNetworkRule, hasSecrets bool) error {
 	if rule == nil {
 		return invalid(fmt.Sprintf("Feed %q has no network rule for %s %s%s", feedID, method, networkOrigin(address), address.EscapedPath()))
+	}
+	if rule.Transport == networkExtensionRender && (method != http.MethodGet || address.Scheme != "https" || rule.Host != networkHost(address) || rule.Credentials != "" || rule.Context != "") {
+		return invalid("extension.render requires GET on an exact HTTPS host without credentials or context")
 	}
 	if hasSecrets && !rule.usesBrowser() {
 		return invalid("Feed loader with declared secrets requires an extension transport")
@@ -182,8 +190,8 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 		}
 
 		response, err = s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
-		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.Transport == networkExtensionTab {
-			onTabHTTPError(rule.TabURL, response.StatusCode)
+		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.usesTab() {
+			onTabHTTPError(rule.Context, response.StatusCode)
 		}
 		return response, err
 	}
@@ -209,11 +217,23 @@ func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule
 			}
 			return nil, fail("BROWSER_DISCONNECTED", "Browser is unavailable")
 		}
-		options := browserFetchOptions{credentials: "omit", redirect: "error", tabURL: rule.TabURL}
+		options := browserFetchOptions{credentials: "omit", redirect: "error", contextURL: rule.Context}
 		if rule.Credentials == "include" {
 			options.credentials = "include"
 		}
-		if rule.Transport == networkExtensionBackground {
+		if rule.Transport == networkExtensionRender {
+			// moejs supplies this default even when the loader has no headers.
+			if accept := request.Header.Values("Accept"); len(accept) == 1 && accept[0] == "*/*" {
+				request.Header.Del("Accept")
+			}
+			if len(request.Header) != 0 || request.Body != nil && request.Body != http.NoBody {
+				if request.Body != nil {
+					request.Body.Close()
+				}
+				return nil, invalid("extension.render does not accept request headers or a body")
+			}
+			options.render = Object{"waitFor": rule.WaitFor}
+		} else if rule.Context == "" {
 			options.plan, err = backgroundRequestPlan(request)
 			if err != nil {
 				if request.Body != nil {

@@ -22,21 +22,31 @@ export const feedSecret = Type.Union([
     refreshWhen: Type.Optional(Type.Union([httpErrorStatus, Type.Array(httpErrorStatus, { minItems: 1 })])),
   }),
 ])
-const requestTarget = {
+const address = {
   host: nonBlank(),
   scheme: Type.Optional(Type.Union([Type.Literal("http"), Type.Literal("https")])),
   path: Type.Optional(nonBlank()),
   pathPrefix: Type.Optional(nonBlank()),
-  transport: Type.Optional(Type.Union([Type.Literal("direct"), Type.Literal("extension.background"), Type.Literal("extension.tab")], { default: "direct" })),
-  tabUrl: Type.Optional(nonBlank()),
+}
+const requestTarget = {
+  ...address,
+  transport: Type.Optional(Type.Union([Type.Literal("direct"), Type.Literal("extension.fetch")], { default: "direct" })),
+  context: Type.Optional(nonBlank()),
   credentials: Type.Optional(Type.Literal("include")),
 }
-export const networkRule = strictObject({
-  ...requestTarget,
-  methods: Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] })),
-})
+const methods = Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] }))
+const fetchRule = strictObject({ ...requestTarget, methods })
+export const networkRule = Type.Union([
+  strictObject({
+    ...address,
+    transport: Type.Literal("extension.render"),
+    waitFor: Type.Optional(Type.String({ pattern: "\\S", maxLength: 1024 })),
+    methods,
+  }),
+  fetchRule,
+])
 const networkRules = Type.Array(networkRule, { maxItems: 32 })
-export const rssConfigDefinition = strictObject({ network: Type.Optional(networkRules) })
+export const rssConfigDefinition = strictObject({ network: Type.Optional(Type.Array(fetchRule, { maxItems: 32 })) })
 
 const imageProxyOptions = strictObject({
   ...requestTarget,

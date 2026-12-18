@@ -218,14 +218,14 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 		}
 		tabURLs := map[string]string{}
 		for _, rule := range rules {
-			if rule.Transport == networkExtensionTab {
-				tab, err := parseNetworkURL(rule.TabURL)
+			if rule.usesTab() {
+				tab, err := parseNetworkURL(rule.Context)
 				if err != nil {
 					return err
 				}
 				origin := networkOrigin(tab)
 				if _, exists := tabURLs[origin]; !exists {
-					tabURLs[origin] = rule.TabURL
+					tabURLs[origin] = rule.Context
 				}
 			}
 		}

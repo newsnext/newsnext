@@ -6,7 +6,7 @@ const forbiddenHeader = /^(?:host|cookie2?|set-cookie|authorization|connection|c
 export function validateFeedNetwork(feedId: string, config: FeedConfig): void {
   const rules = config.network
   const imageProxy = config.imageProxy ?? []
-  if (config.secrets?.length && !rules.some(rule => rule.transport === "extension.background" || rule.transport === "extension.tab")) {
+  if (config.secrets?.length && !rules.some(rule => rule.transport && rule.transport !== "direct")) {
     throw new Error(`${feedId}.secrets requires an extension network rule`)
   }
   validateRequestRoutes(`${feedId}.network`, rules)
@@ -29,7 +29,7 @@ export function validateFeedNetwork(feedId: string, config: FeedConfig): void {
     if (secret.type !== "localStorage" || secret.refreshWhen === undefined) continue
     const origin = new URL(secret.origin).origin
     if (secret.cache !== false || !origin.startsWith("https://") || !rules.some(rule =>
-      rule.transport === "extension.tab" && new URL(rule.tabUrl!).origin === origin,
+      rule.transport === "extension.fetch" && rule.context !== undefined && new URL(rule.context).origin === origin,
     )) {
       throw new Error(`${feedId}.secrets.${secret.key}.refreshWhen requires cache: false and a same-origin HTTPS request tab`)
     }
@@ -40,7 +40,7 @@ export function validateRequestRoutes(location: string, rules: readonly FeedNetw
   const selectors = new Set<string>()
   for (const [index, rule] of rules.entries()) {
     const target = `${location}.${index}`
-    const { host, scheme = "https", path, pathPrefix, methods = ["GET"], transport, tabUrl, credentials } = rule
+    const { host, scheme = "https", path, pathPrefix, methods = ["GET"], transport, context, credentials } = rule
     const wildcard = host.startsWith("*.")
     if (wildcard) {
       if (scheme !== "https" || !/^\*\.(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(host)) {
@@ -60,16 +60,19 @@ export function validateRequestRoutes(location: string, rules: readonly FeedNetw
     const key = JSON.stringify([scheme, host, path, pathPrefix, [...methods].sort()])
     if (selectors.has(key)) throw new Error(`${target}: duplicate request selector`)
     selectors.add(key)
-    if (transport === "extension.tab") {
-      const tab = tabUrl && URL.parse(tabUrl)
-      if (!tab || !["http:", "https:"].includes(tab.protocol) || tab.username || tab.password) {
-        throw new Error(`${target}.tabUrl must be an HTTP(S) URL without embedded credentials`)
-      }
-    } else if (tabUrl !== undefined) {
-      throw new Error(`${target}.tabUrl requires extension.tab`)
+    if (transport === "extension.render") {
+      if (methods.length !== 1 || methods[0] !== "GET" || scheme !== "https" || wildcard)
+        throw new Error(`${target}: extension.render requires GET on an exact HTTPS host`)
     }
-    if (credentials && ((!transport || transport === "direct") || scheme !== "https" || wildcard)) {
-      throw new Error(`${target}.credentials requires an extension transport with an exact HTTPS host`)
+    if (context !== undefined) {
+      if (transport !== "extension.fetch") throw new Error(`${target}.context requires extension.fetch`)
+      const tab = URL.parse(context)
+      if (!tab || !["http:", "https:"].includes(tab.protocol) || tab.username || tab.password) {
+        throw new Error(`${target}.context must be an HTTP(S) URL without embedded credentials`)
+      }
+    }
+    if (credentials && (transport !== "extension.fetch" || scheme !== "https" || wildcard)) {
+      throw new Error(`${target}.credentials requires extension.fetch with an exact HTTPS host`)
     }
   }
 }

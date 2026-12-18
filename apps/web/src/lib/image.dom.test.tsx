@@ -92,7 +92,7 @@ it("tries the original exactly once if a cached blob cannot be decoded", async (
 })
 
 it("releases a cached browser image when the selected browser changes", async () => {
-  const { image, setMounted, setRevision, revoke } = mountImage("extension.background")
+  const { image, setMounted, setRevision, revoke } = mountImage("extension.fetch")
   setMounted(false)
   flush()
   await loadProxyImage(src, new AbortController().signal, feedId)

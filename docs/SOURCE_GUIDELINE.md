@@ -99,7 +99,7 @@ startup. Restart the daemon after edits. The only supported key is `network`.
 ```json
 {
   "network": [
-    { "host": "forum.example", "path": "/feed", "transport": "extension.background", "credentials": "include" }
+    { "host": "forum.example", "path": "/feed", "transport": "extension.fetch", "credentials": "include" }
   ]
 }
 ```
@@ -434,15 +434,15 @@ Use `[]` when the loader makes no HTTP requests.
     {
       "host": "api.example.com",
       "path": "/account/feed",
-      "transport": "extension.background",
+      "transport": "extension.fetch",
       "credentials": "include"
     },
     {
       "host": "api.example.com",
       "path": "/page/feed",
       "methods": ["POST"],
-      "transport": "extension.tab",
-      "tabUrl": "https://example.com/home"
+      "transport": "extension.fetch",
+      "context": "https://example.com/home"
     }
   ]
 }
@@ -458,21 +458,53 @@ before broader rules when they need different transport or credentials.
 
 `transport` defaults to `direct`. The selected browser provides two transports.
 
-- `extension.background` sends from the extension's service worker. It applies
+- `extension.fetch` runs in the extension background by default. It applies
   `Origin`, `Referer`, and `User-Agent` from the authorized request using Chrome DNR.
-- `extension.tab` sends a fixed fetch from the isolated world of a tab.
-  Specify an HTTP(S) `tabUrl`. NewsNext reuses a tab on that origin or opens the
+  Set `context` to an HTTP(S) page URL to run fetch in a tab instead. NewsNext reuses a tab on that origin or opens the
   URL in the background. Tabs it opens close after one minute, once their
   requests finish. Activating or pinning the tab keeps it open. The request
   follows the page's CORS policy and browser header restrictions. The URL, query,
   payload and authorization logic still come from the loader or JavaScript callback.
+- `extension.render` opens the requested URL in a temporary tab, waits for
+  the page to load and optionally waits for a CSS selector (`waitFor`). It
+  returns the main document's rendered HTML as UTF-8 and closes the tab even
+  on timeout or cancellation. Use it for an HTML loader or `ctx.fetch` when
+  the initial response lacks items. Choose a selector that matches a loaded
+  item rather than a placeholder. The request deadline includes the wait.
+  Specify an exact HTTPS host and GET. Rendering uses the selected browser's
+  session in a temporary background tab in a regular window.
+  Do not set `credentials`, `context`, custom headers
+  or a body. Navigation may follow redirects, but a changed URL or a reported
+  redirect rejects the snapshot. Page scripts and subresources load normally.
+  The snapshot is limited to 16 MiB. The response uses the navigation status
+  when available and otherwise reports 200. Original response headers are
+  unavailable. Image proxy and built-in RSS rules do not support rendering.
 
-Both extension transports omit site credentials by default. Add
+```json
+{
+  "network": [
+    {
+      "host": "example.com",
+      "path": "/latest",
+      "transport": "extension.render",
+      "waitFor": "article h2 a"
+    }
+  ],
+  "loader": {
+    "type": "html",
+    "url": "https://example.com/latest",
+    "items": "article",
+    "fields": { "title": "h2", "url": { "select": "h2 a", "attr": "href" } }
+  }
+}
+```
+
+Background and tab transports omit site credentials by default. Add
 `credentials: "include"` only with an exact HTTPS host.
 Feeds with `secrets` require an extension rule, and their loaders can send
 requests only through an extension transport. A tab rule can open its page
 before reading declared local storage from the same origin.
-Redirects stop at the response that issued them.
+For non-rendering requests, redirects stop at the response that issued them.
 
 Set loader headers in `fetchOptions.headers` for JSON or HTML, or pass `headers`
 to `ctx.fetch` in a callback.
@@ -489,7 +521,7 @@ once more, so its requests must be safe to replay.
 The daemon loads public images directly by default. Add `imageProxy` only for
 images that need extra request headers or a different transport. The proxy
 sends `GET` and uses the first matching rule in array order. It accepts the same
-host, path, and transport options as `network`.
+host and path options as `network`, with direct, background or tab transport.
 
 ```json
 {
@@ -562,7 +594,7 @@ credentials bypass reusable image caches.
   store credentials. A browser write failure fails the execution.
 - All Source loaders send HTTP requests through `ctx.fetch`. Native routes
   can run with the extension offline. Browser routes use the connection selected
-  for the execution. Both transports share the daemon's
+  for the execution. All transports share the daemon's
   [hostname scheduler](../skills/newsnext-sdk/references/sdk.md#execution).
 - Radar fills declared Feed parameters from same-name captures in the matching
   path. For `/:owner/:repo/issues`, declare `owner` and `repo` on the Feed and

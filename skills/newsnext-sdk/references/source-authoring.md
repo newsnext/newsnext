@@ -33,7 +33,7 @@ Use the first option that faithfully represents the stream:
 
 Explain why higher-priority options are insufficient. A JSON element embedded
 in HTML can use `embeddedJson: { select: "script#__NEXT_DATA__" }` with normal
-JMESPath fields. A client-rendered shell without item data cannot use an HTML loader.
+JMESPath fields. For client-rendered items, use an HTML loader with `extension.render` and a matching `waitFor` selector.
 For private APIs, use browser sessions, declared secrets and narrow network rules.
 Keep cookies, access tokens, signatures and transient build values outside the manifest.
 
@@ -47,11 +47,19 @@ host, add a non-default port or set `scheme: "http"` when needed. `methods`
 defaults to `["GET"]`. Add `path` or `pathPrefix` to limit a route. The first
 matching rule in the array wins.
 `transport` defaults to `direct`.
-`extension.background` uses the selected browser's extension service worker.
-`extension.tab` takes a `tabUrl` and uses an open tab on that origin or opens
+`extension.fetch` runs in the extension background by default. Set `context` to
+an HTTP(S) page URL to reuse a tab on that origin or open
 the URL in the background. Tab requests follow the page's CORS policy.
-Site credentials require an extension transport, an exact HTTPS host and
-`credentials: "include"`. Feeds with browser `secrets` use an
+`extension.render` opens the request URL in a temporary background tab and
+returns rendered HTML. For example, use
+`{ "host": "example.com", "path": "/latest", "transport": "extension.render", "waitFor": "article a" }`.
+The optional CSS selector waits for dynamic content after load. Use GET,
+an exact HTTPS host and no custom headers, body, `credentials` or `context`.
+Rendering uses the selected browser's session in a temporary background
+tab in a regular window. A changed page URL rejects the snapshot. Rendering is unavailable
+for image proxy and built-in RSS rules.
+For background and tab requests, enable site credentials only on an exact
+HTTPS host with `credentials: "include"`. Feeds with browser `secrets` use an
 extension transport for every request.
 
 Put query values, request headers, bodies and signatures in the loader

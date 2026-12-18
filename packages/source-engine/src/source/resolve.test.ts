@@ -6,7 +6,7 @@ import { resolveSource } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
 const native = { host: "example.com" } satisfies FeedNetworkRule
-const browser = { host: "example.com", transport: "extension.background" } satisfies FeedNetworkRule
+const browser = { host: "example.com", transport: "extension.fetch" } satisfies FeedNetworkRule
 
 const source = { baseUrl: "https://example.com/", title: "Example", color: "slate", snippets: { common: {
 

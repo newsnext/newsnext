@@ -6,8 +6,8 @@ import { useI18n } from "@/hooks/use-i18n"
 
 const transportLabels = {
   "direct": "networkDirect",
-  "extension.background": "networkBackground",
-  "extension.tab": "networkTab",
+  "extension.fetch": "networkBackground",
+  "extension.render": "networkRender",
 } as const
 
 interface PermissionRow {
@@ -41,7 +41,7 @@ export function FeedNetworkDetails(props: {
         label: i18n.t("cookies"),
         rows: originRows([
           ...secrets.filter(secret => secret.type === "cookie").map(secret => secret.origin),
-          ...[...network, ...imageProxy].filter(route => route.credentials === "include").map(originOf),
+          ...[...network, ...imageProxy].filter(route => route.transport === "extension.render" || route.credentials === "include").map(originOf),
         ]),
       },
       { label: i18n.t("localStorageAccess"), rows: originRows(secrets.filter(secret => secret.type === "localStorage").map(secret => secret.origin)) },
@@ -83,7 +83,7 @@ export function FeedNetworkDetails(props: {
                                 </span>
                               )}
                             </span>
-                            {route && <span class="max-w-[40%] shrink-0 text-right text-xs leading-5 text-muted-foreground">{i18n.t(transportLabels[route.transport ?? "direct"])}</span>}
+                            {route && <span class="max-w-[40%] shrink-0 text-right text-xs leading-5 text-muted-foreground">{i18n.t(route.context ? "networkTab" : transportLabels[route.transport ?? "direct"])}</span>}
                           </li>
                         ))}
                       </ul>

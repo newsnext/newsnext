@@ -49,7 +49,7 @@ export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: 
         if (!response.ok)
           throw new Error(`Image proxy failed (${response.status})`)
         const transport = response.headers.get("X-NewsNext-Image-Transport")
-        if (transport !== "direct" && transport !== "extension.background" && transport !== "extension.tab") {
+        if (transport !== "direct" && transport !== "extension.fetch") {
           await response.body?.cancel()
           throw new Error("Invalid image proxy transport")
         }

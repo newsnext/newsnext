@@ -43,7 +43,11 @@ async function removeRequestTab(tabId: number): Promise<void> {
 }
 
 async function openRequestTab(page: URL, temporary = false): Promise<number> {
-  const { id } = await browser.tabs.create({ url: page.href, active: false })
+  // With private access enabled the current window can be incognito.
+  const windows = (await browser.windows.getAll({ windowTypes: ["normal"] })).filter(win => !win.incognito)
+  const windowId = (windows.find(win => win.focused) ?? windows[0])?.id
+  if (windowId === undefined) throw new Error("Open a regular browser window to continue")
+  const { id } = await browser.tabs.create({ windowId, url: page.href, active: false })
   if (id === undefined) throw new Error("Request tab is unavailable")
   if (temporary) {
     unavailableTabs.add(id)
@@ -61,14 +65,28 @@ async function openRequestTab(page: URL, temporary = false): Promise<number> {
   return id
 }
 
-export async function withTemporaryRequestTab<T>(page: URL, signal: AbortSignal, run: () => Promise<T>): Promise<T> {
+export async function withTemporaryRequestTab<T>(page: URL, signal: AbortSignal, run: (tabId: number) => Promise<T>): Promise<T> {
   signal.throwIfAborted()
   const id = await openRequestTab(page, true)
   try {
     signal.throwIfAborted()
-    return await run()
+    return await run(id)
   } finally {
     await removeRequestTab(id)
+  }
+}
+
+export async function waitForRequestTab(tabId: number, signal: AbortSignal, deadline = Infinity): Promise<string> {
+  while (true) {
+    signal.throwIfAborted()
+    if (Date.now() >= deadline) throw new Error("Request tab timed out")
+    const tab = await browser.tabs.get(tabId)
+    if (tab.incognito) throw new Error("Request tab is private")
+    if (tab.status === "complete" && !tab.pendingUrl && tab.url !== "about:blank") {
+      if (!tab.url) throw new Error("Request tab URL is unavailable")
+      return tab.url
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
   }
 }
 
@@ -78,7 +96,7 @@ export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (ta
   signal.throwIfAborted()
   const tabs = await browser.tabs.query({ url: `${page.origin}/*` })
   signal.throwIfAborted()
-  const candidates = tabs.filter(tab => tab.id !== undefined && !unavailableTabs.has(tab.id))
+  const candidates = tabs.filter(tab => !tab.incognito && tab.id !== undefined && !unavailableTabs.has(tab.id))
   const existing = candidates.find(tab => tab.status === "complete") ?? candidates[0]
   let opening = openingTabs.get(page.origin)
   if (existing?.id === undefined && !opening) {
@@ -94,15 +112,8 @@ export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (ta
   tabUses.set(tabId, use)
   try {
     try {
-      while (true) {
-        signal.throwIfAborted()
-        const tab = await browser.tabs.get(tabId)
-        if (tab.status === "complete") {
-          if (!tab.url || new URL(tab.url).origin !== page.origin) throw new Error("Request tab changed origin")
-          break
-        }
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
+      const url = await waitForRequestTab(tabId, signal)
+      if (new URL(url).origin !== page.origin) throw new Error("Request tab changed origin")
     } finally {
       if (opening && openingTabs.get(page.origin) === opening)
         openingTabs.delete(page.origin)

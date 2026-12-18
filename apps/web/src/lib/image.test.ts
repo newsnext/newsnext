@@ -10,7 +10,7 @@ beforeEach(() => {
   invalidateProxyImages()
 })
 
-it.each(["direct", "extension.background", "extension.tab"])("reads the %s image transport", async (transport) => {
+it.each(["direct", "extension.fetch"])("reads the %s image transport", async (transport) => {
   daemonFetch.mockResolvedValue(new Response("image", { headers: { "Content-Type": "image/png", "X-NewsNext-Image-Transport": transport } }))
   const result = await loadProxyImage("https://image.test/avatar.png", new AbortController().signal)
   expect(result.browserDependent).toBe(transport !== "direct")

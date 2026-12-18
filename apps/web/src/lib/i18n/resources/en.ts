@@ -44,6 +44,7 @@ export const en = {
   networkDirect: "Direct",
   networkBackground: "Extension",
   networkTab: "Browser tab",
+  networkRender: "Rendered page",
   localStorageAccess: "Local storage",
   networkPathPrefix: "Path prefix",
   networkTargets: "Network",

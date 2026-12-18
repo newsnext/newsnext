@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "bun:test"
 const mocks = vi.hoisted(() => ({ cookie: vi.fn(), tabs: vi.fn(), createTab: vi.fn(), getTab: vi.fn(), removeTab: vi.fn(), execute: vi.fn(), get: vi.fn(), set: vi.fn(), setAccessLevel: vi.fn() }))
 vi.mock("@wxt-dev/browser", () => ({ browser: {
   cookies: { get: mocks.cookie },
+  windows: { getAll: async () => [{ id: 3, incognito: true, focused: true }, { id: 5, incognito: false }] },
   tabs: { query: mocks.tabs, create: mocks.createTab, get: mocks.getTab, remove: mocks.removeTab },
   scripting: { executeScript: mocks.execute },
   storage: { session: { set: vi.fn() }, local: { get: mocks.get, set: mocks.set, setAccessLevel: mocks.setAccessLevel } },
@@ -122,7 +123,7 @@ it("opens the tab declared for the credential origin before reading storage", as
   mocks.getTab.mockResolvedValue({ id: 12, url, status: "complete" })
   const input = { scope: "source", definitions: [definition], tabUrls: { [definition.origin]: url } }
   expect(await accessSourceSecrets(input, signal())).toEqual({ accessToken: "website-token" })
-  expect(mocks.createTab).toHaveBeenCalledWith({ url, active: false })
+  expect(mocks.createTab).toHaveBeenCalledWith({ url, active: false, windowId: 5 })
   expect(mocks.execute.mock.calls[0]?.[0].target).toEqual({ tabId: 12 })
 })
 
@@ -156,7 +157,7 @@ it.each(["renews", "times out"] as const)("closes the temporary tab when the web
       await vi.advanceTimersByTimeAsync(8_000)
       expect(await request).toEqual({})
     }
-    expect(mocks.createTab).toHaveBeenCalledExactlyOnceWith({ url: tabUrl, active: false })
+    expect(mocks.createTab).toHaveBeenCalledExactlyOnceWith({ url: tabUrl, active: false, windowId: 5 })
     expect(mocks.removeTab).toHaveBeenCalledExactlyOnceWith(12)
     expect(mocks.get).not.toHaveBeenCalled()
     expect(mocks.set).not.toHaveBeenCalled()

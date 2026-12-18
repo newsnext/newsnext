@@ -75,7 +75,7 @@ func TestSourceNetworkPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		exact := feedNetworkRule{Host: "api.example.test", Path: "/items", Transport: networkExtensionBackground}
+		exact := feedNetworkRule{Host: "api.example.test", Path: "/items", Transport: networkExtensionFetch}
 		for _, rules := range [][]feedNetworkRule{
 			{rule, exact},
 			{exact, rule},
@@ -127,7 +127,7 @@ func TestSourceFetchTransports(t *testing.T) {
  }
 }`, web.URL)
 	feeds := []any{}
-	transports := []struct{ name, transport string }{{"background", networkExtensionBackground}, {"direct", networkDirect}}
+	transports := []struct{ name, transport string }{{"background", networkExtensionFetch}, {"direct", networkDirect}}
 	for _, route := range transports {
 		for _, operation := range []string{"allowed", "blocked", "abort"} {
 			name := route.name + "_" + operation
@@ -184,7 +184,7 @@ func TestSourceFetchTransports(t *testing.T) {
 					t.Fatalf("Invalid Feed result: %s", raw(load))
 				}
 				expected := "native"
-				if transport == networkExtensionBackground {
+				if transport == networkExtensionFetch {
 					expected = "browser"
 				}
 				if operation == "abort" {
@@ -193,12 +193,12 @@ func TestSourceFetchTransports(t *testing.T) {
 				if feedText(item["title"]) != expected {
 					t.Fatalf("Unexpected transport result: %s", raw(item))
 				}
-				if transport == networkExtensionBackground && nativeRequests.Load() != beforeNative || transport == networkDirect && browserRequests.Load() != beforeBrowser {
+				if transport == networkExtensionFetch && nativeRequests.Load() != beforeNative || transport == networkDirect && browserRequests.Load() != beforeBrowser {
 					t.Fatal("Request used the wrong fetch transport")
 				}
 				if operation == "abort" {
 					canceled := nativeCanceled
-					if transport == networkExtensionBackground {
+					if transport == networkExtensionFetch {
 						canceled = browserCanceled
 					}
 					select {

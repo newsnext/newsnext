@@ -470,7 +470,8 @@ func (b *browserResponseBody) Close() error { defer b.once.Do(b.finish); return 
 type browserFetchOptions struct {
 	credentials string
 	redirect    string
-	tabURL      string
+	contextURL  string
+	render      Object
 	plan        *browserRulePlan
 }
 
@@ -494,18 +495,22 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 	}
 	hasBody := request.Body != nil && request.Body != http.NoBody
 	input := Object{
-		"url":         request.URL.String(),
-		"method":      request.Method,
-		"headers":     headers,
-		"credentials": cmp.Or(options.credentials, "include"),
-		"redirect":    cmp.Or(options.redirect, "follow"),
-		"hasBody":     hasBody,
+		"url":      request.URL.String(),
+		"method":   request.Method,
+		"headers":  headers,
+		"redirect": cmp.Or(options.redirect, "follow"),
+		"hasBody":  hasBody,
 	}
-	if options.tabURL != "" {
-		if _, err := parseNetworkURL(options.tabURL); err != nil {
+	if options.render != nil {
+		input["render"] = options.render
+	} else {
+		input["credentials"] = cmp.Or(options.credentials, "include")
+	}
+	if options.contextURL != "" {
+		if _, err := parseNetworkURL(options.contextURL); err != nil {
 			return nil, invalid("Invalid tab fetch URL")
 		}
-		input["tabUrl"] = options.tabURL
+		input["context"] = options.contextURL
 	}
 	if err := validateBrowserFetch(input); err != nil {
 		return nil, err
@@ -541,7 +546,7 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		finish()
 		return nil, changed
 	}
-	if options.tabURL == "" {
+	if options.contextURL == "" && options.render == nil {
 		plan := options.plan
 		if plan == nil {
 			plan = &emptyBrowserRulePlan
@@ -598,6 +603,10 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		final := request.Clone(ctx)
 		final.URL = resolved
 		if resolved.String() != request.URL.String() {
+			if options.render != nil {
+				cleanup()
+				return nil, invalid("Rendered page changed URL")
+			}
 			final.Response = &http.Response{StatusCode: 302}
 		}
 		body := &browserResponseBody{ReadCloser: r.reader, finish: cleanup}

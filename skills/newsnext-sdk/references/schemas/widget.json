@@ -627,102 +627,185 @@
     "network": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": [
-          "host"
-        ],
-        "properties": {
-          "host": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "scheme": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "http"
-              },
-              {
-                "type": "string",
-                "const": "https"
-              }
-            ]
-          },
-          "path": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "pathPrefix": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "transport": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "direct"
-              },
-              {
-                "type": "string",
-                "const": "extension.background"
-              },
-              {
-                "type": "string",
-                "const": "extension.tab"
-              }
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "host",
+              "transport"
             ],
-            "default": "direct"
-          },
-          "tabUrl": {
-            "type": "string",
-            "pattern": "\\S"
-          },
-          "credentials": {
-            "type": "string",
-            "const": "include"
-          },
-          "methods": {
-            "type": "array",
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "GET"
+            "properties": {
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "scheme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "type": "string",
+                "const": "extension.render"
+              },
+              "waitFor": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 1024
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "GET"
+                    },
+                    {
+                      "type": "string",
+                      "const": "HEAD"
+                    },
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
                 },
-                {
-                  "type": "string",
-                  "const": "HEAD"
-                },
-                {
-                  "type": "string",
-                  "const": "POST"
-                },
-                {
-                  "type": "string",
-                  "const": "PUT"
-                },
-                {
-                  "type": "string",
-                  "const": "PATCH"
-                },
-                {
-                  "type": "string",
-                  "const": "DELETE"
-                },
-                {
-                  "type": "string",
-                  "const": "OPTIONS"
-                }
-              ]
+                "minItems": 1,
+                "uniqueItems": true,
+                "default": [
+                  "GET"
+                ]
+              }
             },
-            "minItems": 1,
-            "uniqueItems": true,
-            "default": [
-              "GET"
-            ]
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "host"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "scheme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "direct"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.fetch"
+                  }
+                ],
+                "default": "direct"
+              },
+              "context": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "include"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "GET"
+                    },
+                    {
+                      "type": "string",
+                      "const": "HEAD"
+                    },
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "default": [
+                  "GET"
+                ]
+              }
+            },
+            "additionalProperties": false
           }
-        },
-        "additionalProperties": false
+        ]
       },
       "maxItems": 32
     },

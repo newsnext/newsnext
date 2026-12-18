@@ -20,7 +20,7 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 			"_":      Object{"metadata": Object{"title": []string{"Common"}, "icon": "/icon"}},
 			"custom": Object{"loader": Object{"type": "custom", "load": "./never.mjs#load"}},
 		},
-		"feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionBackground), "use": []string{"custom"}, "omit": []string{"metadata.icon"}, "metadata": Object{"title": []string{"Own"}}}},
+		"feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "use": []string{"custom"}, "omit": []string{"metadata.icon"}, "metadata": Object{"title": []string{"Own"}}}},
 	}
 	if err := writePrivate(filepath.Join(directory, "source.json"), source); err != nil {
 		t.Fatal(err)
