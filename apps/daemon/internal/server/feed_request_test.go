@@ -131,7 +131,7 @@ func TestNativeSourcePlanRevisionAndIsolation(t *testing.T) {
 			"extra":{"loader":{"query":{"k":3,"t":2}}}
 		},
 		"feeds":[{"id":"news","use":["extra"],"params":{"owner":{"type":"text","title":"Owner","default":"me"}},
-			"loader":{"query":{"a":4,"q":"{{ feed.params.owner }}"},"items":"rows[*]",
+			"loader":{"query":{"a":4,"q":"{{ feed.params.owner }}"},"items":"rows",
 			"fields":{"title":{"select":"title","template":"{{ feed.params.owner }} {{ field.value }}"},"url":{"template":"{{ request.url }}"}}}
 		}]
 	}`

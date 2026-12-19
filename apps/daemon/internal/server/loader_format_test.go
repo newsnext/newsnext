@@ -10,7 +10,7 @@ import (
 
 func TestLoaderJSONProjection(t *testing.T) {
 	loader := Object{
-		"type": "json", "items": "data[?ad != `1`]", "sortByTimestamp": true,
+		"type": "json", "items": "data.#(ad==~null || ad!=1)#", "sortByTimestamp": true,
 		"fields": Object{
 			"title": []any{Object{"name": "author", "url": "profile"}, "headline"},
 			"id":    "id", "url": Object{"template": "/posts/{{ item.id }}"},
@@ -135,35 +135,7 @@ func TestLoaderEmptySelection(t *testing.T) {
 	}
 }
 
-func TestLoaderExpressionPolicy(t *testing.T) {
-	for _, expression := range []string{"`invalid literal`", "constructor", `"__proto__"`, "items[].prototype", "map(&constructor, items)", "{value: items[0].__proto__}", strings.Repeat("a", 2001)} {
-		if _, err := compileLoaderJSONSelector(expression, "loader.fields.title"); err == nil {
-			t.Fatalf("accepted %q", expression)
-		}
-	}
-	for expression, want := range map[string]any{
-		"'constructor'":                        "constructor",
-		"'\\\\'":                               "\\",
-		"`\"string\"`":                         "string",
-		"contains(`[{\"a\":1}]`, `{\"a\":1}`)": true,
-	} {
-		selectValue, err := compileLoaderJSONSelector(expression, "title")
-		if err != nil {
-			t.Fatalf("%s: %v", expression, err)
-		}
-		if got, err := selectValue(t.Context(), nil); err != nil || got != want {
-			t.Fatalf("%s: got %v, %v, want %v", expression, got, err, want)
-		}
-	}
-	for _, expression := range []string{"find_first('a', 'a', `4`)", "pad_left('a', `16777217`)"} {
-		selectValue, err := compileLoaderJSONSelector(expression, "title")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := selectValue(t.Context(), nil); err == nil {
-			t.Fatalf("expected invalid arguments: %s", expression)
-		}
-	}
+func TestLoaderFieldPolicy(t *testing.T) {
 	for _, loader := range []Object{
 		{"type": "json", "metadata": Object{"title": Object{"template": "{{ item.name }}"}}},
 		{"type": "html", "fields": Object{"title": Object{"template": "{{ item.name }}"}}},
@@ -175,10 +147,88 @@ func TestLoaderExpressionPolicy(t *testing.T) {
 	}
 }
 
+func TestLoaderEmbeddedJSON(t *testing.T) {
+	const (
+		first   = `<script>{"value":1}</script><script>invalid</script>`
+		mixed   = `<script>{"value":"foo"}</script><script id="data">{"value":"Foo"}</script>`
+		invalid = "Invalid embedded JSON"
+		empty   = "content is empty"
+	)
+	large := Object{"padding": strings.Repeat("x", 500_000), "items": []any{Object{"id": 1}}}
+	type example struct {
+		name, selector, attr, html string
+		want                       any
+		issue                      string
+	}
+	cases := []example{
+		{"literal script", "script#data", "", `<html><script id="data" type="application/json">{"text":"中文 &quot; <b>title</b>","items":[{"createdAt":"2026-10-09T11:42:37Z"}]}</script></html>`,
+			Object{"text": "中文 &quot; <b>title</b>", "items": []any{Object{"createdAt": "2026-10-09T11:42:37Z"}}}, ""},
+		{"decoded attribute", "[data-json]", "data-json", `<div data-json="{&quot;value&quot;:42}"></div><div data-json="invalid"></div>`, Object{"value": 42}, ""},
+		{"large object", "script", "", "<script>" + string(raw(large)) + "</script>", large, ""},
+		{"numeric overflow", "script", "", `<script>1e400</script>`, nil, "JSON number out of range"},
+		{"lone surrogate", "script", "", `<script>{"text":"\ud800"}</script>`, Object{"text": "\ufffd"}, ""},
+		{"missing selector", " ", "", "", nil, "requires a CSS selector"},
+		{"missing element", "script", "", "<div></div>", nil, "element not found"},
+		{"blank script", "script", "", "<script> </script>", nil, empty},
+		{"missing attribute", "div", "data-json", "<div></div>", nil, empty},
+		{"script assignment", "script", "", `<script>window.state = {"value":1}</script><script>[]</script>`, nil, invalid},
+		{"JSON whitespace", "script", "", "<script> \n\t\r{\"value\":1}\n </script>", Object{"value": 1}, ""},
+		{"literal NUL", "script", "", "<script>{\"text\":\"\x00\"}</script>", nil, invalid},
+		{"leading NUL", "script", "", "<script>\x0042</script>", nil, invalid},
+		{"escaped NUL", "script", "", `<script>{"text":"\u0000"}</script>`, Object{"text": "\x00"}, ""},
+		{"first empty", "script", "", `<script></script><script>{"value":1}</script>`, nil, empty},
+		{"first invalid", "script", "", `<script>invalid</script><script>{"value":1}</script>`, nil, invalid},
+		{"first missing attribute", ".data", "data-json", `<div class="data"></div><div class="data" data-json="42"></div>`, nil, empty},
+		{"first", "script:first", "", first, Object{"value": 1}, ""},
+		{"eq", "script:eq(0)", "", first, Object{"value": 1}, ""},
+		{"case sensitive", "script:contains(Foo)", "", mixed, Object{"value": "Foo"}, ""},
+		{"selector alias", "script:matches(#data)", "", mixed, Object{"value": "Foo"}, ""},
+		{"unsupported selector", "script:haschild(a)", "", mixed, nil, "haschild"},
+		{"textarea", "textarea", "", `<textarea>["&amp;"]</textarea>`, []any{"&amp;"}, ""},
+		{"table", "table > tr > td", "data-json", `<table><tr><td data-json="42"></td></tr></table>`, 42, ""},
+	}
+	for _, root := range []any{nil, 42, "text", []any{1, 2}, true, false} {
+		html := "<script>" + string(raw(root)) + "</script>"
+		cases = append(cases, example{fmt.Sprint("root ", root), "script", "", html, root, ""})
+	}
+	for _, space := range []string{"\ufeff", "\u00a0", "\u2003"} {
+		payload := space + `{"value":1}` + space
+		cases = append(cases,
+			example{fmt.Sprintf("script %q", space), "script", "", "<script>" + payload + "</script>", nil, invalid},
+			example{fmt.Sprintf("attribute %q", space), "div", "data-json", "<div data-json='" + payload + "'></div>", nil, invalid},
+		)
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			config := Object{"select": test.selector}
+			if test.attr != "" {
+				config["attr"] = test.attr
+			}
+			parse, err := compileLoaderFormat(Object{
+				"type": "json", "embeddedJson": config, "fields": Object{"value": "@this"},
+			}, "", nil, true)
+			var got Object
+			if err == nil {
+				got, err = parse(t.Context(), []byte(test.html), "", nil)
+			}
+			if test.issue != "" {
+				if err == nil || !strings.Contains(err.Error(), test.issue) {
+					t.Fatalf("got %v, want error containing %q", err, test.issue)
+				}
+				return
+			}
+			want := Object{"value": test.want}
+			if err != nil || canonical(got) != canonical(want) {
+				t.Fatalf("got %.200s, %v, want %.200s", raw(got), err, raw(want))
+			}
+		})
+	}
+}
+
 func TestLoaderWidgetEmbeddedJSON(t *testing.T) {
 	parse, err := compileLoaderFormat(Object{
 		"type": "json", "embeddedJson": Object{"select": "script"},
-		"fields": Object{"info": "sort_by(@, &id)[0].name", "title": "[0].name", "url": "[0].url", "missing": "absent"},
+		"fields": Object{"info": "1.name", "title": "0.name", "url": "0.url", "missing": "absent"},
 	}, "https://base.test", nil, true)
 	if err != nil {
 		t.Fatal(err)
@@ -189,11 +239,6 @@ func TestLoaderWidgetEmbeddedJSON(t *testing.T) {
 	cancel()
 	if _, err := parse(ctx, input, "", nil); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
-	}
-	for _, input := range []string{"<div/>", "<script> </script>", "<script>window.state = 1</script><script>[]</script>"} {
-		if _, err := parse(t.Context(), []byte(input), "", nil); err == nil {
-			t.Fatalf("accepted %s", input)
-		}
 	}
 	for i := range 8 {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
@@ -206,71 +251,29 @@ func TestLoaderWidgetEmbeddedJSON(t *testing.T) {
 	}
 }
 
-func TestLoaderJMESPathExpansionBudget(t *testing.T) {
-	// Both expressions would allocate over 16 MiB from small input values.
-	input := Object{"separator": strings.Repeat("a", 1024), "text": strings.Repeat("x", 16386)}
-	parts := make([]any, 16386)
-	for i := range parts {
-		parts[i] = ""
-	}
-	input["parts"] = parts
-	for _, expression := range []string{"join(separator, parts)", "replace(text, 'x', separator)", "replace(text, '', separator)"} {
-		read, err := compileLoaderJSONSelector(expression, "test")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := read(t.Context(), input); err == nil || !strings.Contains(err.Error(), "16 MiB") {
-			t.Fatalf("%s: %v", expression, err)
-		}
-	}
-	for _, step := range []struct {
-		name string
-		args []any
-		want string
-	}{
-		{"join", []any{":", []any{"a", "bc"}}, "a:bc"},
-		{"replace", []any{"abc", "", "X", float64(1)}, "Xabc"},
-		{"replace", []any{"aaa", "a", "xy", float64(1)}, "xyaa"},
-		{"replace", []any{"aa", "aa", "x"}, "x"},
-	} {
-		calls := loaderJSONCalls{newLoaderBudget(t.Context())}
-		calls.remainingBytes = len(step.want)
-		got, err := calls.CallFunction(step.name, step.args)
-		if err != nil || got != step.want {
-			t.Fatalf("%s: %v, %v", step.name, got, err)
-		}
-		if _, err := calls.CallFunction(step.name, step.args); err == nil {
-			t.Fatalf("%s did not accumulate output", step.name)
-		}
-	}
-}
-
 func TestLoaderNestedProjectionBudget(t *testing.T) {
-	// Each field references the same nested object 128 times. Neither the
-	// document nor an individual field exceeds the limit on its own.
-	expression := "[" + strings.Repeat("data,", 127) + "data]"
+	// Two fields selecting the same subtree count twice toward serialized size.
+	expression := "data"
 	parse, err := compileLoaderFormat(Object{"type": "json", "fields": Object{"a": expression, "b": expression}}, "", nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := []byte(`{"data":{"nested":["` + strings.Repeat("x", 65536) + `"]}}`)
+	body := []byte(`{"data":{"nested":["` + strings.Repeat("x", 8<<20) + `"]}}`)
 	if _, err := parse(t.Context(), body, "", nil); err == nil || !strings.Contains(err.Error(), "16 MiB") {
 		t.Fatalf("repeated subtree: %v", err)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
-	budget := newLoaderBudget(ctx)
-	budget.remainingFields = 3
+	budget := newLoaderScope(ctx, "", nil, nil)
+	if err := budget.consumeFields(maxLoaderFields - 3); err != nil {
+		t.Fatal(err)
+	}
 	nested := []any{Object{"value": true}, Object{"value": false}}
 	if err := budget.value(nested); err == nil || !strings.Contains(err.Error(), "fields") {
 		t.Fatalf("nested field count: %v", err)
 	}
-	calls := loaderJSONCalls{newLoaderBudget(ctx)}
 	cancel()
-	if err := calls.value(nested); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	if _, err := calls.CallFunction("join", []any{"/", []any{"a", "b"}}); !errors.Is(err, context.Canceled) {
+	if err := budget.value("x"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

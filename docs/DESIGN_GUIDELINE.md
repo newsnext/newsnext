@@ -3,7 +3,7 @@
 Canonical visual and interaction rules for the shared Solid UI and desktop shell.
 Use [AGENTS.md](../AGENTS.md) for development and validation,
 [Performance Guideline](PERFORMANCE_GUIDELINE.md) for rendering and lifecycle,
-and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
+and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ## Shared foundations
 
@@ -125,10 +125,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 
 ### Feed information allocation
 
-- Source identifies the platform; collection metadata identifies the followed
-  stream. Keep collection ID, home and icon in metadata, not copied into its title.
-  Titles preserve authored text/entity order; annotation is a derived display slot.
-  See [Source guide](SOURCE_GUIDELINE.md) for data contracts.
+- Render [title segments](../skills/newsnext-sdk/references/source-authoring.md#fields-and-metadata)
+  in authored order. Derive the annotation separately from the remaining facts.
 - Reserve the current header, then allocate remaining facts in Feed order to the
   inline image and annotation. Relationship names such as author/artist/album have
   no special behavior. Details may use the first related entity as their header,
@@ -182,7 +180,7 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
 - Board viewport, board nav, Widget grid, both LiveCard faces, and embedded
   Widget docs use `scrollbar-hidden` — never custom instances there. Keep
   keyboard scroll, scroll refs, virtual lists. Widget docs never scroll; host
-  panel owns scrolling (`WIDGET_GUIDELINE.md`).
+  panel owns scrolling.
 - Tracks sit on the surface's outer edge. Board dialogs: move shell's
   10px right padding into the scroller so text keeps inset, scrollbar reaches
   edge.
@@ -351,8 +349,8 @@ and [Widget Guideline](WIDGET_GUIDELINE.md) for Widget host contracts.
   drag/resize previews and reflow. Persist order and dimensions, not coordinates.
   Keep Widget and LiveCard drag identities distinct; trash requires the originating
   Board and entity IDs.
-- Footprints in half-card units (`2×2` = 400×500 LiveCard; see
-  `WIDGET_GUIDELINE.md`). Widths 2–4 units → visible 400/612/824px at
+- Footprints in half-card units (`2×2` = 400×500 LiveCard).
+  Widths 2–4 units → visible 400/612/824px at
   24px gutter, every viewport. Below `sm`, pack left to right in a 500px-high
   strip. Stack consecutive half-height Widgets in pairs with a 24px gap.
   Use the wider item for column width. Cap displayed height at two units

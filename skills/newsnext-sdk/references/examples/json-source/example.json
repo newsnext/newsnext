@@ -23,7 +23,6 @@
         "query": {
           "userId": "{{ feed.params.userId }}"
         },
-        "items": "[*]",
         "fields": {
           "title": "title",
           "url": {

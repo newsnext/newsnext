@@ -1,6 +1,6 @@
 /**
  * Bounded conversions on a selected field value, applied in order before its template.
- * Keep selection/fallbacks in CSS/JMESPath and use templates for string composition.
+ * Keep fallbacks in CSS or JSON selectors and use templates for string composition.
  */
 export type FieldTransform =
   | "strip_html"

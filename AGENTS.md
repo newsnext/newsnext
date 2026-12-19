@@ -47,9 +47,12 @@ Read the relevant guide before changing its area:
 | Lifecycle, browser selection, authentication and CLI  | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
 | UI, settings, motion and accessibility                | [Design guideline](docs/DESIGN_GUIDELINE.md)                             |
 | Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md)                   |
-| Sources, Feed metadata, extraction and validation     | [Source guide](docs/SOURCE_GUIDELINE.md)                                 |
-| Widget data, views and sandbox protocol               | [Widget guide](docs/WIDGET_GUIDELINE.md)                                 |
-| Installed CLI/SDK workflows and author examples       | [SDK skill](skills/newsnext-sdk/SKILL.md)                                |
+| Widget scheduling, storage and sandbox protocol       | [Widget host](docs/WIDGET_GUIDELINE.md)                                  |
+| Installed CLI/SDK and custom content                  | [SDK skill](skills/newsnext-sdk/SKILL.md)                                |
+
+The SDK skill guides agents using an installed NewsNext instance. Maintain
+instructions and examples for custom Sources, Widgets, Actions and plugins
+only in the skill. Keep app internals and checkout commands here.
 
 ## Commands and validation
 
@@ -319,9 +322,11 @@ of specific Bun releases and canary revisions.
 - Use `github.com/MoeForge/moego/base64` for application Base64 and
   `github.com/MoeForge/moego/json` for Go JSON. Use `moego/regexp` for Go
   regular expressions and `regexp2` in ECMAScript mode for authored Feed patterns.
-  Pin moego consistently across the Go modules. Use `moego/ojson` only for ordered
-  raw-field reads and retain the existing JSON editing implementation. Preserve
-  HTTP body limits and trailing-data checks, IPC framing, and strict storage validation.
+  Pin the same `github.com/foursmith/moego` release via `replace` in all three Go
+  modules. Keep the upstream import path so moejs shares the same module.
+  Use `moego/ojson` for ordered raw-field reads, byte views, batch lookups and
+  modifiers. Retain the existing JSON editing implementation. Preserve HTTP body
+  limits and trailing-data checks, IPC framing, and strict storage validation.
 - Workspace mutations serialize, validate and persist before publishing in revision
   order. Validate placement and references across the Workspace, and reuse schema
   validation only for unchanged Board projections. Board changes publish a full
@@ -369,6 +374,12 @@ of specific Bun releases and canary revisions.
   A duplicate dataset timestamp must match the stored collection before publishing
   a card. Older history schema versions are rejected on open. Prune orphaned
   projections independently of historical observations.
+  Initialize a timeline card from its exact history dataset on the first refresh,
+  even for a partial result. Later refreshes merge at most 50 saved and 50 incoming
+  items by stable ID or URL. The latest collection wins and the newest 50 by
+  publication time remain visible. New parameters or Feed versions start a new
+  projection. Lists and rankings replace their items. Read card projections
+  by ID without scanning history.
   Keep public dataset IDs stable and use integer keys for observations.
   Read content through history_json(payload). Each row stores plain JSON text
   or an independent Zstd frame with an optional database-local Source dictionary.
@@ -410,14 +421,10 @@ of specific Bun releases and canary revisions.
 - Sources use a static `source.json` manifest with optional named `load`/`request`
   module references. Catalog resolution must not evaluate those modules; resolve
   references inside the Source directory and track execution dependencies.
-- Custom loaders use `ctx.fetch`, response JSON parsing, `parseHtml`, `parseRss`,
-  `htmlToMarkdown` and ordinary JS transformations; never interpret declarative
-  loader configuration inside custom code or dispatch nested Feed executions.
-  Processing helpers operate on supplied data without fetching or requiring a
-  Feed context. Reuse Go parsing/conversion and retain execution cancellation.
-  Keep request mappings and conditional logic in JS modules. Display templates
-  derive select labels from `params.values` via `feed.paramLabels`; request
-  templates and Radar parameter patches use values only.
+- Keep declarative execution and nested Feed calls out of custom loaders.
+  Processing helpers reuse cancellable Go parsers on supplied data without
+  fetching or requiring a Feed context. Enforce [template variable scopes](skills/newsnext-sdk/references/source-authoring.md#transforms-and-templates)
+  consistently in the compiler and the portable validator.
 - Compile immutable Feed loaders in Go once per resolved Source revision.
   Keep params, credentials, command budgets and network leases local to each run.
   Go handles URL templates, HTTP, command execution, JSON, HTML, embedded JSON,
@@ -450,19 +457,16 @@ of specific Bun releases and canary revisions.
 - RSS parses XML directly in Go with the request context. The SDK `parseRss`
   helper reuses that parser for supplied strings or bytes without fetching.
   Text decoding matches TextDecoder's default BOM handling.
-  SDK `nanoid(size, alphabet?)` uses `sixafter/nanoid` with its default secure
-  random source
-  and URL-safe characters (21 by default, 0–256 characters). Keep application entity
-  IDs on their existing 16-character alphanumeric contract. Custom alphabets contain
-  2–256 unique characters; cache at most 64 generators per execution.
-  SDK `uuid()` uses Go to generate standard UUID v4 values for website protocols
-  that require UUID semantics. SDK `hash(text, algorithm)` binds directly to Go in moejs. Do not install custom
+  Back the SDK's [callback helpers](skills/newsnext-sdk/references/source-authoring.md#callback-helpers)
+  with Go. Use the default secure random source in `sixafter/nanoid` and cache
+  at most 64 generators per execution. Keep application entity IDs on their
+  existing 16-character alphanumeric contract. Do not install custom
   Node/WebCrypto compatibility shims. Keep host console accumulation linear and
   bounded, RSS bodies closed on transform/error paths,
   and temporary selector state bounded and removed even when matching fails.
-- Compile JSON extraction with `github.com/jmespath-community/go-jmespath`.
-  Require valid JSON inside backticks. Preserve the 2,000-character expression
-  limit, protected-property checks, per-run bindings and projection budgets.
+- Compile Feed and Widget [JSON selectors](skills/newsnext-sdk/references/source-authoring.md#json-selectors)
+  with `ojson.Compile`. Keep response views local to each run and preserve strict
+  validation, protected-property checks, cancellation and projection budgets.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring,

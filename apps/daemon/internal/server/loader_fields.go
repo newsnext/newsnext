@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -12,52 +11,53 @@ import (
 	"newsnext/server/internal/htmlprocessing"
 )
 
+const (
+	maxLoaderRows   = 100_000
+	maxLoaderFields = 1_000_000
+	maxLoaderBytes  = 16 << 20
+)
+
 // Compiled columns are immutable. Mutable template state and extraction limits
 // belong to one response, including all nested entity collections.
 type loaderScope struct {
-	loaderBudget
+	ctx              context.Context
+	remainingFields  int
+	remainingBytes   int
 	requestURL       string
 	params, values   Object
 	variables, field Object
 }
 
-type loaderBudget struct {
-	ctx             context.Context
-	remainingFields int
-	remainingBytes  int
-	escapeHTML      bool
-}
-
-func newLoaderBudget(ctx context.Context) loaderBudget {
-	return loaderBudget{ctx: ctx, remainingFields: 1_000_000, remainingBytes: 16 << 20}
-}
-
 func newLoaderScope(ctx context.Context, url string, params, values Object) *loaderScope {
 	return &loaderScope{
-		loaderBudget: newLoaderBudget(ctx), requestURL: url, params: params, values: values,
+		ctx: ctx, requestURL: url, params: params, values: values,
+		remainingFields: maxLoaderFields, remainingBytes: maxLoaderBytes,
 	}
+}
+
+func (s *loaderScope) consumeFields(count int) error {
+	if count < 0 || count > s.remainingFields {
+		return fmt.Errorf("Loader projection exceeds %d fields", maxLoaderFields)
+	}
+	s.remainingFields -= count
+	return s.ctx.Err()
+}
+
+func (s *loaderScope) reserveBytes(size int) error {
+	if size < 0 || size > s.remainingBytes {
+		return fmt.Errorf("Loader projection exceeds %d MiB", maxLoaderBytes>>20)
+	}
+	s.remainingBytes -= size
+	return s.ctx.Err()
 }
 
 func (s *loaderScope) initVariables() {
-	labels := Object{}
-	for key, definition := range s.params {
-		param := object(definition)
-		if param["type"] == "select" {
-			for _, raw := range array(param["values"]) {
-				option := object(raw)
-				if option["value"] == s.values[key] {
-					labels[key] = option["label"]
-					break
-				}
-			}
-		}
-	}
 	request := Object{}
 	if s.requestURL != "" {
 		request["url"] = s.requestURL
 	}
 	s.field = Object{}
-	s.variables = Object{"feed": Object{"params": s.values, "paramLabels": labels}, "request": request, "field": s.field}
+	s.variables = Object{"feed": feedTemplateParams(s.params, s.values), "request": request, "field": s.field}
 }
 
 type loaderField func(*loaderScope, any) (any, error)
@@ -70,28 +70,12 @@ type loaderColumn struct {
 
 type loaderRecord []loaderColumn
 
-func (s *loaderBudget) consume(count int) error {
-	s.remainingFields -= count
-	if s.remainingFields < 0 {
-		return errors.New("Loader projection exceeds 1000000 fields")
-	}
-	return s.ctx.Err()
-}
-
-func (s *loaderBudget) reserve(size int) error {
-	if size < 0 || size > s.remainingBytes {
-		return errors.New("Loader projection exceeds 16 MiB")
-	}
-	s.remainingBytes -= size
-	return s.ctx.Err()
-}
-
 // Count projected values before marshaling. Two selectors may reference the
 // same subtree; each occurrence is serialized independently.
-func (s *loaderBudget) value(v any) error {
+func (s *loaderScope) value(v any) error {
 	switch v := v.(type) {
 	case []any:
-		if err := s.consume(len(v)); err != nil {
+		if err := s.consumeFields(len(v)); err != nil {
 			return err
 		}
 		for _, child := range v {
@@ -99,9 +83,9 @@ func (s *loaderBudget) value(v any) error {
 				return err
 			}
 		}
-		return s.reserve(1 + max(1, len(v)))
+		return s.reserveBytes(1 + max(1, len(v)))
 	case Object:
-		if err := s.consume(len(v)); err != nil {
+		if err := s.consumeFields(len(v)); err != nil {
 			return err
 		}
 		for key, child := range v {
@@ -112,9 +96,9 @@ func (s *loaderBudget) value(v any) error {
 				return err
 			}
 		}
-		return s.reserve(1 + max(1, 2*len(v)))
+		return s.reserveBytes(1 + max(1, 2*len(v)))
 	case string:
-		if err := s.reserve(len(v) + 2); err != nil {
+		if err := s.reserveBytes(len(v) + 2); err != nil {
 			return err
 		}
 		extra := 0
@@ -125,7 +109,7 @@ func (s *loaderBudget) value(v any) error {
 			case '\u2028', '\u2029':
 				extra += 3
 			default:
-				if ch < 0x20 || s.escapeHTML && (ch == '<' || ch == '>' || ch == '&') {
+				if ch < 0x20 {
 					extra += 5
 				}
 			}
@@ -133,20 +117,20 @@ func (s *loaderBudget) value(v any) error {
 		if extra == 0 {
 			return nil
 		}
-		return s.reserve(extra)
+		return s.reserveBytes(extra)
 	case float64:
 		var buf [32]byte
-		return s.reserve(len(strconv.AppendFloat(buf[:0], v, 'g', -1, 64)))
+		return s.reserveBytes(len(strconv.AppendFloat(buf[:0], v, 'g', -1, 64)))
 	default:
-		return s.reserve(5)
+		return s.reserveBytes(5)
 	}
 }
 
 func (r loaderRecord) project(scope *loaderScope, row any) (Object, error) {
-	if err := scope.consume(len(r)); err != nil {
+	if err := scope.consumeFields(len(r)); err != nil {
 		return nil, err
 	}
-	if err := scope.reserve(2 + 2*len(r)); err != nil {
+	if err := scope.reserveBytes(2 + 2*len(r)); err != nil {
 		return nil, err
 	}
 	record := make(Object, len(r))
@@ -174,12 +158,13 @@ func emptyLoaderTitle(value any) bool {
 }
 
 type loaderFieldCompiler struct {
+	paths  []string
 	params Object
 	html   *htmlprocessing.Fields
 	item   bool
 }
 
-func (c loaderFieldCompiler) record(fields Object, kind, path string) (loaderRecord, error) {
+func (c *loaderFieldCompiler) record(fields Object, kind, path string) (loaderRecord, error) {
 	columns := make(loaderRecord, 0, len(fields))
 	keys := slices.Sorted(maps.Keys(fields))
 	if kind == "fields" {
@@ -201,7 +186,7 @@ func (c loaderFieldCompiler) record(fields Object, kind, path string) (loaderRec
 	return columns, nil
 }
 
-func (c loaderFieldCompiler) column(value any, kind, key, path string) (loaderField, error) {
+func (c *loaderFieldCompiler) column(value any, kind, key, path string) (loaderField, error) {
 	config, _ := value.(Object)
 	switch kind {
 	case "fields", "metadata":
@@ -230,20 +215,20 @@ func (c loaderFieldCompiler) column(value any, kind, key, path string) (loaderFi
 	} else if c.html == nil && config["select"] != nil {
 		path += ".select"
 	}
-	optional := kind == "entity" && (key == "id" || key == "url" || key == "icon")
+	optional := c.html == nil && kind == "entity" && (key == "id" || key == "url" || key == "icon")
 	return c.leaf(config, path, optional, kind == "content" && key == "html")
 }
 
-func (c loaderFieldCompiler) leaf(config Object, path string, optional, escape bool) (loaderField, error) {
+func (c *loaderFieldCompiler) leaf(config Object, path string, optional, escape bool) (loaderField, error) {
 	var selectValue loaderSelector
-	var err error
 	if c.html != nil {
 		selectValue = loaderHTMLColumn(c.html, config)
 	} else if expression, ok := config["select"].(string); ok {
-		selectValue, err = compileLoaderJSONSelector(expression, path)
+		q, err := compileLoaderJSONSelector(expression, path)
 		if err != nil {
 			return nil, err
 		}
+		selectValue = c.jsonColumn(q)
 	}
 	transform, err := compileFieldTransforms(config["transform"])
 	if err != nil {
@@ -270,8 +255,14 @@ func (c loaderFieldCompiler) leaf(config Object, path string, optional, escape b
 			}
 			// An upstream entity missing its ID must not gain a shared
 			// identity from a template such as "author:{{ field.value }}".
-			if optional && c.html == nil && (value == nil || value == "") {
+			if optional && (value == nil || value == "") {
 				return feedUndefined, nil
+			}
+		} else if transform != nil || render == nil {
+			input := row.(*loaderJSONRow)
+			value, err = input.value(input.data)
+			if err != nil {
+				return nil, err
 			}
 		}
 		if transform != nil {
@@ -301,7 +292,7 @@ func (c loaderFieldCompiler) leaf(config Object, path string, optional, escape b
 	}, nil
 }
 
-func (c loaderFieldCompiler) group(fields Object, kind, path string) (loaderField, error) {
+func (c *loaderFieldCompiler) group(fields Object, kind, path string) (loaderField, error) {
 	group, err := c.record(fields, kind, path)
 	if err != nil {
 		return nil, err
@@ -330,7 +321,8 @@ func (c loaderFieldCompiler) group(fields Object, kind, path string) (loaderFiel
 	}, nil
 }
 
-func (c loaderFieldCompiler) title(parts []any, path string) (loaderField, error) {
+func (c *loaderFieldCompiler) title(parts []any, path string) (loaderField, error) {
+	jsonItem := c.html == nil && c.item
 	readers := make([]loaderField, len(parts))
 	for i, part := range parts {
 		read, err := c.column(part, "info", "", path+"."+strconv.Itoa(i))
@@ -340,7 +332,7 @@ func (c loaderFieldCompiler) title(parts []any, path string) (loaderField, error
 		readers[i] = read
 	}
 	return func(scope *loaderScope, row any) (any, error) {
-		if err := scope.consume(len(readers)); err != nil {
+		if err := scope.consumeFields(len(readers)); err != nil {
 			return nil, err
 		}
 		parts := make([]any, 0, len(readers))
@@ -355,7 +347,7 @@ func (c loaderFieldCompiler) title(parts []any, path string) (loaderField, error
 				}
 			} else if part != nil && part != feedUndefined && part != "" {
 				s := feedString(part)
-				if c.html == nil && c.item || strings.TrimFunc(s, feedWhitespace) != "" {
+				if jsonItem || strings.TrimFunc(s, feedWhitespace) != "" {
 					parts = append(parts, s)
 				}
 			}
@@ -364,18 +356,10 @@ func (c loaderFieldCompiler) title(parts []any, path string) (loaderField, error
 	}, nil
 }
 
-func (c loaderFieldCompiler) entities(selector string, fields Object, path string) (loaderField, error) {
-	var selectRows loaderSelector
-	var err error
-	child := c
-	child.item = true
+func (c *loaderFieldCompiler) entities(selector string, fields Object, path string) (loaderField, error) {
+	child := loaderFieldCompiler{params: c.params, item: true}
 	if c.html != nil {
 		child.html = &htmlprocessing.Fields{}
-	} else {
-		selectRows, err = compileLoaderJSONSelector(selector, path+".items")
-		if err != nil {
-			return nil, err
-		}
 	}
 	record, err := child.record(fields, "entity", path+".fields")
 	if err != nil {
@@ -385,25 +369,39 @@ func (c loaderFieldCompiler) entities(selector string, fields Object, path strin
 		if c.html.Groups == nil {
 			c.html.Groups = make(map[string]htmlprocessing.Group)
 		}
-		key := "group" + strconv.Itoa(len(c.html.Groups))
-		c.html.Groups[key] = htmlprocessing.Group{Items: selector, Fields: child.html.Fields}
-		selectRows = loaderHTMLValue(key)
+		groupKey := "group" + strconv.Itoa(len(c.html.Groups))
+		c.html.Groups[groupKey] = htmlprocessing.Group{Items: selector, Fields: child.html.Fields}
+		return func(scope *loaderScope, row any) (any, error) {
+			rows := array(object(row)[groupKey])
+			for i, child := range rows {
+				entity, err := record.project(scope, child)
+				if err != nil {
+					return nil, err
+				}
+				rows[i] = entity
+			}
+			return rows, nil
+		}, nil
+	}
+	selection, err := compileLoaderJSONSelector(selector, path+".items")
+	if err != nil {
+		return nil, err
 	}
 	return func(scope *loaderScope, row any) (any, error) {
-		selected, err := selectRows(scope.ctx, row)
-		if err != nil {
-			return nil, err
+		const maxEntities = 200
+		entities := make([]any, 0)
+		parent := row.(*loaderJSONRow)
+		if parent.group == nil {
+			parent.group = &loaderJSONRow{}
 		}
-		rows := array(selected)
-		rows = rows[:min(200, len(rows))]
-		entities := make([]any, 0, len(rows))
-		for _, row := range rows {
-			entity, err := record.project(scope, row)
+		_, err := parent.group.rows(scope.ctx, parent.data, selection, child.paths, maxEntities, func(child any) error {
+			entity, err := record.project(scope, child)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			entities = append(entities, entity)
-		}
-		return entities, nil
+			return nil
+		})
+		return entities, err
 	}, nil
 }

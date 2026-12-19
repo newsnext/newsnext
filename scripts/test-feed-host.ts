@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
 
-export function callNative(method: "inspectFeed" | "compileSource" | "parseLoader" | "embeddedJson" | "parseRss" | "normalizeOutput" | "htmlToMarkdown" | "extractHtml" | "stripHtml", ...args: unknown[]): any {
+export function callNative(method: "inspectFeed" | "compileSource" | "parseLoader" | "parseRss" | "normalizeOutput" | "htmlToMarkdown" | "extractHtml" | "stripHtml", ...args: unknown[]): any {
   const token = `${randomUUID()}:`
   const encode = (value: any): any => {
     if (value === undefined) return `${token}undefined`

@@ -55,17 +55,14 @@ Local animations and clocks do not require daemon execution or refresh triggers.
 
 ## Loaders
 
-Use a single [Source-style loader](source-authoring.md) per Widget. Declare
-`baseUrl`, `network`, `secrets` and `params` directly on the manifest. HTTP requests require matching network rules. Omit `network` for
-local computation. Put the default grid size in `view.width` and `view.height`.
+Use one [loader](source-authoring.md#choose-a-loader) per Widget. Declare
+`baseUrl`, `secrets`, `params`, [network rules](source-authoring.md#network-rules)
+and [command permissions](source-authoring.md#local-commands) at the manifest root.
+Omit `network` for local computation. Scheduled refreshes and instance Actions
+use the same permissions. Views cannot run commands directly.
+Put the default grid size in `view.width` and `view.height`.
 
-Declare [local commands](source-authoring.md#local-commands) in the root `exec` array
-and set `loader.exec` to `[command, ...args]` for JSON, HTML or RSS output, or use
-`ctx.exec(command, args)` in custom loaders. Scheduled refreshes use the same rules.
-A `request(params, ctx)` callback can return a `Response` for any of these formats.
-The callback owns its request. Omit `url`, `query`, `fetchOptions` and `exec` inside that loader.
-
-For example, a custom view can read `frame.data.price` without a script:
+This loader exposes `frame.data.price` to a custom view without a loader script.
 
 ```json
 {
@@ -77,10 +74,15 @@ For example, a custom view can read `frame.data.price` without a script:
 }
 ```
 
-JSON and HTML fields use Source selectors, transforms and templates. Omit
-`items` to project the whole document, or supply it to produce `data.items`.
+Widgets share [JSON selectors](source-authoring.md#json-selectors),
+[HTML selectors](source-authoring.md#html-selectors) and
+[transforms and templates](source-authoring.md#transforms-and-templates)
+with Sources. Omit `items` to project the whole document, or supply it to
+produce `data.items`.
 For a LiveCard preset, use the standard Feed fields including title and URL.
-Render a declarative LiveCard or RSS result directly by omitting `view.query`.
+Omit `view.query` to render the whole loader result. With a History loader,
+presets select a single query automatically. For multiple queries, set
+`view.query` to one of their names.
 
 ### History
 
@@ -141,10 +143,6 @@ is needed for client calls. Entry paths and symlinks stay inside the Widget
 directory. Plugin Widgets may import shared helpers within their plugin. Use explicit relative imports and keep per-request state in the
 function. Data scripts have a 55-second execution budget and a 16 MiB JSON result
 limit. Return results from the function and keep console diagnostics bounded.
-
-A minimal data-only manifest is `{ "title": "Report", "loader": { "type": "custom", "load": "./data.mjs#load" } }`.
-For a history loader, built-in views must name a declared query. A view-only manifest
-omits `loader`; the host sends no `data` and hides data refresh controls.
 
 Run data without a view or Board placement:
 
@@ -236,7 +234,8 @@ uses scoped history and a matching [data script](examples/word-cloud-widget/data
 
 ## Validate and install
 
-Validate the manifest and test data with the intended scope before installing:
+Validation checks files and declarations. Run the loader separately with the
+intended scope before installing.
 
 ```sh
 newsnext widget validate keyword-watch
@@ -275,10 +274,7 @@ and explicit card selections are restricted to its LiveCards.
 
 A placement stores its ID, definition ID, creation time, layout and sparse
 parameter or metadata overrides. A local `icon` such as `"./clock.svg"` is
-optional. A view can work without a loader. Loaders can share snapshots across
-instances and have no instance storage. Read the original JSON result through
-`widget.data`, including arrays, scalars and null. Omit a preset's `query` to render the whole
-loader result or the sole History query.
+optional. Loaders can share snapshots across instances and have no instance storage.
 
 Declare a Widget-only parameter to let users choose LiveCards.
 
@@ -341,34 +337,23 @@ An Action receives `(input, ctx)` with `widgetId`, `liveWidgetId`, resolved
 commit together on success. A concurrent change can reject the commit.
 Read the latest state before retrying. External side effects cannot roll back.
 
-Install only trusted scripts and plugins. The host binds instance calls to
-the mounted frame. The daemon checks the placement, declared function and
-network policy. Widget scripts can read History, call query Actions, use
-a definition-specific SDK cache and invoke installed plugins. Plugins can
+Install only trusted scripts and plugins. Widget scripts can read History,
+call query Actions, use a definition-specific SDK cache and invoke installed plugins. Plugins can
 have their own side effects. Workspace mutation Actions are unavailable.
 
 ## Custom HTML views
 
 Start from the [HTML example](examples/custom-html-widget/index.html) and its
-[manifest](examples/custom-html-widget/widget.json). The host owns the shell,
-surface, scroll container, and status layer. Keep the document transparent and
-content-only; use the injected `/widgets/newsnext.css` semantic tokens and
-`nn-*` components without redeclaring them or duplicating the header, refresh
-control, outer padding, rounded shell, or background.
-The host scroll container supplies 16px padding around the zero-margin block
-iframe. Keep the document and content root free of outer margin and padding;
-use spacing only between or within content elements.
-Use host-synchronized `--accent` and `--accent-wash` for primary colors, or
-`--color-theme-100` through `--color-theme-900` for specific shades. Do not declare a
-separate accent palette; the injected bridge follows the container's theme even
-for views using the manual protocol.
-The bridge applies the container's named theme class to `<html>`. The injected
-stylesheet loads a palette generated from the same UI theme classes and Tailwind
-colors used by LiveCards; views must not duplicate those definitions.
-Theme synchronization is automatic and independent of data messages. CSS/SVG
-colors update through variables; Canvas views should read the current variables
-when drawing instead of retaining a startup palette. Light/dark preference follows
-the embedding container's `color-scheme`.
+[manifest](examples/custom-html-widget/widget.json). Render only the content.
+The host provides the shell, header, refresh control, status layer, scrolling
+and 16px padding. Keep the document transparent and remove outer margins and
+padding from the document and content root.
+
+Use the injected `/widgets/newsnext.css` tokens and `nn-*` components.
+`--accent`, `--accent-wash` and `--color-theme-100` through `--color-theme-900`
+follow the container's theme automatically, including in manual views.
+Use CSS variables in SVG and read their current values when drawing on Canvas.
+Light and dark modes follow the container's `color-scheme`.
 
 Prefer the managed runtime:
 
@@ -379,12 +364,12 @@ import { createView } from "/widgets/newsnext.js"
 It handles host messaging and grid layout, passing payload, measured box, and
 grid span to the view. For manual integration, use protocol version 1:
 
-| Direction                                 | Message                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                             |
-| Host → view on load or state change       | `{ type: "newsnext.widget.data", version: 1, status, stale, active, data, params, layout }` |
-| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it                   |
-| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                      |
+| Direction                                 | Message                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                                                     |
+| Host → view on load or state change       | `{ type: "newsnext.widget.data", version: 1, widgetId, liveWidgetId, status, stale, active, data, params, layout }` |
+| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it                                           |
+| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                                              |
 
 Pause timers, animation and audio while `active === false`, including when the
 card is flipped. Keep saved content visible when a refresh fails.
@@ -393,7 +378,8 @@ Check `event.source === window.parent`. `status` is `loading`, `ready`, or
 `error`; required `layout` contains integer width/height in half-LiveCard units
 (width ≥2, height ≥1). The host owns
 scrolling: report content height and keep document/root overflow hidden, with
-no viewport-height or nested scroll containers. Links may open in new tabs.
+no viewport-height or nested scroll containers. For a view that fills the panel,
+send `height: 0` with `fill: true`. Links may open in new tabs.
 
 For active SDK calls inside the iframe, bundle
 `import { createClient } from "@newsnext/sdk/widget"`. The client inherits its
@@ -459,5 +445,4 @@ Hover reads the referenced snapshot entry directly and makes no data request.
 Images load when the preview opens. Invalid/missing references or mismatched URLs
 have no preview; normal navigation remains available. A new snapshot dismisses
 existing previews. Hover does not mark read; expansion does. The host owns all
-preview rendering, cancellation and sandbox validation. The complete contract
-is maintained in the app's Widget guideline.
+preview rendering, cancellation and sandbox validation.

@@ -82,13 +82,6 @@ func TestFeedRuntimeBridge(t *testing.T) {
 		if err == nil {
 			err = prepareLoaderHTML(ctx, result, plan.baseURL)
 		}
-	case "embeddedJson":
-		config := object(request.Args[1])
-		read, compileErr := compileLoaderJSON(Object{"embeddedJson": config})
-		err = compileErr
-		if err == nil {
-			result, _, err = read(ctx, []byte(text(request.Args[0])))
-		}
 	case "htmlToMarkdown":
 		var baseURL *string
 		if len(request.Args) > 1 {
@@ -105,7 +98,6 @@ func TestFeedRuntimeBridge(t *testing.T) {
 			t.Fatal(err)
 		}
 		result, err = htmlprocessing.Extract(ctx, text(request.Args[0]), options)
-
 	case "normalizeOutput":
 		if value, ok := request.Args[0].(map[string]any); ok && value["metadata"] == request.Token+"undefined" {
 			delete(value, "metadata")

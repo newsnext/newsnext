@@ -103,9 +103,9 @@ func normalizeFeedInformation(value Object) Object {
 }
 
 func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, error) {
+	definitions := object(feed["params"])
 	values := Object{}
-	labels := Object{}
-	for key, definition := range object(feed["params"]) {
+	for key, definition := range definitions {
 		param := object(definition)
 		parsed, err := parseFeedParam(ctx, param, params[key])
 		if err != nil {
@@ -119,19 +119,9 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 			}
 		}
 		values[key] = parsed
-		if param["type"] != "select" {
-			continue
-		}
-		for _, entry := range array(param["values"]) {
-			option := object(entry)
-			if option["value"] == values[key] {
-				labels[key] = option["label"]
-				break
-			}
-		}
 	}
-	scope := Object{"feed": Object{"params": values, "paramLabels": labels}}
-	rendered, err := renderFeedMetadataValue(ctx, object(feed["metadata"]), scope, object(feed["params"]), "feed.metadata")
+	scope := Object{"feed": feedTemplateParams(definitions, values)}
+	rendered, err := renderFeedMetadataValue(ctx, object(feed["metadata"]), scope, definitions, "feed.metadata")
 	if err != nil {
 		return nil, err
 	}

@@ -2,15 +2,16 @@ package server
 
 import (
 	"errors"
-	"maps"
 	"net/url"
 	"strings"
 
 	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 )
 
+var feedURLComponentEscapes = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
+
 func encodeFeedURLComponent(value string) string {
-	return strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*").Replace(url.QueryEscape(value))
+	return feedURLComponentEscapes.Replace(url.QueryEscape(value))
 }
 
 // Parse the configured base at most once for a response. Never share mutable
@@ -21,14 +22,14 @@ type sourceURLs struct {
 }
 
 func resolveSourceURL(value, baseURL string) (string, error) {
-	urls := sourceURLs{base: baseURL}
-	return urls.resolve(value)
-}
-
-func (u *sourceURLs) resolve(value string) (string, error) {
 	if !strings.HasPrefix(value, "/") {
 		return value, nil
 	}
+	urls := sourceURLs{base: baseURL}
+	return urls.resolveRelative(value)
+}
+
+func (u *sourceURLs) resolveRelative(value string) (string, error) {
 	if u.base == "" {
 		return "", errors.New("A URL beginning with '/' requires source.baseUrl")
 	}
@@ -46,36 +47,36 @@ func (u *sourceURLs) resolve(value string) (string, error) {
 	return parsed.Href(false), nil
 }
 
-// A selected list or entity may still belong to the JSON document or a shared
-// JMESPath literal. Replace the projected value without editing that input.
-func (u *sourceURLs) field(value any, entity bool) (any, error) {
-	switch value := value.(type) {
+// Each projection owns its containers, even when two fields select the same path.
+func (u *sourceURLs) entities(value any) error {
+	switch v := value.(type) {
 	case []any:
-		if entity && len(value) == 1 {
-			if _, plainText := value[0].(string); plainText {
-				return value, nil
+		for _, entry := range v {
+			if err := u.entities(entry); err != nil {
+				return err
 			}
 		}
-		result := make([]any, len(value))
-		for i, entry := range value {
-			next, err := u.field(entry, entity)
+	case Object:
+		if feedTruthy(v["name"]) {
+			return u.links(v, "url", "icon")
+		}
+	}
+	return nil
+}
+
+func (u *sourceURLs) link(value any) (any, error) {
+	switch v := value.(type) {
+	case string:
+		if strings.HasPrefix(v, "/") {
+			return u.resolveRelative(v)
+		}
+	case []any:
+		for i, entry := range v {
+			next, err := u.link(entry)
 			if err != nil {
 				return nil, err
 			}
-			result[i] = next
-		}
-		return result, nil
-	case Object:
-		if entity && feedTruthy(value["name"]) && (value["url"] != nil || value["icon"] != nil) {
-			resolved := maps.Clone(value)
-			if err := u.links(resolved, "url", "icon"); err != nil {
-				return nil, err
-			}
-			return resolved, nil
-		}
-	case string:
-		if !entity {
-			return u.resolve(value)
+			v[i] = next
 		}
 	}
 	return value, nil
@@ -84,10 +85,7 @@ func (u *sourceURLs) field(value any, entity bool) (any, error) {
 func (u *sourceURLs) links(fields Object, keys ...string) error {
 	for _, key := range keys {
 		if value, ok := fields[key]; ok {
-			if s, ok := value.(string); ok && !strings.HasPrefix(s, "/") {
-				continue
-			}
-			next, err := u.field(value, false)
+			next, err := u.link(value)
 			if err != nil {
 				return err
 			}
@@ -117,20 +115,14 @@ func (u *sourceURLs) complete(fields Object) error {
 			return err
 		}
 	}
-	if title, ok := fields["title"]; ok {
-		resolved, err := u.field(title, true)
-		if err != nil {
-			return err
-		}
-		fields["title"] = resolved
+	if err := u.entities(fields["title"]); err != nil {
+		return err
 	}
 	info, _ := fields["info"].(Object)
-	for key, value := range info {
-		resolved, err := u.field(value, true)
-		if err != nil {
+	for _, value := range info {
+		if err := u.entities(value); err != nil {
 			return err
 		}
-		info[key] = resolved
 	}
 	return nil
 }

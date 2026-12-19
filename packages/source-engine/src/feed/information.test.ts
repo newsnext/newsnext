@@ -31,6 +31,37 @@ function feed(type: "json" | "html") {
 }
 
 describe("source information contract", () => {
+  it("filters JSON rows and projects paths relative to each selected item", async () => {
+    const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
+      id: "feed", network: [],
+      loader: {
+        type: "json", url: "/feed", items: "data.posts.#(ad==~false && published==~true)#",
+        fields: {
+          title: "headline || title",
+          url: "url",
+          info: { author: "authors.0.name", count: "count || total" },
+          content: { pictures: "media.#(type=='image')#.url" },
+        },
+      },
+    }] })
+    const fetch = createFetch().extend({ fetch: async () => Response.json({ data: { posts: [
+      { ad: true, published: true, title: "Ad", url: "/ad" },
+      { published: false, title: "Draft", url: "/draft" },
+      {
+        published: true, headline: "", title: "Post", url: "/post",
+        authors: [{ name: "Alice" }], count: 0, total: 10,
+        media: [{ type: "video", url: "/video" }, { type: "image", url: "/photo" }],
+      },
+    ] } }) })
+    const result = await source.feeds.feed!.loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({
+      title: ["Post"], url: "https://example.com/post",
+      info: { author: "Alice", count: 0 },
+      content: { pictures: ["https://example.com/photo"] },
+    })
+  })
+
   it("keeps JSON item inputs original and switches only item in nested collections", async () => {
     const config = { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
       id: "feed", network: [],
@@ -106,7 +137,7 @@ describe("source information contract", () => {
     expect(result.metadata?.info).toEqual({ fields: { name: "Feed" } })
     expect(result.items[0]?.info).toEqual({ field: "Value", fields: { name: "Entity" }, related: [{ name: "Related" }] })
   })
-  it("validates JSON expressions under an info key named field before loading", () => {
+  it("validates JSON selectors under an info key named field before loading", () => {
     expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
       id: "feed", network: [],
       loader: {
@@ -114,7 +145,7 @@ describe("source information contract", () => {
         url: "https://example.com/feed",
         fields: { title: "title", url: "url", info: { field: "[" } },
       },
-    }] })).toThrow(/Invalid JMESPath expression.*info.field/)
+    }] })).toThrow(/Invalid JSON selector.*info.field/)
   })
   it.each([
     [{ fields: { title: ["["], url: "url" } }, "fields.title.0"],
@@ -127,7 +158,7 @@ describe("source information contract", () => {
     expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
       id: "feed", network: [],
       loader: { type: "json", url: "https://example.com/feed", fields: { title: "title", url: "url" }, ...configuration },
-    }] })).toThrow(`Invalid JMESPath expression at loader.${location}`)
+    }] })).toThrow(`Invalid JSON selector at loader.${location}`)
   })
   it.each(["json", "html"] as const)("extracts grouped information through the %s pipeline", async (type) => {
     const body = type === "json" ? JSON.stringify({ owner: { id: "owner", name: "Owner", avatar: "/owner" }, items: [{ title: "Post", url: "/post", author: { id: "alice", name: "Alice", avatar: "/alice" }, price: 0, flag: false }] }) : "<header><h1>Owner</h1><img src=\"/owner\"></header><article><h2>Post</h2><a href=\"/post\"></a><span class=\"author\">Alice</span><img src=\"/alice\"><span class=\"price\">0</span><span class=\"flag\">false</span></article>"
@@ -184,7 +215,7 @@ it.each(["json", "html"] as const)("preserves ordered title entities through the
       url: "/feed",
       items: json ? "items" : "article",
       metadata: { title: [
-        { name: json ? "items[0].author.name" : ".author", url: json ? "items[0].author.url" : { select: ".author", attr: "href" } },
+        { name: json ? "items.0.author.name" : ".author", url: json ? "items.0.author.url" : { select: ".author", attr: "href" } },
         { template: "Latest" },
       ] },
       fields: {

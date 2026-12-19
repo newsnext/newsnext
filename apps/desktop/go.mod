@@ -23,3 +23,5 @@ require (
 )
 
 replace newsnext/server => ../daemon
+
+replace github.com/MoeForge/moego => github.com/foursmith/moego v0.1.0-alpha.6.foursmith.1

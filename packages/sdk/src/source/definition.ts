@@ -41,7 +41,7 @@ export interface HtmlExtractionOptions extends ExtractionOptions {
 }
 
 export interface JsonFieldConfig {
-  /** JMESPath against the item; omitted selects the whole item. */
+  /** Bounded GJSON path with NewsNext fallback, e.g. "authors.0.name || byline". Omit for the whole item. */
   select?: string
   /** String interpolation with ??/|| fallback and url_path/url_query encoding. Missing inputs render as empty text. */
   template?: string
@@ -54,13 +54,14 @@ export type JsonField = string | JsonFieldConfig
 export interface JsonExtractionOptions extends ExtractionOptions {
   /**
    * Fetch HTML and parse its selected JSON element once, then use the usual
-   * JMESPath items/fields/metadata extraction. Only strict JSON is
-   * accepted; script assignments and JavaScript expressions are never evaluated.
+   * JSON selectors for items, fields and metadata. The element must contain
+   * strict JSON. Script assignments and JavaScript expressions are never evaluated.
    */
   embeddedJson?: EmbeddedJsonOptions
   /**
-   * JMESPath to the item array (e.g. "data.items"); omitted means the
-   * response itself is the array. Non-arrays yield empty items.
+   * Bounded GJSON selector for the item array, e.g. "data.posts.#(published==~true)#".
+   * A bare filter path checks existence, including null and false.
+   * Omit for a root array. Non-arrays yield empty items.
    */
   items?: string
   metadata?: LoaderMetadataFields<JsonField>

@@ -10,9 +10,10 @@ import (
 	"newsnext/server/internal/htmlprocessing"
 )
 
-// The document is the metadata scope or single Widget record. A nil row
-// slice means the selector did not yield an array, unlike an empty inbox.
-type loaderReader func(context.Context, []byte) (document any, rows []any, err error)
+// Stream items through visit, or return just the document for a single Widget.
+// empty distinguishes an empty selection from an absent array.
+type loaderReader func(ctx context.Context, body []byte, visit func(any) error) (document any, empty bool, err error)
+type loaderSelector func(context.Context, any) (any, error)
 
 type loaderFormat func(context.Context, []byte, string, Object) (Object, error)
 
@@ -47,7 +48,7 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 	case "html":
 		read = compileLoaderHTML(loader, columns, header, single)
 	case "json":
-		read, err = compileLoaderJSON(loader)
+		read, err = compileLoaderJSON(loader, fields.paths, metadata.paths)
 		if err != nil {
 			return nil, err
 		}
@@ -59,37 +60,43 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		document, rows, err := read(ctx, body)
-		if err != nil {
-			return nil, err
-		}
 		scope := newLoaderScope(ctx, requestURL, params, values)
 		if single {
-			return projectFields.project(scope, document)
-		}
-		if len(rows) > 100000 {
-			return nil, errors.New("Loader selection exceeds 100000 rows")
-		}
-		urls := sourceURLs{base: baseURL}
-		items := make([]any, 0, len(rows))
-		for _, row := range rows {
-			item, err := projectFields.project(scope, row)
+			document, _, err := read(ctx, body, nil)
 			if err != nil {
 				return nil, err
 			}
+			return projectFields.project(scope, document)
+		}
+		urls := sourceURLs{base: baseURL}
+		items := make([]any, 0, 32)
+		count := 0
+		document, empty, err := read(ctx, body, func(row any) error {
+			count++
+			if count > maxLoaderRows {
+				return fmt.Errorf("Loader selection exceeds %d rows", maxLoaderRows)
+			}
+			item, err := projectFields.project(scope, row)
+			if err != nil {
+				return err
+			}
 			if !widgetFields {
 				if item == nil {
-					continue
+					return nil
 				}
 				prepareLoaderItem(item)
 				if err := urls.complete(item); err != nil {
-					return nil, err
+					return err
 				}
 			}
 			items = append(items, item)
+			return nil
+		})
+		if err != nil {
+			return nil, err
 		}
 		result := Object{"items": items}
-		if allowEmpty && rows != nil && len(rows) == 0 {
+		if allowEmpty && empty {
 			result["allowEmpty"] = true
 		}
 		if sorted {

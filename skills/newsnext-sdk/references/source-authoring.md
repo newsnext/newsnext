@@ -33,9 +33,21 @@ Use the first option that faithfully represents the stream:
 
 Explain why higher-priority options are insufficient. A JSON element embedded
 in HTML can use `embeddedJson: { select: "script#__NEXT_DATA__" }` with normal
-JMESPath fields. For client-rendered items, use an HTML loader with `extension.render` and a matching `waitFor` selector.
+[JSON selectors](#json-selectors). For client-rendered items, use an HTML loader
+with `extension.render` and a matching `waitFor` selector.
 For private APIs, use browser sessions, declared secrets and narrow network rules.
 Keep cookies, access tokens, signatures and transient build values outside the manifest.
+
+### RSS subscriptions
+
+Use the built-in `rss:feed` for RSS, Atom and JSON Feed subscriptions, including
+[OPML imports](sdk.md#opml-import). It needs no Source file. To open the desktop
+preview, pass the entire encoded URL to `newsnext://rss?add_feed=<encoded-feed-url>`.
+
+For sites requiring browser access, place an optional `rss.json` beside `sources/`
+and restart the daemon. Its only key is `network`. The first matching GET rule
+selects the transport per URL. Unmatched URLs use native HTTP. Restrict
+credentialed rules to the exact HTTPS host and the narrowest applicable path.
 
 ### Choose a loader
 
@@ -47,22 +59,21 @@ Keep cookies, access tokens, signatures and transient build values outside the m
 
 ### Local commands
 
-Select HTTP with `loader.url` or a command with `loader.exec`. Both inputs support
-`json`, `html` and `rss` including embedded JSON in HTML.
-Use `loader: { "type": "json", "exec": ["gh", "search", "prs", "--json", "title,url"], "fields": { "title": "title", "url": "url" } }`
-when a command prints JSON. Declare a matching Feed or Widget `exec` rule.
-Keep the program name literal. Each following argument can interpolate
-`feed.params` and stays a single argument. The daemon checks rendered arguments. Omit all HTTP options including `url`. Standard JSON
-selectors and transforms apply to stdout after a zero exit code. Set `loader.allowEmpty`
-for valid empty arrays.
+For JSON, HTML or RSS, set `loader.exec` to an argument array such as
+`["gh", "search", "prs", "--json", "title,url"]`. Keep the program name literal.
+Each remaining string stays one argument after `feed.params` interpolation.
+The parser reads stdout after a zero exit code. Omit all HTTP options.
 
-For trusted custom loaders, declare `"exec": [{ "command": "gh", "args": ["api", "notifications"] }]`
-on a Feed or snippet and use `const { stdout, stderr, exitCode } = await ctx.exec("gh", ["api", "notifications"])`.
-Check the exit code before parsing. No rule means no access. Arguments match exactly.
-Use `args: []` for no arguments. Omitting `args` allows every invocation of the program.
-Commands run on the daemon host with its user's privileges, independently of network rules.
-Use fixed arguments without credentials. Each load allows eight calls, each limited to 30 seconds and 4 MiB.
-For a valid empty inbox, use `metadata.type: "list"` and return `{ items, allowEmpty: true }`.
+Declare matching `exec` rules on the Feed, snippet or Widget. For example,
+`"exec": [{ "command": "gh", "args": ["api", "notifications"] }]` permits
+`await ctx.exec("gh", ["api", "notifications"])` in a callback. Check `exitCode`
+before reading `stdout` or `stderr`. Arguments match exactly. Use `args: []` for
+no arguments. Omitting `args` permits any invocation. Without a rule, the daemon rejects the call.
+
+Only run trusted commands. They have the daemon user's privileges and can access
+files and networks independently of network rules. Keep credentials out of arguments.
+Each load allows eight calls. Each call has 30 seconds including queue time and
+4 MiB of combined output. Commands run without interactive input in a temporary directory.
 
 ### Network rules
 
@@ -76,15 +87,16 @@ matching rule in the array wins.
 `transport` defaults to `direct`.
 `extension.fetch` runs in the extension background by default. Set `context` to
 an HTTP(S) page URL to reuse a tab on that origin or open
-the URL in the background. Tab requests follow the page's CORS policy.
+the URL in the background. Tab requests follow the page's CORS and header
+restrictions. Activating or pinning a temporary request tab keeps it open.
 `extension.render` opens the request URL in a temporary background tab and
 returns rendered HTML. For example, use
 `{ "host": "example.com", "path": "/latest", "transport": "extension.render", "waitFor": "article a" }`.
 The optional CSS selector waits for dynamic content after load. Use GET,
 an exact HTTPS host and no custom headers, body, `credentials` or `context`.
-Rendering uses the selected browser's session in a temporary background
-tab in a regular window. A changed page URL rejects the snapshot. Rendering is unavailable
-for image proxy and built-in RSS rules.
+The request deadline includes the wait. A redirect or changed page URL rejects
+the snapshot. Rendering returns up to 16 MiB of HTML without the original
+response headers. Image proxy and built-in RSS rules cannot use rendering.
 For background and tab requests, enable site credentials only on an exact
 HTTPS host with `credentials: "include"`. Feeds with browser `secrets` use an
 extension transport for every request.
@@ -95,18 +107,19 @@ definition or callback.
 ### Image proxy
 
 The daemon loads public images directly by default. Add `imageProxy` only for
-images that need extra request headers or a different transport. The first
-matching rule in the array wins.
+images that need extra headers or browser transport. The proxy sends GET using
+the first matching host and path rule. Credentialed requests bypass reusable caches.
 
 ## Source files
 
 Discover existing Feeds with `client.actions.feed.list()` and inspect the Source
-directory for the closest transport and parameter shape. Reuse field
-semantics, not site-specific selectors or workarounds.
+directory for the closest transport and parameter shape. Each Feed needs a unique
+local `id` without colons or whitespace. Its full ID is `<source-id>:<feed-id>`.
 
-Use `<source-id>/source.json` for the static definition and optional `.js`, `.mjs`
-or `.ts` helper modules beside it. Pure declarative Sources may use the standalone
-`<source-id>.json` shorthand. A custom loader references a named export:
+Use `<source-id>/source.json` for the static definition. Pure declarative Sources
+may use the standalone `<source-id>.json` shorthand. Keep optional `.js`, `.mjs`
+or `.ts` modules beside the manifest. Use ESM with explicit file extensions
+for relative imports. A custom loader references a named export:
 
 ```json
 { "type": "custom", "load": "./loaders.js#loadLatest" }
@@ -126,7 +139,11 @@ Only the built-in `url` input accepts `query` and `fetchOptions` and exposes
 `request.url` to templates. `fetchOptions` accepts `method`, string-valued `headers`,
 `timeout` (1–60,000 ms per attempt, default 10,000) and either a string `body`
 or a `json` value. Use `request` for other options. The callback returns a
-`Response` and Go parses its bytes, just as it parses HTTP and command output.
+`Response`. HTTP and callback bodies are limited to 16 MiB. GET and HEAD
+cannot send a body. Only GET retries transient failures, up to three times.
+`query` replaces existing keys, removes null or empty values and appends new keys
+in declaration order. Allow at most 10,000 keys and 100,000 bytes each for
+rendered parameters and the encoded query.
 
 References also work in snippets. Paths must start with
 `./`, stay inside the Source directory (including symlinks), and name a real module.
@@ -144,7 +161,6 @@ helpers.
 Import `parseHtml`, `htmlToMarkdown`, `parseRss` and `fieldTransforms` from
 `@newsnext/sdk/source` for reusable processing. These functions process supplied
 data without network requests, field configuration or template interpolation.
-HTML and RSS parsing and HTML-to-Markdown reuse the execution-local Go processors.
 `parseRss(stringOrUint8Array)` accepts RSS, Atom and JSON Feed, returns
 `{ items, metadata? }` with source URLs and HTML bodies intact, and throws on
 invalid input. Custom loader output converts `content.html` to Markdown at the
@@ -172,37 +188,31 @@ export async function loadLatest(params, ctx) {
 Custom return values are literal and receive final output validation without URL
 rewriting. Use `ctx.resolveUrl(value)` for root-relative requests and results;
 use `new URL(value, baseUrl).href` for page-relative links or a different origin.
-The resolver does not interpolate text. Custom code fails normally when a
-request, parser or transformation fails; there is no declarative options
-prevalidation during execution.
+The resolver does not interpolate text.
 
-Keep request mappings, conditional logic and module constants in JavaScript.
-Select parameter labels are derived from `params.values` as `feed.paramLabels.<key>`
-for metadata and extraction templates. They reflect validated values;
-request and Radar parameter templates use values only. Other parameter kinds have no
-label entry. Catalog and Radar resolution never evaluate Source modules.
+### Callback helpers
 
-`snippets` defines configuration fragments. The optional `_` fragment applies to
-every Feed automatically. A Feed selects additional fragments with `use: ["json"]`.
-Merge order is `_`, then `use` in list order, then the Feed's own configuration.
-Objects merge recursively; arrays and other explicit values replace earlier
-values. The same rule applies at every field, including loaders, without
-type-specific behavior.
-Unknown snippet names are errors. Snippets cannot contain `id`, `use` or `omit`,
-so they cannot reference other snippets. Complete configurations are validated after
-expansion. `snippets`, `use` and `omit` are absent from runtime Feed configuration;
-writing equivalent complete Feed configurations has the same behavior.
-For different loader kinds, select different fragments explicitly.
+Import these helpers from `@newsnext/sdk/source` as needed.
 
-A Feed may declare `omit: ["loader.fields.publishedAt"]` to remove fields after
-all merging, including its own overrides, and before complete validation.
-Paths use dot-separated object keys. Missing paths are ignored; scalar values
-and array elements are not traversed. Remove an entire array by naming its field.
-Deletion does not remove empty parent objects. Removing a required field causes
-validation to fail. `omit` applies only to that Feed and never mutates snippets.
+- `hash(text, algorithm)` returns a hex digest. Supported algorithms are
+  `MD5`, `SHA-1`, `SHA-256`, `SHA-384` and `SHA-512`.
+- `nanoid(size = 21, alphabet?)` generates a URL-safe ID by default. Use an
+  integer size from 0 to 256 and an optional alphabet of 2–256 unique characters.
+- `uuid()` generates a UUID v4 for sites that require one.
+- Use `parseRelativeDate` for relative dates and `FeedLoginRequiredError` to
+  signal that the site requires sign-in.
 
-Parameter definitions must be complete after snippets have been expanded.
-Keep network/cookie permissions unchanged when factoring configuration.
+## Snippets and schemas
+
+Merge `snippets._` first, then the Feed's `use` list in order, then the Feed.
+Objects merge recursively, including loaders. Arrays and other values replace
+earlier values. Snippets cannot declare `id`, `use` or `omit`. Unknown names fail
+validation. Keep network and cookie permissions narrow when sharing snippets.
+
+Use `omit: ["loader.fields.publishedAt"]` to remove a field after all merges.
+Paths traverse object keys only. Missing paths are ignored. Name the entire
+array to remove it. Omission affects only that Feed and leaves empty parents
+intact. The runtime configuration excludes `snippets`, `use` and `omit`.
 
 ```json
 {
@@ -215,7 +225,7 @@ Keep network/cookie permissions unchanged when factoring configuration.
   },
   "feeds": [
     { "id": "hot", "use": ["json"], "loader": { "url": "/hot" } },
-    { "id": "special", "loader": { "type": "custom", "load": "./loaders.js#loadSpecial" } }
+    { "id": "latest", "use": ["json"], "loader": { "url": "/latest" } }
   ]
 }
 ```
@@ -223,51 +233,36 @@ Keep network/cookie permissions unchanged when factoring configuration.
 Start from one matching example:
 
 - [RSS](examples/rss-source/example.json)
-- [JSON API](examples/json-source/example.json): numeric parameter, JMESPath, structured query
+- [JSON API](examples/json-source/example.json): numeric parameter, root array, structured query
 - [HTML](examples/html-source/example.json): CSS selectors and ranking metadata
 - [Custom callback](examples/custom-source/source.json): static manifest and named module export
 
-Source schema checks the authoring envelope (identity, Feed IDs, `use`, `omit`
-and snippet objects), without validating Feed field contents. Expand fragments
-and apply omissions first, then validate each complete configuration with the
-Feed schema. Loader, params, metadata and network checks belong to that stage.
+The Source schema checks identity and authoring directives. The Feed schema
+validates each expanded configuration after omissions. Complete all parameter
+definitions and choose one of `url`, `exec` and `request` for structured loaders.
+JSON and HTML Feeds require `fields.title` and `fields.url`. Unknown keys in
+stats, mark, content, secrets and request rules fail validation.
 
 Read only the relevant generated schema; keep its directory intact for `$ref`:
 
-| Need                                | Schema                                             |
-| ----------------------------------- | -------------------------------------------------- |
-| Source root and snippets            | [Source](schemas/source.json)                      |
-| Feed options and network rules      | [Feed](schemas/feed.json)                          |
-| Loader and request options          | [Loaders](schemas/source/loaders.json)             |
-| Extraction                          | [Fields](schemas/source/fields.json)               |
-| Collection identity and annotations | [Metadata](schemas/source/metadata.json)           |
-| Page discovery                      | [Radar](schemas/source/radar.json)                 |
-| Request rewriting                   | [Request rules](schemas/source/request-rules.json) |
-| Value conversion                    | [Transforms](schemas/source/transforms.json)       |
-| User choices                        | [Parameters](schemas/params.json)                  |
-
-Source callback modules use ESM and explicit relative extensions. Ship helper files
-with the Source. `@newsnext/sdk/source` provides `parseHtml`,
-`parseRelativeDate`, `fieldTransforms`, `FeedLoginRequiredError`, and
-`hash(text, algorithm)`, which synchronously returns a hex digest from the Go host.
-`nanoid(size = 21, alphabet?)` generates a Nano ID through the Go host;
-`size` must be an integer between 0 and 256. The default alphabet is URL-safe;
-a custom alphabet must contain 2–256 unique characters. Use a hex alphabet when
-a request nonce or signature requires hexadecimal output.
-`uuid()` generates a standard UUID v4 through the Go host. Use it when a website
-requires UUID format, version and variant bits.
-Algorithms are `MD5`, `SHA-1`, `SHA-256`, `SHA-384`, and `SHA-512`.
-Configuration must be JSON-serializable. `loader.load` and `loader.request`
-contain module#export references, including in snippets; executable functions
-live only in modules. Put non-JSON request options inside those callbacks. Radar uses portable `query`, `date-range`,
-or `selected` rules, not page-executed functions.
+| Need                                | Schema                                       |
+| ----------------------------------- | -------------------------------------------- |
+| Source root and snippets            | [Source](schemas/source.json)                |
+| Feed options and network rules      | [Feed](schemas/feed.json)                    |
+| Loader and request options          | [Loaders](schemas/source/loaders.json)       |
+| Extraction                          | [Fields](schemas/source/fields.json)         |
+| Collection identity and annotations | [Metadata](schemas/source/metadata.json)     |
+| Page discovery                      | [Radar](schemas/source/radar.json)           |
+| Value conversion                    | [Transforms](schemas/source/transforms.json) |
+| User choices                        | [Parameters](schemas/params.json)            |
 
 ## Fields and metadata
 
 - Source `title`, `icon`, `color`, and `category` describe the platform. Feed
   `metadata` describes the account, playlist, repository, topic, or collection.
   Source `baseUrl` completes only root-relative URLs after their final templates
-  and extraction. Custom-loader return values stay literal; use `ctx.resolveUrl`.
+  and extraction. Use `absolute_url` for page-relative links. In custom loaders
+  call `ctx.resolveUrl` explicitly.
 - Use a static Feed `name` for search and as the default card title. Omit
   `metadata.title` for fixed titles. Put readable parameter-derived titles and
   URLs in Feed metadata using `feed.params` or `feed.paramLabels`.
@@ -287,12 +282,16 @@ or `selected` rules, not page-executed functions.
 - JSON/HTML `fields.title` may combine extraction leaves and entity groups, such
   as `[{ name: "package.name", url: "package.url" }, "headline"]`. Loader
   metadata uses the same extraction syntax. Missing loader titles retain the Feed defaults.
+  A supplied title replaces all segments, including variant labels.
 - `info` preserves Feed-defined key order and accepts scalars, entities, entity
   arrays, or `{ value, text?, hidden? }`. Preserve `0`, `false`, and separate
   artists/authors. Identity comes from a namespaced ID or URL, never names or
   shared pictures. For extracted entities use
-  `{ items: <JMESPath or CSS selector>, fields: { id?, name, icon?, url? } }`,
+  `{ items: <JSON or CSS selector>, fields: { id?, name, icon?, url? } }`,
   bounded to 200 entries. JSON leaves may return complete entities directly.
+- Use a stable, opaque string `id` when an item's URL can change. Without it,
+  identity uses the full URL including fragments. RSS GUIDs, Atom IDs and JSON
+  Feed IDs are preserved. Historical observations retain the URL collected at the time.
 - Every item needs a meaningful title and absolute stable URL. `publishedAt` is
   milliseconds. Keep stats/mark/content in their domain fields. Entity images
   stay with entities; covers use `content.thumbnail`, body media uses
@@ -305,7 +304,8 @@ or `selected` rules, not page-executed functions.
   hostname and avoid metadata-only requests. Increase `version` when behavior
   or result shape must invalidate stored results.
 
-Radar fills declared Feed parameters from same-name path captures. A path such
+Radar uses declarative `query`, `date-range` or `selected` rules. It fills
+declared Feed parameters from same-name path captures. A path such
 as `/:owner/:repo/issues` fills `owner` and `repo` directly. Use `patch.params`
 for query values, renames, fallbacks and overrides.
 
@@ -313,12 +313,50 @@ Radar `match.query` lists query keys whose values must be nonblank. Repeated key
 use their final value. This checks required values, without matching specific
 values such as `ctype=21`.
 
-## Templates and snippets
+## JSON selectors
 
-JSON extraction uses bounded JMESPath; HTML uses CSS/traversal selectors.
+Use the [GJSON syntax](https://github.com/tidwall/gjson/blob/v1.19.0/SYNTAX.md)
+supported by ojson. Read `items` and `metadata` from the response
+and `fields` from each item. Omit `items` for a root array.
+
+```json
+{
+  "items": "data.posts.#(type=='news' && published==~true)#|@take:50",
+  "fields": { "title": "headline || title", "url": "url" }
+}
+```
+
+NewsNext accepts single quotes in filters and multipath aliases, compound filters
+(`&&` before `||`), path fallback (`||`) and a final `|@take:N` (1–100,000).
+Fallback skips missing, null, false and empty values but keeps `0`. The last alternative wins if all fail.
+
+Keep selectors within 2,000 characters. Avoid `__proto__`, `constructor`, `prototype` and
+patterns that match them. Name computed multipath fields and avoid overlapping raw paths.
+Use only `@this`, `@flatten`, `@reverse`, `@keys`, `@values`, `@join` and `@fromstr` as native modifiers.
+Use `transform` for conversions and `template` for text composition.
+
+## HTML selectors
+
+HTML fields use CSS, traversal and optional `attr`. In a nested `items/fields`
+group, selectors run relative to each element and `""` selects the element itself.
+`embeddedJson` reads strict JSON from the first match's text or decoded attribute.
+
+`parseHtml` uses Cascadia. It supports leading `>`, `:has`, case-sensitive
+`:contains`, `:matches`, `:is` and `:where`. Put positional selectors such as
+`:first`, `:last`, `:eq(n)`, `:lt(n)`, `:gt(n)`, `:even` and `:odd` at the end.
+Unsupported selectors throw. Modify nodes through chain methods.
+
+## Transforms and templates
+
 Field `transform` accepts one operation or an ordered list and runs before
-`template`. Use `loader.query` for query parameters: values are encoded once,
-and empty/null values are omitted.
+`template`. Use `seconds_to_ms` for Unix seconds and `date_to_ms` for timestamps.
+Explicit offsets take precedence. For wall times, use an IANA timezone, for example
+`{ "op": "date_to_ms", "format": "yyyy-MM-dd HH:mm:ss", "timezone": "Asia/Shanghai" }`.
+Formats accept `yyyy`, `yy`, `y`, `M` through `MMMM`, `d`, `dd`, `EEE`, `EEEE`, `H`, `HH`,
+`h`, `hh`, `a`, `m`, `mm`, `s`, `ss`, `.S` through `.SSS` and offsets `X`–`XXX` or `x`–`xxx`.
+Quote literal letters as in `yyyy-MM-dd'T'HH:mm:ssXXX`. Formatted dates default
+to `Asia/Shanghai`. For labels such as `5m` or `昨天 16:30`, use
+`relative_date_to_ms`, which defaults to UTC.
 
 Templates support path/literal interpolation, `??` or `||` fallback, and one
 trailing `url_path` / `url_query` encoder. `{% ... %}`, parentheses, and mixed
@@ -351,12 +389,6 @@ for loader metadata. Templates never inherit variables from parent JSON objects.
 Static `feed.params` names must be declared. `feed.paramLabels` names must refer
 to select parameters. Fallbacks do not suppress invalid parameter references.
 
-Snippet expansion recursively merges objects; arrays and other explicit values
-replace earlier values. This applies to loaders too, without type-specific rules.
-After expansion, JSON/HTML loaders require `fields.title` and
-`fields.url`. Choose exactly one of `url`, `exec` and `request`. Unknown keys in
-stats, mark, content, secrets, and request rules are rejected.
-
 ## Inspecting expansion
 
 Use `client.actions.developer.inspectFeed({ feedId: "github:issues" })` to read a
@@ -365,9 +397,8 @@ For a supplied manifest, pass `{ sourceId, source, feedId }`, with the local Fee
 key. The result includes `config`, `origins` and `omitted`; origins and actual
 omissions use JSON Pointer paths. Origins name `snippets._`, a selected snippet,
 or `feed`. Arrays have one origin. Callback references remain strings, and no
-Source module, request or browser credential is evaluated. Supplied inspection
-permits incomplete expanded configurations for diagnosis; run `sources:validate`
-for full validation. Registered inspection requires an available authored Source.
+Source module, request or browser credential is evaluated. Inspection accepts
+incomplete manifests for diagnosis. [Run the Feed](#validate) to verify the result.
 
 ## Test requests
 
@@ -430,8 +461,11 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 Check the complete result for meaningful titles/URLs, publication times, order,
 ranking/list semantics, collection metadata, authors, stats, and media. Exercise
 relative URLs, redirects, non-ASCII text, missing optional fields, and login
-failures. Results must be non-empty and bounded to 50 items. Use
-[`debug: true`](sdk.md#request-diagnostics) for bounded request
+failures. The daemon retains up to 50 items. Empty results fail unless explicitly
+allowed. For an inbox, use `metadata.type: "list"` and set `loader.allowEmpty`
+on a JSON or HTML loader, or return `{ items, allowEmpty: true }` from a custom
+loader. A missing array or rows that all fail extraction still fail validation.
+Use [`debug: true`](sdk.md#request-diagnostics) for bounded request
 diagnostics; keep diagnostic probes out of delivered Source files.
 
 If Radar is present, verify matching pages and state variants in the browser.

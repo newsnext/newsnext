@@ -135,11 +135,10 @@ card defaults, then Feed defaults for the current parameters. Resetting
 edits preserves defaults. Changing or resetting parameters clears card
 defaults tied to the previous selection.
 
-LiveWidget data returns `{ queries, refreshedAt, errors }`; named queries may
-hold arbitrary JSON. `cardIds` explicitly selects input LiveCards. No Board
-placement or view is required, and running a Widget does not refresh its
-Feeds. `readSnapshot` returns the latest matching result, including stale data,
-or `null`. See the [Widget workflow](widget-authoring.md#data) for its reuse rules.
+Running a Widget leaves its Feeds unchanged. `readSnapshot` returns the latest
+matching result, including stale data, or `null`. See the
+[Widget workflow](widget-authoring.md#custom-callbacks) for the result shape,
+input scope and reuse rules.
 
 ## Cache
 
@@ -168,9 +167,8 @@ return await client.actions.board.importOpml({
 ```
 
 The daemon validates OPML, deduplicates feed URLs, and atomically creates a Board
-with RSS LiveCards. The result includes `boardId` and `board`; the configuration
-must provide `rss:feed`. Invalid input, a missing Feed, or a read-only workspace
-leaves existing Boards unchanged.
+with the [built-in RSS Feed](source-authoring.md#rss-subscriptions). The result includes
+`boardId` and `board`. Invalid input or a read-only workspace leaves existing Boards unchanged.
 
 ## Request diagnostics
 

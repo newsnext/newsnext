@@ -4,10 +4,13 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/MoeForge/moego/ojson"
 )
 
 type feedTemplateValue struct {
@@ -49,8 +52,28 @@ var feedTemplates = struct {
 	entries map[string][]feedTemplatePart
 }{entries: map[string][]feedTemplatePart{}}
 
+var forbiddenFeedKeys = [...]string{"__proto__", "prototype", "constructor"}
+
 func forbiddenFeedKey(key string) bool {
-	return key == "__proto__" || key == "prototype" || key == "constructor"
+	return slices.Contains(forbiddenFeedKeys[:], key)
+}
+
+func feedTemplateParams(params, values Object) Object {
+	labels := Object{}
+	for key, definition := range params {
+		param := object(definition)
+		if param["type"] != "select" {
+			continue
+		}
+		for _, entry := range array(param["values"]) {
+			option := object(entry)
+			if option["value"] == values[key] {
+				labels[key] = option["label"]
+				break
+			}
+		}
+	}
+	return Object{"params": values, "paramLabels": labels}
 }
 
 func (p *feedTemplateParser) consume(token string) bool {
@@ -268,6 +291,26 @@ func feedTemplateKey(value any) (string, error) {
 	return key, nil
 }
 
+func templateArrayIndex(key string) (int, bool) {
+	index, err := strconv.Atoi(key)
+	return index, err == nil && index >= 0 && strconv.Itoa(index) == key
+}
+
+// Resolve dynamic item keys literally, like ordinary template properties.
+func jsonProperty(input ojson.Result, key string) ojson.Result {
+	if input.IsArray() {
+		if key == "length" {
+			return input.Get("#")
+		}
+		if _, ok := templateArrayIndex(key); !ok {
+			return ojson.Result{}
+		}
+	} else if !input.IsObject() {
+		return ojson.Result{}
+	}
+	return input.Get(ojson.Escape(key))
+}
+
 func (v feedTemplateValue) lookup(scope Object) (any, error) {
 	if v.root == "" {
 		return v.literal, nil
@@ -276,6 +319,7 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 	if !found {
 		return feedUndefined, nil
 	}
+	var selected ojson.Result
 	for _, key := range v.keys {
 		value, err := key.lookup(scope)
 		if err != nil {
@@ -289,6 +333,15 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 			return nil, err
 		}
 		switch record := current.(type) {
+		case *loaderJSONRow:
+			// Keep nested properties as views until the final key.
+			if !selected.Exists() {
+				selected = record.data
+			}
+			selected = jsonProperty(selected, property)
+			if !selected.Exists() {
+				return feedUndefined, nil
+			}
 		case map[string]any:
 			var found bool
 			current, found = record[property]
@@ -298,7 +351,7 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 		case []any:
 			if property == "length" {
 				current = float64(len(record))
-			} else if index, err := strconv.Atoi(property); err == nil && index >= 0 && index < len(record) && strconv.Itoa(index) == property {
+			} else if index, ok := templateArrayIndex(property); ok && index < len(record) {
 				current = record[index]
 			} else {
 				return feedUndefined, nil
@@ -306,6 +359,12 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 		default:
 			return feedUndefined, nil
 		}
+	}
+	if row, ok := current.(*loaderJSONRow); ok {
+		if selected.Exists() {
+			return row.value(selected)
+		}
+		return row.value(row.data)
 	}
 	return current, nil
 }

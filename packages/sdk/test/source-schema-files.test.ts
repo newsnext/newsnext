@@ -76,6 +76,8 @@ describe("source envelope and complete Feed schemas", () => {
   const feed = { loader }
   it.each([
     [true, feed],
+    [true, { loader: { ...loader, embeddedJson: { select: "script" } } }],
+    [false, { loader: { ...loader, embeddedJson: { select: "script", attr: "" } } }],
     [false, { loader: { ...loader, sortByTimestamp: "yes" } }],
     [false, { loader: { ...loader, query: { nested: {} } } }],
     [false, { loader: { type: "custom", load: { module: "./loaders.js", export: "loadItems" } } }],

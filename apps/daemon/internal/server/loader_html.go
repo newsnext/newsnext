@@ -28,10 +28,6 @@ func loaderHTMLColumn(fields *htmlprocessing.Fields, config Object) loaderSelect
 		field.BrSeparator = &separator
 	}
 	fields.Fields[key] = field
-	return loaderHTMLValue(key)
-}
-
-func loaderHTMLValue(key string) loaderSelector {
 	return func(_ context.Context, input any) (any, error) {
 		row, _ := input.(Object)
 		value, ok := row[key]
@@ -50,20 +46,23 @@ func compileLoaderHTML(loader Object, columns, metadata htmlprocessing.Fields, s
 	} else if len(metadata.Fields)+len(metadata.Groups) > 0 {
 		options.Metadata = &metadata
 	}
-	return func(ctx context.Context, body []byte) (any, []any, error) {
+	return func(ctx context.Context, body []byte, visit func(any) error) (any, bool, error) {
 		html, err := decode(body)
 		if err != nil {
-			return nil, nil, err
+			return nil, false, err
 		}
 		data, err := htmlprocessing.Extract(ctx, html, options)
 		if err != nil {
-			return nil, nil, err
+			return nil, false, err
 		}
-		rows := make([]any, len(data.Items))
-		for i, row := range data.Items {
-			rows[i] = row
+		if visit != nil {
+			for _, row := range data.Items {
+				if err := visit(row); err != nil {
+					return nil, false, err
+				}
+			}
 		}
-		return data.Metadata, rows, nil
+		return data.Metadata, len(data.Items) == 0, nil
 	}
 }
 
