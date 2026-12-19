@@ -258,7 +258,7 @@
     "@tanstack/solid-start": "2.0.0-rc.12",
     "@types/node": "^26.6.12",
     "@wxt-dev/browser": "^0.3.10",
-    "bun-types": "1.5.0-canary.20261215T141349",
+    "bun-types": "1.5.0",
     "date-fns": "^4.4.0",
     "es-toolkit": "^1.54.0",
     "ky": "^2.3.0",
@@ -793,7 +793,7 @@
 
     "buffer-image-size": ["buffer-image-size@0.6.4", "", { "dependencies": { "@types/node": "*" } }, "sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ=="],
 
-    "bun-types": ["bun-types@1.5.0-canary.20261215T141349", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-OyULYvw70KUMfqVgVKyrvR0uFYe1bztwvOmWTx/iT2momZ9G23lXvqiNDYba/pHU9UQN4Oo1iYxQUzwvO5c8Sg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "c12": ["c12@3.3.4", "", { "dependencies": { "chokidar": "^5.0.0", "confbox": "^0.2.4", "defu": "^6.1.6", "dotenv": "^17.3.1", "exsolve": "^1.0.8", "giget": "^3.2.0", "jiti": "^2.6.1", "ohash": "^2.0.11", "pathe": "^2.0.3", "perfect-debounce": "^2.1.0", "pkg-types": "^2.3.0", "rc9": "^3.0.1" }, "peerDependencies": { "magicast": "*" }, "optionalPeers": ["magicast"] }, "sha512-cM0ApFQSBXuourJejzwv/AuPRvAxordTyParRVcHjjtXirtkzM0uK2L9TTn9s0cXZbG7E55jCivRQzoxYmRAlA=="],
 
