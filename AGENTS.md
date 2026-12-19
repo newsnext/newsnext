@@ -678,7 +678,7 @@ of specific Bun releases and canary revisions.
   full update archive from that bundle.
 
 - Development uses Bun, Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
-  `v1.0.0-beta.13`, and MyGo npm tooling `1.0.0-beta.10`.
+  `v1.0.0-beta.14`, and MyGo npm tooling `1.0.0-beta.14`.
   Linux desktop builds require GTK 4.14+ and WebKitGTK. Keep WebView2
   enabled on Windows.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
