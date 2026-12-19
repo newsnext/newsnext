@@ -176,6 +176,14 @@ it("rejects unknown commands and unsupported flags before creating configuration
   }
 })
 
+it("uses the server default when widget create omits --preset", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "digest"], { text: true })
+    const manifest = await Bun.file(join(root, "widgets/digest/widget.json")).json()
+    expect(manifest.view.preset).toBe("live-card")
+  })
+})
+
 it("uses the built-in SDK through eval", async () => {
   await fixture(async ({ root, endpoint }) => {
     expect(await cli(root, ["--ipc-name", basename(endpoint), "eval", "return await client.history.datasetPage({limit: 1})"])).toStrictEqual({ datasets: [], hasMore: false })

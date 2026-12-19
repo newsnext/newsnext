@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
+import { widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { endpointPath, rpcCall } from "@newsnext/tooling/daemon/dev/ipc-client"
 import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
@@ -28,7 +29,7 @@ async function cli(command: string[], parseJSON = true) {
 let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
   await mkdir(join(root, "sources/demo"), { recursive: true })
-  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", snippets: { common: { capabilities: { network: ["example.com"] } } }, feeds: [{ use: ["common"], id: "feed", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }] }))
+  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", snippets: { common: { network: [{ host: "example.com", transport: "extension.fetch" }] } }, feeds: [{ use: ["common"], id: "feed", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }] }))
   await writeFile(join(root, "sources/demo/loaders.mjs"), "export async function loadFeed(_, ctx) { const data = await ctx.fetch.get('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; }")
   const opmlPath = join(root, "reading.opml")
   await writeFile(opmlPath, "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>")
@@ -54,7 +55,7 @@ try {
   assert.deepEqual(await cli(["eval", "return await client.plugins.execute('sample.echo', {value:42})"]), { value: 42 })
   assert.deepEqual(await cli(["eval", `return await client.localActions.runDirectory(${JSON.stringify(join(root, "actions", "echo"))}, {value:42})`]), { value: 42 })
 
-  for (const preset of ["data-only", "live-card", "word-cloud", "custom", "view-only"]) {
+  for (const preset of widgetCreatePresets) {
     await cli(["widget", "create", preset, "--preset", preset], false)
     assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
     if (preset === "view-only") {
@@ -112,7 +113,7 @@ try {
   await cli(["stop"], false)
   await ensureDaemon(config)
   assert.equal((await cli(["eval", "return 42"])), 42)
-  console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, five Widget presets and development daemon restart verified")
+  console.log("Compiled CLI, OPML import Action, configuration Feed discovery, Action discovery, SDK eval, daemon Feed/browser bridge, Widget presets and development daemon restart verified")
 } finally {
   connection?.peer.destroy()
   await cli(["stop"], false).catch(() => {})

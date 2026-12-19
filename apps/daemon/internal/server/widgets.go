@@ -15,6 +15,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
+	"newsnext/server/protocol"
 )
 
 type widgets struct {
@@ -716,7 +717,7 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	if preset == "" {
 		preset = "live-card"
 	}
-	if !identifier.MatchString(id) || !slices.Contains([]string{"live-card", "data-only", "word-cloud", "custom", "view-only"}, preset) {
+	if !identifier.MatchString(id) || !slices.Contains(protocol.WidgetCreatePresets(), preset) {
 		return nil, invalid("Invalid Widget ID or preset")
 	}
 	manifest := Object{"title": id, "color": "slate"}

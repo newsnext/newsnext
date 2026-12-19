@@ -16,6 +16,7 @@ const object = <T extends TProperties>(properties: T) => Type.Object(properties,
 const empty = object({})
 const action = object({ name: text, input: record })
 const localAction = object({ name: text, input: record, timeoutMs: Type.Optional(timeout) })
+export const widgetCreatePresets = ["live-card", "data-only", "word-cloud", "custom", "view-only"] as const
 const widgetInput = { widgetId: id, cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 

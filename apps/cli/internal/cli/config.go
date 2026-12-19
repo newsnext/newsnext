@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,12 +9,13 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
+	daemonruntime "newsnext/server/runtime"
 )
 
 type configuration struct {
-	Root, Database, Endpoint, IPCName, Sources, Widgets, Logs, Resources string
-	Production                                                           bool
-	Build                                                                buildManifest
+	Root, Database, Endpoint, IPCName, Logs, Resources string
+	Production                                         bool
+	Build                                              buildManifest
 }
 type buildManifest struct {
 	Framework  string `json:"framework"`
@@ -120,7 +118,7 @@ func application(a arguments, resources string) (configuration, error) {
 	}
 	db := a.Values["db"]
 	if db == "" {
-		db = filepath.Join(c.Root, "data", "newsnext.history.db")
+		db = daemonruntime.DefaultDatabase(c.Root)
 	}
 	if c.Database, err = filepath.Abs(db); err != nil {
 		return c, err
@@ -128,111 +126,20 @@ func application(a arguments, resources string) (configuration, error) {
 	if a.Values["db"] != "" && !suppliedRoot {
 		c.Root = filepath.Dir(c.Database)
 	}
-	path := func(name string) string {
-		if value := os.Getenv("NEWSNEXT_" + strings.ToUpper(name) + "_PATH"); value != "" {
-			absolute, _ := filepath.Abs(value)
-			return absolute
-		}
-		return filepath.Join(c.Root, name)
-	}
-	c.Sources = path("sources")
-	c.Widgets = path("widgets")
 	c.Logs = os.Getenv("NEWSNEXT_LOG_DIR")
 	if c.Logs == "" {
 		c.Logs = filepath.Join(c.Root, "logs")
 	}
 	c.IPCName = a.Values["ipc-name"]
 	if c.IPCName == "" {
-		user := fmt.Sprint(os.Getuid())
-		if runtime.GOOS == "windows" {
-			hash := sha256.Sum256([]byte(home))
-			user = hex.EncodeToString(hash[:])[:12]
-		}
-		c.IPCName = identity.IPCPrefix + "." + user
-		dbIdentity, err := canonicalPath(c.Database)
+		c.IPCName, err = daemonruntime.IPCName(identity.IPCPrefix, home, standardRoot, c.Root, c.Database)
 		if err != nil {
 			return c, err
-		}
-		rootIdentity, err := canonicalPath(c.Root)
-		if err != nil {
-			return c, err
-		}
-		defaultDB, err := canonicalPath(filepath.Join(standardRoot, "data", "newsnext.history.db"))
-		if err != nil {
-			return c, err
-		}
-		defaultRoot, err := canonicalPath(standardRoot)
-		if err != nil {
-			return c, err
-		}
-		if dbIdentity != defaultDB || rootIdentity != defaultRoot {
-			c.IPCName += "." + identitySuffix([]string{dbIdentity, rootIdentity})
 		}
 	}
 	if len(c.IPCName) < 1 || len(c.IPCName) > 80 || strings.ContainsAny(c.IPCName, "\\/\x00") {
 		return c, errors.New("IPC name must be 1–80 characters without path separators")
 	}
-	c.Endpoint = "/tmp/" + c.IPCName
-	if runtime.GOOS == "windows" {
-		c.Endpoint = `\\.\pipe\` + c.IPCName
-	}
+	c.Endpoint = daemonruntime.IPCEndpoint(c.IPCName)
 	return c, nil
-}
-
-func canonicalPath(path string) (string, error) {
-	path, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err == nil {
-		return resolved, nil
-	}
-	if !os.IsNotExist(err) || filepath.Dir(path) == path {
-		return "", err
-	}
-	parent, err := canonicalPath(filepath.Dir(path))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(parent, filepath.Base(path)), nil
-}
-
-// Match JSON.stringify exactly, including paths containing &, Unicode or U+2028.
-func identitySuffix(paths []string) string {
-	var b strings.Builder
-	b.WriteByte('[')
-	for i, path := range paths {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteByte('"')
-		for _, r := range path {
-			switch r {
-			case '"', '\\':
-				b.WriteByte('\\')
-				b.WriteRune(r)
-			case '\b':
-				b.WriteString(`\b`)
-			case '\f':
-				b.WriteString(`\f`)
-			case '\n':
-				b.WriteString(`\n`)
-			case '\r':
-				b.WriteString(`\r`)
-			case '\t':
-				b.WriteString(`\t`)
-			default:
-				if r < 32 {
-					fmt.Fprintf(&b, `\u%04x`, r)
-				} else {
-					b.WriteRune(r)
-				}
-			}
-		}
-		b.WriteByte('"')
-	}
-	b.WriteByte(']')
-	hash := sha256.Sum256([]byte(b.String()))
-	return hex.EncodeToString(hash[:])[:12]
 }

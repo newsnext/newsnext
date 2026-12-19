@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	daemonruntime "newsnext/server/runtime"
 )
 
 func TestSkillInstallationAndReplacement(t *testing.T) {
@@ -24,7 +26,7 @@ func TestSkillInstallationAndReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("installation: %s, %v", destination, err)
 	}
-	parent, err := canonicalPath(directory)
+	parent, err := daemonruntime.CanonicalPath(directory)
 	expected := filepath.Join(parent, "newsnext-sdk")
 	if err != nil || destination != expected {
 		t.Fatalf("installation path: %s, expected %s, %v", destination, expected, err)

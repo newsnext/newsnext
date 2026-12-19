@@ -204,11 +204,9 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			params["widgetId"] = a.Positionals[0]
 		}
 		if a.Command == "widget.create" {
-			preset := a.Values["preset"]
-			if preset == "" {
-				preset = "live-card"
+			if preset, supplied := a.Values["preset"]; supplied {
+				params["preset"] = preset
 			}
-			params["preset"] = preset
 			params["force"] = a.Flags["force"]
 		}
 		value, err := call(ctx, c, method, params)

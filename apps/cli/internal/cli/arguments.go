@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"newsnext/server/protocol"
 )
 
 type arguments struct {
@@ -93,8 +95,8 @@ func parseCommandArguments(root *cobra.Command, argv []string) (arguments, error
 		}
 		a.Timeout = time.Duration(value*1000+.5) * time.Millisecond
 	}
-	if preset, ok := a.Values["preset"]; ok && preset != "live-card" && preset != "data-only" && preset != "word-cloud" && preset != "custom" && preset != "view-only" {
-		return a, fmt.Errorf("invalid value for --preset: choose live-card, data-only, word-cloud, custom or view-only")
+	if preset, ok := a.Values["preset"]; ok && !slices.Contains(protocol.WidgetCreatePresets(), preset) {
+		return a, fmt.Errorf("invalid value for --preset: choose %s", widgetPresetChoices())
 	}
 	if limit, ok := a.Values["limit"]; ok {
 		value, parseError := strconv.Atoi(limit)

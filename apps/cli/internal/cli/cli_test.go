@@ -19,6 +19,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
+	daemonruntime "newsnext/server/runtime"
 )
 
 func TestStrictArguments(t *testing.T) {
@@ -45,7 +46,7 @@ func TestStrictArguments(t *testing.T) {
 }
 func TestIdentityMatchesJavaScript(t *testing.T) {
 	for _, example := range contracts.Data.IPCCases {
-		if result := identitySuffix(example.Paths); result != example.Suffix {
+		if result := daemonruntime.IPCIdentitySuffix(example.Paths); result != example.Suffix {
 			t.Errorf("identity mismatch for %q: %s != %s", example.Paths, result, example.Suffix)
 		}
 	}
@@ -60,11 +61,11 @@ func TestCanonicalIdentityThroughSymlinks(t *testing.T) {
 	if err := os.Symlink(real, alias); err != nil {
 		t.Skip(err)
 	}
-	one, err := canonicalPath(filepath.Join(real, "missing", "db"))
+	one, err := daemonruntime.CanonicalPath(filepath.Join(real, "missing", "db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	two, err := canonicalPath(filepath.Join(alias, "missing", "db"))
+	two, err := daemonruntime.CanonicalPath(filepath.Join(alias, "missing", "db"))
 	if err != nil || one != two {
 		t.Fatalf("symlink identity mismatch: %s %s %v", one, two, err)
 	}

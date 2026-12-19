@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	daemonruntime "newsnext/server/runtime"
 )
 
 func runInstallSkillCommand(args arguments, output io.Writer) error {
@@ -48,14 +50,14 @@ func installSkills(source, home string, directories []string, force bool) ([]str
 }
 
 func installSkill(source, directory string, force bool) (string, error) {
-	source, err := canonicalPath(source)
+	source, err := daemonruntime.CanonicalPath(source)
 	if err != nil {
 		return "", err
 	}
 	if info, err := os.Stat(filepath.Join(source, "SKILL.md")); err != nil || !info.Mode().IsRegular() {
 		return "", fmt.Errorf("the source skill is missing SKILL.md")
 	}
-	directory, err = canonicalPath(directory)
+	directory, err = daemonruntime.CanonicalPath(directory)
 	if err != nil {
 		return "", err
 	}

@@ -6,7 +6,7 @@ import { createDefaultPersistedSettings } from "@newsnext/application/settings/p
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
-import { cardSocketInputSchema, rpcInputSchemas } from "@newsnext/internal-contracts/rpc"
+import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
@@ -82,3 +82,10 @@ await generated("internal/server/contracts.gen.json", `${JSON.stringify(contract
 await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)
 await generatedGo("internal/server/web_limits.gen.go", limitsGo)
 await generatedGo("../desktop/internal/app/console_sdk.gen.go", consoleCompletionsGo())
+await generatedGo("protocol/widget_presets.gen.go", `// Code generated from widgetCreatePresets. DO NOT EDIT.
+package protocol
+
+func WidgetCreatePresets() []string {
+  return []string{${widgetCreatePresets.map(name => JSON.stringify(name)).join(", ")}}
+}
+`)

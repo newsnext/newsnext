@@ -8,7 +8,14 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"newsnext/server/protocol"
 )
+
+func widgetPresetChoices() string {
+	presets := protocol.WidgetCreatePresets()
+	last := len(presets) - 1
+	return strings.Join(presets[:last], ", ") + " or " + presets[last]
+}
 
 func cliCommand() *cobra.Command {
 	_, manifest := executableBundle()
@@ -53,7 +60,7 @@ func commandTree(development bool) *cobra.Command {
 	widget.RunE = showHelp
 	list := add(widget, "list", "List installed Widgets", "", "newsnext widget list\nnewsnext widget list --json", cobra.NoArgs)
 	create := add(widget, "create <id>", "Create a Widget", "", "newsnext widget create digest\nnewsnext widget create cloud --preset word-cloud\nnewsnext widget create dashboard --preset custom", cobra.ExactArgs(1))
-	create.Flags().String("preset", "live-card", "Preset `name`: live-card, data-only, word-cloud, custom or view-only")
+	create.Flags().String("preset", "", "Preset `name`: "+widgetPresetChoices())
 	create.Flags().Bool("force", false, "Overwrite existing files")
 	validate := add(widget, "validate [id]", "Validate Widget manifests", "Omit the ID to check all Widgets. Does not run data scripts.\nExits with code 1 if any manifest is invalid.", "newsnext widget validate\nnewsnext widget validate digest", cobra.MaximumNArgs(1))
 	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(browsers, ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host ego-lite", cobra.ArbitraryArgs)

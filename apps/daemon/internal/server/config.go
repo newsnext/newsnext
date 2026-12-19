@@ -1,13 +1,11 @@
 package server
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
-	"strconv"
+
+	daemonruntime "newsnext/server/runtime"
 )
 
 type Options struct {
@@ -20,21 +18,6 @@ type Config struct {
 	Sources, Plugins, Widgets, Actions, Logs string
 }
 
-func canonicalPath(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(absolute)
-	if err == nil {
-		return resolved, nil
-	}
-	if !os.IsNotExist(err) || filepath.Dir(absolute) == absolute {
-		return "", err
-	}
-	parent, err := canonicalPath(filepath.Dir(absolute))
-	return filepath.Join(parent, filepath.Base(absolute)), err
-}
 func ResolveConfig(options Options) (Config, error) {
 	if err := initializeContracts(); err != nil {
 		return Config{}, err
@@ -62,9 +45,9 @@ func ResolveConfig(options Options) (Config, error) {
 		options.Database = os.Getenv("NEWSNEXT_DESKTOP_DATABASE")
 	}
 	if options.Database == "" {
-		options.Database = filepath.Join(options.Root, "data", "newsnext.history.db")
+		options.Database = daemonruntime.DefaultDatabase(options.Root)
 	}
-	options.Database, err = canonicalPath(options.Database)
+	options.Database, err = daemonruntime.CanonicalPath(options.Database)
 	if err != nil {
 		return Config{}, err
 	}
@@ -72,24 +55,11 @@ func ResolveConfig(options Options) (Config, error) {
 		options.Endpoint = os.Getenv("NEWSNEXT_DESKTOP_ENDPOINT")
 	}
 	if options.Endpoint == "" {
-		userID := strconv.Itoa(os.Getuid())
-		if os.Getuid() < 0 {
-			sum := sha256.Sum256([]byte(home))
-			userID = hex.EncodeToString(sum[:])[:12]
+		name, err := daemonruntime.IPCName(text(environment["ipcPrefix"]), home, standard, options.Root, options.Database)
+		if err != nil {
+			return Config{}, err
 		}
-		name := text(environment["ipcPrefix"]) + "." + userID
-		standardRoot, _ := canonicalPath(standard)
-		standardDatabase, _ := canonicalPath(filepath.Join(standard, "data", "newsnext.history.db"))
-		root, _ := canonicalPath(options.Root)
-		if standardRoot != root || standardDatabase != options.Database {
-			sum := sha256.Sum256([]byte(canonical([]string{options.Database, root})))
-			name += "." + hex.EncodeToString(sum[:])[:12]
-		}
-		if runtime.GOOS == "windows" {
-			options.Endpoint = `\\.\pipe\` + name
-		} else {
-			options.Endpoint = "/tmp/" + name
-		}
+		options.Endpoint = daemonruntime.IPCEndpoint(name)
 	}
 	if options.Resources == "" {
 		executable, err := os.Executable()

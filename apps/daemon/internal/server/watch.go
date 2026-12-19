@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	daemonruntime "newsnext/server/runtime"
 )
 
 func (s *Server) watch() error {
@@ -33,7 +34,7 @@ func (s *Server) watch() error {
 	dependencies := map[string]bool{}
 	canonicalRoots := []string{}
 	for _, root := range roots {
-		path, err := canonicalPath(root)
+		path, err := daemonruntime.CanonicalPath(root)
 		if err == nil {
 			canonicalRoots = append(canonicalRoots, path)
 		}
@@ -45,7 +46,7 @@ func (s *Server) watch() error {
 		for _, source := range s.catalog.sources {
 			for path := range source.Dependencies {
 				watcher.Add(filepath.Dir(path))
-				resolved, err := canonicalPath(path)
+				resolved, err := daemonruntime.CanonicalPath(path)
 				if err == nil {
 					dependencies[resolved] = true
 				}
@@ -56,7 +57,7 @@ func (s *Server) watch() error {
 		for _, inputs := range s.widgets.dependencies {
 			for path := range inputs {
 				watcher.Add(filepath.Dir(path))
-				resolved, err := canonicalPath(path)
+				resolved, err := daemonruntime.CanonicalPath(path)
 				if err == nil {
 					dependencies[resolved] = true
 				}
@@ -89,7 +90,7 @@ func (s *Server) watch() error {
 				if !ok {
 					return
 				}
-				resolved, err := canonicalPath(event.Name)
+				resolved, err := daemonruntime.CanonicalPath(event.Name)
 				if err != nil {
 					continue
 				}
