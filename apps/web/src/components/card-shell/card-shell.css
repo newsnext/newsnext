@@ -1,12 +1,10 @@
 [data-card-shell] {
   --card-reflection: rgb(255 255 255 / 32%);
-  --card-edge: rgb(0 0 0 / 12%);
   --card-shade: rgb(0 0 0 / 6%);
 }
 
 .dark [data-card-shell] {
   --card-reflection: rgb(255 255 255 / 12%);
-  --card-edge: rgb(0 0 0 / 26%);
   --card-shade: rgb(0 0 0 / 17%);
 }
 
@@ -27,7 +25,6 @@
 
 [data-card-shell] [data-card-panel] {
   box-shadow:
-    inset 0 2px 5px -1px var(--card-edge),
-    inset 0 1px var(--card-shade),
+    inset 0 1px 4px -1px var(--card-shade),
     inset 0 -1px var(--card-reflection);
 }
