@@ -1,9 +1,8 @@
-import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
-import type { FeedDescriptor } from "@newsnext/sdk/models"
-import { createRadarMatcher } from "@newsnext/application/radar/matcher"
+import type { FeedDescriptor, ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 import { feedText } from "@newsnext/sdk/models"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
 import { describe, expect, it } from "bun:test"
+import { callNative } from "../../../../../scripts/test-feed-host"
 import { applyFeedDescriptor } from "@/lib/feed/live-cards"
 import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card"
 
@@ -37,8 +36,8 @@ describe("shared collection metadata across Radar and loading", () => {
       },
       radar: [{ id: "issues", match: { hosts: ["example.com"], paths: ["/:owner/:repo/issues"] }, patch: { params: { owner: "{{ radar.path.owner }}", repo: "{{ radar.path.repo }}" } } }],
     }
-    const suggestion = createRadarMatcher([feed]).getSuggestions({ url: "https://example.com/openai/codex/issues" })[0]!
-    return { suggestion: { ...suggestion, feed } }
+    const suggestions: ResolvedRadarSuggestion[] = callNative("radar", [feed], { url: "https://example.com/openai/codex/issues" })
+    return { suggestion: suggestions[0]! }
   }
 
   it("stores only discovered defaults and drops them if the draft target changes", () => {

@@ -17,10 +17,6 @@ func TestSDKHashesUseGoHost(t *testing.T) {
 	defer engine.Close()
 	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `
 const {hash} = await import('@newsnext/sdk/source');
-const {fieldTransforms} = await import('@newsnext/sdk/source/transforms');
-if (fieldTransforms.lowercase('NEWS') !== 'news') throw new Error('Built-in Source transforms unavailable');
-const direct = await import('@newsnext/sdk/source/hash');
-if (hash !== direct.hash) throw new Error('Hash entrypoints differ');
 let calls = 0;
 const native = __newsnextProcessing.hash;
 __newsnextProcessing.hash = (...args) => { calls++; return native(...args); };

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"newsnext/server/internal/feedvalue"
 	"newsnext/server/internal/htmlprocessing"
 )
 
@@ -123,19 +124,19 @@ func loaderNumber(value any) (float64, bool) {
 	if value == nil || value == "" {
 		return 0, false
 	}
-	n := feedNumber(value)
-	return n, finiteFeedNumber(n)
+	n := feedvalue.ToNumber(value)
+	return n, feedvalue.IsFiniteNumber(n)
 }
 
 func prepareLoaderItem(item Object) {
 	if _, list := item["title"].([]any); !list {
-		item["title"] = []any{feedString(item["title"])}
+		item["title"] = []any{feedvalue.String(item["title"])}
 	}
 	if _, literal := item["url"].(string); !literal {
-		item["url"] = feedString(item["url"])
+		item["url"] = feedvalue.String(item["url"])
 	}
 	if value := item["id"]; value != nil && value != "" {
-		item["id"] = feedString(value)
+		item["id"] = feedvalue.String(value)
 	} else {
 		delete(item, "id")
 	}
@@ -167,13 +168,13 @@ func prepareLoaderMetadata(meta Object) {
 		switch key {
 		case "title":
 			if parts, ok := value.([]any); !ok {
-				meta[key] = []any{feedString(value)}
+				meta[key] = []any{feedvalue.String(value)}
 			} else if len(parts) == 0 {
 				delete(meta, key)
 			}
 		case "info":
 		default:
-			meta[key] = feedString(value)
+			meta[key] = feedvalue.String(value)
 		}
 	}
 }

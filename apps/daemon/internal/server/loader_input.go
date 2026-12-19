@@ -13,6 +13,8 @@ import (
 
 	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 	"golang.org/x/text/encoding/unicode"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 type loaderInput = func(context.Context, Object, func(*http.Request) (*http.Response, error), *loaderCommands) ([]byte, string, error)
@@ -90,7 +92,7 @@ func staticLoaderRequest(loader Object, baseURL string) (string, string, error) 
 		// Adding '?' can preserve trailing whitespace in the route.
 		path, _, _ := strings.Cut(url, "#")
 		path, _, _ = strings.Cut(path, "?")
-		if last, _ := utf8.DecodeLastRuneInString(path); feedWhitespace(last) {
+		if last, _ := utf8.DecodeLastRuneInString(path); feedvalue.Whitespace(last) {
 			return "", "", nil
 		}
 		loader = Object{"url": url}
@@ -134,7 +136,7 @@ func compileLoaderURL(loader Object, baseURL string, params Object, location str
 		if err != nil {
 			return "", err
 		}
-		if strings.TrimFunc(raw, feedWhitespace) == "" {
+		if strings.TrimFunc(raw, feedvalue.Whitespace) == "" {
 			return "", fmt.Errorf("Failed to render source template at %s.url: Request URL is missing", location)
 		}
 		if len(keys) > 0 {
@@ -186,7 +188,7 @@ func renderLoaderQuery(search string, scope Object, keys []string, values []inpu
 		}
 		value := ""
 		if item != nil {
-			value = feedString(item)
+			value = feedvalue.String(item)
 		}
 		size += len(key) + len(value)
 		if size > limit {
@@ -281,7 +283,7 @@ func compileInputValue(value any, params Object, location string, typed bool, de
 			result := make(Object, len(fields))
 			for key, render := range fields {
 				if budget != nil {
-					budget.size += feedTextLength(key)
+					budget.size += feedvalue.TextLength(key)
 				}
 				item, err := render(scope, budget)
 				if err != nil {
@@ -352,7 +354,7 @@ func (b *inputBudget) check(value any, depth int) error {
 		}
 	case Object:
 		for key, child := range v {
-			b.size += feedTextLength(key)
+			b.size += feedvalue.TextLength(key)
 			if err := b.check(child, depth+1); err != nil {
 				return err
 			}
@@ -361,7 +363,7 @@ func (b *inputBudget) check(value any, depth int) error {
 		if b.headers {
 			b.size += len(v)
 		} else {
-			b.size += feedTextLength(v)
+			b.size += feedvalue.TextLength(v)
 		}
 	case nil, bool, int, int64, float64:
 	default:

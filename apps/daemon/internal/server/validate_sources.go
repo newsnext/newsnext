@@ -7,17 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
-	"newsnext/server/internal/script"
 )
 
-func ValidateSources(ctx context.Context, target, resources string) (int, int, error) {
+func ValidateSources(ctx context.Context, target string) (int, int, error) {
 	info, err := os.Stat(target)
 	if err != nil {
 		return 0, 0, err
 	}
-	engine := script.New(resources)
-	defer engine.Close()
 	if !info.IsDir() {
 		name := filepath.Base(target)
 		if filepath.Ext(name) != ".json" {
@@ -30,7 +26,7 @@ func ValidateSources(ctx context.Context, target, resources string) (int, int, e
 		if !identifier.MatchString(name) {
 			return 0, 0, fmt.Errorf("Invalid Source ID '%s'", name)
 		}
-		count, err := validateSourceFile(ctx, engine, name, target)
+		count, err := validateSourceFile(ctx, name, target)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -58,7 +54,7 @@ func ValidateSources(ctx context.Context, target, resources string) (int, int, e
 		if !identifier.MatchString(name) || seen[name] {
 			return 0, 0, fmt.Errorf("Invalid or duplicate Source ID '%s'", name)
 		}
-		count, err := validateSourceFile(ctx, engine, name, path)
+		count, err := validateSourceFile(ctx, name, path)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -68,7 +64,7 @@ func ValidateSources(ctx context.Context, target, resources string) (int, int, e
 	return len(seen), feedCount, nil
 }
 
-func validateSourceFile(ctx context.Context, engine *script.Engine, name, path string) (_ int, err error) {
+func validateSourceFile(ctx context.Context, name, path string) (_ int, err error) {
 	defer func() {
 		if err != nil {
 			err = fmt.Errorf("Invalid Source '%s': %w", path, err)
@@ -84,18 +80,20 @@ func validateSourceFile(ctx context.Context, engine *script.Engine, name, path s
 	if err := source.compileManifest(execution, body, true); err != nil {
 		return 0, err
 	}
-	radar := []Object{}
-	for id, plan := range source.Feeds {
-		config := plan.descriptor
-		if len(array(config["radar"])) > 0 {
-			radar = append(radar, Object{"id": id, "params": config["params"], "radar": config["radar"]})
-		}
-	}
-	// Path syntax belongs to the Radar matcher, outside Feed loading.
-	if len(radar) > 0 {
-		if _, err := engine.Run(execution, "validateRadar", radar, filepath.Dir(path), script.Host{}, nil); err != nil {
-			return 0, err
-		}
+	if err := source.validateRadar(execution); err != nil {
+		return 0, err
 	}
 	return len(source.Feeds), nil
+}
+
+func (source *Source) validateRadar(ctx context.Context) error {
+	for _, plan := range source.Feeds {
+		if len(array(plan.descriptor["radar"])) == 0 {
+			continue
+		}
+		if _, err := compileRadarRules(ctx, plan.descriptor); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
 }

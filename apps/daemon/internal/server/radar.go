@@ -94,57 +94,49 @@ func (w *webServer) discoverRadar(ctx context.Context, origin, ticket string) (a
 	return result, err
 }
 
-func (s *Server) radarScript(ctx context.Context, input Object) (json.RawMessage, error) {
-	input["feeds"] = sortedFeeds(s.catalog.Feeds())
-	result, err := s.engine.Run(ctx, "radar", input, s.Config.Root, s.scriptHost(), nil)
-	return result.Value, scriptError(err)
-}
 func (s *Server) radarCount(ctx context.Context, input Object) (any, error) {
-	if s.catalog.SourceCount() == 0 {
-		return Object{"count": 0}, nil
-	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	result, err := s.radarPlan(ctx, Object{"url": input["url"]})
+	_, plan, err := s.radarPlan(ctx, text(input["url"]))
 	if err != nil {
-		return nil, err
-	}
-	var plan Object
-	if err := json.Unmarshal(result, &plan); err != nil {
 		return nil, err
 	}
 	return Object{"count": plan["count"]}, nil
 }
+
 func (s *Server) radar(ctx context.Context, input Object) (any, error) {
-	if s.catalog.SourceCount() == 0 {
-		return []any{}, nil
-	}
-	context := Object{"url": input["url"], "title": input["title"]}
-	inspection, err := s.radarPlan(ctx, context)
+	matcher, plan, err := s.radarPlan(ctx, text(input["url"]))
 	if err != nil {
 		return nil, err
 	}
-	params := Object{}
-	if err := json.Unmarshal(inspection, &params); err != nil {
-		return nil, err
+	page := Object{"url": input["url"], "title": input["title"]}
+	if len(array(plan["pageParams"])) != 0 || len(array(plan["pageQueries"])) != 0 {
+		delete(plan, "count")
+		plan["tabId"], plan["url"] = input["tabId"], input["url"]
+		body, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": plan}, nil, text(input["browserId"]))
+		if err != nil {
+			return nil, err
+		}
+		var values Object
+		if err := json.Unmarshal(body, &values); err != nil {
+			return nil, err
+		}
+		page["pageParamValues"], page["pageSelections"] = values["pageParamValues"], values["pageSelections"]
 	}
-	if len(array(params["pageParams"])) == 0 && len(array(params["pageQueries"])) == 0 {
-		return s.radarScript(ctx, Object{"context": context})
-	}
-	delete(params, "count")
-	params["tabId"], params["url"] = input["tabId"], input["url"]
-	page, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": params}, nil, text(input["browserId"]))
+	results, err := matcher.suggestions(ctx, page)
 	if err != nil {
 		return nil, err
 	}
-	values := Object{}
-	if err := json.Unmarshal(page, &values); err != nil {
+	data, err := marshal(results)
+	if err != nil {
 		return nil, err
 	}
-	context["pageParamValues"] = values["pageParamValues"]
-	context["pageSelections"] = values["pageSelections"]
-	return s.radarScript(ctx, Object{"context": context})
+	if len(data) > 16<<20 {
+		return nil, invalid("Radar result exceeds 16 MiB")
+	}
+	return json.RawMessage(data), nil
 }
+
 func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	if len(body) > 16<<20 {
 		return nil, invalid("OPML exceeds size limit")

@@ -11,6 +11,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
 
+	"newsnext/server/internal/feedvalue"
 	"newsnext/server/internal/htmlprocessing"
 )
 
@@ -25,7 +26,7 @@ func readJSONBody(ctx context.Context, body []byte, embedded *htmlprocessing.Ext
 			return nil, fmt.Errorf("Embedded JSON element not found: %s", embedded.Items)
 		}
 		payload := text(data.Items[0]["json"])
-		if strings.TrimFunc(payload, feedWhitespace) == "" {
+		if strings.TrimFunc(payload, feedvalue.Whitespace) == "" {
 			return nil, fmt.Errorf("Embedded JSON content is empty: %s", embedded.Items)
 		}
 		body = []byte(payload)
@@ -83,7 +84,7 @@ func (r *loaderJSONRow) value(v ojson.Result) (any, error) {
 		err := json.Unmarshal([]byte(v.Raw), &value)
 		return value, err
 	case ojson.Number:
-		if !finiteFeedNumber(v.Num) {
+		if !feedvalue.IsFiniteNumber(v.Num) {
 			return nil, errors.New("JSON number out of range")
 		}
 	}
@@ -91,7 +92,7 @@ func (r *loaderJSONRow) value(v ojson.Result) (any, error) {
 }
 
 func compileLoaderJSONSelector(expression, location string) (ojson.Selector, error) {
-	if feedTextLength(expression) > 2000 {
+	if feedvalue.TextLength(expression) > 2000 {
 		return ojson.Selector{}, fmt.Errorf("Invalid JSON selector at %s: selector exceeds 2000 characters", location)
 	}
 	q, err := ojson.Compile(expression, &ojson.SelectorOptions{

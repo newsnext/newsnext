@@ -4,7 +4,6 @@ import type { FeedCollector, SourceRuntime } from "./types"
 import { Buffer } from "node:buffer"
 import { callNative } from "../../../scripts/test-feed-host"
 import { readLoaderBytes } from "../src/loaders/response"
-import { validateRadarRules } from "../src/radar/validation"
 import { resolveSourceUrl } from "../src/source-url"
 import { expandFeedConfig } from "../src/source/snippets"
 import { compileFeedTemplateValue } from "../src/templates"
@@ -38,7 +37,6 @@ export function resolveSourceManifest(sourceId: string, value: unknown, runtime:
   const feeds = Object.fromEntries(manifest.feeds.map(({ id, ...feed }) => {
     const { descriptor, module, exportName, custom } = plans[`${sourceId}:${id}`]!
     const { params, source: { baseUrl } } = descriptor
-    validateRadarRules(descriptor.radar, `${descriptor.id}.radar`, params)
     const loader: FeedCollector = async (values, execution) => {
       let response: Response
       let url = ""

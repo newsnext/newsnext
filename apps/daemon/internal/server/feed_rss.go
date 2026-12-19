@@ -2,18 +2,21 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"html"
 	"io"
 	"sort"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
 	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
 	xhtml "golang.org/x/net/html"
+
+	"newsnext/server/internal/dateparse"
+	"newsnext/server/internal/feedvalue"
 )
 
 var rssHTMLReference = regexp.MustCompile(`&(?:#[xX][0-9a-fA-F]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);`)
@@ -29,14 +32,18 @@ func rssDecodeHTML(value string) string {
 }
 
 func rssString(value any) string {
-	return strings.TrimFunc(text(value), feedWhitespace)
+	return strings.TrimFunc(text(value), feedvalue.Whitespace)
+}
+
+func rssTimestamp(value any) *int64 {
+	return dateparse.Timestamp(rssXMLText(value))
 }
 
 func rssXMLText(value any) string {
 	if record, ok := value.(map[string]any); ok {
 		value = record["#text"]
 	}
-	return strings.TrimFunc(rssDecodeHTML(text(value)), feedWhitespace)
+	return strings.TrimFunc(rssDecodeHTML(text(value)), feedvalue.Whitespace)
 }
 
 // IDs are opaque XML text, not HTML titles or bodies. Do not decode embedded
@@ -187,7 +194,7 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 		if body == "" {
 			body = rssXMLText(rssFirst(entry["summary"], entry["description"], entry["content"]))
 		}
-		if body != "" {
+		if body != "" && body != title {
 			item["content"] = Object{"html": body}
 		}
 		parsed = append(parsed, rssParsedItem{item, updated})
@@ -203,32 +210,6 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 		}
 	}
 	return rssParsedFeed(parsed, metadata), nil
-}
-
-func rssDerivedTitle(value string) string {
-	var result strings.Builder
-	space := false
-	for _, character := range value {
-		if feedWhitespace(character) {
-			space = result.Len() > 0
-			continue
-		}
-		if space {
-			result.WriteByte(' ')
-			space = false
-		}
-		result.WriteRune(character)
-	}
-	title := result.String()
-	units := utf16.Encode([]rune(title))
-	if len(units) > 200 {
-		end := 199
-		if units[end-1] >= 0xd800 && units[end-1] <= 0xdbff {
-			end--
-		}
-		return strings.TrimRightFunc(string(utf16.Decode(units[:end])), feedWhitespace) + "…"
-	}
-	return title
 }
 
 type feedContextReader struct {
@@ -295,20 +276,16 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		if !record {
 			continue
 		}
-		title := rssString(entry["title"])
-		if title == "" {
-			body := rssString(entry["summary"])
-			if body == "" {
-				body = rssString(entry["content_text"])
+		summary := rssString(entry["summary"])
+		plain := rssString(entry["content_text"])
+		markup := rssString(entry["content_html"])
+		title := cmp.Or(rssString(entry["title"]), summary, plain)
+		if title == "" && markup != "" {
+			body, err := rssHTMLText(ctx, markup)
+			if err != nil {
+				return nil, err
 			}
-			if body == "" {
-				var err error
-				body, err = rssHTMLText(ctx, rssString(entry["content_html"]))
-				if err != nil {
-					return nil, err
-				}
-			}
-			title = rssDerivedTitle(body)
+			title = rssString(body)
 		}
 		url := rssString(entry["url"])
 		if url == "" {
@@ -349,12 +326,12 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		}
 		item["info"] = Object{"author": entities}
 		content := Object{}
-		if body := rssString(entry["content_html"]); body != "" {
-			content["html"] = body
-		} else if body := rssString(entry["summary"]); body != "" {
-			content["text"] = body
-		} else if body := rssString(entry["content_text"]); body != "" {
-			content["text"] = body
+		if markup != "" && markup != title {
+			content["html"] = markup
+		} else if summary != "" && summary != title {
+			content["text"] = summary
+		} else if plain != "" && plain != title {
+			content["text"] = plain
 		}
 		image := rssString(entry["image"])
 		if image == "" {
@@ -382,7 +359,7 @@ func parseRSS(ctx context.Context, source []byte) (any, error) {
 	if len(source) > 16<<20 {
 		return nil, fmt.Errorf("RSS feed exceeds 16 MiB")
 	}
-	trimmed := bytes.TrimLeftFunc(source, feedWhitespace)
+	trimmed := bytes.TrimLeftFunc(source, feedvalue.Whitespace)
 	var result Object
 	var err error
 	if len(trimmed) > 0 && trimmed[0] == '{' {

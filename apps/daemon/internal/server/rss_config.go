@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/MoeForge/moego/json"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 // Validate once at startup with the same schema and rule checks as authored Feeds.
@@ -33,7 +35,7 @@ func (s *Server) rssBrowserRule(params Object) (*feedNetworkRule, error) {
 	}
 	address := rssDefaultURL
 	if params["url"] != nil {
-		address = strings.TrimFunc(text(params["url"]), feedWhitespace)
+		address = strings.TrimFunc(text(params["url"]), feedvalue.Whitespace)
 	}
 	target, err := parseNetworkURL(address)
 	if err != nil {

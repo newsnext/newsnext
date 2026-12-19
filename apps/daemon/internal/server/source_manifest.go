@@ -12,6 +12,8 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 func validateSourceTree(value any, depth int) error {
@@ -50,7 +52,7 @@ func sourceBaseURL(manifest Object) (string, error) {
 }
 
 func parseSourceManifest(id string, definition []byte) (Object, error) {
-	if id == "" || forbiddenFeedKey(id) || strings.Contains(id, ":") || strings.IndexFunc(id, feedWhitespace) >= 0 {
+	if id == "" || forbiddenFeedKey(id) || strings.Contains(id, ":") || strings.IndexFunc(id, feedvalue.Whitespace) >= 0 {
 		return nil, invalid("Invalid Source ID")
 	}
 	var manifest Object
@@ -80,7 +82,7 @@ func parseSourceManifest(id string, definition []byte) (Object, error) {
 	for _, entry := range feeds {
 		feed := object(entry)
 		key := text(feed["id"])
-		if feedTextLength(id+":"+key) > 200 {
+		if feedvalue.TextLength(id+":"+key) > 200 {
 			return nil, invalid("Invalid Feed ID " + key)
 		}
 		if seen[key] {

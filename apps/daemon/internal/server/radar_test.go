@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
-	"newsnext/server/internal/script"
 )
 
 func TestRadarWithoutFeeds(t *testing.T) {
@@ -28,9 +27,91 @@ func TestRadarWithoutFeeds(t *testing.T) {
 	}
 }
 
+func TestRadarHashQueryWithEmptyPathSegment(t *testing.T) {
+	feed := Object{
+		"id":     "example:search",
+		"params": Object{"q": Object{"type": "text", "default": ""}},
+		"radar": []any{
+			Object{
+				"id": "query", "match": Object{"hosts": []string{"example.test"}, "location": "hash", "query": []string{"q"}},
+				"patch": Object{"params": Object{"q": "{{ radar.query.q }}"}},
+			},
+			Object{
+				"id": "path", "match": Object{"hosts": []string{"example.test"}, "location": "hash", "paths": []string{"/", "/search/n"}},
+			},
+		},
+	}
+	rules, err := compileRadarRules(t.Context(), feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matcher := radarMatcher{}
+	matcher.add(rules)
+	input := Object{"url": "https://example.test/?q=outer#/search//n?q=a+b"}
+	plan, err := matcher.plan(t.Context(), input)
+	if err != nil || plan["count"] != 1 {
+		t.Fatalf("Unexpected hash query count: %v, %v", plan, err)
+	}
+	got, err := matcher.suggestions(t.Context(), input)
+	if err != nil || len(got) != 1 || object(got[0])["ruleId"] != "query" {
+		t.Fatalf("Expected only the hash query rule, got %s, %v", raw(got), err)
+	}
+	if params := object(object(got[0])["patch"])["params"]; object(params)["q"] != "a b" {
+		t.Fatalf("Unexpected hash query parameters: %v", params)
+	}
+}
+
+func TestRadarIndexesRuleOncePerNormalizedHost(t *testing.T) {
+	rules, err := compileRadarRules(t.Context(), Object{
+		"id": "example:news",
+		"radar": []any{Object{
+			"id":    "news",
+			"match": Object{"hosts": []string{"www.example.test", "other.test", "EXAMPLE.TEST"}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	matcher := radarMatcher{}
+	matcher.add(rules)
+	if len(matcher) != 2 || len(matcher["example.test"]) != 1 || len(matcher["other.test"]) != 1 {
+		t.Fatalf("Unexpected host index: %v", matcher)
+	}
+}
+
+func TestRadarSuggestionIdentityPreservesPatchStructure(t *testing.T) {
+	rule := func(params Object) Object {
+		return Object{
+			"id": "search", "match": Object{"hosts": []string{"example.test"}},
+			"patch": Object{"params": params},
+		}
+	}
+	feed := Object{
+		"id": "example:search",
+		"params": Object{
+			"a": Object{"type": "text", "default": ""},
+			"b": Object{"type": "text", "default": ""},
+		},
+		"radar": []any{
+			rule(Object{"a": "one,b:two"}),
+			rule(Object{"a": "one", "b": "two"}),
+			rule(Object{"b": "two", "a": "one"}),
+		},
+	}
+	rules, err := compileRadarRules(t.Context(), feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matcher := radarMatcher{}
+	matcher.add(rules)
+	got, err := matcher.suggestions(t.Context(), Object{"url": "https://example.test/"})
+	if err != nil || len(got) != 2 || object(got[0])["id"] == object(got[1])["id"] {
+		t.Fatalf("Expected two distinct suggestions and one duplicate, got %s, %v", raw(got), err)
+	}
+}
+
 func TestRadarPlanInvalidation(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	config, err := ResolveConfig(Options{Root: t.TempDir(), Resources: resources, Create: true})
+	config, err := ResolveConfig(Options{Root: t.TempDir(), Create: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,8 +127,6 @@ func TestRadarPlanInvalidation(t *testing.T) {
 		}
 	}
 	write("")
-	engine := script.New(resources)
-	defer engine.Close()
 	logs, err := newLogger(config.Logs)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +136,7 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Config: config, ctx: context.Background(), catalog: cat, engine: engine}
+	app := &Server{Config: config, ctx: context.Background(), catalog: cat}
 	input := Object{"url": "https://example.test/", "title": "Example"}
 	count, err := app.radarCount(t.Context(), input)
 	if err != nil || number(object(count)["count"]) != 1 {
@@ -68,14 +147,13 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if err != nil || len(array(result)) != 1 || object(object(array(result)[0])["patch"])["metadata"] != nil {
 		t.Fatalf("URL-only Radar: %v, %v", result, err)
 	}
-	revision := cat.RadarRevision()
+	revision := catalogRadarRevision(cat)
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if cat.RadarRevision() != revision {
+	if catalogRadarRevision(cat) != revision {
 		t.Fatal("Unchanged catalog invalidated Radar")
 	}
-	engine.Close()
 	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatalf("Cached badge entered VM: %v", err)
 	}
@@ -83,22 +161,16 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatal("Page title changes must not invalidate a URL match")
 	}
-	if _, err := app.radarCount(t.Context(), Object{"url": "https://example.test/other"}); err == nil {
-		t.Fatal("URL change reused stale plan")
+	if _, err := app.radarCount(t.Context(), Object{"url": "https://example.test/other"}); err != nil || len(app.radarPlans.entries) != 2 {
+		t.Fatal("A new URL must create a distinct plan", err)
 	}
-	replacement := script.New(resources)
-	defer replacement.Close()
 	write(`,"radar":[]`)
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if cat.RadarRevision() == revision {
+	if catalogRadarRevision(cat) == revision {
 		t.Fatal("Catalog revision did not change")
 	}
-	if _, err := app.radarCount(t.Context(), input); err == nil {
-		t.Fatal("Catalog change reused stale plan")
-	}
-	app.engine = replacement
 	count, err = app.radarCount(t.Context(), input)
 	if err != nil || number(object(count)["count"]) != 0 {
 		t.Fatalf("Changed badge: %v, %v", count, err)
@@ -109,11 +181,8 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
 	feed := Object{"id": "example:feed", "params": Object{"scope": Object{"type": "text", "default": "all"}}, "radar": []any{Object{"id": "page", "match": Object{"hosts": []string{"example.test"}}, "patch": Object{"params": Object{"scope": Object{"type": "selected", "select": "button", "active": ".active", "values": []string{"one", "two"}}}}}}}
-	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), engine: engine, catalog: &catalog{
+	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), catalog: &catalog{
 		feeds:   map[string]Object{"example:feed": feed},
 		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]*sourceLoader{"example:feed": {descriptor: feed}}}},
 	}}
@@ -217,5 +286,71 @@ func TestRadarUsesOnlyAuthenticatedDesktopStream(t *testing.T) {
 		if read("browser.changed", "radar.open").Name != "browser.changed" {
 			t.Fatal("ticket leaked to another stream")
 		}
+	}
+}
+
+func TestRadarConcurrentDiscoveryUsesOneIndexAndFreshTitles(t *testing.T) {
+	feed := Object{"id": "example:profile", "radar": []any{Object{
+		"id": "profile", "match": Object{"hosts": []string{"example.test"}, "paths": []string{"/:user"}},
+		"patch": Object{"metadata": Object{"description": "{{ radar.page.title }} {{ radar.path.user }}"}},
+	}}}
+	app := &Server{catalog: &catalog{feeds: map[string]Object{"example:profile": feed}}}
+	const readers = 16
+	rules := make(chan *radarRule, readers)
+	for i := range readers {
+		go func() {
+			var rule *radarRule
+			defer func() { rules <- rule }()
+			url := "https://example.test/alice"
+			matcher, plan, err := app.radarPlan(t.Context(), url)
+			if err != nil || number(plan["count"]) != 1 || len(matcher["example.test"]) != 1 {
+				t.Errorf("Invalid plan %s, %v", raw(plan), err)
+				return
+			}
+			rule = matcher["example.test"][0]
+			title := fmt.Sprint(i)
+			results, err := app.radar(t.Context(), Object{"url": url, "title": title})
+			rows := array(results)
+			if err != nil || len(rows) != 1 || object(object(object(rows[0])["patch"])["metadata"])["description"] != title+" alice" {
+				t.Errorf("Unexpected Radar suggestion %s, %v", raw(results), err)
+			}
+		}()
+	}
+	first := <-rules
+	for range readers - 1 {
+		if rule := <-rules; rule != first {
+			t.Error("Concurrent lookups built separate indexes")
+		}
+	}
+	if len(app.radarPlans.entries) != 1 {
+		t.Fatal("Page titles changed the URL cache key")
+	}
+}
+
+func TestRadarCancelledIndexWait(t *testing.T) {
+	cat := &catalog{radar: radarIndex{loading: make(chan struct{})}}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if _, _, err := cat.radarMatcher(ctx); err != context.DeadlineExceeded {
+		t.Fatalf("Waiting for another request ignored cancellation: %v", err)
+	}
+}
+
+func TestRadarValidationDoesNotDisableFeed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "example.json")
+	manifest := []byte(`{"title":"Example","color":"blue","feeds":[{"id":"feed","network":[{"host":"example.test"}],"loader":{"type":"rss","url":"https://example.test/feed"},"radar":[{"id":"broken","match":{"hosts":["example.test"],"paths":["/user{/:id}"]}},{"id":"good","match":{"hosts":["example.test"]}}]}]}`)
+	if err := os.WriteFile(path, manifest, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ValidateSources(t.Context(), path); err == nil || !strings.Contains(err.Error(), "example:feed.radar.0.match.paths.0 has an invalid Radar path") {
+		t.Fatalf("Expected precise path diagnostic, got %v", err)
+	}
+	source := &Source{ID: "example"}
+	if err := source.compile(t.Context(), manifest); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := compileRadarRules(t.Context(), source.Feeds["example:feed"].descriptor)
+	if err == nil || len(rules) != 1 || rules[0].id != "good" {
+		t.Fatal("Expected healthy sibling to survive", rules, err)
 	}
 }

@@ -1,6 +1,24 @@
-import { createRadarMatcher, getRadarSuggestions } from "@newsnext/application/radar/matcher"
-import { getRadarPageQueryKey } from "@newsnext/application/radar/page-query"
-import { describe, expect, it, vi } from "bun:test"
+import type { RadarPageParam, RadarPageQuery } from "./page"
+import type { FeedDescriptor, RadarSuggestion } from "@newsnext/sdk/models"
+import { getRadarPageQueryKey } from "./page"
+import { describe, expect, it } from "bun:test"
+import { callNative } from "../../../../scripts/test-feed-host"
+
+type RadarFeed = Pick<FeedDescriptor, "id" | "params" | "radar"> & Partial<Pick<FeedDescriptor, "metadata">>
+
+interface RadarContext {
+  url: string
+  pageParamValues?: Record<string, string>
+  pageSelections?: Record<string, string>
+}
+
+function getRadarSuggestions(context: RadarContext, feeds: RadarFeed[]): RadarSuggestion[] {
+  return callNative("radar", feeds, context)
+}
+
+function getRadarPlan(context: RadarContext, feeds: RadarFeed[]): { pageQueries: RadarPageQuery[], pageParams: RadarPageParam[] } {
+  return callNative("radarPlan", feeds, context)
+}
 
 describe("getRadarSuggestions", () => {
   it.each(["", "?q", "?q=", "?q=%20", "?q=Agent&q=", "?other=value"])("rejects missing or blank required query values: %s", (query) => {
@@ -9,6 +27,17 @@ describe("getRadarSuggestions", () => {
       params: { keyword: { type: "text", title: "Keyword", default: "Unrelated default", required: true } },
       radar: [{ id: "search", match: { hosts: ["example.com"], paths: ["/search"], query: ["q"] }, patch: { params: { keyword: "{{ radar.query.q }}" } } }],
     }])).toEqual([])
+  })
+
+  it("keeps usable rules when a sibling rule cannot compile", () => {
+    const suggestions = getRadarSuggestions({ url: "https://example.com/news" }, [{
+      id: "example:news",
+      radar: [
+        { id: "invalid", match: { hosts: ["example.com"], paths: ["/news{/:page}"] } },
+        { id: "valid", match: { hosts: ["example.com"], paths: ["/news"] } },
+      ],
+    }])
+    expect(suggestions.map(item => item.ruleId)).toEqual(["valid"])
   })
 
   it("uses the final value when a required query key is repeated", () => {
@@ -56,7 +85,7 @@ describe("getRadarSuggestions", () => {
   })
 
   it("treats a bare hash parameter string as query state", () => {
-    const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
+    const feeds: RadarFeed[] = [{
       id: "test:hash-query",
       params: {
         value: { type: "text", title: "Value", default: "" },
@@ -88,7 +117,7 @@ describe("getRadarSuggestions", () => {
 
   it("renders Radar parameters from portable page reads", () => {
     const query = { type: "query", key: "identity" } as const
-    const matcher = createRadarMatcher([
+    const feeds: RadarFeed[] = [
       {
         id: "test:script-params",
         params: {
@@ -106,18 +135,18 @@ describe("getRadarSuggestions", () => {
           },
         ],
       },
-    ])
+    ]
     const context = { url: "https://example.com/" }
 
-    expect(matcher.getPageParams(context)).toEqual([
+    expect(getRadarPlan(context, feeds).pageParams).toEqual([
       { key: "test:script-params:script-params:identity", query },
     ])
-    expect(matcher.getSuggestions({
+    expect(getRadarSuggestions({
       ...context,
       pageParamValues: {
         "test:script-params:script-params:identity": "current-account",
       },
-    })).toMatchObject([
+    }, feeds)).toMatchObject([
       { patch: { params: { identity: "current-account" } } },
     ])
   })
@@ -168,7 +197,7 @@ describe("getRadarSuggestions", () => {
   })
 
   it("extracts matching page CSS queries for Radar metadata", () => {
-    const matcher = createRadarMatcher([
+    const feeds: RadarFeed[] = [
       {
         id: "test:page-query",
         radar: [
@@ -199,19 +228,22 @@ describe("getRadarSuggestions", () => {
           },
         ],
       },
-    ])
+    ]
     const context = { url: "https://example.com/users/newsnext" }
     const avatarQuery = { select: ".profile img", attr: "src" }
     const descQuery = { select: [".profile .bio", ".bio"] }
 
-    expect(matcher.getPageQueries(context)).toEqual([avatarQuery, descQuery])
-    expect(matcher.getSuggestions({
+    const { pageQueries } = getRadarPlan(context, feeds)
+    expect(pageQueries).toHaveLength(2)
+    expect(pageQueries).toContainEqual(avatarQuery)
+    expect(pageQueries).toContainEqual(descQuery)
+    expect(getRadarSuggestions({
       ...context,
       pageSelections: {
         [getRadarPageQueryKey(avatarQuery)]: "/avatar.png",
         [getRadarPageQueryKey(descQuery)]: "A personalized news reader",
       },
-    })).toMatchObject([
+    }, feeds)).toMatchObject([
       {
         patch: {
           metadata: {
@@ -222,6 +254,27 @@ describe("getRadarSuggestions", () => {
         },
       },
     ])
+  })
+
+  it("round-trips nested page queries through the extension's selection key", () => {
+    const feeds: RadarFeed[] = [{
+      id: "test:profile",
+      radar: [{
+        id: "profile",
+        match: { hosts: ["example.com"] },
+        patch: { metadata: { description: {
+          select: ["section > h1", ".title"],
+          traverse: [{ type: "parent" }, { type: "next", selector: "[data-user='a&b']" }],
+          all: true,
+          separator: " · ",
+        } } },
+      }],
+    }]
+    const context = { url: "https://example.com/" }
+    const { pageQueries } = getRadarPlan(context, feeds)
+    expect(pageQueries).toHaveLength(1)
+    const pageSelections = { [getRadarPageQueryKey(pageQueries[0]!)]: "News · Latest" }
+    expect(getRadarSuggestions({ ...context, pageSelections }, feeds)[0]?.patch.metadata?.description).toBe("News · Latest")
   })
 
   it("resolves all source metadata overrides", () => {
@@ -271,9 +324,12 @@ describe("getRadarSuggestions", () => {
     ])
   })
 
-  it("binds declared path captures and leaves absent or query parameters out of the patch", () => {
+  it.each([
+    ["", { value: "url-value" }],
+    ["/science", { value: "url-value", section: "science" }],
+  ] as const)("binds only declared path captures with optional section '%s'", (suffix, expected) => {
     const suggestions = getRadarSuggestions(
-      { url: "https://example.com/topics/%20url-value%20/extra?filter=query-value" },
+      { url: `https://example.com/topics/%20url-value%20/extra${suffix}?filter=query-value` },
       [
         {
           id: "test:topic-params",
@@ -287,7 +343,7 @@ describe("getRadarSuggestions", () => {
               id: "topic-params",
               match: {
                 hosts: ["example.com"],
-                paths: ["/topics/:value/:other{/:section}"],
+                paths: ["/topics/:value/:other/:section?"],
               },
             },
           ],
@@ -295,11 +351,104 @@ describe("getRadarSuggestions", () => {
       ],
     )
     expect(suggestions).toHaveLength(1)
-    expect(suggestions[0]?.patch.params).toEqual({ value: "url-value" })
+    expect(suggestions[0]?.patch.params).toEqual(expected)
+  })
+
+  it("distinguishes a single wildcard from a nonempty named remainder", () => {
+    const feeds: RadarFeed[] = [{
+      id: "example:files",
+      params: { parts: { type: "text", title: "Path", default: "" } },
+      radar: [
+        { id: "one", match: { hosts: ["example.com"], paths: ["/files/*"] } },
+        { id: "many", match: { hosts: ["example.com"], paths: ["/files/*parts"] } },
+      ],
+    }]
+    const files = (path: string) => getRadarSuggestions({ url: `https://example.com/files${path}` }, feeds)
+    expect(files("")).toEqual([])
+    expect(files("/doc").map(item => item.ruleId).sort()).toEqual(["many", "one"])
+    expect(files("/doc/a%20b")).toMatchObject([{ ruleId: "many", patch: { params: { parts: "doc/a b" } } }])
+  })
+
+  it.each([
+    ["/list-42", "list", { listId: "42" }],
+    ["/timeline/all/list-42/pending", "list", { listId: "42" }],
+    ["/timeline/all/123", "feed", { feedId: "123" }],
+    ["/timeline/articles/123/entry/456", "feed", { feedId: "123" }],
+  ] as const)("extracts the Folo subscription from %s", (path, ruleId, expected) => {
+    const suggestions = getRadarSuggestions({ url: `https://app.folo.is${path}` }, [{
+      id: "example:timeline",
+      params: {
+        listId: { type: "text", title: "List", default: "1", validate: { format: "digits" } },
+        feedId: { type: "text", title: "Feed", default: "1", validate: { format: "digits" } },
+      },
+      radar: [
+        { id: "list", match: { hosts: ["app.folo.is"], paths: ["/**/list-:listId/**"] } },
+        { id: "feed", match: { hosts: ["app.folo.is"], paths: ["/timeline/*/:feedId/**"] } },
+      ],
+    }])
+    expect(suggestions).toHaveLength(1)
+    expect(suggestions[0]?.ruleId).toBe(ruleId)
+    expect(suggestions[0]?.patch.params).toEqual(expected)
+  })
+
+  it("strips only numeric Hupu pagination and excludes thread URLs", () => {
+    const feeds: RadarFeed[] = [{
+      id: "example:forum",
+      params: { section: { type: "text", title: "Section", default: "nba" } },
+      radar: [{
+        id: "section",
+        match: {
+          hosts: ["bbs.hupu.com"],
+          paths: { include: ["/:section", "/:section-:page(\\d+)"], exclude: ["/:tid.html"] },
+        },
+      }],
+    }]
+    const forum = (path: string) => getRadarSuggestions({ url: `https://bbs.hupu.com/${path}` }, feeds)
+    expect(forum("nba")[0]?.patch.params).toEqual({ section: "nba" })
+    expect(forum("topic-daily-123")[0]?.patch.params).toEqual({ section: "topic-daily" })
+    expect(forum("nba-2k")[0]?.patch.params).toEqual({ section: "nba-2k" })
+    expect(forum("123.html")).toEqual([])
+  })
+
+  it.each([
+    ["/:section-:page(\\d+)?", "topic-daily", { section: "topic-daily" }],
+    ["/:section-:page(\\d+)?", "topic-daily-12", { section: "topic-daily", page: "12" }],
+    ["/:section-:page(\\d+)?", "nba-2k", { section: "nba-2k" }],
+    ["/:section-postdate-:page(\\d+)?", "nba-postdate", { section: "nba" }],
+    ["/:section-postdate-:page(\\d+)?", "nba-postdate-3", { section: "nba", page: "3" }],
+  ] as const)("captures only the supplied Hupu suffix in %s for %s", (pattern, path, expected) => {
+    const suggestions = getRadarSuggestions({ url: `https://bbs.hupu.com/${path}` }, [{
+      id: "example:forum",
+      params: {
+        section: { type: "text", title: "Section", default: "nba" },
+        page: { type: "text", title: "Page", default: "1" },
+      },
+      radar: [{ id: "section", match: { hosts: ["bbs.hupu.com"], paths: [pattern] } }],
+    }])
+    expect(suggestions[0]?.patch.params).toEqual(expected)
+  })
+
+  it("binds two constrained captures from one segment and validates the entire segment", () => {
+    const feeds: RadarFeed[] = [{
+      id: "example:releases",
+      params: {
+        channel: { type: "text", title: "Channel", default: "stable" },
+        version: { type: "number", title: "Version", default: 1 },
+      },
+      radar: [{
+        id: "release",
+        match: { hosts: ["example.com"], paths: ["/releases/:channel(stable|beta)-:version([0-9]{1,3})"] },
+      }],
+    }]
+    const releases = (path: string) => getRadarSuggestions({ url: `https://example.com/releases/${path}` }, feeds)
+    expect(releases("beta-42")[0]?.patch.params).toEqual({ channel: "beta", version: 42 })
+    expect(releases("unstable-42")).toEqual([])
+    expect(releases("beta-42x")).toEqual([])
+    expect(releases("beta-1234")).toEqual([])
   })
 
   it("lets an explicit parameter mapping override or omit a same-name path capture", () => {
-    const matcher = createRadarMatcher([{
+    const feeds: RadarFeed[] = [{
       id: "test:topic-params",
       params: { value: { type: "text", title: "Value", default: "default-value" } },
       radar: [{
@@ -307,10 +456,10 @@ describe("getRadarSuggestions", () => {
         match: { hosts: ["example.com"], paths: ["/topics/:value"] },
         patch: { params: { value: "{{ radar.query.q }}" } },
       }],
-    }])
-    expect(matcher.getSuggestions({ url: "https://example.com/topics/path-value?q=query-value" })[0]?.patch.params)
+    }]
+    expect(getRadarSuggestions({ url: "https://example.com/topics/path-value?q=query-value" }, feeds)[0]?.patch.params)
       .toEqual({ value: "query-value" })
-    expect(matcher.getSuggestions({ url: "https://example.com/topics/path-value" })[0]?.patch.params)
+    expect(getRadarSuggestions({ url: "https://example.com/topics/path-value" }, feeds)[0]?.patch.params)
       .toEqual({})
   })
 
@@ -455,6 +604,10 @@ describe("getRadarSuggestions", () => {
           radar: [{ id: "specific-param", match: { hosts: ["example.com"], paths: ["/topics/:topic"] } }],
         },
         {
+          id: "test:constrained-param",
+          radar: [{ id: "constrained-param", priority: -1, match: { hosts: ["example.com"], paths: ["/topics/:topic(news|sports)"] } }],
+        },
+        {
           id: "test:exact",
           radar: [{ id: "exact", match: { hosts: ["example.com"], paths: ["/topics/news"] } }],
         },
@@ -476,6 +629,7 @@ describe("getRadarSuggestions", () => {
     expect(suggestions.map(suggestion => suggestion.feedId)).toEqual([
       "test:query",
       "test:exact",
+      "test:constrained-param",
       "test:specific-param",
       "test:generic-params",
       "test:wildcard",
@@ -704,14 +858,14 @@ describe("getRadarSuggestions", () => {
 
   it("ignores invalid matcher patterns without throwing", () => {
     expect(getRadarSuggestions(
-      { url: "https://example.com/a" },
+      { url: "https://example.com/a/b" },
       [
         {
           id: "test:invalid-path",
           radar: [
             {
               id: "invalid-path",
-              match: { hosts: ["example.com"], paths: ["/*"] },
+              match: { hosts: ["example.com"], paths: ["/:id/:id"] },
             },
           ],
         },
@@ -721,19 +875,18 @@ describe("getRadarSuggestions", () => {
 })
 
 it("preserves semantic title parts through Radar page extraction", () => {
-  const feeds: Parameters<typeof getRadarSuggestions>[1] = [{
+  const feeds: RadarFeed[] = [{
     id: "test:composed",
     radar: [{ id: "profile", match: { hosts: ["example.com"], paths: ["/user"] }, patch: { metadata: {
       title: [{ name: { select: "h1" }, id: "profile" }, "Latest"],
     } } }],
   }]
-  const matcher = createRadarMatcher(feeds)
   const context = { url: "https://example.com/user" }
-  const queries = matcher.getPageQueries(context)
+  const queries = getRadarPlan(context, feeds).pageQueries
   expect(queries).toHaveLength(1)
-  expect(matcher.getSuggestions(context)[0]?.patch).not.toHaveProperty("metadata")
+  expect(getRadarSuggestions(context, feeds)[0]?.patch).not.toHaveProperty("metadata")
   const pageSelections = { [getRadarPageQueryKey(queries[0]!)]: "Alice" }
-  expect(matcher.getSuggestions({ ...context, pageSelections })[0]?.patch.metadata)
+  expect(getRadarSuggestions({ ...context, pageSelections }, feeds)[0]?.patch.metadata)
     .toMatchObject({ title: [{ name: "Alice" }, "Latest"] })
 })
 
@@ -744,14 +897,13 @@ it("rejects Radar title parts without a generated value", () => {
       title: [{ name: { template: { field: "author.name" } } }, { template: "Latest" }],
     } } }],
   }]
-  const error = vi.spyOn(console, "error").mockImplementation(() => {})
-  try {
-    const matcher = createRadarMatcher(feeds as unknown as Parameters<typeof getRadarSuggestions>[1])
-    expect(matcher.getSuggestions({ url: "https://example.com/user" })).toEqual([])
-    expect(error).toHaveBeenCalled()
-  } finally {
-    error.mockRestore()
+  expect(getRadarSuggestions({ url: "https://example.com/user" }, feeds as unknown as RadarFeed[])).toEqual([])
+  const manifest = {
+    title: "Example",
+    color: "blue",
+    feeds: [{ id: "references", radar: feeds[0]!.radar, network: [], loader: { type: "rss", url: "https://example.com/feed" } }],
   }
+  expect(() => callNative("compileSource", "test", JSON.stringify(manifest))).toThrow(/radar/i)
 })
 
 it("extracts ordered automatic title entities from Radar", () => {

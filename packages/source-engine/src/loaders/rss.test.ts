@@ -406,7 +406,7 @@ describe("parseRss", () => {
       metadata: { title: ["Example JSON Feed"], icon: "/icon.png", url: "https://example.com/", description: "Example description" },
     })
   })
-  it("derives JSON Feed titles and accepts an HTTP item id as its URL", () => {
+  it("keeps an untitled JSON Feed post in the title once and accepts an HTTP item id as its URL", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1",
       title: "Example JSON Feed",
@@ -420,15 +420,33 @@ describe("parseRss", () => {
       }],
     }))?.items).toEqual([{
       id: "https://example.com/text",
-      title: [`${"word ".repeat(39)}word…`],
+      title: ["word ".repeat(60).trim()],
       url: "https://example.com/text",
-      content: { text: "word ".repeat(60).trim() },
     }, {
       id: "2",
       title: ["Hello from HTML"],
       url: "https://example.com/html",
       content: { markdown: "Hello **from HTML**" },
     }])
+  })
+  it("keeps distinct bodies and pictures without copying the title into content", () => {
+    expect(parseRss(JSON.stringify({
+      version: "https://jsonfeed.org/version/1.1",
+      title: "Feed",
+      items: [
+        { url: "/one", title: "One", content_text: "One", image: "/photo" },
+        { url: "/two", summary: "Two", content_text: "Two paragraphs\n\nMore" },
+        { url: "/three", title: "Three", summary: "A separate summary" },
+        { url: "/four", content_html: "<p>Four</p>", image: "/picture" },
+      ],
+    }))?.items).toEqual([
+      { url: "/one", title: ["One"], content: { pictures: "/photo" } },
+      { url: "/two", title: ["Two"], content: { text: "Two paragraphs\n\nMore" } },
+      { url: "/three", title: ["Three"], content: { text: "A separate summary" } },
+      { url: "/four", title: ["Four"], content: { pictures: "/picture" } },
+    ])
+    expect(parseRss("<rss><channel><item><title>Same</title><link>/post</link><description>Same</description></item></channel></rss>")?.items)
+      .toEqual([{ title: ["Same"], url: "/post" }])
   })
   it("rejects unsupported JSON versions and uses the JSON Feed home as a fallback URL", () => {
     expect(parseRss(JSON.stringify({
@@ -454,7 +472,6 @@ describe("parseRss", () => {
         id: "2",
         title: ["Valid item"],
         url: "https://example.com/valid",
-        content: { text: "Valid item" },
       },
     ])
   })

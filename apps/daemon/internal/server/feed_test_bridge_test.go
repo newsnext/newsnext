@@ -60,12 +60,28 @@ func TestFeedRuntimeBridge(t *testing.T) {
 	switch request.Method {
 	case "inspectFeed":
 		result, err = (&Server{}).developerInspect(ctx, object(request.Args[0]))
+	case "radar", "radarPlan":
+		matcher := radarMatcher{}
+		for _, feed := range array(request.Args[0]) {
+			// Discovery keeps valid rules even when strict Source validation would fail.
+			rules, _ := compileRadarRules(ctx, object(feed))
+			matcher.add(rules)
+		}
+		input := object(request.Args[1])
+		if request.Method == "radarPlan" {
+			result, err = matcher.plan(ctx, input)
+		} else {
+			result, err = matcher.suggestions(ctx, input)
+		}
 	case "compileSource", "parseLoader":
 		source := &Source{ID: text(request.Args[0])}
 		if err = source.compile(ctx, []byte(text(request.Args[1]))); err != nil {
 			break
 		}
 		if request.Method == "compileSource" {
+			if err = source.validateRadar(ctx); err != nil {
+				break
+			}
 			feeds := Object{}
 			for id, plan := range source.Feeds {
 				feeds[id] = Object{"descriptor": plan.descriptor, "module": plan.module, "exportName": plan.exportName, "custom": plan.parse == nil}
@@ -90,8 +106,6 @@ func TestFeedRuntimeBridge(t *testing.T) {
 			}
 		}
 		result, err = htmlprocessing.Markdown(ctx, text(request.Args[0]), baseURL)
-	case "stripHtml":
-		result, err = htmlprocessing.Strip(ctx, text(request.Args[0]))
 	case "extractHtml":
 		var options htmlprocessing.Extraction
 		if err := json.Unmarshal(raw(decode(request.Args[1])), &options); err != nil {

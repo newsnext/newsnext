@@ -25,17 +25,36 @@ function source(patch: Record<string, string>, inherited = false): SourceManifes
 describe("radar parameter validation", () => {
   it.each([
     [["/users/:id("], "paths.0"],
-    [{ include: ["/users/:id("] }, "paths.include.0"],
-    [{ exclude: ["/users/:id("] }, "paths.exclude.0"],
+    [["/users/:id([z-a])"], "paths.0"],
+    [["/users/:id((a|b))"], "paths.0"],
+    [["/users/:id(\\d*)"], "paths.0"],
+    [["/users/:id((?=a)a)"], "paths.0"],
+    [["/users{/:id}"], "paths.0"],
+    [["/:section{-:page{-:subpage}}"], "paths.0"],
+    [["/:section-postdate{-:page}"], "paths.0"],
+    [["/:section{-:page(\\d+)}"], "paths.0"],
+    [["/:section-:section(\\d+)?"], "paths.0"],
+    [["/:section-#"], "paths.0"],
+    [["/:id-:id(\\d+)"], "paths.0"],
+    [["/users/:9id"], "paths.0"],
+    [["/files/*9parts"], "paths.0"],
+    [{ include: ["/users/:id/:id"] }, "paths.include.0"],
+    [{ exclude: ["/files/:part/*part"] }, "paths.exclude.0"],
   ])("rejects invalid Radar path syntax during Source resolution", (paths, location) => {
     const manifest = source({})
     manifest.feeds[0]!.radar![0]!.match.paths = paths
     expect(() => resolveSource("example", manifest)).toThrow(`example:latest.radar.0.match.${location} has an invalid Radar path`)
   })
 
-  it("accepts named parameters, wildcard segments and optional paths", () => {
+  it("accepts constrained parameters, wildcard segments and optional paths", () => {
     const manifest = source({})
-    manifest.feeds[0]!.radar![0]!.match.paths = { include: ["/users/:id", "/files/*parts", "/users{/:id}"], exclude: ["/users/private"] }
+    manifest.feeds[0]!.radar![0]!.match.paths = {
+      include: [
+        "/users/:id?", "/files/*parts", "/timeline/*/:feedId(\\d+)/**", "/**/list-:listId/**",
+        "/:section-:page(\\d{1,3})", "/:section-:page(\\d+)?", "/:section-postdate-:page(\\d+)?",
+      ],
+      exclude: ["/users/private", "/:tid.html"],
+    }
     expect(() => resolveSource("example", manifest)).not.toThrow()
   })
 

@@ -57,6 +57,7 @@ type catalog struct {
 	sources             map[string]*Source
 	feeds               map[string]Object
 	radarRevision       uint64
+	radar               radarIndex
 	plugins             []Plugin
 	events              *eventBus
 	dependenciesChanged chan<- struct{}
@@ -277,11 +278,7 @@ func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 	}
 	return result
 }
-func (c *catalog) RadarRevision() uint64 {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.radarRevision
-}
+
 func (c *catalog) Feeds() map[string]Object {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

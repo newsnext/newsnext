@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/net/http/httpguts"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 const loaderHTTPTimeout = 10 * time.Second
@@ -31,7 +33,7 @@ func fetchLoaderInput(ctx context.Context, address string, options Object, fetch
 		if err != nil {
 			return nil, err
 		}
-		if feedTextLength(string(encoded)) > 100000 {
+		if feedvalue.TextLength(string(encoded)) > 100000 {
 			return nil, errors.New("Template JSON cannot exceed 100000 characters")
 		}
 		body = bytes.NewReader(encoded)

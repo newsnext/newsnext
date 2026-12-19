@@ -104,7 +104,8 @@ of specific Bun releases and canary revisions.
   `.cache/build` and retain the last complete output on failure. Desktop
   packaging waits for Web, CLI, daemon and unsigned assets before copying them
   into mode-specific resources. MyGo owns shell compilation and signed assembly.
-  Standalone daemon development and Source validation use private temporary builds.
+  Standalone daemon development uses a private temporary build. Source validation
+  runs the Go validator directly without building script libraries.
   The CLI disables implicit Go VCS stamping; its version comes from generated
   metadata rather than the checkout's Git HEAD/dirty state.
   The Landing deploy command rebuilds Landing before `cf deploy --prebuilt` consumes
@@ -192,7 +193,7 @@ of specific Bun releases and canary revisions.
   browser exports for Solid and compiles JSX with the pinned Solid compiler.
   DOM tests select happy-dom in their file headers. The entrypoint builds the
   Go Feed test bridge once per run in private temporary storage. Run focused
-  tests from this checkout with `bun scripts/test-js.ts packages/date-parser`
+  tests from this checkout with `bun scripts/test-js.ts packages/source-engine`
   (or another owner path). CLI and Native Messaging integration tests keep
   their own working directory and consume the built binaries.
   Pin `bun-types` in the root catalog and reference it directly in tsconfig
@@ -236,8 +237,8 @@ of specific Bun releases and canary revisions.
 | `apps/extension`                | Browser transport/session capabilities in `src/browser`, Radar inspection in `src/radar`, Native authentication and WXT entries in `src/entrypoints`.                                                                                                                                                                                                                                                                                  |
 | `apps/landing`                  | Independent marketing/privacy/support website with framework-owned routes/components.                                                                                                                                                                                                                                                                                                                                                  |
 | `packages/sdk`                  | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution.                                                                                                                                                                                                        |
-| `packages/application`          | Application projections, settings, Radar matching and UI helpers.                                                                                                                                                                                                                                                                                                                                                                      |
-| `packages/source-engine`        | Portable Source authoring, metadata, template and Radar helpers, plus bounded callback response reads.                                                                                                                                                                                                                                                                                                                                 |
+| `packages/application`          | Application projections, settings and UI helpers.                                                                                                                                                                                                                                                                                                                                                                                      |
+| `packages/source-engine`        | Portable Source authoring, metadata, template and Radar page helpers, plus bounded callback response reads.                                                                                                                                                                                                                                                                                                                            |
 | `packages/internal-contracts`   | Runtime identities, Native Messaging and internal events.                                                                                                                                                                                                                                                                                                                                                                              |
 | `packages/shared`               | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages.                                                                                                                                                                                                                                                                                 |
 | `packages/ui`                   | Styled controls and overlays built on ui-sdk.                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -430,14 +431,20 @@ of specific Bun releases and canary revisions.
   Go handles URL templates, HTTP, command execution, JSON, HTML, embedded JSON,
   RSS, field transforms, metadata, HTML-to-Markdown, validation and summaries.
   Only `request` and `custom` invoke moejs during Feed loading. Each callback attempt
-  uses one VM. Keep Radar matching and its path validation outside this path.
+  uses one VM. Keep Radar matching and its path validation outside Feed loading.
+  Go compiles Radar rules into an immutable host index on first discovery per
+  catalog revision. Match [Radar paths](skills/newsnext-sdk/references/source-authoring.md)
+  by segment in Go. Explicit Source validation reports invalid rules. Discovery
+  skips invalid rules while retaining valid siblings. Neither enters moejs.
+  Share URL-only inspection plans between badges and discovery. Obtain page
+  selections from the requesting extension on each discovery.
   `internal/script/runtime.go` owns execution lifecycle and assembles three owners:
   `standard_runtime.go` installs standard Web/Node APIs;
-  `processing.go` registers Nano IDs, UUIDs, hashing and HTML/text processing;
+  `processing.go` registers Nano IDs, UUIDs, hashing, dates, text and HTML processing;
   `application_transport.go` owns business calls, cancellation and SDK streams.
   Their private bridges are implementation details, not author-facing APIs.
   HTML processing uses synchronous moejs host methods. The SDK owns a shared
-  `parseHtml` chain API; HTML parsing, `strip_html` and hashing bind directly to the
+  `parseHtml` chain API; HTML parsing, `stripHtml` and hashing bind directly to the
   execution-local Go host. Keep one implementation, with no JavaScript parser
   backend, backend replacement plugin, or Cheerio fallback. SDK Source helpers
   are built into daemon resources and used by `newsnext eval` and internal scripts;
@@ -458,19 +465,33 @@ of specific Bun releases and canary revisions.
   helper reuses that parser for supplied strings or bytes without fetching.
   Text decoding matches TextDecoder's default BOM handling.
   Back the SDK's [callback helpers](skills/newsnext-sdk/references/source-authoring.md#callback-helpers)
-  with Go. Use the default secure random source in `sixafter/nanoid` and cache
+  for parsing and ID generation with Go. Use the default secure random source in `sixafter/nanoid` and cache
   at most 64 generators per execution. Keep application entity IDs on their
   existing 16-character alphanumeric contract. Do not install custom
   Node/WebCrypto compatibility shims. Keep host console accumulation linear and
   bounded, RSS bodies closed on transform/error paths,
   and temporary selector state bounded and removed even when matching fails.
+- Share field conversions in `internal/feedvalue` across Source and Widget
+  loaders, Radar metadata and SDK callbacks. Compile declarative pipelines once
+  per field. Expose named helpers to scripts and keep the declarative operator
+  table internal. Keep `stripHtml` in Go and use JavaScript for
+  `normalizeWhitespace`. Test script results against declarative transforms.
+  Keep transform compilation and caching out of script bindings.
+- Map titles and bodies in the loader. Preserve complete titles and use the
+  card's line clamp for display. A single post belongs in the title once.
+  Keep distinct body content, quotes and media. Leave storage and generic
+  output validation independent of these source-specific choices.
+- Share `internal/dateparse` between native Feed transforms and synchronous SDK
+  date helpers. Unconfigured `parseDate` uses the same Go parser via one
+  synchronous host call. Cache only the last configured layout and timezone
+  within each execution. Read the reference instant on every relative date call.
 - Compile Feed and Widget [JSON selectors](skills/newsnext-sdk/references/source-authoring.md#json-selectors)
   with `ojson.Compile`. Keep response views local to each run and preserve strict
   validation, protected-property checks, cancellation and projection budgets.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
   request and resolved automatic metadata. Match pushes against the saved inputs
-  and use the returned metadata for saved cards and search. Source authoring,
-  Radar previews and form feedback use the portable TypeScript helpers.
+  and use the returned metadata for saved cards and search. Source authoring
+  and form feedback use the portable TypeScript helpers.
 - ky owns retries and timeouts for `ctx.fetch` and SDK calls via `@newsnext/sdk/fetch`.
   Declarative URL inputs and built-in RSS share the Go request policy.
   The Go hostname scheduler allows one active request and one start per rolling

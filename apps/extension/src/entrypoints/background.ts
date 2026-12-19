@@ -1,5 +1,4 @@
-import type { RadarPageParam } from "@newsnext/application/radar/matcher"
-import type { RadarPageQuery } from "@newsnext/application/radar/page-query"
+import type { RadarPageParam, RadarPageQuery } from "@newsnext/source-engine/radar/page"
 import type { FeedSecretDefinition } from "@newsnext/sdk/models"
 import type { BrowserCommand } from "../browser/http-connection"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"

@@ -1,4 +1,4 @@
-import type { RadarPageParam } from "@newsnext/application/radar/matcher"
+import type { RadarPageParam } from "@newsnext/source-engine/radar/page"
 import { resolveRadarPageParamValue } from "@newsnext/source-engine/radar/page"
 
 /** URL parameters use the scan URL and never require page script access. */

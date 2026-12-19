@@ -1,4 +1,4 @@
-package server
+package feedvalue
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/MoeForge/moego/regexp"
 	whatwg "github.com/nationallibraryofnorway/whatwg-url/url"
@@ -17,13 +16,17 @@ import (
 	"newsnext/server/internal/htmlprocessing"
 )
 
-type fieldTransform func(context.Context, any, string) (any, error)
+func text(value any) string { s, _ := value.(string); return s }
+
+type Transform func(context.Context, any, string) (any, error)
 
 const maxTransformBytes = 16 << 20
 
-// The expanded loader schema checks the operation arguments. Compile constants
-// once per field, leaving only the selected value and request URL for each item.
-func compileFieldTransforms(value any) (fieldTransform, error) {
+var errTransformSize = errors.New("Field transform result exceeds 16 MiB")
+
+// CompileTransforms prepares a declarative field pipeline.
+// Each invocation supplies its own input, request URL and cancellation context.
+func CompileTransforms(value any) (Transform, error) {
 	if value == nil {
 		return nil, nil
 	}
@@ -34,9 +37,10 @@ func compileFieldTransforms(value any) (fieldTransform, error) {
 	if len(steps) == 0 || len(steps) > 16 {
 		return nil, errors.New("A field requires 1 to 16 transforms")
 	}
-	chain := make([]fieldTransform, len(steps))
+	chain := make([]Transform, len(steps))
 	for index, step := range steps {
-		op, options := text(step), object(step)
+		op, _ := step.(string)
+		options, _ := step.(map[string]any)
 		if op == "" {
 			op = text(options["op"])
 		}
@@ -47,7 +51,7 @@ func compileFieldTransforms(value any) (fieldTransform, error) {
 		chain[index] = transform
 	}
 	return func(ctx context.Context, value any, requestURL string) (any, error) {
-		if !feedStringConvertible(value) {
+		if !StringConvertible(value) {
 			return nil, errors.New("Cannot convert object to primitive value")
 		}
 		for _, transform := range chain {
@@ -59,7 +63,7 @@ func compileFieldTransforms(value any) (fieldTransform, error) {
 				return nil, err
 			}
 			if len(text(next)) > maxTransformBytes {
-				return nil, errors.New("Field transform result exceeds 16 MiB")
+				return nil, errTransformSize
 			}
 			value = next
 		}
@@ -68,19 +72,35 @@ func compileFieldTransforms(value any) (fieldTransform, error) {
 }
 
 func fieldString(value any) string {
-	if value == nil || value == feedUndefined {
+	if _, missing := value.(Undefined); value == nil || missing {
 		return ""
 	}
-	return feedString(value)
+	return String(value)
 }
 
-func stringTransform(transform func(string) any) fieldTransform {
+func stringTransform(transform func(string) any) Transform {
 	return func(_ context.Context, value any, _ string) (any, error) {
 		return transform(fieldString(value)), nil
 	}
 }
 
-func compileFieldTransform(op string, options Object) (fieldTransform, error) {
+// All integer options are non-negative. Reject fractional values before conversion.
+func integerOption(options map[string]any, key string, fallback int) int {
+	value, ok := options[key]
+	if !ok {
+		return fallback
+	}
+	if !IsFiniteNumber(value) {
+		return -1
+	}
+	n := Number(value)
+	if n < 0 || float64(int(n)) != n {
+		return -1
+	}
+	return int(n)
+}
+
+func compileFieldTransform(op string, options map[string]any) (Transform, error) {
 	switch op {
 	case "strip_html":
 		return func(ctx context.Context, value any, _ string) (any, error) {
@@ -89,29 +109,17 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 	case "lowercase":
 		return stringTransform(func(s string) any { return cases.Lower(language.Und).String(s) }), nil
 	case "normalize_whitespace":
-		return stringTransform(func(s string) any {
-			var result strings.Builder
-			for word := range strings.FieldsFuncSeq(s, feedWhitespace) {
-				if result.Len() > 0 {
-					result.WriteByte(' ')
-				}
-				result.WriteString(word)
-			}
-			return result.String()
-		}), nil
+		return stringTransform(func(s string) any { return normalizeWhitespace(s) }), nil
 	case "first_line", "normalize_lines":
-		spacing := 1
-		if n, ok := options["spacing"]; ok {
-			spacing = int(number(n))
-		}
+		spacing := integerOption(options, "spacing", 1)
 		if spacing < 1 || spacing > 4 {
-			return nil, errors.New("Invalid line spacing")
+			return nil, errors.New("The normalize_lines spacing must be an integer from 1 through 4")
 		}
 		separator := strings.Repeat("\n", spacing)
 		return stringTransform(func(s string) any {
 			var result strings.Builder
 			for line := range strings.SplitSeq(s, "\n") {
-				line = strings.TrimFunc(line, feedWhitespace)
+				line = strings.TrimFunc(line, Whitespace)
 				if line == "" {
 					continue
 				}
@@ -129,22 +137,21 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 			return result.String()
 		}), nil
 	case "truncate":
-		length := int(number(options["length"]))
-		suffix, ok := options["suffix"].(string)
-		if !ok {
-			suffix = "..."
-		}
+		length := integerOption(options, "length", -1)
 		if length < 0 {
 			return nil, errors.New("Invalid truncation length")
 		}
-		suffix = truncateRunes(suffix, length)
-		prefix := length - utf8.RuneCountInString(suffix)
+		suffix, ok := options["suffix"].(string)
+		if !ok {
+			suffix = defaultTruncationSuffix
+		}
 		return func(_ context.Context, value any, _ string) (any, error) {
 			input := fieldString(value)
-			if len(input) <= length || len(truncateRunes(input, length)) == len(input) {
+			result := truncate(input, length, suffix)
+			if result == input {
 				return value, nil
 			}
-			return truncateRunes(input, prefix) + suffix, nil
+			return result, nil
 		}, nil
 	case "replace":
 		search, replacement := text(options["search"]), text(options["replacement"])
@@ -154,7 +161,7 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 		return func(_ context.Context, value any, _ string) (any, error) {
 			s := fieldString(value)
 			if extra := len(replacement) - len(search); extra > 0 && strings.Count(s, search) > (maxTransformBytes-len(s))/extra {
-				return nil, errors.New("Field transform result exceeds 16 MiB")
+				return nil, errTransformSize
 			}
 			return strings.ReplaceAll(s, search, replacement), nil
 		}, nil
@@ -188,18 +195,19 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 		return stringTransform(extractCSSURL), nil
 	case "parse_compact_number":
 		return func(_ context.Context, value any, _ string) (any, error) {
-			if finiteFeedNumber(value) {
-				return value, nil
+			n, ok := ParseCompactNumber(value)
+			if !ok {
+				return nil, nil
 			}
-			return parseCompactNumber(fieldString(value)), nil
+			return n, nil
 		}, nil
 	case "seconds_to_ms", "timestamp_precision", "number_format":
-		digits := 2
-		if n, ok := options["maximumFractionDigits"]; ok {
-			digits = int(number(n))
-		}
+		digits := integerOption(options, "maximumFractionDigits", 2)
 		percent := options["style"] == "percent"
-		unit := number(options["milliseconds"])
+		if style, ok := options["style"]; ok && !percent && style != "decimal" {
+			return nil, errors.New("Invalid number format style")
+		}
+		unit := float64(integerOption(options, "milliseconds", 0))
 		if digits < 0 || digits > 20 || op == "timestamp_precision" && unit < 1 {
 			return nil, errors.New("Invalid precision")
 		}
@@ -207,7 +215,7 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 			if value == nil || value == "" {
 				return nil, nil
 			}
-			n := feedNumber(value)
+			n := ToNumber(value)
 			switch op {
 			case "seconds_to_ms":
 				n *= 1000
@@ -230,16 +238,6 @@ func compileFieldTransform(op string, options Object) (fieldTransform, error) {
 	return nil, errors.New("Unknown field transform")
 }
 
-func truncateRunes(s string, limit int) string {
-	for index := range s {
-		if limit == 0 {
-			return s[:index]
-		}
-		limit--
-	}
-	return s
-}
-
 var cssURLPattern = regexp.MustCompile(`(?i)url\(`)
 
 func extractCSSURL(s string) any {
@@ -247,7 +245,7 @@ func extractCSSURL(s string) any {
 	if start == nil {
 		return nil
 	}
-	body := strings.TrimLeftFunc(s[start[1]:], feedWhitespace)
+	body := strings.TrimLeftFunc(s[start[1]:], Whitespace)
 	if body == "" {
 		return nil
 	}
@@ -257,7 +255,7 @@ func extractCSSURL(s string) any {
 		url, _, found = strings.Cut(body[1:], body[:1])
 	} else {
 		url, _, found = strings.Cut(body, ")")
-		url = strings.TrimFunc(url, feedWhitespace)
+		url = strings.TrimFunc(url, Whitespace)
 	}
 	if !found || url == "" {
 		return nil
@@ -265,16 +263,21 @@ func extractCSSURL(s string) any {
 	return url
 }
 
-var compactNumberPattern = regexp.MustCompile(`^([+-]?(?:[0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)(?:\.[0-9]+)?)[\s\p{Z}\x{feff}]*([KkMmBbTt千万亿])?$`)
+var compactNumberPattern = regexp.MustCompile(`^([+-]?(?:[0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)(?:\.[0-9]+)?)[\s\v\p{Z}\x{feff}]*([KkMmBbTt千万亿])?$`)
 
-func parseCompactNumber(s string) any {
-	m := compactNumberPattern.FindStringSubmatch(strings.TrimFunc(s, feedWhitespace))
+// ParseCompactNumber accepts a finite number or a count with an optional unit.
+func ParseCompactNumber(value any) (float64, bool) {
+	if IsFiniteNumber(value) {
+		return Number(value), true
+	}
+	s := fieldString(value)
+	m := compactNumberPattern.FindStringSubmatch(strings.TrimFunc(s, Whitespace))
 	if m == nil {
-		return nil
+		return 0, false
 	}
 	n, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", ""), 64)
 	if err != nil {
-		return nil
+		return 0, false
 	}
 	switch m[2] {
 	case "千", "k", "K":
@@ -291,9 +294,9 @@ func parseCompactNumber(s string) any {
 		n *= 1e12
 	}
 	if math.IsInf(n, 0) {
-		return nil
+		return 0, false
 	}
-	return n
+	return n, true
 }
 
 // Intl formats the shortest decimal with half-expand rounding, including

@@ -3,9 +3,10 @@ package server
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 func invalidFeedOutput(message string) error {
@@ -24,21 +25,13 @@ func feedOutputKeys(value Object, allowed []string, location string) error {
 func feedOutputString(value any, location string, required bool) error {
 	text, ok := value.(string)
 	if required {
-		if !ok || strings.TrimFunc(text, feedWhitespace) == "" {
+		if !ok || strings.TrimFunc(text, feedvalue.Whitespace) == "" {
 			return invalidFeedOutput(location + " must be a non-empty string")
 		}
 	} else if !ok {
 		return invalidFeedOutput(location + " must be a string")
 	}
 	return nil
-}
-
-func finiteFeedNumber(value any) bool {
-	switch value.(type) {
-	case float64, int, int64:
-		return !math.IsNaN(number(value)) && !math.IsInf(number(value), 0)
-	}
-	return false
 }
 
 func validateFeedEntity(value any, location string) error {
@@ -85,7 +78,7 @@ func validateFeedScalar(value any, location string) error {
 	case string, bool:
 		return nil
 	}
-	if !finiteFeedNumber(value) {
+	if !feedvalue.IsFiniteNumber(value) {
 		return invalidFeedOutput(location + " must be a finite scalar")
 	}
 	return nil
@@ -202,7 +195,7 @@ func validateFeedItem(value any, index int) error {
 	if err := feedOutputString(item["url"], location+".url", true); err != nil {
 		return err
 	}
-	if value, present := item["publishedAt"]; present && !finiteFeedNumber(value) {
+	if value, present := item["publishedAt"]; present && !feedvalue.IsFiniteNumber(value) {
 		return invalidFeedOutput(location + ".publishedAt must be a finite number")
 	}
 	if value, present := item["stats"]; present {
@@ -217,7 +210,7 @@ func validateFeedItem(value any, index int) error {
 			return invalidFeedOutput(location + ".stats must not be empty")
 		}
 		for key, value := range stats {
-			if !finiteFeedNumber(value) {
+			if !feedvalue.IsFiniteNumber(value) {
 				return invalidFeedOutput(location + ".stats." + key + " must be a finite number")
 			}
 			if key != "score" && number(value) < 0 {

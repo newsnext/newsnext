@@ -1,5 +1,5 @@
-import type { RadarPageParam } from "@newsnext/application/radar/matcher"
-import { resolveRadarUrlParamValues } from "@newsnext/application/radar/url-params"
+import type { RadarPageParam } from "@newsnext/source-engine/radar/page"
+import { resolveRadarUrlParamValues } from "./url-params"
 import { describe, expect, it } from "bun:test"
 
 const params: RadarPageParam[] = [

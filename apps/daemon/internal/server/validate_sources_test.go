@@ -11,7 +11,6 @@ import (
 
 func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 	root := t.TempDir()
-	resources, _ := filepath.Abs("../../dist")
 	write := func(name, route string, duplicate bool) {
 		t.Helper()
 		rule := fmt.Sprintf(`{"host":"*.example.test","pathPrefix":%q,"transport":"extension.fetch"}`, route)
@@ -26,11 +25,11 @@ func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 	}
 	write("first", "/feed/", false)
 	write("second", "/feed/", false)
-	if sources, feeds, err := ValidateSources(context.Background(), root, resources); err != nil || sources != 2 || feeds != 2 {
+	if sources, feeds, err := ValidateSources(context.Background(), root); err != nil || sources != 2 || feeds != 2 {
 		t.Fatal("Independent Feed rules conflicted", sources, feeds, err)
 	}
 	write("second", "/feed/", true)
-	if _, _, err := ValidateSources(context.Background(), root, resources); err == nil || !strings.Contains(err.Error(), "duplicate request selector") {
+	if _, _, err := ValidateSources(context.Background(), root); err == nil || !strings.Contains(err.Error(), "duplicate request selector") {
 		t.Fatal("Duplicate rules were accepted", err)
 	}
 }
@@ -38,7 +37,6 @@ func TestValidateSourcesKeepsNetworkRulesLocalToFeed(t *testing.T) {
 func TestValidateSourceManifestChecksStaticRequests(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "source.json")
-	resources, _ := filepath.Abs("../../dist")
 	if err := os.WriteFile(filepath.Join(root, "loaders.js"), []byte(`throw new Error("Do not evaluate this module")`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +56,7 @@ func TestValidateSourceManifestChecksStaticRequests(t *testing.T) {
 			if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 				t.Fatal(err)
 			}
-			sources, feeds, err := ValidateSources(context.Background(), path, resources)
+			sources, feeds, err := ValidateSources(context.Background(), path)
 			if test.expected == "" {
 				if err != nil || sources != 1 || feeds != 1 {
 					t.Fatal(sources, feeds, err)

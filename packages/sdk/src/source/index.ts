@@ -1,13 +1,11 @@
 // Source author API; execution and host adapters belong to the Go daemon.
 export type * from "./definition"
-export { htmlToMarkdown, parseRss } from "./parsers"
+export { parseHtml } from "./html"
+export type { HtmlDocument, HtmlNode, HtmlSelection } from "./html"
+export { htmlToMarkdown, normalizeWhitespace, parseCompactNumber, parseDate, parseRelativeDate, parseRss, stripHtml } from "./parsers"
 export { FeedLoginRequiredError } from "./source-error"
 export type * from "./types"
+export { hash } from "./utils/hash"
+export type { HashAlgorithm } from "./utils/hash"
 export { nanoid } from "./utils/nanoid"
 export { uuid } from "./utils/uuid"
-export { parseRelativeDate } from "@newsnext/date-parser"
-export * from "@newsnext/sdk/source/hash"
-export { parseHtml } from "@newsnext/sdk/source/html"
-
-export type { HtmlDocument, HtmlNode, HtmlSelection } from "@newsnext/sdk/source/html"
-export { fieldTransforms } from "@newsnext/sdk/source/transforms"

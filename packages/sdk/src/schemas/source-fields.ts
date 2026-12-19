@@ -16,7 +16,7 @@ const fieldTransformDefinition = Type.Union([
   strictObject({ op: Type.Literal("regex_replace"), pattern: Type.String({ minLength: 1, maxLength: 500 }), replacement: Type.Optional(Type.String()) }),
   strictObject({ op: Type.Literal("relative_date_to_ms"), timezone: Type.Optional(Type.String()) }),
 ])
-export const fieldTransformsDefinition = Type.Union([
+const fieldTransformsDefinition = Type.Union([
   fieldTransformDefinition,
   Type.Array(fieldTransformDefinition, { minItems: 1, maxItems: 16 }),
 ])

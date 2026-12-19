@@ -40,7 +40,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if source.Dependencies[source.Modules["./loaders.ts"]] != fileHash(module) {
 		t.Fatal("referenced module was not tracked")
 	}
-	if _, _, err := ValidateSources(context.Background(), cat.config.Sources, cat.config.Resources); err != nil {
+	if _, _, err := ValidateSources(context.Background(), cat.config.Sources); err != nil {
 		t.Fatal("validation executed author code", err)
 	}
 	before := source.Revision

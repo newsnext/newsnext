@@ -123,7 +123,8 @@ func prepareLoaderHTML(ctx context.Context, result any, baseURL string) error {
 		base = &baseURL
 	}
 	for _, entry := range array(object(result)["items"]) {
-		content, ok := object(entry)["content"].(Object)
+		item := object(entry)
+		content, ok := item["content"].(Object)
 		if !ok {
 			continue
 		}
@@ -146,7 +147,13 @@ func prepareLoaderHTML(ctx context.Context, result any, baseURL string) error {
 		if err != nil {
 			return err
 		}
-		content["markdown"] = markdown
+		title := item["title"]
+		if parts := array(title); len(parts) == 1 {
+			title = parts[0]
+		}
+		if markdown != title {
+			content["markdown"] = markdown
+		}
 	}
 	return ctx.Err()
 }

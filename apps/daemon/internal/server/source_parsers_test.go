@@ -16,6 +16,8 @@ func TestSourceParsersWithoutLoader(t *testing.T) {
       const parsed=parseRss(xml);
       if(parsed.items[0].url!=='/story'||parsed.items[0].content.html!=='<p>Body</p>')throw Error('Parser rewrote source data');
       if(parseRss(new TextEncoder().encode(xml)).items[0].title!=='Story')throw Error('RSS bytes failed');
+      const invalidDate=parseRss(xml.replace('</item>', '<pubDate>2025-02-29</pubDate></item>'));
+      if(invalidDate.items[0].title!=='Story'||'publishedAt' in invalidDate.items[0])throw Error('Invalid publication date was not omitted');
       const atom=parseRss('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Atom</title><link href="https://example.test/atom"/></entry></feed>');
       const json=parseRss(JSON.stringify({version:'https://jsonfeed.org/version/1.1',title:'Feed',items:[{id:'one',url:'https://example.test/json',title:'JSON'}]}));
       if(atom.items.length!==1||json.items.length!==1)throw Error('Feed format lost');

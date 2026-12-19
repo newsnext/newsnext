@@ -158,28 +158,41 @@ network policy and cancellation. Parse JSON with `response.json()` and HTML
 with `parseHtml(html)`. The SDK does not expose declarative loaders as callable
 helpers.
 
-Import `parseHtml`, `htmlToMarkdown`, `parseRss` and `fieldTransforms` from
+Import `parseHtml`, `htmlToMarkdown`, `parseRss` and the [callback helpers](#callback-helpers) from
 `@newsnext/sdk/source` for reusable processing. These functions process supplied
 data without network requests, field configuration or template interpolation.
 `parseRss(stringOrUint8Array)` accepts RSS, Atom and JSON Feed, returns
 `{ items, metadata? }` with source URLs and HTML bodies intact, and throws on
-invalid input. Custom loader output converts `content.html` to Markdown at the
+invalid input. An invalid publication date keeps the item and falls back to
+its update time. If both are missing or invalid, `publishedAt` is omitted.
+Custom loader output converts `content.html` to Markdown at the
 Source boundary. Use `htmlToMarkdown(html, baseUrl)` to convert earlier or supply
 an explicit base for links and images. These functions also work in `eval`; no
 Feed context is required. Parser limits and execution cancellation still apply.
 
-```js
-import { fieldTransforms } from "@newsnext/sdk/source"
+Map structured API fields directly. Apply text cleanup only when the source
+needs it. For example, use `.trim()` to check whether a comment has any text,
+and `stripHtml` when a field contains markup. Preserve line breaks, indentation
+and intentional spaces in user posts. Reserve `normalize_whitespace` and
+`normalizeWhitespace` for single-line fields with unwanted spacing, such as
+a repository name split across indented HTML nodes.
 
+Keep the full title. Cards limit the visible lines. For a post with only one
+piece of text, return it once as `title`. Use `content` for additional text,
+quotes, rich content or pictures. When using a body as the fallback title,
+omit the repeated body in the loader.
+
+```js
 export async function loadLatest(params, ctx) {
   const marketType = { cn: 12, hk: 13, us: 11 }[params.market]
   const response = await ctx.fetch.get(ctx.resolveUrl("/stocks"), {
     searchParams: { type: marketType },
   }).json()
   return {
-    items: response.data.items.map(item => ({
-      title: fieldTransforms.strip_html(item.name),
-      url: ctx.resolveUrl(item.url),
+    items: response.data.items.map(({ name, url, description }) => ({
+      title: name || description,
+      url: ctx.resolveUrl(url),
+      content: name && description && description !== name ? { text: description } : undefined,
     })),
   }
 }
@@ -194,13 +207,26 @@ The resolver does not interpolate text.
 
 Import these helpers from `@newsnext/sdk/source` as needed.
 
+- `stripHtml(value)` removes markup and preserves whitespace and literal
+  entities. Use `parseHtml(html).text()` for decoded DOM text.
+- `normalizeWhitespace(value)` trims both ends and collapses each run of
+  whitespace to one space. It preserves markup.
+- `parseCompactNumber(value)` accepts a finite number or a count such as
+  `"1.2万"` or `"3.5K"`. Invalid counts return `undefined`.
+- `parseDate(value, { format, timezone }?)` returns Unix milliseconds for
+  `publishedAt` or `undefined` for invalid dates. It follows the
+  [date transform rules](#transforms-and-templates). For a known finite Unix
+  timestamp in seconds, use `seconds * 1000`.
+- `parseRelativeDate(text, timezone = "UTC", referenceDate?)` returns Unix
+  milliseconds for `publishedAt` or `undefined` for an invalid label or reference
+  date. It defaults to the current time. Pass the same `Date` for all labels
+  in a response. Both date helpers throw a `RangeError` for an invalid timezone.
 - `hash(text, algorithm)` returns a hex digest. Supported algorithms are
   `MD5`, `SHA-1`, `SHA-256`, `SHA-384` and `SHA-512`.
 - `nanoid(size = 21, alphabet?)` generates a URL-safe ID by default. Use an
   integer size from 0 to 256 and an optional alphabet of 2–256 unique characters.
 - `uuid()` generates a UUID v4 for sites that require one.
-- Use `parseRelativeDate` for relative dates and `FeedLoginRequiredError` to
-  signal that the site requires sign-in.
+- Use `FeedLoginRequiredError` to signal that the site requires sign-in.
 
 ## Snippets and schemas
 
@@ -309,6 +335,44 @@ declared Feed parameters from same-name path captures. A path such
 as `/:owner/:repo/issues` fills `owner` and `repo` directly. Use `patch.params`
 for query values, renames, fallbacks and overrides.
 
+Write `match.paths` as an array or as `{ include, exclude }`. Exclusions win.
+Of the matching includes, the most specific pattern supplies the captures.
+Patterns match the full path, ignore case in literals and allow one trailing
+slash. Empty segments such as `/a//b` fail path matching. A rule that checks
+only the query can still match. Use unique capture names matching
+`[A-Za-z_][A-Za-z0-9_]*`. Captures preserve case and are URL-decoded after
+splitting the path. A named wildcard preserves the trailing slash, so
+`/:locale/*topic` captures `US/` as the topic in `/us/US/`.
+
+| Pattern                          | Meaning                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| `/news`                          | Match only the news page.                                                            |
+| `/users/:id`                     | Capture one nonempty segment.                                                        |
+| `/trending/:language?`           | Match with or without the language segment.                                          |
+| `/timeline/*/:feedId/**`         | Skip one segment, capture the Feed ID and allow any number of trailing segments.     |
+| `/**/list-:listId/**`            | Capture the first list ID at any depth.                                              |
+| `/:locale/*topic`                | Capture one or more remaining segments joined by `/`. A named wildcard must be last. |
+| `/:id.html`                      | Capture the ID without the literal suffix.                                           |
+| `/:name.:ext?`                   | Match a file name with or without an extension.                                      |
+| `/:section-postdate-:page(\d+)?` | Match `/topic-daily-postdate` and `/topic-daily-postdate-12`.                        |
+
+Use `:name(pattern)` to constrain a capture before URL decoding. The pattern
+must match the entire nonempty value. Use ECMAScript character classes,
+quantifiers and alternatives without nested groups or path separators.
+Separate captures in one segment with literal text. The left capture takes
+the longest value that lets the rest match. Append `?` to the final
+parameter of a segment to make it optional. The preceding `/`, `-` or `.`
+is omitted with it. The matcher tries the complete form first. An omitted
+parameter does not create a capture. Brace groups are unsupported.
+
+In JSON, escape backslashes. The following pattern captures `topic-daily`
+and `12` from `/topic-daily-12` and keeps `nba-2k` intact for `/nba-2k`.
+If the Feed declares only `section`, Radar omits `page` from the patch.
+
+```json
+{ "paths": ["/:section-:page(\\d+)?"] }
+```
+
 Radar `match.query` lists query keys whose values must be nonblank. Repeated keys
 use their final value. This checks required values, without matching specific
 values such as `ctype=21`.
@@ -350,13 +414,24 @@ Unsupported selectors throw. Modify nodes through chain methods.
 
 Field `transform` accepts one operation or an ordered list and runs before
 `template`. Use `seconds_to_ms` for Unix seconds and `date_to_ms` for timestamps.
-Explicit offsets take precedence. For wall times, use an IANA timezone, for example
+Explicit offsets take precedence. With no options, ISO dates such as `2025-08-31`
+use UTC midnight. A timestamp with a clock and no offset uses the daemon's local
+timezone. For site wall times, specify an IANA timezone, for example
 `{ "op": "date_to_ms", "format": "yyyy-MM-dd HH:mm:ss", "timezone": "Asia/Shanghai" }`.
 Formats accept `yyyy`, `yy`, `y`, `M` through `MMMM`, `d`, `dd`, `EEE`, `EEEE`, `H`, `HH`,
 `h`, `hh`, `a`, `m`, `mm`, `s`, `ss`, `.S` through `.SSS` and offsets `X`–`XXX` or `x`–`xxx`.
-Quote literal letters as in `yyyy-MM-dd'T'HH:mm:ssXXX`. Formatted dates default
-to `Asia/Shanghai`. For labels such as `5m` or `昨天 16:30`, use
-`relative_date_to_ms`, which defaults to UTC.
+Quote literal letters as in `yyyy-MM-dd'T'HH:mm:ssXXX`. An explicit format
+must match and defaults to `Asia/Shanghai`. A clock such as `HH:mm` uses
+today's date in the selected timezone. Without a format, specifying a timezone
+also supports dates such as `Aug 31 2025 12:30`. For labels such as `5m` or
+`昨天 16:30`, use `relative_date_to_ms`, which defaults to UTC. This transform
+and `parseRelativeDate` interpret a month and day in the reference timezone.
+A date later in the calendar uses the preceding year. On January 2, `12-31`
+and `12月31日` mean last December. A later time on the same day stays in the
+current year. Explicit years and formatted dates keep their own calendar rules.
+Durations without a direction, such as `3天` and `2小时`, refer to the past.
+Use `2小时后` or `in 2 hours` for the future. Both date transforms return
+`undefined` for impossible dates such as `2025-02-29`.
 
 Templates support path/literal interpolation, `??` or `||` fallback, and one
 trailing `url_path` / `url_query` encoder. `{% ... %}`, parentheses, and mixed

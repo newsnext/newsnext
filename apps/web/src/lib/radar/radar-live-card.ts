@@ -1,4 +1,4 @@
-import type { ResolvedRadarSuggestion } from "@newsnext/application/radar/matcher"
+import type { ResolvedRadarSuggestion } from "@newsnext/sdk/models"
 import type { LiveCard, LiveCardPatch } from "@/lib/feed/live-cards"
 import type { LiveCardViewModel } from "@/types/feed"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"

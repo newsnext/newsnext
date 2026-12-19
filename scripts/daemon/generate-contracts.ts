@@ -66,7 +66,7 @@ const limitsGo = `// Code generated from @newsnext/internal-contracts/web-limits
 package server
 
 const (
-  webInputLimit int64 = ${MAX_WEB_INPUT_BYTES}
+  webInputLimit = ${MAX_WEB_INPUT_BYTES}
   maxPendingWebCalls = ${MAX_PENDING_WEB_CALLS}
   maxReadItemBatch = ${MAX_READ_ITEM_BATCH}
 )

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"newsnext/server/internal/feedvalue"
 	"newsnext/server/internal/htmlprocessing"
 )
 
@@ -230,7 +231,7 @@ func (c *loaderFieldCompiler) leaf(config Object, path string, optional, escape 
 		}
 		selectValue = c.jsonColumn(q)
 	}
-	transform, err := compileFieldTransforms(config["transform"])
+	transform, err := feedvalue.CompileTransforms(config["transform"])
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -346,8 +347,8 @@ func (c *loaderFieldCompiler) title(parts []any, path string) (loaderField, erro
 					parts = append(parts, entity)
 				}
 			} else if part != nil && part != feedUndefined && part != "" {
-				s := feedString(part)
-				if jsonItem || strings.TrimFunc(s, feedWhitespace) != "" {
+				s := feedvalue.String(part)
+				if jsonItem || strings.TrimFunc(s, feedvalue.Whitespace) != "" {
 					parts = append(parts, s)
 				}
 			}

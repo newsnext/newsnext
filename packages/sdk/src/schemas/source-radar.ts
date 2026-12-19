@@ -13,10 +13,10 @@ const radarMatch = strictObject({
   paths: Type.Optional(Type.Union([
     stringArray(),
     strictObject({ include: Type.Optional(stringArray()), exclude: Type.Optional(stringArray()) }),
-  ])),
+  ], { description: "Match full paths with :name, :name(pattern), * (one segment), ** (zero or more), or *name (nonempty tail). A final ? makes the parameter and its separator optional, as in /users/:id? or /:section-:page([0-9]+)?." })),
   query: Type.Optional({ ...stringArray(), description: "Query keys whose final value must be nonblank." }),
 })
-export const radarPageParamDefinition = Type.Union([
+const radarPageParamDefinition = Type.Union([
   strictObject({
     type: Type.Literal("query"),
     key: nonBlank(),

@@ -3,8 +3,6 @@ import { nonBlank, strictObject } from "./common"
 import { feedDefinition } from "./feed"
 import { paramsDefinition } from "./params"
 import { sourceManifestDefinition } from "./source"
-import { fieldTransformsDefinition } from "./source-fields"
-import { radarPageParamDefinition } from "./source-radar"
 import { widgetManifestDefinition } from "./widget"
 
 export const pluginManifestDefinition = strictObject({ name: nonBlank() })
@@ -30,11 +28,4 @@ export const portableJsonSchemas = {
   source: portableJsonSchema(sourceManifestDefinition),
   feed: portableJsonSchema(feedDefinition),
   widget: portableJsonSchema(widgetManifestDefinition),
-}
-
-/** The generator uses this registry for both validators and their runtime lookup. */
-export const schemaDefinitions = {
-  ...portableJsonSchemas,
-  "field-transforms": fieldTransformsDefinition,
-  "radar-page-param": radarPageParamDefinition,
 }

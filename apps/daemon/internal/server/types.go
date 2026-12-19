@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 type Object = map[string]any
@@ -82,22 +84,9 @@ func stringArray(value any) []string {
 	}
 	return result
 }
-func number(value any) float64 {
-	switch value := value.(type) {
-	case float64:
-		return value
-	case int:
-		return float64(value)
-	case int64:
-		return float64(value)
-	case json.Number:
-		n, _ := value.Float64()
-		return n
-	}
-	return 0
-}
-func boolean(value any) bool { result, _ := value.(bool); return result }
-func now() int64             { return time.Now().UnixMilli() }
+func number(value any) float64 { return feedvalue.Number(value) }
+func boolean(value any) bool   { result, _ := value.(bool); return result }
+func now() int64               { return time.Now().UnixMilli() }
 func jsonValue(value any) Object {
 	b, _ := json.Marshal(value)
 	result := Object{}

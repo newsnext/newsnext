@@ -87,18 +87,3 @@ export async function request(input: LoadInput & { context?: Record<string, unkn
   if (!(result instanceof Response)) throw new TypeError("request must return a Response")
   return readLoaderBytes(result)
 }
-
-export async function radar(input: { feeds: any[], context: any, inspect?: boolean }) {
-  const { createRadarMatcher } = await import("@newsnext/application/radar/matcher")
-  const matcher = createRadarMatcher(input.feeds)
-  if (input.inspect) return { pageQueries: matcher.getPageQueries(input.context), pageParams: matcher.getPageParams(input.context), count: matcher.getSuggestions(input.context).length }
-  return matcher.getSuggestions(input.context).flatMap((suggestion) => {
-    const feed = input.feeds.find(feed => feed.id === suggestion.feedId)
-    return feed ? [{ ...suggestion, feed }] : []
-  })
-}
-
-export async function validateRadar(feeds: Pick<import("@newsnext/sdk/models").FeedDescriptor, "id" | "params" | "radar">[]) {
-  const { validateRadarRules } = await import("@newsnext/source-engine/radar/validation")
-  for (const feed of feeds) validateRadarRules(feed.radar, `${feed.id}.radar`, feed.params ?? {})
-}

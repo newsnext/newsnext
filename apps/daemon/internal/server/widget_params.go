@@ -54,7 +54,7 @@ func resolveWidgetParams(ctx context.Context, manifest, overrides Object, cards 
 		if !ok {
 			rule = def["default"]
 		}
-		ids := []string{}
+		var ids []string
 		switch rule.(type) {
 		case []any, []string: // Already resolved by the view or scheduler.
 			ids = stringArray(rule)

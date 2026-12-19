@@ -18,10 +18,7 @@
     "./actions/client": "./src/actions/client.ts",
     "./widget": "./src/widget.ts",
     "./analytics": "./src/analytics.ts",
-    "./source": "./src/source/index.ts",
-    "./source/hash": "./src/source/utils/hash.ts",
-    "./source/transforms": "./src/source/transforms.ts",
-    "./source/html": "./src/source/html/index.ts"
+    "./source": "./src/source/index.ts"
   },
   "scripts": {
     "generate": "bun scripts/generate-schemas.ts",
@@ -29,7 +26,6 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@newsnext/date-parser": "workspace:*",
     "@newsnext/shared": "workspace:*",
     "ky": "catalog:",
     "typebox": "^1.4.9"

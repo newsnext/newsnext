@@ -1,4 +1,24 @@
-import type { FeedRadarPageParam } from "@newsnext/sdk/models"
+import type { FeedRadarPageParam, HtmlFieldConfig } from "@newsnext/sdk/models"
+
+export type RadarPageQuery = Omit<HtmlFieldConfig, "template" | "transform">
+
+export interface RadarPageParam {
+  key: string
+  query: FeedRadarPageParam
+}
+
+export function getRadarPageQueryKey(query: RadarPageQuery): string {
+  return JSON.stringify([
+    query.select ?? "",
+    query.scope ?? "",
+    query.traverse ?? "",
+    query.attr ?? "",
+    query.content ?? "",
+    query.brSeparator ?? "",
+    query.all ?? false,
+    query.separator ?? "",
+  ])
+}
 
 /** Map a page read to its parameter value; missing controls retain Feed defaults. */
 export function resolveRadarPageParamValue(

@@ -37,6 +37,12 @@ func testCatalog(t *testing.T) *catalog {
 	return &catalog{config: config, logs: logs, events: &eventBus{}}
 }
 
+func catalogRadarRevision(c *catalog) uint64 {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.radarRevision
+}
+
 func testSourceEngine(t *testing.T, cat *catalog) *script.Engine {
 	t.Helper()
 	engine := script.New(cat.config.Resources)
@@ -97,7 +103,7 @@ func TestCatalogCanceledRefreshKeepsPublishedSources(t *testing.T) {
 	if err != nil || previous == nil {
 		t.Fatal("Source did not load", err)
 	}
-	revision := cat.RadarRevision()
+	revision := catalogRadarRevision(cat)
 	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +112,7 @@ func TestCatalogCanceledRefreshKeepsPublishedSources(t *testing.T) {
 	if err := cat.Refresh(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("refresh ignored cancellation", err)
 	}
-	if cat.Source("stable") != previous || cat.RadarRevision() != revision {
+	if cat.Source("stable") != previous || catalogRadarRevision(cat) != revision {
 		t.Fatal("canceled refresh replaced published catalog")
 	}
 }
@@ -153,7 +159,7 @@ func TestCatalogUnchangedSavePreservesResolutionAndEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	revision := cat.RadarRevision()
+	revision := catalogRadarRevision(cat)
 	events, unsubscribe := cat.events.subscribe()
 	defer unsubscribe()
 	if err := os.WriteFile(path, []byte(catalogDefinition), 0600); err != nil {
@@ -162,7 +168,7 @@ func TestCatalogUnchangedSavePreservesResolutionAndEvents(t *testing.T) {
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if cat.Source("stable") != previous || cat.RadarRevision() != revision {
+	if cat.Source("stable") != previous || catalogRadarRevision(cat) != revision {
 		t.Fatal("unchanged save replaced Source or revision")
 	}
 	select {

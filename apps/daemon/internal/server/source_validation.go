@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"fmt"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 func validateFeedConfig(ctx context.Context, config Object) error {
@@ -25,7 +27,7 @@ func validateFeedConfig(ctx context.Context, config Object) error {
 		}
 		if _, err := parseFeedParam(ctx, param, feedUndefined); err != nil {
 			if pattern, ok := object(param["validate"])["regex"].(string); ok {
-				if _, err := compileFeedRegex(pattern); err != nil {
+				if _, err := feedvalue.CompileRegex(pattern); err != nil {
 					return fmt.Errorf("params.%s.validate.regex is invalid: %w", key, err)
 				}
 			}

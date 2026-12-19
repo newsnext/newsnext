@@ -47,14 +47,13 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 	s.workspace.mu.RLock()
 	defer s.workspace.mu.RUnlock()
 	data := s.workspace.state.Data
-	definitions, locations := map[string]Object{}, map[string]string{}
+	var definitions map[string]Object
 	uncertain := map[string]bool{}
 	if s.widgets != nil {
 		s.widgets.mu.RLock()
 		definitions = clone(s.widgets.definitions)
 		s.widgets.mu.RUnlock()
-		locations = s.widgets.allLocations()
-		for id, directory := range locations {
+		for id, directory := range s.widgets.allLocations() {
 			manifest, err := s.widgets.manifest(directory)
 			if err != nil || canonical(manifest) != canonical(definitions[id]) {
 				// Execution reads the filesystem directly and may publish a newer

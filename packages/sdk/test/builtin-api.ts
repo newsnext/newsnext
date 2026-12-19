@@ -1,7 +1,6 @@
 import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
-import type { FeedConfig, HashAlgorithm, SourceManifest } from "@newsnext/sdk/source"
-import type { HtmlDocument, HtmlNode } from "@newsnext/sdk/source/html"
+import type { FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
@@ -9,8 +8,7 @@ import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
-import { hash, htmlToMarkdown, nanoid, parseHtml, parseRss, uuid } from "@newsnext/sdk/source"
-import { fieldTransforms } from "@newsnext/sdk/source/transforms"
+import { hash, htmlToMarkdown, nanoid, normalizeWhitespace, parseCompactNumber, parseDate, parseHtml, parseRelativeDate, parseRss, stripHtml, uuid } from "@newsnext/sdk/source"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
@@ -69,7 +67,10 @@ const htmlDocument: HtmlDocument = parseHtml("<p>News</p>")
 const htmlNodes: HtmlNode[] = htmlDocument("p").toArray()
 const htmlText: string[] = htmlDocument("p").map((_, node) => htmlDocument(node).text()).get()
 const htmlAttribute: string | undefined = htmlDocument("p").attr("title")
-const lowercase: string = fieldTransforms.lowercase("News")
+const relative: number | undefined = parseRelativeDate("昨天 16:30", "Asia/Shanghai", new Date())
+const timestamp: number | undefined = parseDate("2026-01-02", { format: "yyyy-MM-dd", timezone: "UTC" })
+const title: string = normalizeWhitespace(stripHtml("<i>Example</i> title"))
+const views: number | undefined = parseCompactNumber(stripHtml("<b>1.5万</b>"))
 const error = new NewsNextError("FEED_LOGIN_REQUIRED", "Sign in", { loginUrl: "https://example.com/login" })
 const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
@@ -79,7 +80,7 @@ const inspection = client.actions.developer.inspectFeed({ feedId: "example:feed"
 const suppliedInspection = client.actions.developer.inspectFeed({ sourceId: "example", source, feedId: "feed" })
 // @ts-expect-error A supplied Source requires its sourceId.
 client.actions.developer.inspectFeed({ source, feedId: "feed" })
-void [inspection, suppliedInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, lowercase, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+void [inspection, suppliedInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, relative, timestamp, title, views, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
 
 // @ts-expect-error SDK clients are always hosted by NewsNext.
 createClient({ command: ["newsnext"] })

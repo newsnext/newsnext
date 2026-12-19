@@ -1,7 +1,6 @@
 import type { HtmlExtraction } from "../../test/types"
-import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { describe, expect, it } from "bun:test"
-import { runtime, stripHtml, stubScriptProcessing } from "../../test/runtime"
+import { runtime } from "../../test/runtime"
 
 const html = `<header><h1>Feed &amp; 新闻</h1></header><section><p class="before">Before</p><article data-id="one"><h2> Title </h2><a href="/post">Link</a><div class="body">First<br>Second</div><b>A</b><b>B</b><span class="related"><a data-id="artist">Artist</a></span></article><p class="after">After</p></section>`
 
@@ -89,16 +88,4 @@ describe("native HTML extraction keeps Source field options", () => {
     const groups = runtime.extractHtml(`<article>${"<b>Entity</b>".repeat(201)}</article>`, { items: "article", fields: {}, groups: { entities: { items: "b", fields: { name: {} } } } })
     expect(groups.items[0]?.entities).toHaveLength(200)
   })
-})
-
-it.each([
-  "<p>A <strong>B</strong></p> &amp; C",
-  "A<script>bad()</script><!-- hidden --><style>bad</style>B",
-  "A<unclosed",
-  "A<script>unclosed",
-  "<SCRIPT>Case sensitive</SCRIPT>",
-  "新闻🌍<br>text",
-])("routes strip_html to Go for %j", (html) => {
-  stubScriptProcessing()
-  expect(stripHtml(html)).toBe(fieldTransforms.strip_html(html))
 })

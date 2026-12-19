@@ -29,6 +29,4 @@ export function firstJsonSchemaIssue(
 }
 
 export { rssConfigDefinition } from "./feed"
-export { fieldTransformsDefinition } from "./source-fields"
-export { radarPageParamDefinition } from "./source-radar"
 export { compileFeedRegex, validateFeedRegexInput } from "./source-regex"

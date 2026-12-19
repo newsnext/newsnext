@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/MoeForge/moego/ojson"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 type feedTemplateValue struct {
@@ -79,7 +81,7 @@ func feedTemplateParams(params, values Object) Object {
 func (p *feedTemplateParser) consume(token string) bool {
 	for p.position < len(p.source) {
 		character, size := utf8.DecodeRuneInString(p.source[p.position:])
-		if !feedWhitespace(character) {
+		if !feedvalue.Whitespace(character) {
 			break
 		}
 		p.position += size
@@ -93,25 +95,27 @@ func (p *feedTemplateParser) consume(token string) bool {
 
 func (p *feedTemplateParser) expect(token string) error {
 	if !p.consume(token) {
-		return fmt.Errorf("Expected %q at %d", token, feedTextLength(p.source[:p.position]))
+		return fmt.Errorf("Expected %q at %d", token, feedvalue.TextLength(p.source[:p.position]))
 	}
 	return nil
 }
 
+func feedIdentifierPrefix(source string) string {
+	for i, c := range source {
+		if c != '_' && !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || i > 0 && c >= '0' && c <= '9') {
+			return source[:i]
+		}
+	}
+	return source
+}
+
 func (p *feedTemplateParser) identifier() (string, error) {
 	p.consume("")
-	start := p.position
-	for p.position < len(p.source) {
-		character := p.source[p.position]
-		if character != '_' && !(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z') && !(p.position > start && character >= '0' && character <= '9') {
-			break
-		}
-		p.position++
+	identifier := feedIdentifierPrefix(p.source[p.position:])
+	if identifier == "" {
+		return "", fmt.Errorf("Expected template value at %d", feedvalue.TextLength(p.source[:p.position]))
 	}
-	if start == p.position {
-		return "", fmt.Errorf("Expected template value at %d", feedTextLength(p.source[:start]))
-	}
-	identifier := p.source[start:p.position]
+	p.position += len(identifier)
 	if forbiddenFeedKey(identifier) {
 		return "", fmt.Errorf("Template property %q is not allowed", identifier)
 	}
@@ -235,7 +239,7 @@ func (p *feedTemplateParser) value(depth int) (feedTemplateValue, error) {
 
 func (p *feedTemplateParser) expression(start int) (feedTemplateExpression, error) {
 	value, err := p.value(0)
-	expression := feedTemplateExpression{values: []feedTemplateValue{value}, offset: feedTextLength(p.source[:start])}
+	expression := feedTemplateExpression{values: []feedTemplateValue{value}, offset: feedvalue.TextLength(p.source[:start])}
 	if err != nil {
 		return expression, err
 	}
@@ -284,7 +288,7 @@ func feedTemplateKey(value any) (string, error) {
 	default:
 		return "", fmt.Errorf("Template property keys must be strings or numbers")
 	}
-	key := feedString(value)
+	key := feedvalue.String(value)
 	if forbiddenFeedKey(key) {
 		return "", fmt.Errorf("Template property %q is not allowed", key)
 	}
@@ -325,7 +329,7 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, missing := value.(undefinedFeedValue); value == nil || missing {
+		if _, missing := value.(feedvalue.Undefined); value == nil || missing {
 			return feedUndefined, nil
 		}
 		property, err := feedTemplateKey(value)
@@ -377,12 +381,12 @@ func (e feedTemplateExpression) evaluate(scope Object) (any, error) {
 		if err != nil {
 			return "", err
 		}
-		_, missing := value.(undefinedFeedValue)
+		_, missing := value.(feedvalue.Undefined)
 		if (e.fallback == "||" && feedTruthy(value)) || (e.fallback != "||" && value != nil && !missing) {
 			break
 		}
 	}
-	if _, missing := value.(undefinedFeedValue); value == nil || missing || !e.encoded {
+	if _, missing := value.(feedvalue.Undefined); value == nil || missing || !e.encoded {
 		return value, nil
 	}
 	text, err := templateText(value)
@@ -394,14 +398,14 @@ func (e feedTemplateExpression) evaluate(scope Object) (any, error) {
 
 func templateText(value any) (string, error) {
 	switch value.(type) {
-	case nil, undefinedFeedValue:
+	case nil, feedvalue.Undefined:
 		return "", nil
 	case string, float64, int, int64, bool:
 	default:
 		return "", fmt.Errorf("Template output must be a string, number, or boolean")
 	}
-	text := feedString(value)
-	if feedTextLength(text) > 100000 {
+	text := feedvalue.String(value)
+	if feedvalue.TextLength(text) > 100000 {
 		return "", fmt.Errorf("Template output cannot exceed 100000 characters")
 	}
 	return text, nil
@@ -415,7 +419,7 @@ func compileNativeFeedTemplate(template, slot string) ([]feedTemplatePart, error
 	if found {
 		return parts, nil
 	}
-	if feedTextLength(template) > 10000 {
+	if feedvalue.TextLength(template) > 10000 {
 		return nil, fmt.Errorf("Template cannot exceed 10000 characters")
 	}
 	if strings.Contains(template, "{%") {
@@ -547,7 +551,7 @@ func renderFeedTemplate(parts []feedTemplatePart, scope Object, location string,
 				text = escapeFeedHTML(text)
 			}
 		}
-		length += feedTextLength(text)
+		length += feedvalue.TextLength(text)
 		if length > 100000 {
 			return "", fmt.Errorf("Failed to render source template at %s: Template output cannot exceed 100000 characters", location)
 		}

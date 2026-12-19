@@ -76,12 +76,18 @@ func (l *Loader) allowImport(path string) error {
 	return fmt.Errorf("Script imports must stay in the Source directory or bundled runtime")
 }
 
+var scriptEntrypoints = map[string]string{
+	"@newsnext/sdk":           "sdk-client.js",
+	"@newsnext/sdk/analytics": "analytics-api.js",
+	"@newsnext/sdk/fetch":     "fetch-api.js",
+	"@newsnext/sdk/source":    "source-api.js",
+}
+
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
 	if strings.HasPrefix(specifier, "node:") || strings.HasPrefix(specifier, "bun:") || specifier == "bun" {
 		return nil, fmt.Errorf("Script module %s is unavailable in moejs", specifier)
 	}
-	aliases := map[string]string{"@newsnext/sdk": "sdk-client.js", "@newsnext/sdk/analytics": "analytics-api.js", "@newsnext/sdk/source": "source-api.js", "@newsnext/sdk/source/hash": "source-hash.js", "@newsnext/sdk/source/html": "source-html.js", "@newsnext/sdk/source/transforms": "source-transforms.js", "@newsnext/sdk/fetch": "fetch-api.js"}
-	if file, ok := aliases[specifier]; ok {
+	if file, ok := scriptEntrypoints[specifier]; ok {
 		return l.Module(filepath.Join(l.Directory, file))
 	}
 	if strings.HasPrefix(specifier, "@newsnext/") {

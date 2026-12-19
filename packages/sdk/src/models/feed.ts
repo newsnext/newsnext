@@ -4,7 +4,7 @@ import type { FeedParamSchemaMap } from "./params.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 import type { MaybeArray } from "./util.js"
-import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
+import type { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 
 export { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 
@@ -42,6 +42,7 @@ export interface FeedRadarPaths {
 export interface FeedRadarMatch {
   hosts: string[]
   location?: "url" | "hash"
+  /** Full paths. A final ? makes the parameter and its /, - or . separator optional. */
   paths?: string[] | FeedRadarPaths
   /** Query keys whose final value must be nonblank. */
   query?: string[]
@@ -128,12 +129,6 @@ export type FeedMetadataInput = Omit<FeedMetadata, "title"> & { title?: string |
 
 export type FeedPresentationType = typeof FEED_PRESENTATION_TYPES[number]
 
-const FEED_PRESENTATION_TYPE_SET: ReadonlySet<string> = new Set(FEED_PRESENTATION_TYPES)
-
-export function isFeedPresentationType(value: unknown): value is FeedPresentationType {
-  return typeof value === "string" && FEED_PRESENTATION_TYPE_SET.has(value)
-}
-
 export interface FeedLoaderResult {
   items: NewsItem[]
   metadata?: FeedMetadata
@@ -149,26 +144,6 @@ export interface FeedLoaderOutput {
   allowEmpty?: boolean
   items: NewsItemInput[]
   metadata?: Omit<FeedMetadataInput, "info"> & { info?: FeedInfoInput }
-}
-
-export const FEED_METADATA_KEYS = [
-  "title",
-  "id",
-  "icon",
-  "url",
-  "description",
-  "type",
-  "info",
-] as const satisfies readonly (keyof FeedMetadata)[]
-
-const FEED_METADATA_KEY_SET: ReadonlySet<string> = new Set(
-  FEED_METADATA_KEYS,
-)
-
-export function isFeedMetadataKey(
-  value: string,
-): value is keyof FeedMetadata {
-  return FEED_METADATA_KEY_SET.has(value)
 }
 
 export type FeedNetworkTransport = "direct" | "extension.fetch" | "extension.render"

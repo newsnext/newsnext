@@ -14,6 +14,7 @@ require (
 	github.com/evanw/esbuild v0.28.2
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gofrs/flock v0.13.2
+	github.com/itlightning/dateparse v0.2.1
 	github.com/klauspost/compress v1.20.2
 	github.com/liustack/sqlite v0.11.0
 	github.com/nationallibraryofnorway/whatwg-url v0.9.1
