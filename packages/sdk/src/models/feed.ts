@@ -145,6 +145,8 @@ export interface FeedLoaderResult {
  * dates leave the time unset so one bad entry never fails the whole load.
  */
 export interface FeedLoaderOutput {
+  /** An empty result represents a successful refresh, e.g. an empty inbox. */
+  allowEmpty?: boolean
   items: NewsItemInput[]
   metadata?: Omit<FeedMetadataInput, "info"> & { info?: FeedInfoInput }
 }
@@ -197,6 +199,12 @@ interface FeedRenderTarget extends FeedRequestAddress {
   credentials?: never
 }
 
+export interface FeedExecRule {
+  command: string
+  /** Omit to allow any arguments. An empty list permits no arguments. */
+  args?: readonly string[]
+}
+
 export type FeedNetworkRule = (FeedFetchTarget | FeedRenderTarget) & {
   /** Defaults to GET. */
   methods?: ("GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS")[]
@@ -216,6 +224,7 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   params?: TParams
   /** The first matching route authorizes the request and selects its transport. */
   network: readonly FeedNetworkRule[]
+  exec?: readonly FeedExecRule[]
   /** The first matching route supplies options for the image proxy. */
   imageProxy?: FeedImageProxyOptions[]
   secrets?: FeedSecretDefinition[]

@@ -25,11 +25,12 @@ relative extensions. Missing files fail definition validation; missing or
 non-function exports fail when that callback executes. Only the selected
 callback's module is imported, along with that module's own dependencies.
 
-Use `loader.load` with `type: "custom"` for a complete collector, or
-`loader.request` with JSON/HTML extraction to customize the request while
-keeping extraction declarative. References work in `snippets` too. The `request`
-callback still receives the rendered URL, fetch and signal; it is mutually
-exclusive with `fetchOptions`. Source metadata, parameters, network rules, secrets
+Prefer JSON, HTML or RSS with a declarative `url` or `exec`. If obtaining
+the response requires code, use `request(params, ctx)` and keep extraction
+declarative. Use `type: "custom"` with `load(params, ctx)` when building the
+final result needs JavaScript, such as merging and deduplicating multiple
+streams. Keep complex branching in code instead of long field expressions.
+References work in snippets. Source metadata, parameters, network rules, secrets
 declarations and Radar rules stay in JSON. Execution results may supply dynamic
 metadata. Keep callback helpers and their licenses with the Source.
 
@@ -317,6 +318,90 @@ HTML elements are read through CSS selection into `field.value`; HTML templates
 cannot access other extracted fields through `item`. Complete-response JSON
 extraction belongs in `select`, including loader metadata.
 
+## Structured loaders
+
+Feeds and Widgets combine one input with one format. Each input returns a
+`Response` for the same extraction pipeline. Catalog validation compiles both
+parts without executing commands or request callbacks.
+
+| Input         | Configuration                              | Available formats |
+| ------------- | ------------------------------------------ | ----------------- |
+| HTTP          | `url`, optional `query` and `fetchOptions` | JSON, HTML, RSS   |
+| Local command | `exec: [command, ...args]`                 | JSON, HTML, RSS   |
+| Callback      | `request`                                  | JSON, HTML, RSS   |
+
+Use `"request": "./loader.js#request"` to customize how data is obtained.
+Like `load(params, ctx)`, `request(params, ctx)` receives `fetch`, `exec`,
+`secrets`, `signal` and `resolveUrl`. Return a `Response` for the selected parser.
+For example, with a network rule for the Source host:
+
+```js
+export function request(params, ctx) {
+  return ctx.fetch(ctx.resolveUrl("/news"), { searchParams: { page: params.page } })
+}
+```
+
+Choose exactly one input. Only `url` accepts `query` and `fetchOptions` and
+provides `request.url` in templates. A callback owns its URL and options.
+The Source or Widget `baseUrl` still resolves
+root-relative item URLs for all inputs. The RSS loader reads up to 16 MiB of
+response bytes from any input and passes them to the Go parser. Built-in
+`rss:feed` subscriptions run entirely in Go.
+
+## Local commands
+
+Choose the input independently of the format. Set `loader.url` for HTTP or
+`loader.exec` for a local command. In both cases, `loader.type` selects the
+`json`, `html` or `rss` parser. For example, use the JSON loader with GitHub CLI.
+The Feed or Widget grants permission separately from the invocation.
+
+```json
+{
+  "id": "reviews",
+  "network": [],
+  "exec": [{ "command": "gh", "args": ["search", "prs", "--review-requested=@me", "--state=open", "--json", "title,url"] }],
+  "metadata": { "type": "list" },
+  "loader": {
+    "type": "json",
+    "exec": ["gh", "search", "prs", "--review-requested=@me", "--state=open", "--json", "title,url"],
+    "allowEmpty": true,
+    "fields": { "title": "title", "url": "url" }
+  }
+}
+```
+
+The first element of `loader.exec` is a literal command name. Each following
+string is one argument, including after interpolation such as `{{ feed.params.repo }}`.
+Catalog validation checks the name and literal arguments against the rules.
+The daemon checks the complete rendered invocation before execution.
+With `exec`, omit `url`, `query`, `fetchOptions` and `request`. After a zero exit
+code, the loader reads stdout as response bytes. HTML decoding, JSON extraction
+from HTML via `embeddedJson`, RSS parsing, selectors, transforms and metadata work
+as for HTTP. There is no request URL. Use `baseUrl` for root-relative fields.
+Set `loader.allowEmpty` on JSON or HTML Feeds to accept an empty selection.
+A missing JSON array or rows that all fail extraction still fail validation.
+
+A custom loader may call `await ctx.exec("gh", ["api", "notifications"])`
+when its Feed declares `"exec": [{ "command": "gh", "args": ["api", "notifications"] }]`.
+Rules may come from snippets. Widget loaders declare them at the manifest root.
+Use `network: []` for a Feed that makes no HTTP requests through NewsNext.
+
+The daemon matches the executable name and entire argument vector literally.
+Omitting `exec` grants nothing. An empty `args` permits only a bare invocation.
+Omitting `args` grants every operation the command accepts. Only install trusted
+definitions. Commands run as the daemon user and can access files, credentials
+and networks independently of Feed network rules. Keep credentials out of
+manifests and arguments. Treat all params and Widget inputs as untrusted.
+
+The daemon looks up the executable on PATH (also Homebrew locations on macOS)
+and runs it directly in a fresh temporary directory with a limited environment
+and no interactive input. Each load can issue eight calls, with four commands
+running across the daemon at once. A call has 30 seconds including queue time
+and 4 MiB of combined output. Cancellation, policy violations, startup errors
+and limits reject the promise. Check `exitCode` before using `stdout` or `stderr`.
+For an inbox that can legitimately be empty, return `{ items, allowEmpty: true }`
+after successful parsing and use `metadata.type: "list"` to drop resolved entries.
+
 ## Custom loader processing
 
 Custom loaders use ordinary JavaScript for requests, field mapping, filtering,
@@ -547,7 +632,7 @@ credentials bypass reusable image caches.
   and traversal options. Options from another loader kind and unknown
   `stats`/`mark`/`content`, secret or network-rule keys are rejected. JSON/HTML
   loaders require `fields.title` and `fields.url` after snippets are expanded;
-  `request` and `fetchOptions` are mutually exclusive.
+  choose exactly one of `url`, `exec` and `request` after expansion.
 - The HTML loader parses and extracts selected values in Go, then applies field
   templates and conversions in JavaScript. `strip_html` and collected
   HTML-to-Markdown also use direct Go host methods. Loader syntax and

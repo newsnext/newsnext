@@ -50,7 +50,7 @@ func TestValidateSourceManifestChecksStaticRequests(t *testing.T) {
 		{"method mismatch", `{"host":"example.test","path":"/articles"}`, `"url":"/articles","fetchOptions":{"method":"post"}`, "", "has no network rule for POST https://example.test/articles"},
 		{"static POST", `{"host":"example.test","path":"/articles","methods":["POST"]}`, `"url":"/articles","fetchOptions":{"method":"post"}`, "", ""},
 		{"templated URL", `{"host":"example.test","path":"/articles"}`, `"url":"/{{ feed.params.route }}"`, `,"params":{"route":{"type":"text","title":"Route","default":"elsewhere"}}`, ""},
-		{"custom request", `{"host":"example.test","path":"/articles"}`, `"url":"/article","request":"./loaders.js#request"`, "", ""},
+		{"custom request", `{"host":"example.test","path":"/articles"}`, `"request":"./loaders.js#request"`, "", ""},
 		{"first matching rule", `{"host":"example.test"},{"host":"example.test","path":"/articles","transport":"extension.fetch"}`, `"url":"/articles"`, `,"secrets":[{"type":"cookie","key":"session","origin":"https://example.test","itemKey":"session"}]`, "requires an extension transport"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

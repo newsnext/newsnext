@@ -2,7 +2,7 @@ import type { FeedNetworkRule } from "@newsnext/sdk/models"
 import type { SourceManifest } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
-import { resolveSource } from "../../test/runtime"
+import { resolveSource, unexpectedExec } from "../../test/runtime"
 import { toFeedDescriptor } from "../request"
 
 const native = { host: "example.com" } satisfies FeedNetworkRule
@@ -90,7 +90,7 @@ describe("loader snippet expansion and complete validation", () => {
     expect(feed.network).toEqual([])
     const result = await feed.loader({}, {
       fetch: createFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
-      secrets: {},
+      exec: unexpectedExec, secrets: {},
       signal: new AbortController().signal,
     })
     expect(result.items[0]).toMatchObject({ title: ["New"], url: "https://example.com/item" })
@@ -109,7 +109,7 @@ describe("loader snippet expansion and complete validation", () => {
     ])
     const result = await feed.loader({}, {
       fetch: createFetch({ fetch: async () => new Response(body) }),
-      secrets: {},
+      exec: unexpectedExec, secrets: {},
       signal: new AbortController().signal,
     })
     expect(result.items[0]).toMatchObject({ title: ["中文"], url: "https://example.com/item" })

@@ -219,6 +219,32 @@
       },
       "maxItems": 32
     },
+    "exec": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$",
+            "maxLength": 128
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "maxItems": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
     "imageProxy": {
       "type": "array",
       "items": {

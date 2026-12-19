@@ -72,6 +72,13 @@ local computation. Use `ctx.fetch(ctx.resolveUrl("/path"))` for a declared host.
 Loader references stay inside the Widget. Plugin Widgets may import helpers
 from their owning plugin.
 
+JSON, HTML and RSS loaders can select [local commands](SOURCE_GUIDELINE.md#local-commands)
+with `loader.exec: [command, ...args]` in place of `loader.url`. The same parser reads stdout or the HTTP body.
+All three formats also accept `request(params, ctx)` returning a `Response`.
+Choose one of `url`, `exec` and `request`. Only `url` accepts `query` and `fetchOptions`.
+Custom loaders can call `ctx.exec`. Both use root-level `exec` rules. Views cannot execute commands directly. Automatic
+refreshes and instance actions use the same declared permissions.
+
 - `history` materializes `loader.queries` into named results without a script.
 - `custom` materializes optional queries before calling `load(params, ctx)`.
   The context adds `client`, `queries`, `widgetId` and `event.name`

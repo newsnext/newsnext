@@ -286,10 +286,14 @@ func normalizeFeedOutput(ctx context.Context, value any) (Object, error) {
 	if !ok || !list {
 		return nil, invalidFeedOutput("expected an object containing an items array")
 	}
-	if len(items) == 0 {
+	allowEmpty, valid := output["allowEmpty"].(bool)
+	if _, present := output["allowEmpty"]; present && !valid {
+		return nil, invalidFeedOutput("allowEmpty must be a boolean")
+	}
+	if len(items) == 0 && !allowEmpty {
 		return nil, invalidFeedOutput("No Feed items. Refresh to try again.")
 	}
-	if err := feedOutputKeys(output, []string{"items", "metadata"}, "Feed loader output"); err != nil {
+	if err := feedOutputKeys(output, []string{"items", "metadata", "allowEmpty"}, "Feed loader output"); err != nil {
 		return nil, err
 	}
 	normalized := make([]any, 0, min(50, len(items)))

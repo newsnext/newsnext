@@ -21,7 +21,7 @@ func TestWidgetSourceLoaders(t *testing.T) {
 		{"json", Object{"type": "json", "url": "/gold", "fields": Object{"price": "value"}}, `{"value":12}`, Object{"price": 12}},
 		{"html", Object{"type": "html", "url": "/gold", "fields": Object{"price": "b"}}, "<b>12</b>", Object{"price": "12"}},
 		{"rows", Object{"type": "json", "url": "/gold", "items": "quotes", "fields": Object{"price": "value"}}, `{"quotes":[{"value":12}]}`, Object{"items": []any{Object{"price": 12}}}},
-		{"request", Object{"type": "json", "url": "/gold", "request": "./loader.ts#request", "fields": Object{"price": "value"}}, `{"value":12}`, Object{"price": 12}},
+		{"request", Object{"type": "json", "request": "./loader.ts#request", "fields": Object{"price": "value"}}, `{"value":12}`, Object{"price": 12}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app, directory := widgetTestServer(t, dataWidget(Object{}))
@@ -58,7 +58,7 @@ func TestWidgetSourceLoaders(t *testing.T) {
  export async function quote({amount}: {amount:number},ctx) {
  return {quote:{items:[1,2],url:ctx.resolveUrl("/gold"),amount,event:ctx.event.name,sdk:(await ctx.client.history.datasets()).length===0}}
  }
- export function request({fetch,url}){return fetch(url,{headers:{"X-Example":"yes"}})}
+ export function request(params,{fetch,resolveUrl}){return fetch(resolveUrl("/gold"),{headers:{"X-Example":"yes"}})}
  `)); err != nil {
 				t.Fatal(err)
 			}

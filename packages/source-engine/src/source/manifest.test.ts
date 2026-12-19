@@ -1,6 +1,6 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it, vi } from "bun:test"
-import { runtime } from "../../test/runtime"
+import { runtime, unexpectedExec } from "../../test/runtime"
 import { parseSourceManifest } from "./definition"
 import { resolveSourceManifest } from "./manifest"
 
@@ -8,7 +8,7 @@ const native = { host: "example.com" }
 const browser = { host: "example.com", transport: "extension.fetch" } as const
 const reference = "./loaders.ts#loadItems"
 const custom = { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "custom", load: reference } } }, feeds: [{ use: ["common"], id: "latest", network: [] }, { use: ["common"], id: "other", network: [], loader: { load: "./other.js#loadItems" } }] }
-const context = () => ({ fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
+const context = () => ({ fetch: createFetch(), exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
 
 describe("source manifests", () => {
   it("validates Feed fields only after expansion and omission", () => {
@@ -91,12 +91,25 @@ describe("source manifests", () => {
   })
 
   it("supports inherited declarative extraction with a request reference", async () => {
-    const request = vi.fn(async ({ url }) => new Response(JSON.stringify([{ title: "Post", url }]), { headers: { "content-type": "application/json" } }))
-    const importer = vi.fn(async () => ({ requestItems: request }))
-    const source = resolveSourceManifest("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } }, feeds: [{ use: ["common"], id: "latest", network: [], loader: { url: "/items", query: { owner: "{{ feed.params.owner }}" } }, params: { owner: { type: "text", title: "Owner", default: "alice" } } }] }, runtime, { importModule: importer })
-    const output = await source.feeds.latest!.loader({ owner: "alice" }, context())
-    expect(request.mock.calls[0]?.[0].url).toBe("https://example.com/items?owner=alice")
-    expect(output).toMatchObject({ items: [{ title: ["Post"] }] })
+    const request = vi.fn(async () => Response.json([{ title: "Post", url: "/post" }]))
+    const source = resolveSourceManifest("example", {
+      baseUrl: "https://example.com/", title: "Example", color: "blue",
+      snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } },
+      feeds: [{ use: ["common"], id: "latest", network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
+    }, runtime, { importModule: async () => ({ requestItems: request }) })
+    const execution = context()
+    const params = { owner: "alice" }
+    expect(await source.feeds.latest!.loader(params, execution)).toMatchObject({ items: [{ title: ["Post"], url: "https://example.com/post" }] })
+    expect(request).toHaveBeenCalledWith(params, { ...execution, resolveUrl: expect.any(Function) })
+  })
+
+  it("rejects HTTP options on an independent request after snippet expansion", () => {
+    for (const options of [{ url: "/items" }, { query: {} }, { fetchOptions: {} }]) {
+      expect(() => resolveSourceManifest("example", {
+        title: "Example", color: "blue", snippets: { _: { loader: { request: "./loader.js#request" } } },
+        feeds: [{ id: "latest", network: [], loader: { type: "rss", ...options } }],
+      }, runtime)).toThrow("Invalid Feed")
+    }
   })
 
   it("supports Feed-specific loader kinds with shared non-loader snippets", async () => {
@@ -235,5 +248,75 @@ describe("source manifests", () => {
       ...custom,
       feeds: [{ id: "latest", network: [], use: ["common"], omit: [path] }],
     }, runtime)).toThrow("Invalid Source")
+  })
+})
+
+describe("command input", () => {
+  const rule = { command: "tool", args: ["list", "--json"] }
+  const loader = { type: "json", exec: [rule.command, ...rule.args], items: "rows", allowEmpty: true, fields: { title: "name", url: "link" } }
+  function resolve(input = {}, rules: unknown[] = [rule], commandResponse = runtime.commandResponse) {
+    return resolveSourceManifest("local", {
+      title: "Local", color: "blue", baseUrl: "https://example.com/",
+      feeds: [{ id: "items", network: [], exec: rules, loader: { ...loader, ...input } }],
+    }, { ...runtime, commandResponse }, { inspectRequest: () => {
+      throw new Error("Unexpected HTTP inspection")
+    } }).feeds.items!
+  }
+
+  it("checks explicit arguments against permissions and rejects HTTP options", () => {
+    for (const rules of [[], [{ command: "tool", args: [] }], [{ command: "other", args: [] }]]) {
+      expect(() => resolve({}, rules)).toThrow("a matching exec rule")
+    }
+    for (const input of [{ exec: [] }, { exec: "tool" }, { url: "/data" }, { query: {} }, { fetchOptions: {} }, { request: reference }]) {
+      expect(() => resolve(input)).toThrow("Invalid Feed")
+    }
+  })
+
+  it("renders each argument independently", async () => {
+    const commandResponse = vi.fn(async () => Response.json({ rows: [] }))
+    const feed = resolveSourceManifest("local", {
+      title: "Local", color: "blue",
+      feeds: [{
+        id: "items", network: [], exec: [{ command: "tool" }],
+        params: { name: { type: "text", title: "Name", default: "alice" } },
+        loader: { ...loader, exec: ["tool", "--name", "{{ feed.params.name }}"] },
+      }],
+    }, { ...runtime, commandResponse }).feeds.items!
+    const execution = context()
+    await feed.loader({ name: "a b; c" }, execution)
+    expect(commandResponse).toHaveBeenCalledWith("tool", ["--name", "a b; c"], execution.signal)
+  })
+
+  it("maps stdout and accepts only genuinely empty arrays as empty results", async () => {
+    const commandResponse = vi.fn(async () => Response.json({ rows: [{ name: "One", link: "/one" }] }))
+    const feed = resolve({}, [{ command: "tool", args: [] }, rule], commandResponse)
+    const execution = context()
+    expect(await feed.loader({}, execution)).toMatchObject({ items: [{ title: ["One"], url: "https://example.com/one" }] })
+    expect(commandResponse).toHaveBeenCalledWith("tool", rule.args, execution.signal)
+    for (const rows of [[], [{}], null]) {
+      const output = await resolve({}, [rule], async () => Response.json({ rows })).loader({}, context())
+      expect(output).toMatchObject({ items: [] })
+      expect(Boolean(Reflect.get(output as object, "allowEmpty"))).toBe(Array.isArray(rows) && !rows.length)
+    }
+  })
+
+  it("uses identical extraction for HTTP and CLI responses", async () => {
+    for (const [definition, body] of [
+      [{ type: "json", items: "rows", embeddedJson: { select: "script" }, fields: loader.fields }, "<script>{\"rows\":[{\"name\":\"One\",\"link\":\"/one\"}]}</script>"],
+      [{ type: "html", items: "article", fields: { title: "a", url: { select: "a", attr: "href" } } }, "<article><a href=\"/one\">One</a></article>"],
+      [{ type: "rss" }, "<rss version='2.0'><channel><title>Feed</title><item><title>One</title><link>https://example.com/one</link></item></channel></rss>"],
+    ] as const) {
+      const response = async () => new Response(body)
+      const source = resolveSourceManifest("local", {
+        title: "Local", color: "blue", baseUrl: "https://example.com/",
+        feeds: [
+          { id: "local", network: [], exec: [rule], loader: { ...definition, exec: loader.exec } },
+          { id: "http", network: [native], loader: { ...definition, url: "/data" } },
+        ],
+      }, { ...runtime, commandResponse: response })
+      const data = await source.feeds.local!.loader({}, context())
+      expect(data).toMatchObject({ items: [{ url: "https://example.com/one" }] })
+      expect(data).toEqual(await source.feeds.http!.loader({}, { ...context(), fetch: createFetch({ fetch: response }) }))
+    }
   })
 })

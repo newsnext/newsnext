@@ -1,7 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
-import { resolveSource } from "../../test/runtime"
+import { resolveSource, unexpectedExec } from "../../test/runtime"
 import { parseFeedParams } from "../params/index"
 import { compileFeedMetadata, resolveFeedMetadata } from "./metadata"
 
@@ -73,7 +73,7 @@ it("normalizes author title shorthand before exposing descriptors or collected m
   expect(feed.name).toBe("User posts")
   expect(feed.metadata.title).toEqual(["{{ feed.params.owner }}"])
   expect(resolveFeedMetadata(feed).title).toEqual(["Alice"])
-  const result = await feed.loader({}, { fetch: createFetch(), secrets: {}, signal: new AbortController().signal })
+  const result = await feed.loader({}, { fetch: createFetch(), exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
   expect(result.metadata?.title).toEqual(["Loaded title"])
   expect(result.items[0]?.title).toEqual(["Post"])
 })

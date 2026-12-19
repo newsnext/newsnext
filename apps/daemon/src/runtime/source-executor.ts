@@ -1,6 +1,7 @@
-import type { FeedLoaderOutput, FeedNetworkRule, FeedSecrets } from "@newsnext/sdk/models"
+import type { FeedNetworkRule, FeedSecrets } from "@newsnext/sdk/models"
 import type { FeedRequestCandidate } from "@newsnext/source-engine/feed/resolver"
 import type { SourceRuntime } from "@newsnext/source-engine/types"
+import { Buffer } from "node:buffer"
 import { firstJsonSchemaIssue, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { validateRequestRoutes } from "@newsnext/source-engine/feed/network"
 import { createFetch } from "@newsnext/sdk/fetch"
@@ -8,19 +9,18 @@ import { callHost, fetchThroughHost } from "@newsnext/sdk/internal/host"
 import { toFeedDescriptor } from "@newsnext/source-engine/request"
 import { inspectSourceFeed, resolveSourceManifest } from "@newsnext/source-engine/source"
 
-declare const __newsnextProcessing: Pick<SourceRuntime, "decodeText" | "extractHtml" | "htmlToMarkdown">
+declare const __newsnextProcessing: Pick<SourceRuntime, "decodeText" | "extractHtml" | "htmlToMarkdown" | "parseRss">
 
 const runtime: SourceRuntime = {
   decodeText: (data, encoding) => __newsnextProcessing.decodeText(data, encoding),
   extractHtml: (html, options) => __newsnextProcessing.extractHtml(html, options),
   htmlToMarkdown: (html, baseUrl) => __newsnextProcessing.htmlToMarkdown(html, baseUrl),
-  async fetchRss(url, context) {
-    const fetch = context.fetch.extend({ headers: { "x-newsnext-format": "rss" } })
-    const response = await fetch(url)
-    return response.status === 204 || response.status === 205
-      ? null
-      : await response.json() as FeedLoaderOutput | null
+  async commandResponse(command, args, signal) {
+    const { stdout, exitCode } = await callHost("source.exec", { command, args, binary: true }, { signal })
+    if (exitCode !== 0) throw new Error(`${command} exited with code ${exitCode}`)
+    return new Response(Buffer.from(stdout, "base64"))
   },
+  parseRss: data => __newsnextProcessing.parseRss(data),
 }
 
 interface SourceInput {
@@ -143,6 +143,7 @@ async function runLoader(input: LoadInput, context?: Record<string, unknown>, ac
     result = await feed.loader(action ? action.payload as Record<string, unknown> : params, {
       ...context,
       fetch,
+      exec: (command, args = []) => callHost("source.exec", { command, args }, { signal }),
       signal,
       get secrets() {
         return secrets

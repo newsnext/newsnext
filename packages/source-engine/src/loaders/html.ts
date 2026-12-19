@@ -1,5 +1,5 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, HtmlField, HtmlFieldConfig, NewsItem } from "@newsnext/sdk/models"
-import type { HtmlLoaderOptions } from "@newsnext/sdk/source"
+import type { HtmlExtractionOptions } from "@newsnext/sdk/source"
 import type { HtmlExtractedValues, HtmlExtractionFields, LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
 import { informationFieldEntries } from "../information"
 import {
@@ -13,7 +13,6 @@ import {
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
   normalizeLoaderNestedValue,
-  requestLoaderResponse,
   sortLoaderItemsByTimestamp,
 } from "./shared"
 
@@ -22,7 +21,7 @@ const fieldTemplates = new WeakMap<HtmlFieldConfig, ReturnType<typeof compileFee
 interface HtmlFieldContext {
   paramLabels?: Record<string, string>
   params: Record<string, unknown>
-  requestUrl: string
+  requestUrl?: string
 }
 
 interface HtmlExtractedItem {
@@ -43,7 +42,7 @@ interface FieldEntry {
 }
 
 export function compileHtmlLoaderTemplates(
-  options: Pick<HtmlLoaderOptions, "fields" | "metadata">,
+  options: Pick<HtmlExtractionOptions, "fields" | "metadata">,
   location: string,
   params?: FeedParamSchemaMap,
 ): void {
@@ -74,7 +73,7 @@ function resolveFieldConfig(field: HtmlField): HtmlFieldConfig {
     : { select: field }
 }
 
-function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] {
+function collectFieldEntries(fields: HtmlExtractionOptions["fields"]): FieldEntry[] {
   const entries: FieldEntry[] = [
     ...informationFieldEntries<HtmlField>("title", fields.title).map(entry => createFieldEntry(entry.path, entry.field)),
     createFieldEntry(["url"], fields.url),
@@ -93,7 +92,7 @@ function collectFieldEntries(fields: HtmlLoaderOptions["fields"]): FieldEntry[] 
   return entries
 }
 
-function collectMetadataEntries(metadata: HtmlLoaderOptions["metadata"]): FieldEntry[] {
+function collectMetadataEntries(metadata: HtmlExtractionOptions["metadata"]): FieldEntry[] {
   return Object.entries(metadata ?? {}).flatMap(([key, field]) => informationFieldEntries<HtmlField>(key, field).map(entry => createFieldEntry(entry.path, entry.field)))
 }
 
@@ -111,7 +110,7 @@ function createFieldEntry(
 
 const fieldKey = (path: readonly string[]) => JSON.stringify(path)
 
-function extractionFields(entries: readonly FieldEntry[], info: HtmlLoaderOptions["fields"]["info"]): HtmlExtractionFields {
+function extractionFields(entries: readonly FieldEntry[], info: HtmlExtractionOptions["fields"]["info"]): HtmlExtractionFields {
   const queries = (entries: readonly FieldEntry[]) => Object.fromEntries(entries
     .filter(entry => entry.path[0] !== "info" || entry.path[2] !== "fields")
     .map(({ path, config }) => {
@@ -163,18 +162,17 @@ function getHtmlFieldTemplate(
   return compiled
 }
 
-export async function loadHtml(
-  options: HtmlLoaderOptions,
+export function extractHtml(
+  html: string,
+  options: HtmlExtractionOptions,
   loaderContext: LoaderContext,
-  runtime: Pick<SourceRuntime, "decodeText" | "extractHtml">,
-): Promise<FeedLoaderOutput> {
+  runtime: Pick<SourceRuntime, "extractHtml">,
+): FeedLoaderOutput {
   const {
-    url,
     items: itemsSelect,
     fields,
     metadata,
   } = options
-  const html = await readHtml(options, loaderContext, runtime)
   const entries = collectFieldEntries(fields)
   const extracted = runtime.extractHtml(html, {
     items: itemsSelect,
@@ -187,7 +185,7 @@ export async function loadHtml(
     const fieldContext: HtmlFieldContext = {
       paramLabels: loaderContext.paramLabels,
       params: loaderContext.params ?? {},
-      requestUrl: url,
+      requestUrl: loaderContext.requestUrl,
     }
     const resolvedItem = extractAndResolveFields(
       raw,
@@ -230,12 +228,13 @@ export async function loadHtml(
 
   const sortedNews = sortLoaderItemsByTimestamp(news, options.sortByTimestamp)
   return {
+    ...(options.allowEmpty && extracted.items.length === 0 ? { allowEmpty: true } : {}),
     items: sortedNews.map(item => completeLoaderItem(item, loaderContext.resolveField)),
     metadata: metadata
       ? completeLoaderInformation(resolveHtmlMetadata(extracted.metadata ?? {}, metadata, {
           paramLabels: loaderContext.paramLabels,
           params: loaderContext.params ?? {},
-          requestUrl: url,
+          requestUrl: loaderContext.requestUrl,
         }), loaderContext.resolveField)
       : undefined,
   }
@@ -243,7 +242,7 @@ export async function loadHtml(
 
 function resolveHtmlMetadata(
   raw: HtmlExtractedValues,
-  metadata: NonNullable<HtmlLoaderOptions["metadata"]>,
+  metadata: NonNullable<HtmlExtractionOptions["metadata"]>,
   context: HtmlFieldContext,
 ): FeedMetadata | undefined {
   const resolved = extractAndResolveFields(raw, collectMetadataEntries(metadata), context)
@@ -286,7 +285,7 @@ function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== ""
 }
 
-function resolveHtmlInfo(raw: HtmlExtractedValues, fields: NonNullable<HtmlLoaderOptions["fields"]["info"]>, context: HtmlFieldContext, initial: Record<string, unknown> = {}): Record<string, unknown> {
+function resolveHtmlInfo(raw: HtmlExtractedValues, fields: NonNullable<HtmlExtractionOptions["fields"]["info"]>, context: HtmlFieldContext, initial: Record<string, unknown> = {}): Record<string, unknown> {
   const info = { ...initial }
   for (const [key, field] of Object.entries(fields)) {
     if (!field || typeof field !== "object" || !("items" in field) || !("fields" in field)) continue
@@ -297,30 +296,13 @@ function resolveHtmlInfo(raw: HtmlExtractedValues, fields: NonNullable<HtmlLoade
   return info
 }
 
-type HtmlRequest = Pick<HtmlLoaderOptions, "url" | "decoding"> & import("@newsnext/sdk/source").LoaderRequestOptions
-async function readHtml(options: HtmlRequest, loaderContext: LoaderContext, runtime: Pick<SourceRuntime, "decodeText">) {
-  const { decoding } = options
-  const response = await requestLoaderResponse(options, loaderContext)
-
-  let html: string
-  if (decoding && decoding.toLowerCase() !== "utf-8") {
-    const data = new Uint8Array(await response.arrayBuffer())
-    html = runtime.decodeText(data, decoding)
-  } else {
-    html = await response.text()
-  }
-
-  return html
-}
-
 export function compileHtmlProjection(fields: Record<string, HtmlField>, items: string | undefined, params: FeedParamSchemaMap) {
   const entries = Object.entries(fields).map(([name, field]) => createFieldEntry([name], field))
   compileHtmlTemplates(entries, "loader.fields", params)
   const selection = extractionFields(entries, undefined)
   const extraction = items ? { items, ...selection } : { fields: {}, metadata: selection }
-  return async (options: HtmlRequest, context: LoaderContext, runtime: SourceRuntime) => {
-    const html = await readHtml(options, context, runtime)
-    const scope = { params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: options.url }
+  return (html: string, context: LoaderContext, runtime: Pick<SourceRuntime, "extractHtml">) => {
+    const scope = { params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: context.requestUrl }
     const result = runtime.extractHtml(html, extraction)
     if (!items) return extractAndResolveFields(result.metadata ?? {}, entries, scope)
     return { items: result.items.map(row => extractAndResolveFields(row, entries, scope)) }

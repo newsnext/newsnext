@@ -1,17 +1,6 @@
 import type { FeedMetadata, NewsItem, NewsItemInput } from "@newsnext/sdk/models"
 
-import type { LoaderRequestOptions } from "@newsnext/sdk/source"
 import type { LoaderContext } from "@newsnext/source-engine/types"
-
-export function requestLoaderResponse(
-  options: { url: string } & LoaderRequestOptions,
-  context: LoaderContext,
-): Promise<Response> {
-  const { fetch, signal } = context
-  return options.request
-    ? options.request({ fetch, signal, url: options.url })
-    : fetch(options.url, options.fetchOptions)
-}
 
 export function isCompleteLoaderFieldGroup(
   group: string,
@@ -52,13 +41,6 @@ export function sortLoaderItemsByTimestamp(
     if (rightTime === undefined) return -1
     return rightTime - leftTime
   })
-}
-
-export function validateSortByTimestamp(value: unknown, location: string): void {
-  if (value === undefined) return
-  if (typeof value !== "boolean") {
-    throw new TypeError(`${location} must be a boolean`)
-  }
 }
 
 export function normalizeLoaderMetadata(

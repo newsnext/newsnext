@@ -12,6 +12,8 @@ export interface FeedLoaderContext {
    * Requests must match a declared network rule. Use resolveUrl for root-relative paths.
    */
   fetch: FeedFetch
+  /** Execute an allowed local command directly on the daemon host. */
+  exec: (command: string, args?: readonly string[]) => Promise<{ stdout: string, stderr: string, exitCode: number }>
   /**
    * Mutable credentials for this execution. Assign properties to refresh values;
    * delete a property or assign undefined to clear its browser-session override.

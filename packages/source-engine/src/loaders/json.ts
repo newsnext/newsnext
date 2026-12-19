@@ -1,20 +1,18 @@
 import type { FeedLoaderOutput, FeedMetadata, FeedParamSchemaMap, NewsItem } from "@newsnext/sdk/models"
-import type { JsonField, JsonFieldConfig, JsonLoaderOptions, LoaderFields } from "@newsnext/sdk/source"
-import type { LoaderContext, SourceRuntime } from "@newsnext/source-engine/types"
+import type { JsonField, JsonFieldConfig, JsonExtractionOptions, LoaderFields } from "@newsnext/sdk/source"
+import type { LoaderContext } from "@newsnext/source-engine/types"
 import { compile, search } from "@jmespath-community/jmespath"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 import { informationFieldEntries } from "../information"
 import {
   compileFeedTemplate,
 } from "../templates/index"
-import { parseEmbeddedJson } from "./embedded-json"
 import { applyFieldTransforms, validateFieldTransforms } from "./field-transforms"
 import {
   completeLoaderInformation,
   completeLoaderItem,
   isCompleteLoaderFieldGroup,
   normalizeLoaderMetadata,
-  requestLoaderResponse,
   resolveLoaderGroup,
   sortLoaderItemsByTimestamp,
 } from "./shared"
@@ -28,7 +26,7 @@ const fieldTemplates = new WeakMap<JsonFieldConfig, ReturnType<typeof compileFee
 interface JsonFieldContext {
   paramLabels?: Record<string, string>
   params: Record<string, unknown>
-  requestUrl: string
+  requestUrl?: string
 }
 
 interface JsonTemplateContext extends JsonFieldContext {
@@ -42,7 +40,7 @@ interface JsonFieldEntry {
 }
 
 export function compileJsonLoader(
-  options: Pick<JsonLoaderOptions, "items" | "fields" | "metadata">,
+  options: Pick<JsonExtractionOptions, "items" | "fields" | "metadata">,
   location: string,
   params?: FeedParamSchemaMap,
 ): void {
@@ -85,7 +83,7 @@ function validateJsonExpressionAt(expression: string, location: string): void {
   }
 }
 
-function collectJsonMetadata(metadata: JsonLoaderOptions["metadata"]): JsonFieldEntry[] {
+function collectJsonMetadata(metadata: JsonExtractionOptions["metadata"]): JsonFieldEntry[] {
   return Object.entries(metadata ?? {}).flatMap(([key, field]) => informationFieldEntries<JsonField>(key, field).map(entry => ({ ...entry, htmlOutput: false })))
 }
 
@@ -157,7 +155,7 @@ function resolveValue(
 }
 
 function collectJsonFields(
-  fields: JsonLoaderOptions["fields"],
+  fields: JsonExtractionOptions["fields"],
 ): JsonFieldEntry[] {
   const entries: JsonFieldEntry[] = [
     ...informationFieldEntries<JsonField>("title", fields.title).map(entry => ({ ...entry, htmlOutput: false })),
@@ -204,7 +202,7 @@ function getJsonFieldTemplate(
 
 export function resolveJsonMetadata(
   json: unknown,
-  metadata: JsonLoaderOptions["metadata"],
+  metadata: JsonExtractionOptions["metadata"],
   context: JsonFieldContext,
 ): FeedMetadata | undefined {
   const metadataContext: JsonTemplateContext = { ...context, slot: "field" }
@@ -232,18 +230,17 @@ function resolveJsonTitle(item: unknown, context: JsonTemplateContext, fields: L
     : resolveValue(item, context, fields)
 }
 
-export async function loadJson(
-  options: JsonLoaderOptions,
+export function extractJson(
+  json: unknown,
+  options: JsonExtractionOptions,
   loaderContext: LoaderContext,
-  extractHtml: SourceRuntime["extractHtml"],
-): Promise<FeedLoaderOutput> {
-  const { url, items: itemsSelect, fields, metadata } = options
-  const json = await readJson(options, loaderContext, extractHtml)
+): FeedLoaderOutput {
+  const { items: itemsSelect, fields, metadata } = options
 
   const metadataContext: JsonFieldContext = {
     paramLabels: loaderContext.paramLabels,
     params: loaderContext.params ?? {},
-    requestUrl: url,
+    requestUrl: loaderContext.requestUrl,
   }
   const selectedItems = itemsSelect ? selectJson(json, itemsSelect) : json
 
@@ -281,6 +278,7 @@ export async function loadJson(
 
   const sortedNews = sortLoaderItemsByTimestamp(news, options.sortByTimestamp)
   return {
+    ...(options.allowEmpty && selectedItems.length === 0 ? { allowEmpty: true } : {}),
     items: sortedNews.map(item => completeLoaderItem(item, loaderContext.resolveField)),
     metadata: metadata ? completeLoaderInformation(resolveJsonMetadata(json, metadata, metadataContext), loaderContext.resolveField) : undefined,
   }
@@ -328,21 +326,12 @@ function resolveEntityField(part: string, input: unknown, context: JsonTemplateC
   return resolveValue(input, context, field)
 }
 
-type JsonRequest = Pick<JsonLoaderOptions, "url" | "embeddedJson" | "items"> & import("@newsnext/sdk/source").LoaderRequestOptions
-async function readJson(options: JsonRequest, loaderContext: LoaderContext, extractHtml: SourceRuntime["extractHtml"]): Promise<unknown> {
-  const response = await requestLoaderResponse(options, loaderContext)
-  return options.embeddedJson
-    ? parseEmbeddedJson(await response.text(), options.embeddedJson, extractHtml)
-    : await response.json()
-}
-
 export function compileJsonProjection(fields: Record<string, JsonField>, items: string | undefined, params: FeedParamSchemaMap) {
   if (items) validateJsonExpressionAt(items, "loader.items")
   const entries = Object.entries(fields).map(([name, field]) => ({ path: [name], field, htmlOutput: false }))
   compileJsonFields(entries, "loader.fields", "jsonField", params)
-  return async (options: JsonRequest, context: LoaderContext, runtime: SourceRuntime) => {
-    const json = await readJson(options, context, runtime.extractHtml)
-    const scope = { slot: "jsonField" as const, params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: options.url }
+  return (json: unknown, context: LoaderContext) => {
+    const scope = { slot: "jsonField" as const, params: context.params ?? {}, paramLabels: context.paramLabels, requestUrl: context.requestUrl }
     const project = (item: unknown) => Object.fromEntries(entries.map(({ path, field }) => [path[0], resolveValue(item, scope, field)]))
     if (!items) return project(json)
     const selected = selectJson(json, items)

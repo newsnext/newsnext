@@ -436,8 +436,10 @@ of specific Bun releases and canary revisions.
   Backend contracts and binding helpers live inside `packages/sdk`; Go registers
   the host before module evaluation. Keep application transport in
   `client/transports/host.ts` and browser fetch selection in
-  `client/transports/host-fetch.ts`. RSS requests extend the execution client and
-  select Go parsing through the internal format header. Runtime executors import
+  `client/transports/host-fetch.ts`. Structured loaders pass the same Response
+  interface from HTTP, request callbacks and local commands to the format parser.
+  RSS reads bounded bytes and calls the Go parser. Keep the built-in `rss:feed`
+  subscription path entirely in Go. Runtime executors import
   those SDK modules directly; script import entries only define the supported authored API.
   Browser/Widget clients retain their application-owned message transports;
   models and schema helpers remain usable by the Web UI.

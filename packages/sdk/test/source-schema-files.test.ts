@@ -76,9 +76,12 @@ describe("source envelope and complete Feed schemas", () => {
   const feed = { loader }
   it.each([
     [true, feed],
+    [false, { loader: { ...loader, sortByTimestamp: "yes" } }],
+    [false, { loader: { ...loader, query: { nested: {} } } }],
     [false, { loader: { type: "custom", load: { module: "./loaders.js", export: "loadItems" } } }],
     [true, { loader: { type: "custom", load: "./loaders.ts#loadItems" } }],
-    [true, { loader: { ...loader, request: "./request.js#requestItems" } }],
+    [true, { loader: { type: "json", fields: loader.fields, request: "./request.js#requestItems" } }],
+    [false, { loader: { ...loader, request: "./request.js#requestItems" } }],
     [false, { loader: { type: "custom", load: "../outside.js#loadItems" } }],
     [false, { loader: { type: "custom", load: "./loaders.js" } }],
     [false, { loader: { ...loader, request: "./request.js#requestItems", fetchOptions: {} } }],

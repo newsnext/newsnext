@@ -1,9 +1,7 @@
 package script
 
 import (
-	"bytes"
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/MoeForge/moego/json"
@@ -27,8 +25,6 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 	}
 	request = request.Clone(request.Context())
 	request.Header.Del("X-NewsNext-Transport")
-	rss := request.Header.Get("X-NewsNext-Format") == "rss"
-	request.Header.Del("X-NewsNext-Format")
 	response, err := t.host.Fetch(request)
 	if err != nil && response != nil && response.Body != nil {
 		response.Body.Close()
@@ -47,36 +43,7 @@ func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, 
 	if response.Body == nil {
 		response.Body = http.NoBody
 	}
-	if !rss || response.StatusCode < 200 || response.StatusCode >= 300 {
-		return response, nil
-	}
-	defer response.Body.Close()
-	if t.host.RSS == nil {
-		return nil, errors.New("RSS parsing is unavailable")
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(body) > 16<<20 {
-		return nil, errors.New("RSS feed exceeds 16 MiB")
-	}
-	value, err := t.host.RSS(request.Context(), body)
-	if err != nil {
-		return nil, err
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	result := *response
-	result.Header = response.Header.Clone()
-	result.Header.Set("Content-Type", "application/json")
-	result.Header.Del("Content-Encoding")
-	result.Header.Del("Content-Length")
-	result.Body = io.NopCloser(bytes.NewReader(encoded))
-	result.ContentLength = int64(len(encoded))
-	return &result, nil
+	return response, nil
 }
 
 // Feed executions send every request through their host network policy.

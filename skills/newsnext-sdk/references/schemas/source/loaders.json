@@ -5,14 +5,31 @@
     "jsonLoader": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -35,20 +52,14 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "sortByTimestamp": {
           "type": "boolean"
         },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        "allowEmpty": {
+          "type": "boolean"
         },
         "type": {
           "type": "string",
@@ -79,24 +90,75 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     },
     "htmlLoader": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -119,20 +181,14 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "sortByTimestamp": {
           "type": "boolean"
         },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        "allowEmpty": {
+          "type": "boolean"
         },
         "type": {
           "type": "string",
@@ -150,23 +206,74 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     },
     "rssLoader": {
       "type": "object",
       "required": [
-        "url",
         "type"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -194,7 +301,47 @@
           "const": "rss"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
+      }
     },
     "customLoader": {
       "type": "object",

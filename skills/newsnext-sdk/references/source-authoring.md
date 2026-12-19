@@ -37,6 +37,33 @@ JMESPath fields. For client-rendered items, use an HTML loader with `extension.r
 For private APIs, use browser sessions, declared secrets and narrow network rules.
 Keep cookies, access tokens, signatures and transient build values outside the manifest.
 
+### Choose a loader
+
+1. Prefer JSON, HTML or RSS with `url` or `exec`.
+2. For signing, session retries or extracting a payload from a script, return
+   a `Response` from `request(params, ctx)` and reuse the same parsers.
+3. Use `custom` with `load(params, ctx)` to build the final result when merging
+   streams, resolving dynamic metadata or handling complex item logic.
+
+### Local commands
+
+Select HTTP with `loader.url` or a command with `loader.exec`. Both inputs support
+`json`, `html` and `rss` including embedded JSON in HTML.
+Use `loader: { "type": "json", "exec": ["gh", "search", "prs", "--json", "title,url"], "fields": { "title": "title", "url": "url" } }`
+when a command prints JSON. Declare a matching Feed or Widget `exec` rule.
+Keep the program name literal. Each following argument can interpolate
+`feed.params` and stays a single argument. The daemon checks rendered arguments. Omit all HTTP options including `url`. Standard JSON
+selectors and transforms apply to stdout after a zero exit code. Set `loader.allowEmpty`
+for valid empty arrays.
+
+For trusted custom loaders, declare `"exec": [{ "command": "gh", "args": ["api", "notifications"] }]`
+on a Feed or snippet and use `const { stdout, stderr, exitCode } = await ctx.exec("gh", ["api", "notifications"])`.
+Check the exit code before parsing. No rule means no access. Arguments match exactly.
+Use `args: []` for no arguments. Omitting `args` allows every invocation of the program.
+Commands run on the daemon host with its user's privileges, independently of network rules.
+Use fixed arguments without credentials. Each load allows eight calls, each limited to 30 seconds and 4 MiB.
+For a valid empty inbox, use `metadata.type: "list"` and return `{ items, allowEmpty: true }`.
+
 ### Network rules
 
 Every HTTP request from a Feed loader requires a matching `network` rule.
@@ -92,11 +119,11 @@ export async function loadLatest(params, ctx) {
 }
 ```
 
-Declare the origins used by the loader in the manifest. For JSON/HTML
-extraction with a custom request, use the same reference shape in `loader.request`
-and keep `url`, `query`, `items`, `fields` and `metadata` in JSON. Request callbacks
-receive `{ url, fetch, signal }` and return a Response; `fetchOptions` and `request`
-are mutually exclusive. References also work in snippets. Paths must start with
+Declare the origins used by the loader in the manifest. For JSON, HTML or RSS
+with a custom request, use the same reference shape in `loader.request`.
+The callback shares the `load` context and builds its own URL and options.
+Only the built-in `url` input accepts `query` and `fetchOptions` and exposes
+`request.url` to templates. References also work in snippets. Paths must start with
 `./`, stay inside the Source directory (including symlinks), and name a real module.
 Validation checks definitions and file existence without evaluating author code;
 named exports are checked when called. A module may export multiple callbacks.
@@ -322,7 +349,7 @@ to select parameters. Fallbacks do not suppress invalid parameter references.
 Snippet expansion recursively merges objects; arrays and other explicit values
 replace earlier values. This applies to loaders too, without type-specific rules.
 After expansion, JSON/HTML loaders require `fields.title` and
-`fields.url`. Use either `request` or `fetchOptions`, never both. Unknown keys in
+`fields.url`. Choose exactly one of `url`, `exec` and `request`. Unknown keys in
 stats, mark, content, secrets, and request rules are rejected.
 
 ## Inspecting expansion

@@ -1,5 +1,5 @@
 import type { FeedDescriptor, FeedLoaderOutput, FeedParamSchemaMap, HtmlFieldConfig, InferFeedParams } from "@newsnext/sdk/models"
-import type { FeedLoaderContext, LoaderFetchContext } from "@newsnext/sdk/source"
+import type { FeedLoaderContext } from "@newsnext/sdk/source"
 
 export type FeedExecutionContext = Omit<FeedLoaderContext, "resolveUrl">
 
@@ -12,19 +12,27 @@ export interface SourceDefinition {
   feeds: Record<string, RuntimeFeed<any>>
 }
 
-export interface LoaderContext extends LoaderFetchContext {
+export interface LoaderContext {
+  requestUrl?: string
   paramLabels?: Record<string, string>
   params?: Record<string, unknown>
   resolveField?: (value: unknown, path: readonly string[]) => unknown
 }
 
-export interface SourceRuntime {
+export interface LoaderTransport {
+  commandResponse: (command: string, args: readonly string[], signal: AbortSignal) => Promise<Response>
+}
+
+export interface LoaderProcessing {
+  decodeText: (data: Uint8Array, encoding: string) => string
+  extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted
+  parseRss: (data: Uint8Array) => FeedLoaderOutput
+}
+
+export interface SourceRuntime extends LoaderTransport, LoaderProcessing {
   /** Custom Widget results have no NewsItem semantics. */
   widgetOutput?: "custom" | "fields"
-  decodeText: (data: Uint8Array, encoding: string) => string
   htmlToMarkdown: (html: string, baseUrl?: string) => string
-  extractHtml: (html: string, options: HtmlExtraction) => HtmlExtracted
-  fetchRss: (url: string, context: LoaderContext) => Promise<FeedLoaderOutput | null>
 }
 
 export type HtmlExtractionField = Omit<HtmlFieldConfig, "transform" | "template"> & {

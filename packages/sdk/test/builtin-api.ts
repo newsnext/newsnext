@@ -43,7 +43,7 @@ const inheritedSource: SourceManifest = {
   feeds: [{ use: ["json"], omit: ["loader.fields.publishedAt"], id: "latest", loader: { fields: { url: "url" } } }],
 }
 // @ts-expect-error Custom requests and fetch options are mutually exclusive.
-const conflictingRequest: FeedConfig = { loader: { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }
+const conflictingRequest: FeedConfig = { network: [], loader: { type: "json", fields: { title: "title", url: "url" }, request: async () => new Response(), fetchOptions: {} } }
 const client = createClientWithTransport(async function* () {
   yield []
 }, { timeoutMs: 1000 })

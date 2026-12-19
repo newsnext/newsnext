@@ -1,33 +1,12 @@
 import type { Options } from "ky"
-import type { EmbeddedJsonOptions, FeedImageProxyOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
+import type { EmbeddedJsonOptions, FeedExecRule, FeedImageProxyOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
-import type { FeedFetch, FeedLoaderDefinition } from "./types"
+import type { FeedLoaderContext, FeedLoaderDefinition } from "./types"
 
-export interface TimestampSortableLoaderOptions {
+interface ExtractionOptions {
+  allowEmpty?: boolean
   sortByTimestamp?: boolean
 }
-
-export interface LoaderFetchContext {
-  fetch: FeedFetch
-  signal?: AbortSignal
-}
-
-export interface LoaderRequestContext extends LoaderFetchContext {
-  url: string
-}
-
-interface DefaultLoaderRequest {
-  /** Text options use string interpolation; json keeps whole-expression value types and requires complete JSON. */
-  fetchOptions?: Options
-  request?: never
-}
-
-interface CustomLoaderRequest {
-  fetchOptions?: never
-  request: (context: LoaderRequestContext) => Promise<Response>
-}
-
-export type LoaderRequestOptions = DefaultLoaderRequest | CustomLoaderRequest
 
 export type LoaderMetadataFields<TField> = {
   [K in Exclude<keyof FeedMetadata, "info" | "title">]?: TField
@@ -52,8 +31,7 @@ export interface LoaderFields<TField> {
   }
 }
 
-interface HtmlLoaderBaseOptions extends TimestampSortableLoaderOptions {
-  url: string
+export interface HtmlExtractionOptions extends ExtractionOptions {
   /**
    * CSS selector for the Feed items.
    */
@@ -62,8 +40,6 @@ interface HtmlLoaderBaseOptions extends TimestampSortableLoaderOptions {
   metadata?: LoaderMetadataFields<HtmlField>
   fields: LoaderFields<HtmlField>
 }
-
-export type HtmlLoaderOptions = HtmlLoaderBaseOptions & LoaderRequestOptions
 
 export interface JsonFieldConfig {
   /** JMESPath against the item; omitted selects the whole item. */
@@ -76,8 +52,7 @@ export interface JsonFieldConfig {
 
 export type JsonField = string | JsonFieldConfig
 
-interface JsonLoaderBaseOptions extends TimestampSortableLoaderOptions {
-  url: string
+export interface JsonExtractionOptions extends ExtractionOptions {
   /**
    * Fetch HTML and parse its selected JSON element once, then use the usual
    * JMESPath items/fields/metadata extraction. Only strict JSON is
@@ -93,7 +68,34 @@ interface JsonLoaderBaseOptions extends TimestampSortableLoaderOptions {
   fields: LoaderFields<JsonField>
 }
 
-export type JsonLoaderOptions = JsonLoaderBaseOptions & LoaderRequestOptions
+interface CommandInput {
+  /** Literal program name followed by independently rendered arguments. */
+  exec: [command: string, ...args: string[]]
+  url?: never
+  query?: never
+  request?: never
+  fetchOptions?: never
+}
+
+interface RequestInput {
+  request: (params: Record<string, unknown>, context: FeedLoaderContext) => Promise<Response>
+  url?: never
+  query?: never
+  exec?: never
+  fetchOptions?: never
+}
+
+export interface HttpInput {
+  request?: never
+  /** Only fetchOptions.json preserves whole-expression value types. */
+  fetchOptions?: Options
+  url: string
+  exec?: never
+  /** Query values are encoded once; missing, null, and empty values are omitted. */
+  query?: Record<string, string | number | boolean | null>
+}
+
+export type StructuredInput = HttpInput | CommandInput | RequestInput
 
 interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   /** Static catalog name and fallback title when metadata.title is omitted. */
@@ -104,6 +106,7 @@ interface FeedConfigBase<TParams extends FeedParamSchemaMap> {
   params?: TParams
   radar?: FeedRadarRule[]
   secrets?: FeedSecretDefinition[]
+  exec?: FeedExecRule[]
   imageProxy?: FeedImageProxyOptions[]
 }
 
@@ -116,12 +119,11 @@ type LoaderOverrides<TOptions, TField> = TOptions extends unknown
   : never
 
 type FeedLoaderConfig<TParams extends FeedParamSchemaMap>
-  = (
-    | (LoaderOverrides<JsonLoaderOptions, JsonField> & { type?: "json", query?: StructuredLoaderConfig["query"] })
-    | (LoaderOverrides<HtmlLoaderOptions, HtmlField> & { type?: "html", query?: StructuredLoaderConfig["query"] })
-    | { type?: "rss", url?: string, query?: StructuredLoaderConfig["query"] }
-    | { type?: "custom", load?: CustomLoaderFunction<TParams> }
-  )
+  = (Partial<StructuredInput> & (
+    | (LoaderOverrides<JsonExtractionOptions, JsonField> & { type?: "json" })
+    | (LoaderOverrides<HtmlExtractionOptions, HtmlField> & { type?: "html" })
+    | { type?: "rss" }
+  )) | { type?: "custom", load?: CustomLoaderFunction<TParams> }
 
 type IsAny<T> = 0 extends (1 & T) ? true : false
 
@@ -130,22 +132,12 @@ type CustomLoaderFunction<TParams extends FeedParamSchemaMap>
     ? (...args: any[]) => Promise<FeedLoaderOutput>
     : FeedLoaderDefinition<TParams>
 
-type StructuredLoaderConfig
-  = (
-    | ({
-      type: "json"
-    } & JsonLoaderOptions)
-    | ({
-      type: "html"
-    } & HtmlLoaderOptions)
-    | {
-      type: "rss"
-      url: string
-    }
-  ) & {
-    /** Query values are encoded once; missing, null, and empty values are omitted. */
-    query?: Record<string, string | number | boolean | null>
-  }
+export type LoaderFormat
+  = ({ type: "json" } & JsonExtractionOptions)
+    | ({ type: "html" } & HtmlExtractionOptions)
+    | { type: "rss" }
+
+type StructuredLoaderConfig = LoaderFormat & StructuredInput
 
 export type FeedConfig<TParams extends FeedParamSchemaMap = any> = FeedConfigBase<TParams> & {
   network: FeedNetworkRule[]

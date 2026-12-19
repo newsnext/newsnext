@@ -5,7 +5,6 @@ import {
   isCompleteLoaderFieldGroup,
   normalizeLoaderNestedValue,
   sortLoaderItemsByTimestamp,
-  validateSortByTimestamp,
 } from "./shared"
 
 describe("loader field groups", () => {
@@ -36,12 +35,5 @@ describe("sortLoaderItemsByTimestamp", () => {
 
   it("preserves the selected order when sorting is disabled", () => {
     expect(sortLoaderItemsByTimestamp([...items], false)).toEqual(items)
-  })
-})
-
-describe("validateSortByTimestamp", () => {
-  it("rejects unsupported sort configurations", () => {
-    expect(() => validateSortByTimestamp("timestamp", "feed.loader.sortByTimestamp"))
-      .toThrow("feed.loader.sortByTimestamp must be a boolean")
   })
 })

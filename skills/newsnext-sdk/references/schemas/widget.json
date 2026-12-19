@@ -624,6 +624,32 @@
       "type": "string",
       "pattern": "\\S"
     },
+    "exec": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$",
+            "maxLength": 128
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "maxItems": 128
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 32
+    },
     "network": {
       "type": "array",
       "items": {
@@ -2864,13 +2890,30 @@
         {
           "type": "object",
           "required": [
-            "url",
             "type"
           ],
           "properties": {
+            "request": {
+              "type": "string",
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+            },
+            "fetchOptions": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            },
             "url": {
               "type": "string",
               "pattern": "\\S"
+            },
+            "exec": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "minItems": 1,
+              "maxItems": 129
             },
             "query": {
               "type": "object",
@@ -2898,21 +2941,78 @@
               "const": "rss"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "exec"
+              ]
+            },
+            {
+              "required": [
+                "request"
+              ]
+            }
+          ],
+          "if": {
+            "not": {
+              "required": [
+                "url"
+              ]
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "query"
+                  ]
+                },
+                {
+                  "required": [
+                    "fetchOptions"
+                  ]
+                }
+              ]
+            }
+          }
         }
       ]
     },
     "widgetJson": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -2935,21 +3035,12 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "type": {
           "type": "string",
           "const": "json"
-        },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
         },
         "embeddedJson": {
           "type": "object",
@@ -2979,24 +3070,75 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     },
     "widgetHtml": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -3019,21 +3161,12 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "type": {
           "type": "string",
           "const": "html"
-        },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
         },
         "decoding": {
           "type": "string",
@@ -3050,24 +3183,75 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     },
     "jsonLoader": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -3090,20 +3274,14 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "sortByTimestamp": {
           "type": "boolean"
         },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        "allowEmpty": {
+          "type": "boolean"
         },
         "type": {
           "type": "string",
@@ -3134,24 +3312,75 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     },
     "htmlLoader": {
       "type": "object",
       "required": [
-        "url",
         "type",
         "fields"
       ],
       "properties": {
+        "request": {
+          "type": "string",
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        },
+        "fetchOptions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
         "url": {
           "type": "string",
           "pattern": "\\S"
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "minItems": 1,
+          "maxItems": 129
         },
         "query": {
           "type": "object",
@@ -3174,20 +3403,14 @@
             }
           }
         },
-        "fetchOptions": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
         "items": {
           "type": "string"
         },
         "sortByTimestamp": {
           "type": "boolean"
         },
-        "request": {
-          "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+        "allowEmpty": {
+          "type": "boolean"
         },
         "type": {
           "type": "string",
@@ -3205,11 +3428,45 @@
         }
       },
       "additionalProperties": false,
-      "not": {
-        "required": [
-          "request",
-          "fetchOptions"
-        ]
+      "oneOf": [
+        {
+          "required": [
+            "url"
+          ]
+        },
+        {
+          "required": [
+            "exec"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        }
+      ],
+      "if": {
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "query"
+              ]
+            },
+            {
+              "required": [
+                "fetchOptions"
+              ]
+            }
+          ]
+        }
       }
     }
   },

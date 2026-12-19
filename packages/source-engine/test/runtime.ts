@@ -3,17 +3,18 @@ import type { SourceRuntime } from "../src/types"
 import { onTestFinished, vi } from "bun:test"
 import { callNative } from "../../../scripts/test-feed-host"
 import { prepareFeedLoaderHtml } from "../src/loaders/content"
-import { requestLoaderResponse } from "../src/loaders/shared"
 import { resolveSourceManifest } from "../src/source/manifest"
+
+export async function unexpectedExec(): Promise<never> {
+  throw new Error("Unexpected command execution")
+}
 
 export const runtime: SourceRuntime = {
   decodeText: (data, encoding) => new TextDecoder(encoding).decode(data),
   htmlToMarkdown: (html, baseUrl) => callNative("htmlToMarkdown", html, baseUrl),
   extractHtml: (html, options) => callNative("extractHtml", html, options),
-  async fetchRss(url, context) {
-    const response = await requestLoaderResponse({ url }, context)
-    return callNative("parseRss", new Uint8Array(await response.arrayBuffer()))
-  },
+  commandResponse: unexpectedExec,
+  parseRss: data => callNative("parseRss", data),
 }
 
 export function resolveSource(sourceId: string, value: unknown) {

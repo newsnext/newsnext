@@ -2,7 +2,6 @@ package script
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -18,21 +17,16 @@ type observedBody struct {
 
 func (b *observedBody) Close() error { b.closed = true; return nil }
 
-func TestRSSFetchHostBoundary(t *testing.T) {
-	for _, mode := range []string{"parsed", "status", "unavailable", "parse-error", "oversized", "missing-response", "missing-body", "login-error"} {
+func TestFetchHostBoundary(t *testing.T) {
+	for _, mode := range []string{"success", "status", "missing-response", "missing-body", "login-error"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			request, _ := http.NewRequestWithContext(ctx, "GET", "https://example.test/feed", nil)
 			request.Header.Set("X-NewsNext-Transport", "extension.fetch")
-			request.Header.Set("X-NewsNext-Format", "rss")
 			body := &observedBody{Reader: strings.NewReader("<rss/>")}
-			if mode == "oversized" {
-				body.Reader = io.LimitReader(infiniteBytes{}, (16<<20)+1)
-			}
-			calls := 0
 			host := Host{Fetch: func(forwarded *http.Request) (*http.Response, error) {
-				if forwarded.Context() != ctx || forwarded.Header.Get("X-NewsNext-Transport") != "" || forwarded.Header.Get("X-NewsNext-Format") != "" {
+				if forwarded.Context() != ctx || forwarded.Header.Get("X-NewsNext-Transport") != "" {
 					t.Fatal("Fetch lost context or leaked transport headers")
 				}
 				if mode == "missing-response" {
@@ -49,42 +43,26 @@ func TestRSSFetchHostBoundary(t *testing.T) {
 					return response, &Error{Code: "FEED_LOGIN_REQUIRED", Message: "Sign in", LoginURL: "https://example.test/login"}
 				}
 				return response, nil
-			}, RSS: func(parserContext context.Context, data []byte) (any, error) {
-				calls++
-				if parserContext != ctx {
-					t.Fatal("RSS parser lost cancellation context")
-				}
-				if mode == "parse-error" {
-					return nil, errors.New("invalid feed")
-				}
-				return Object{"text": string(data)}, nil
 			}}
-			if mode == "unavailable" {
-				host.RSS = nil
-			}
 			response, err := (scriptFetchTransport{host: host}).RoundTrip(request)
-			wantError := mode == "unavailable" || mode == "parse-error" || mode == "oversized" || mode == "missing-response"
+			wantError := mode == "missing-response"
 			if (err != nil) != wantError {
 				t.Fatalf("Unexpected fetch error: %v", err)
 			}
 			if response != nil {
 				defer response.Body.Close()
 			}
-			if mode == "parsed" || mode == "missing-body" {
-				if response.Header.Get("Content-Encoding") != "" || response.Header.Get("Content-Length") != "" || response.Header.Get("Content-Type") != "application/json" {
-					t.Fatal("Transformed RSS retained stale headers")
+			if mode == "success" || mode == "status" {
+				if response.Body != body || body.closed || response.Header.Get("Content-Encoding") != "gzip" || response.Header.Get("Content-Length") != "99" {
+					t.Fatal("Transport must leave the original body and headers to the consumer")
 				}
-				encoded, _ := io.ReadAll(response.Body)
-				var value Object
-				if err := json.Unmarshal(encoded, &value); err != nil || int64(len(encoded)) != response.ContentLength {
-					t.Fatalf("Invalid RSS response: %s", encoded)
-				}
-				if calls != 1 {
-					t.Fatalf("RSS parser calls: %d", calls)
+				data, err := io.ReadAll(response.Body)
+				if err != nil || string(data) != "<rss/>" {
+					t.Fatal(err, string(data))
 				}
 			}
-			if mode == "status" && calls != 0 {
-				t.Fatal("Non-success response entered RSS parser")
+			if mode == "missing-body" && response.Body != http.NoBody {
+				t.Fatal("Missing response body was not normalized")
 			}
 			if mode == "login-error" {
 				var failure Error
@@ -92,18 +70,9 @@ func TestRSSFetchHostBoundary(t *testing.T) {
 					t.Fatal("Structured fetch error lost")
 				}
 			}
-			if mode != "status" && mode != "missing-response" && mode != "missing-body" && !body.closed {
-				t.Fatal("RSS response body was not closed")
+			if mode == "login-error" && !body.closed {
+				t.Fatal("Failed response body was not closed")
 			}
 		})
 	}
-}
-
-type infiniteBytes struct{}
-
-func (infiniteBytes) Read(data []byte) (int, error) {
-	for index := range data {
-		data[index] = 'x'
-	}
-	return len(data), nil
 }

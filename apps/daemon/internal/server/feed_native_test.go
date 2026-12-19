@@ -249,7 +249,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 	for _, test := range []struct{ name, body, url, markdown, failure string }{
 		{"atom", `<feed><title>Feed</title><link href="/home"/><entry><title>Post</title><link href="/post"/><content><![CDATA[<p><a href="/link">Link</a></p>]]></content></entry></feed>`, "https://configured.example/post", "[Link](https://configured.example/link)", ""},
 		{"json", `{"version":"https://jsonfeed.org/version/1.1","title":"Feed","home_page_url":"/home","items":[{"title":"Post","url":"https://example.test/post","content_html":"<p><a href='/link'>Link</a></p>"}]}`, "https://example.test/post", "[Link](https://configured.example/link)", ""},
-		{"malformed", `<rss><channel><item></channel></rss>`, "", "", "Cannot fetch RSS data"},
+		{"malformed", `<rss><channel><item></channel></rss>`, "", "", "Cannot parse RSS data"},
 		{"literal-url", `<feed><entry><title>Post</title><link href="https://"/></entry></feed>`, "https://", "", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {

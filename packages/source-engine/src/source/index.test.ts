@@ -4,14 +4,14 @@ import type { FeedExecutionContext } from "../types"
 
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
-import { resolveSource } from "../../test/runtime"
+import { resolveSource, unexpectedExec } from "../../test/runtime"
 import { resolveFeedMetadata } from "../feed/metadata"
 
 function createLoaderContext(): FeedExecutionContext {
   const signal = new AbortController().signal
   return {
     fetch: createFetch({ signal }),
-    secrets: {},
+    exec: unexpectedExec, secrets: {},
     signal,
   }
 }

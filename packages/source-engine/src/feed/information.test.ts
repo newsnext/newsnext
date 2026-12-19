@@ -1,7 +1,7 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
-import { resolveSource } from "../../test/runtime"
+import { resolveSource, unexpectedExec } from "../../test/runtime"
 
 function feed(type: "json" | "html") {
   const json = type === "json"
@@ -57,7 +57,7 @@ describe("source information contract", () => {
       url: "https://example.com/post",
       artists: [{ id: "alice", name: "  Alice   Smith  " }],
     }] }) })
-    const result = await resolveSource("example", config).feeds.feed!.loader({ owner: "Owner" }, { fetch, secrets: {}, signal: new AbortController().signal })
+    const result = await resolveSource("example", config).feeds.feed!.loader({ owner: "Owner" }, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
     expect(result.items[0]?.title).toEqual(["Rendered Original"])
     expect(result.items[0]?.info).toEqual({ original: "Original", artists: [{ name: "alice:Alice Smith:Owner", url: "https://example.com/feed#alice" }] })
   })
@@ -71,7 +71,7 @@ describe("source information contract", () => {
       } },
     }] })
     const fetch = createFetch().extend({ fetch: async () => new Response("<article><p class='body'> Hello   world </p><b class='author'>Alice</b><a href='/one'></a></article><article><b class='author'>Bob</b><a href='/two'></a></article><article><a href='/three'></a></article>") })
-    const result = await source.feeds.feed!.loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
+    const result = await source.feeds.feed!.loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
     expect(result.items.map(item => item.title)).toEqual([["Hello world"], ["Bob"], ["Comment"]])
   })
 
@@ -102,7 +102,7 @@ describe("source information contract", () => {
       ? JSON.stringify({ name: "Feed", items: [{ title: "Post", url: "/post", value: "Value", name: "Entity", related: [{ name: "Related" }] }] })
       : "<h1>Feed</h1><article><h2>Post</h2><a href='/post'></a><span class='value'>Value</span><span class='name'>Entity</span><span class='related'>Related</span></article>"
     const fetch = createFetch().extend({ fetch: async () => new Response(body) })
-    const result = await resolveSource("example", config).feeds.feed!.loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
+    const result = await resolveSource("example", config).feeds.feed!.loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
     expect(result.metadata?.info).toEqual({ fields: { name: "Feed" } })
     expect(result.items[0]?.info).toEqual({ field: "Value", fields: { name: "Entity" }, related: [{ name: "Related" }] })
   })
@@ -132,7 +132,7 @@ describe("source information contract", () => {
   it.each(["json", "html"] as const)("extracts grouped information through the %s pipeline", async (type) => {
     const body = type === "json" ? JSON.stringify({ owner: { id: "owner", name: "Owner", avatar: "/owner" }, items: [{ title: "Post", url: "/post", author: { id: "alice", name: "Alice", avatar: "/alice" }, price: 0, flag: false }] }) : "<header><h1>Owner</h1><img src=\"/owner\"></header><article><h2>Post</h2><a href=\"/post\"></a><span class=\"author\">Alice</span><img src=\"/alice\"><span class=\"price\">0</span><span class=\"flag\">false</span></article>"
     const fetch = createFetch().extend({ fetch: async () => new Response(body) })
-    const result = await feed(type).loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
+    const result = await feed(type).loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
     expect(result.metadata?.icon).toBe("https://example.com/owner")
     expect(result.items[0]?.info?.author).toMatchObject({ icon: "https://example.com/alice" })
     expect((result.items[0]?.info?.price as { value: unknown })?.value).toBe(type === "json" ? 0 : "0")
@@ -167,7 +167,7 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
   }] }
   const body = json ? JSON.stringify({ name: "Playlist", cover: "/cover", songs: [{ name: "Song", url: "/song", artists: [{ id: "artist:1", name: "Alice", url: "/alice" }, { id: "artist:2", name: "Bob", url: "/bob" }, { id: "artist:3" }], album: { name: "Album", cover: "/cover" }, count: 0 }] }) : "<header><h1>Playlist</h1><img src=\"/cover\"></header><article><h2>Song</h2><a class=\"song\" href=\"/song\"></a><a class=\"artist\" data-id=\"artist:1\" href=\"/alice\">Alice</a><a class=\"artist\" data-id=\"artist:2\" href=\"/bob\">Bob</a><a class=\"artist\" data-id=\"artist:3\"></a><span class=\"album\">Album<img src=\"/cover\"></span><span class=\"count\">0</span></article>"
   const fetch = createFetch().extend({ fetch: async () => new Response(body) })
-  const result = await resolveSource("music", config).feeds.playlist!.loader({}, { fetch, secrets: {}, signal: new AbortController().signal })
+  const result = await resolveSource("music", config).feeds.playlist!.loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
   expect(result.metadata).toMatchObject({ title: [{ name: "Playlist", icon: "https://music.example/cover" }], icon: "https://music.example/cover" })
   expect(result.items[0]?.info?.artists).toEqual([{ id: "artist:1", name: "Alice", url: "https://music.example/alice" }, { id: "artist:2", name: "Bob", url: "https://music.example/bob" }])
   expect(result.items[0]?.info?.count).toBe(json ? 0 : "0")
@@ -199,7 +199,7 @@ it.each(["json", "html"] as const)("preserves ordered title entities through the
   const body = json
     ? JSON.stringify({ items: [{ title: "Post", url: "/post", author: { id: "user:alice", name: "Alice", url: "/alice", icon: "/avatar" } }] })
     : "<article><a class='author' data-id='user:alice' href='/alice'>Alice</a><img src='/avatar'><h2>Post</h2><a class='post' href='/post'></a></article>"
-  const result = await source.loader({}, { fetch: createFetch().extend({ fetch: async () => new Response(body) }), secrets: {}, signal: new AbortController().signal })
+  const result = await source.loader({}, { fetch: createFetch().extend({ fetch: async () => new Response(body) }), exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
   expect(result.items[0]?.title).toEqual([{ id: "user:alice", name: "Alice", url: "https://example.com/alice", icon: "https://example.com/avatar" }, "Post!"])
   expect(result.metadata?.title).toEqual([{ name: "Alice", url: "https://example.com/alice" }, "Latest"])
   expect(feedText(result.items[0]?.title)).toBe("Alice · Post!")

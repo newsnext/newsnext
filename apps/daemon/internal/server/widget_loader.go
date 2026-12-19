@@ -11,7 +11,7 @@ import (
 
 func widgetLoaderConfig(manifest Object) Object {
 	feed := Object{"id": "data", "network": []any{}}
-	for _, key := range []string{"secrets", "network"} {
+	for _, key := range []string{"secrets", "network", "exec"} {
 		if value := manifest[key]; value != nil {
 			feed[key] = value
 		}
@@ -37,7 +37,7 @@ func widgetOutput(manifest Object) string {
 }
 
 func widgetDataIdentity(manifest Object) []any {
-	return []any{"raw-v1", widgetOutput(manifest), manifest["loader"], manifest["params"], manifest["baseUrl"], manifest["network"], manifest["secrets"]}
+	return []any{widgetOutput(manifest), manifest["loader"], manifest["params"], manifest["baseUrl"], manifest["network"], manifest["exec"], manifest["secrets"]}
 }
 
 func widgetModule(loader Object) string {

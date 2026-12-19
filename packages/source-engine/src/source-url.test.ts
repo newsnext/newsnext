@@ -1,6 +1,6 @@
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
-import { resolveSource, validateFeedLoaderOutput } from "../test/runtime"
+import { resolveSource, validateFeedLoaderOutput, unexpectedExec } from "../test/runtime"
 import { resolveFeedMetadata } from "./feed/metadata"
 import { toFeedDescriptor } from "./request"
 import { parseSourceBaseUrl, resolveSourceUrl } from "./source-url"
@@ -60,10 +60,10 @@ describe("source base URL", () => {
       requests.push(new Request(input).url)
       return Response.json([{ title: "Post", path: "posts/1", text: "/literal", pictures: ["/cover.png", "image.png"] }])
     } })
-    const output = await feed.loader({ endpoint: "/api/news" }, { fetch, secrets: {}, signal })
+    const output = await feed.loader({ endpoint: "/api/news" }, { fetch, exec: unexpectedExec, secrets: {}, signal })
     expect(requests).toEqual(["https://example.com/api/news?q=%2Fliteral"])
     expect(output.items[0]).toMatchObject({ url: "https://example.com/posts/1?from=source", content: { text: "/literal", pictures: ["https://example.com/cover.png", "image.png"] }, info: { note: "/literal" } })
-    await feed.loader({ endpoint: "//other.example/api" }, { fetch, secrets: {}, signal })
+    await feed.loader({ endpoint: "//other.example/api" }, { fetch, exec: unexpectedExec, secrets: {}, signal })
     expect(requests).toEqual(["https://example.com/api/news?q=%2Fliteral", "https://other.example/api?q=%2Fliteral"])
   })
 
@@ -87,7 +87,7 @@ describe("source base URL", () => {
     const fetch = createFetch({ signal, fetch: async () => new Response(json
       ? JSON.stringify({ items: [{ title: "", url: "/discarded" }, { title: "Post", url: "https://example.com/post", authorUrl: "/unnamed" }] })
       : "<article><a class='post' href='/discarded'></a></article><article><h2>Post</h2><a class='post' href='https://example.com/post'></a><a class='author' href='/unnamed'></a></article>") })
-    const output = await feed.loader({}, { fetch, signal, secrets: {} })
+    const output = await feed.loader({}, { fetch, signal, exec: unexpectedExec, secrets: {} })
     expect(output.items).toEqual([{ title: ["Post"], url: "https://example.com/post" }])
   })
 

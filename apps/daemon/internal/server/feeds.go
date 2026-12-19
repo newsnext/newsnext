@@ -297,7 +297,12 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 		}
 	}
 	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0, onTabHTTPError), RSS: parseRSS}
+	commands := loaderCommands{rules: array(feed["exec"])}
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
+		if method == "source.exec" {
+			value, err := commands.run(ctx, input)
+			return value, scriptHostError(err)
+		}
 		if method != "source.secrets" || len(definitions) == 0 {
 			return nil, scriptHostError(invalid("Host call is unavailable in this Feed"))
 		}

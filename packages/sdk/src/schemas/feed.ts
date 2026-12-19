@@ -45,6 +45,10 @@ export const networkRule = Type.Union([
   }),
   fetchRule,
 ])
+export const execRules = Type.Optional(Type.Array(strictObject({
+  command: Type.String({ pattern: "^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$", maxLength: 128 }),
+  args: Type.Optional(Type.Array(Type.String({ maxLength: 4096 }), { maxItems: 128 })),
+}), { maxItems: 32 }))
 const networkRules = Type.Array(networkRule, { maxItems: 32 })
 export const rssConfigDefinition = strictObject({ network: Type.Optional(Type.Array(fetchRule, { maxItems: 32 })) })
 
@@ -60,6 +64,7 @@ export const feedDefinition = Type.Unsafe({
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,
     network: networkRules,
+    exec: execRules,
     imageProxy: Type.Optional(Type.Array(imageProxyOptions, { maxItems: 32 })),
     radar: Type.Optional(Type.Array(schemaRef("radarRule"))),
     secrets: Type.Optional(Type.Array(feedSecret)),

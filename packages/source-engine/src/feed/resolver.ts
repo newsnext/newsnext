@@ -1,162 +1,16 @@
-import type { FeedMetadata, FeedParamSchemaMap, HtmlField, SourceIdentity } from "@newsnext/sdk/models"
-import type { FeedConfig, JsonField, LoaderRequestOptions } from "@newsnext/sdk/source"
-import type { FeedCollector, LoaderContext, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
-
-import type { CompiledFeedRequest, StaticFeedRequest } from "../templates/request"
-
+import type { FeedMetadata, SourceIdentity } from "@newsnext/sdk/models"
+import type { FeedConfig } from "@newsnext/sdk/source"
+import type { FeedCollector, RuntimeFeed, SourceRuntime } from "@newsnext/source-engine/types"
+import type { StaticFeedRequest } from "../templates/request"
 import { prepareFeedLoaderHtml } from "../loaders/content"
-import {
-  compileHtmlLoaderTemplates,
-  compileHtmlProjection,
-  loadHtml,
-} from "../loaders/html"
-import {
-  compileJsonLoader,
-  compileJsonProjection,
-  loadJson,
-} from "../loaders/json"
-import { loadRss } from "../loaders/rss"
-import { validateSortByTimestamp } from "../loaders/shared"
+import { compileLoaderFormat } from "../loaders/format"
+import { compileLoaderInput } from "../loaders/input"
 import { resolveFeedParamLabels, validateFeedParamDefinitions } from "../params/index"
 import { validateRadarRules } from "../radar/validation"
 import { resolveSourceField, resolveSourceUrl } from "../source-url"
-import { compileFeedRequest, staticFeedRequest } from "../templates/request"
 import { normalizeInformation } from "../information"
 import { compileFeedMetadata } from "./metadata"
 import { validateFeedNetwork } from "./network"
-
-function compileFeedTemplates(
-  feedId: string,
-  config: FeedConfig,
-  source: SourceIdentity,
-  runtime: SourceRuntime,
-): CompiledFeedRequest | undefined {
-  compileFeedMetadata(config, `${feedId}.metadata`)
-
-  const { loader } = config
-  const request = loader.type === "custom"
-    ? undefined
-    : compileFeedRequest(loader, `${feedId}.loader`, config.params ?? {}, source.baseUrl)
-
-  if (runtime.widgetOutput !== "fields") compileLoaderExtraction(loader, `${feedId}.loader`, config.params ?? {})
-
-  return request
-}
-
-function compileLoaderExtraction(loader: FeedConfig["loader"], location: string, params: FeedParamSchemaMap): void {
-  if (loader.type === "json") {
-    validateSortByTimestamp(
-      loader.sortByTimestamp,
-      `${location}.sortByTimestamp`,
-    )
-    compileJsonLoader(loader, location, params)
-  } else if (loader.type === "html") {
-    validateSortByTimestamp(
-      loader.sortByTimestamp,
-      `${location}.sortByTimestamp`,
-    )
-    compileHtmlLoaderTemplates(loader, location, params)
-  }
-}
-
-type ResolvedFeed<TParams extends FeedParamSchemaMap> = Omit<
-  RuntimeFeed<TParams>,
-  "source"
->
-
-function resolveFeed<const TParams extends FeedParamSchemaMap = Record<string, never>>(
-  feedId: string,
-  config: FeedConfig<TParams>,
-  request: CompiledFeedRequest | undefined,
-  runtime: SourceRuntime,
-  source: SourceIdentity,
-): ResolvedFeed<TParams> {
-  const {
-    version: versionInput,
-    params,
-    radar,
-    secrets,
-    loader,
-    network,
-    imageProxy,
-    metadata = {},
-  } = config
-  validateFeedNetwork(feedId, config)
-  validateFeedParamDefinitions(params, `${feedId}.params`)
-  validateRadarRules(radar, `${feedId}.radar`, params)
-  const version = resolveFeedVersion(versionInput, `${feedId}.version`)
-  const resolveUrl = (url: string) => resolveSourceUrl(url, source.baseUrl)
-  let resolvedLoader: FeedCollector<TParams>
-  if (loader.type === "custom") {
-    resolvedLoader = async (params, execution) => {
-      const result = await loader.load(params, { ...execution, resolveUrl })
-      return runtime.widgetOutput === "custom" ? result : prepareFeedLoaderHtml(result, runtime.htmlToMarkdown)
-    }
-  } else {
-    if (!request) throw new Error(`Missing compiled request for ${feedId}`)
-    const resolveField = (value: unknown, path: readonly string[]) => resolveSourceField(value, path, source.baseUrl)
-    const customRequest = "request" in loader ? loader.request : undefined
-    const withRequest = (
-      load: (options: { url: string } & LoaderRequestOptions, context: LoaderContext) => Promise<unknown>,
-    ): FeedCollector<TParams> => async (loaderParams, context) => {
-      const scope = { feed: { params: loaderParams } }
-      const url = request.renderRequestUrl(scope)
-      const requestOptions = customRequest
-        ? { url, request: customRequest }
-        : { url, fetchOptions: request.renderFetchOptions(scope) }
-      const result = await load(requestOptions, {
-        fetch: context.fetch,
-        params: loaderParams,
-        paramLabels: resolveFeedParamLabels(params, loaderParams),
-        signal: context.signal,
-        resolveField,
-      })
-      if (runtime.widgetOutput === "fields") return result
-      return prepareFeedLoaderHtml(result, html => runtime.htmlToMarkdown(html, source.baseUrl))
-    }
-    switch (loader.type) {
-      case "json": {
-        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        if (runtime.widgetOutput === "fields") {
-          const project = compileJsonProjection(options.fields as unknown as Record<string, JsonField>, options.items, params ?? {})
-          resolvedLoader = withRequest((requestOptions, context) => project({ ...options, ...requestOptions }, context, runtime))
-          break
-        }
-        resolvedLoader = withRequest((requestOptions, context) => loadJson({ ...options, ...requestOptions }, context, runtime.extractHtml))
-        break
-      }
-      case "html": {
-        const { type: _type, url: _url, query: _query, fetchOptions: _fetchOptions, request: _request, ...options } = loader
-        if (runtime.widgetOutput === "fields") {
-          const project = compileHtmlProjection(options.fields as unknown as Record<string, HtmlField>, options.items, params ?? {})
-          resolvedLoader = withRequest((requestOptions, context) => project({ ...options, ...requestOptions }, context, runtime))
-          break
-        }
-        resolvedLoader = withRequest((requestOptions, context) => loadHtml({ ...options, ...requestOptions }, context, runtime))
-        break
-      }
-      case "rss": {
-        resolvedLoader = withRequest(({ url }, context) => loadRss(url, context, runtime))
-        break
-      }
-      default:
-        throw new Error(`Unsupported Feed loader: ${(loader as { type?: unknown }).type}`)
-    }
-  }
-
-  const name = config.name?.trim()
-  return {
-    name,
-    version,
-    network,
-    ...(imageProxy === undefined ? {} : { imageProxy }),
-    metadata: normalizeInformation(name && !metadata.title ? { ...metadata, title: name } : metadata) as FeedMetadata,
-    params,
-    radar,
-    secrets,
-    loader: resolvedLoader,
-  }
-}
 
 export const DEFAULT_FEED_VERSION = 2
 // WHY: version partitions snapshots/datasets; bump only on behavioral or result-shape change, never for copy edits.
@@ -182,11 +36,52 @@ export function resolveRuntimeFeed(
   runtime: SourceRuntime,
   inspectRequest?: (request: FeedRequestCandidate) => void,
 ): RuntimeFeed {
-  const request = compileFeedTemplates(feedId, config, source, runtime)
-  const feed = { ...resolveFeed(feedId, config, request, runtime, source), source }
-  if (inspectRequest && request && config.loader.type !== "custom") {
-    const target = staticFeedRequest(config.loader, request)
-    if (target) inspectRequest({ ...target, feedId, network: feed.network, hasSecrets: Boolean(feed.secrets?.length) })
+  const { loader, params = {}, network, radar, secrets, metadata = {}, imageProxy } = config
+  compileFeedMetadata(config, `${feedId}.metadata`)
+  validateFeedNetwork(feedId, config)
+  validateFeedParamDefinitions(config.params, `${feedId}.params`)
+  validateRadarRules(radar, `${feedId}.radar`, config.params)
+  const version = resolveFeedVersion(config.version, `${feedId}.version`)
+  let collect: FeedCollector
+  const resolveUrl = (url: string) => resolveSourceUrl(url, source.baseUrl)
+  if (loader.type === "custom") {
+    collect = async (values, execution) => {
+      const result = await loader.load(values, { ...execution, resolveUrl })
+      return runtime.widgetOutput === "custom" ? result : prepareFeedLoaderHtml(result, runtime.htmlToMarkdown)
+    }
+  } else {
+    const location = `${feedId}.loader`
+    const input = compileLoaderInput(loader, location, params, source.baseUrl, config.exec, runtime)
+    const parse = compileLoaderFormat(loader, location, params, runtime, runtime.widgetOutput === "fields")
+    if (inspectRequest) {
+      const target = input.inspect?.()
+      if (target) inspectRequest({ ...target, feedId, network, hasSecrets: Boolean(secrets?.length) })
+    }
+    const resolveField = (value: unknown, path: readonly string[]) => resolveSourceField(value, path, source.baseUrl)
+    collect = async (values, execution) => {
+      const { response, requestUrl } = await input.open(values, { ...execution, resolveUrl })
+      const result = await parse(response, {
+        requestUrl,
+        params: values,
+        paramLabels: resolveFeedParamLabels(config.params, values),
+        resolveField,
+      })
+      if (runtime.widgetOutput === "fields") return result
+      return prepareFeedLoaderHtml(result, html => runtime.htmlToMarkdown(html, source.baseUrl))
+    }
   }
-  return feed
+  const name = config.name?.trim()
+  return {
+    source,
+    name,
+    version,
+    network,
+    ...(config.exec === undefined ? {} : { exec: config.exec }),
+    ...(imageProxy === undefined ? {} : { imageProxy }),
+    metadata: normalizeInformation(name && !metadata.title ? { ...metadata, title: name } : metadata) as FeedMetadata,
+    params: config.params,
+    radar,
+    secrets,
+    loader: collect,
+  }
 }

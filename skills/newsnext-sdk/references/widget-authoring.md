@@ -59,6 +59,12 @@ Use a single [Source-style loader](source-authoring.md) per Widget. Declare
 `baseUrl`, `network`, `secrets` and `params` directly on the manifest. HTTP requests require matching network rules. Omit `network` for
 local computation. Put the default grid size in `view.width` and `view.height`.
 
+Declare [local commands](source-authoring.md#local-commands) in the root `exec` array
+and set `loader.exec` to `[command, ...args]` for JSON, HTML or RSS output, or use
+`ctx.exec(command, args)` in custom loaders. Scheduled refreshes use the same rules.
+A `request(params, ctx)` callback can return a `Response` for any of these formats.
+The callback owns its request. Omit `url`, `query`, `fetchOptions` and `exec` inside that loader.
+
 For example, a custom view can read `frame.data.price` without a script:
 
 ```json
