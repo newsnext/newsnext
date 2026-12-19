@@ -7,7 +7,26 @@ export async function verifyRuntime(runtime: string, root: string): Promise<void
   await access(runtime)
   await assert.rejects(() => access(join(dirname(runtime), process.platform === "win32" ? "bun.exe" : "bun")), { code: "ENOENT" })
   const cli = join(dirname(runtime), process.platform === "win32" ? "newsnext.exe" : "newsnext")
-  const script = `const {createClient}=await import('@newsnext/sdk');const {hash}=await import('@newsnext/sdk/source');const {writeFile,readFile}=await import('node:fs/promises');await writeFile('runtime-test.txt','Go + moejs');return {text:await readFile('runtime-test.txt','utf8'),hash:hash('test','MD5'),sha:hash('test','SHA-256'),sources:(await createClient().status()).sourceCount,computed:await new Function('return 42')(),decoded:__newsnextProcessing.decodeText(new Uint8Array([214,208,206,196]),'gb2312')}`
+  const script = `
+    const { createClient } = await import("@newsnext/sdk")
+    const { hash, parseRss } = await import("@newsnext/sdk/source")
+    const { writeFile, readFile } = await import("node:fs/promises")
+    await writeFile("runtime-test.txt", "Go + moejs")
+    const encoder = new TextEncoder()
+    const xml = new Uint8Array([
+      ...encoder.encode('<?xml version="1.0" encoding="gb2312"?><rss><channel><item><title>'),
+      0xd6, 0xd0, 0xce, 0xc4,
+      ...encoder.encode("</title><link>https://example.test/item</link></item></channel></rss>"),
+    ])
+    return {
+      text: await readFile("runtime-test.txt", "utf8"),
+      hash: hash("test", "MD5"),
+      sha: hash("test", "SHA-256"),
+      sources: (await createClient().status()).sourceCount,
+      computed: await new Function("return 42")(),
+      decoded: parseRss(xml).items[0].title,
+    }
+  `
   const child = Bun.spawn([cli, "eval", script], { env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, PATH: "/usr/bin:/bin" }, stdout: "pipe", stderr: "pipe" })
   const [code, output, error] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()])
   assert.equal(code, 0, error)

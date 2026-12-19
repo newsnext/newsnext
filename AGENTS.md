@@ -234,7 +234,7 @@ of specific Bun releases and canary revisions.
 | `apps/landing`                  | Independent marketing/privacy/support website with framework-owned routes/components.                                                                                                                                                                                                                                                                                                                                                  |
 | `packages/sdk`                  | Built-in NewsNext clients, models, Action contracts, schemas and script helpers. Source helpers run in the daemon’s moejs host; browser/Widget clients use application-owned transports. No standalone SDK or npm distribution.                                                                                                                                                                                                        |
 | `packages/application`          | Application projections, settings, Radar matching and UI helpers.                                                                                                                                                                                                                                                                                                                                                                      |
-| `packages/source-engine`        | Source validation/resolution and Feed processing, grouped into `source`, `feed`, `loaders`, `params`, `radar`, `templates`.                                                                                                                                                                                                                                                                                                            |
+| `packages/source-engine`        | Portable Source authoring, metadata, template and Radar helpers, plus bounded callback response reads.                                                                                                                                                                                                                                                                                                                                 |
 | `packages/internal-contracts`   | Runtime identities, Native Messaging and internal events.                                                                                                                                                                                                                                                                                                                                                                              |
 | `packages/shared`               | Browser-safe theme palette/types, favicon URLs and bounded memory caches. No domain models, host contracts or dependencies on other NewsNext packages.                                                                                                                                                                                                                                                                                 |
 | `packages/ui`                   | Styled controls and overlays built on ui-sdk.                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -312,8 +312,8 @@ of specific Bun releases and canary revisions.
   Render requests require an exact HTTPS GET. Use a temporary background tab
   in a regular window with the selected browser session. Read the rendered
   document only at the requested URL. Render rules do not accept credentials.
-- Go owns durable state, transport, scheduling, caches and final validation;
-  moejs owns authored JavaScript and continuous JS transformations. Browser UI
+- Go owns durable state, transport, scheduling, caches, declarative Feed and
+  Widget processing and final validation. moejs runs authored JavaScript. Browser UI
   and extension code run independently. Keep per-record loops in one runtime,
   bypass VMs for cached/script-free paths, and preserve streaming backpressure.
 - Use `github.com/MoeForge/moego/base64` for application Base64 and
@@ -418,10 +418,12 @@ of specific Bun releases and canary revisions.
   Keep request mappings and conditional logic in JS modules. Display templates
   derive select labels from `params.values` via `feed.paramLabels`; request
   templates and Radar parameter patches use values only.
-- One uncached authored Feed load enters the VM once for its selected Feed. Go owns params,
-  metadata resolution, RSS parsing, HTML parsing/extraction (including embedded
-  JSON payloads), HTML-to-Markdown, `strip_html`, output validation and summaries;
-  JS owns request rendering, ky, JMESPath, field templates and other transforms.
+- Compile immutable Feed loaders in Go once per resolved Source revision.
+  Keep params, credentials, command budgets and network leases local to each run.
+  Go handles URL templates, HTTP, command execution, JSON, HTML, embedded JSON,
+  RSS, field transforms, metadata, HTML-to-Markdown, validation and summaries.
+  Only `request` and `custom` invoke moejs during Feed loading. Each callback attempt
+  uses one VM. Keep Radar matching and its path validation outside this path.
   `internal/script/runtime.go` owns execution lifecycle and assembles three owners:
   `standard_runtime.go` installs standard Web/Node APIs;
   `processing.go` registers Nano IDs, UUIDs, hashing and HTML/text processing;
@@ -436,10 +438,9 @@ of specific Bun releases and canary revisions.
   Backend contracts and binding helpers live inside `packages/sdk`; Go registers
   the host before module evaluation. Keep application transport in
   `client/transports/host.ts` and browser fetch selection in
-  `client/transports/host-fetch.ts`. Structured loaders pass the same Response
-  interface from HTTP, request callbacks and local commands to the format parser.
-  RSS reads bounded bytes and calls the Go parser. Keep the built-in `rss:feed`
-  subscription path entirely in Go. Runtime executors import
+  `client/transports/host-fetch.ts`. Structured Feed and Widget loaders pass
+  bounded bytes from HTTP, command stdout or a callback's `Response` to the
+  same Go format parser. Keep the built-in `rss:feed` subscription path entirely in Go. Runtime executors import
   those SDK modules directly; script import entries only define the supported authored API.
   Browser/Widget clients retain their application-owned message transports;
   models and schema helpers remain usable by the Web UI.
@@ -459,17 +460,16 @@ of specific Bun releases and canary revisions.
   Node/WebCrypto compatibility shims. Keep host console accumulation linear and
   bounded, RSS bodies closed on transform/error paths,
   and temporary selector state bounded and removed even when matching fails.
-- JSON extraction uses `@jmespath-community/jmespath` with its native types.
-  Backticks must contain valid JSON; migrate existing Feed expressions instead
-  of enabling legacy literals. Keep the expression length limit, bounded
-  validation cache and protected-property checks when updating the implementation.
+- Compile JSON extraction with `github.com/jmespath-community/go-jmespath`.
+  Require valid JSON inside backticks. Preserve the 2,000-character expression
+  limit, protected-property checks, per-run bindings and projection budgets.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring,
   Radar previews and form feedback use the portable TypeScript helpers.
-- SDK/Source fetch uses `@newsnext/sdk/fetch`. ky owns authored Source/SDK
-  retries/timeouts; built-in RSS owns its Go request policy. Go owns one shared
-  hostname scheduler: one active request and one start per rolling
+- ky owns retries and timeouts for `ctx.fetch` and SDK calls via `@newsnext/sdk/fetch`.
+  Declarative URL inputs and built-in RSS share the Go request policy.
+  The Go hostname scheduler allows one active request and one start per rolling
   500 ms by default. Retries rejoin it; cancellation and selected-browser leases
   span native/browser transports. Keep images in their own queue below; reuse
   the scheduler implementation and do not duplicate ky execution.
@@ -586,7 +586,8 @@ of specific Bun releases and canary revisions.
   follow the configured listener. Keep the native Settings credential scoped to
   the owning process and loopback, including when browser access is disabled.
   Require that session for HTTP settings, browser selection, listener management,
-  reset and daemon diagnostics. LAN Board access is
+  reset, daemon diagnostics and `developer.runFeed` with a supplied manifest.
+  Web clients may run installed Feeds. LAN Board access is
   intended for trusted networks. Keep desktop credentials and Radar tickets out
   of URLs, persistent storage and Widget frames.
 - Browser identity uses a per-document challenge with exact top-level HTTP(S)

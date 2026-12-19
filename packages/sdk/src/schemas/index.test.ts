@@ -7,7 +7,6 @@ import {
   checkParamsSchema,
   feedConfigSchema,
   firstJsonSchemaIssue,
-  firstParamsSchemaIssue,
   paramsSchema,
   pluginManifestSchema,
   sourceManifestSchema,
@@ -40,12 +39,11 @@ describe("portable manifest schemas", () => {
     }
   })
 
-  it("keeps standalone parameter diagnostics identical to the full registry", () => {
+  it("checks parameters consistently with the full registry", () => {
     const limit = { type: "number", title: "Limit", default: 10 }
     for (const value of [{ limit }, { "bad key": limit }, { limit: { ...limit, default: "10" } }, null]) {
       const issue = firstJsonSchemaIssue(paramsSchema, value)
       expect(checkParamsSchema(value)).toBe(issue === undefined)
-      expect(firstParamsSchemaIssue(value)).toEqual(issue)
     }
   })
 

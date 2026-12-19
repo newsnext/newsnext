@@ -1,12 +1,9 @@
 package script
 
 import (
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
@@ -46,30 +43,11 @@ func TestSharedSDKHTMLContract(t *testing.T) {
 	}
 }
 
-func TestEmbeddedJSONUsesNativeHTML(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := New(resources)
-	defer engine.Close()
-	for _, selector := range []string{"script#data", "script:first"} {
-		body := `<script id="data">{"rows":[{"title":"Post","url":"https://example.test/post"}]}</script>`
-		source := Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{
-			"type": "json", "url": "https://example.test/feed", "embeddedJson": Object{"select": selector}, "items": "rows", "fields": Object{"title": "title", "url": "url"},
-		}}}}
-		_, err := engine.Run(t.Context(), "load", Object{"sourceId": "example", "feedKey": "feed", "source": source}, t.TempDir(), Host{Fetch: func(request *http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: request}, nil
-		}}, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-	}
-}
-
 func TestSourceHTMLAPIs(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := New(resources)
 	defer engine.Close()
-	code := `let calls=0;const native=__newsnextProcessing.stripHtml;__newsnextProcessing.stripHtml=value=>{calls++;return native(value)};const {parseHtml,fieldTransforms}=await import('@newsnext/sdk/source');const $=parseHtml('<section><a href="/one">One</a><a href="/two">Two</a></section>');const extracted=__newsnextProcessing.extractHtml('<article><h2>Title</h2></article>',{items:'article',fields:{title:{select:'h2'}}});return {title:$('a').map((_,node)=>$(node).text()).get(),url:$('section').find('a').eq(1).attr('href'),stripped:fieldTransforms.strip_html('<p>Hello</p><script>bad()</script> &amp; text'),markdown:__newsnextProcessing.htmlToMarkdown('<p><a href="/story">Read</a></p>'),extracted,calls};`
+	code := `let calls=0;const native=__newsnextProcessing.stripHtml;__newsnextProcessing.stripHtml=value=>{calls++;return native(value)};const {parseHtml,fieldTransforms}=await import('@newsnext/sdk/source');const $=parseHtml('<section><a href="/one">One</a><a href="/two">Two</a></section>');return {title:$('a').map((_,node)=>$(node).text()).get(),url:$('section').find('a').eq(1).attr('href'),stripped:fieldTransforms.strip_html('<p>Hello</p><script>bad()</script> &amp; text'),markdown:__newsnextProcessing.htmlToMarkdown('<p><a href="/story">Read</a></p>'),calls};`
 	output, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +56,6 @@ func TestSourceHTMLAPIs(t *testing.T) {
 		Result struct {
 			Title                   []string
 			URL, Stripped, Markdown string
-			Extracted               struct{ Items []map[string]string }
 			Calls                   int
 		}
 	}
@@ -86,7 +63,7 @@ func TestSourceHTMLAPIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := packet.Result
-	if len(result.Title) != 2 || result.Title[0] != "One" || result.Title[1] != "Two" || result.URL != "/two" || result.Stripped != "Hello &amp; text" || result.Markdown != "[Read](/story)" || result.Calls != 1 || len(result.Extracted.Items) != 1 || result.Extracted.Items[0]["title"] != "Title" {
+	if len(result.Title) != 2 || result.Title[0] != "One" || result.Title[1] != "Two" || result.URL != "/two" || result.Stripped != "Hello &amp; text" || result.Markdown != "[Read](/story)" || result.Calls != 1 {
 		t.Fatalf("Source API changed: %s", output.Value)
 	}
 }

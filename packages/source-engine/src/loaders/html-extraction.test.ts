@@ -1,4 +1,4 @@
-import type { HtmlExtraction } from "../types"
+import type { HtmlExtraction } from "../../test/types"
 import { fieldTransforms } from "@newsnext/sdk/source/transforms"
 import { describe, expect, it } from "bun:test"
 import { runtime, stripHtml, stubScriptProcessing } from "../../test/runtime"

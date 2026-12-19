@@ -32,7 +32,8 @@ func (e *Error) Error() string { return e.Message }
 
 type Result struct {
 	Value          json.RawMessage
-	Collected      Object
+	Data           Object
+	Body           []byte
 	Stdout, Stderr string
 	Dependencies   map[string]string
 }
@@ -76,7 +77,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if directory == "" {
 		directory = e.loader.Directory
 	}
-	sourceLoad := method == "load" || method == "loadWidget"
+	sourceLoad := method == "load" || method == "loadWidget" || method == "request"
 	if sourceLoad {
 		if err := loader.restrictImports(directory); err != nil {
 			return Result{}, err
@@ -129,17 +130,18 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	var failure error
 	finished := false
 	resolve := rt.Function("resolve", 1, func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
-		if method == "load" {
-			output.Collected, failure = captureFeedResult(rt, moejs.Arg(args, 0))
-			finished = true
-			return moejs.Undefined(), nil
+		value := moejs.Arg(args, 0)
+		switch method {
+		case "request":
+			failure = rt.ToGoInto(value, &output.Body)
+		case "load":
+			output.Data, failure = captureFeedResult(rt, value)
+		default:
+			output.Value, failure = rt.AppendJSON(nil, value)
+			if len(output.Value) > 16<<20 {
+				failure = errors.New("JavaScript result exceeds 16 MiB")
+			}
 		}
-		value, err := rt.AppendJSON(nil, moejs.Arg(args, 0))
-		if len(value) > 16*1024*1024 {
-			err = errors.New("JavaScript result exceeds 16 MiB")
-		}
-		output.Value = value
-		failure = err
 		finished = true
 		return moejs.Undefined(), nil
 	})

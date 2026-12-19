@@ -90,6 +90,9 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 	if reply := request("app.state", lanOrigin, lanPeer, "", Object{}); reply.Code != http.StatusOK {
 		t.Fatalf("Board state unavailable over LAN: %d %s", reply.Code, reply.Body)
 	}
+	if requiresDesktopRPC("app.action", Object{"name": "developer.runFeed", "input": Object{"feedId": "example:feed", "debug": false}}) {
+		t.Fatal("Registered Feed access requires no inline definition")
+	}
 	for _, endpoint := range []struct {
 		method string
 		params Object
@@ -107,6 +110,7 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 		{"app.updateWebAccess", nil},
 		{"app.action", Object{"name": "daemon.getLogs"}},
 		{"app.action", Object{"name": "daemon.setLogLevel"}},
+		{"app.action", Object{"name": "developer.runFeed", "input": Object{"sourceId": "example", "source": Object{}, "feedId": "feed", "debug": false}}},
 	} {
 		for _, reply := range []*httptest.ResponseRecorder{
 			request(endpoint.method, localOrigin, localPeer, "", endpoint.params),

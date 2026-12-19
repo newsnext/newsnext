@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test"
-import { inspectSourceFeed } from "./inspection"
+import { callNative } from "../../../../scripts/test-feed-host"
 import { expandFeedConfig } from "./snippets"
+
+function inspectSourceFeed(sourceId: string, source: unknown, feedId: string) {
+  return callNative("inspectFeed", { sourceId, source, feedId })
+}
 
 describe("feed expansion inspection", () => {
   const source = { baseUrl: "https://example.com", title: "Example", color: "blue", snippets: {
@@ -55,9 +59,9 @@ describe("feed expansion inspection", () => {
   })
 
   it("preserves structural validation and reports missing Feed or snippet references", () => {
-    expect(() => inspectSourceFeed("example", source, "missing")).toThrow("Feed 'example:missing' not found")
+    expect(() => inspectSourceFeed("example", source, "missing")).toThrow("Feed is unavailable")
     expect(() => inspectSourceFeed("example", { ...source, feeds: [{ id: "latest", use: ["missing"] }] }, "latest")).toThrow("unknown snippet 'missing'")
     expect(() => inspectSourceFeed("example", { ...source, feeds: [{ id: "latest" }, { id: "latest" }] }, "latest")).toThrow("Duplicate Feed ID")
-    expect(() => inspectSourceFeed("example", { ...source, defaults: {} }, "latest")).toThrow("Invalid Source")
+    expect(() => inspectSourceFeed("example", { ...source, defaults: {} }, "latest")).toThrow("defaults")
   })
 })

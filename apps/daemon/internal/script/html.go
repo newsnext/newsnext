@@ -52,29 +52,6 @@ func markdownHTMLHost(ctx context.Context) moejs.NativeFunc {
 	}
 }
 
-func extractHTMLHost(ctx context.Context, rt *moejs.Runtime) moejs.NativeFunc {
-	return func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
-		input, err := htmlString(args)
-		if err != nil {
-			return moejs.Undefined(), err
-		}
-		var options htmlprocessing.Extraction
-		if err := rt.ToGoInto(moejs.Arg(args, 1), &options); err != nil {
-			return moejs.Undefined(), err
-		}
-		result, err := htmlprocessing.Extract(ctx, input, options)
-
-		if err != nil {
-			return moejs.Undefined(), err
-		}
-		value := Object{"items": result.Items}
-		if result.Metadata != nil {
-			value["metadata"] = result.Metadata
-		}
-		return rt.FromGo(value)
-	}
-}
-
 func domHTMLHost(ctx context.Context, rt *moejs.Runtime) moejs.NativeFunc {
 	dom := htmlprocessing.NewDOM(ctx)
 	return func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {

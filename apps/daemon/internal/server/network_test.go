@@ -263,11 +263,11 @@ func TestSourceFetchTransports(t *testing.T) {
 		}
 		calls := []func() error{
 			func() error {
-				_, err := app.executeSourceFeed(ctx, source, "background-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeFeed(ctx, source.execution("background-allowed"), Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {
-				_, err := app.executeSourceFeed(ctx, source, "direct-allowed", Object{}, app.browsers.Capture(), nil)
+				_, err := app.executeFeed(ctx, source.execution("direct-allowed"), Object{}, app.browsers.Capture(), nil)
 				return err
 			},
 			func() error {

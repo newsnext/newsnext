@@ -7,7 +7,13 @@ const sourceFunctionReference = Type.String({
 
 const input = {
   request: Type.Optional(sourceFunctionReference),
-  fetchOptions: Type.Optional(Type.Object({}, { additionalProperties: true })),
+  fetchOptions: Type.Optional(Type.Object({
+    method: Type.Optional(nonBlank()),
+    headers: Type.Optional(Type.Record(nonBlank(), Type.String())),
+    timeout: Type.Optional(Type.Integer({ minimum: 1, maximum: 60000 })),
+    body: Type.Optional(Type.String()),
+    json: Type.Optional(Type.Unknown()),
+  }, { additionalProperties: false, not: { required: ["body", "json"] } })),
   url: Type.Optional(nonBlank()),
   exec: Type.Optional(Type.Array(Type.String({ maxLength: 4096 }), { minItems: 1, maxItems: 129 })),
   query: Type.Optional(Type.Record(Type.String(), Type.Union([Type.String(), Type.Number(), Type.Boolean(), Type.Null()]))),

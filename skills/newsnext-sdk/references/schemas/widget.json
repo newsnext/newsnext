@@ -2899,8 +2899,36 @@
             },
             "fetchOptions": {
               "type": "object",
-              "properties": {},
-              "additionalProperties": true
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "headers": {
+                  "type": "object",
+                  "patternProperties": {
+                    "\\S": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "timeout": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 60000
+                },
+                "body": {
+                  "type": "string"
+                },
+                "json": {}
+              },
+              "additionalProperties": false,
+              "not": {
+                "required": [
+                  "body",
+                  "json"
+                ]
+              }
             },
             "url": {
               "type": "string",
@@ -2998,8 +3026,36 @@
         },
         "fetchOptions": {
           "type": "object",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "method": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "headers": {
+              "type": "object",
+              "patternProperties": {
+                "\\S": {
+                  "type": "string"
+                }
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            },
+            "body": {
+              "type": "string"
+            },
+            "json": {}
+          },
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "body",
+              "json"
+            ]
+          }
         },
         "url": {
           "type": "string",
@@ -3124,8 +3180,36 @@
         },
         "fetchOptions": {
           "type": "object",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "method": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "headers": {
+              "type": "object",
+              "patternProperties": {
+                "\\S": {
+                  "type": "string"
+                }
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            },
+            "body": {
+              "type": "string"
+            },
+            "json": {}
+          },
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "body",
+              "json"
+            ]
+          }
         },
         "url": {
           "type": "string",
@@ -3237,8 +3321,36 @@
         },
         "fetchOptions": {
           "type": "object",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "method": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "headers": {
+              "type": "object",
+              "patternProperties": {
+                "\\S": {
+                  "type": "string"
+                }
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            },
+            "body": {
+              "type": "string"
+            },
+            "json": {}
+          },
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "body",
+              "json"
+            ]
+          }
         },
         "url": {
           "type": "string",
@@ -3366,8 +3478,36 @@
         },
         "fetchOptions": {
           "type": "object",
-          "properties": {},
-          "additionalProperties": true
+          "properties": {
+            "method": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "headers": {
+              "type": "object",
+              "patternProperties": {
+                "\\S": {
+                  "type": "string"
+                }
+              }
+            },
+            "timeout": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            },
+            "body": {
+              "type": "string"
+            },
+            "json": {}
+          },
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "body",
+              "json"
+            ]
+          }
         },
         "url": {
           "type": "string",

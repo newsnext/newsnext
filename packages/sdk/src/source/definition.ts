@@ -1,4 +1,3 @@
-import type { Options } from "ky"
 import type { EmbeddedJsonOptions, FeedExecRule, FeedImageProxyOptions, FeedLoaderOutput, FeedMetadata, FeedMetadataInput, FeedNetworkRule, FeedParamSchemaMap, FeedRadarRule, FeedSecretDefinition, FieldTransforms, HtmlField, SourceIdentity } from "../models/index.js"
 import type { FeedEntityFields, FeedInfoFields, NewsItemStats, SemanticPicture } from "../models/items.js"
 import type { FeedLoaderContext, FeedLoaderDefinition } from "./types"
@@ -88,7 +87,11 @@ interface RequestInput {
 export interface HttpInput {
   request?: never
   /** Only fetchOptions.json preserves whole-expression value types. */
-  fetchOptions?: Options
+  fetchOptions?: {
+    method?: string
+    headers?: Record<string, string>
+    timeout?: number
+  } & ({ body?: string, json?: never } | { json?: unknown, body?: never })
   url: string
   exec?: never
   /** Query values are encoded once; missing, null, and empty values are omitted. */

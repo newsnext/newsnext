@@ -123,7 +123,12 @@ Declare the origins used by the loader in the manifest. For JSON, HTML or RSS
 with a custom request, use the same reference shape in `loader.request`.
 The callback shares the `load` context and builds its own URL and options.
 Only the built-in `url` input accepts `query` and `fetchOptions` and exposes
-`request.url` to templates. References also work in snippets. Paths must start with
+`request.url` to templates. `fetchOptions` accepts `method`, string-valued `headers`,
+`timeout` (1–60,000 ms per attempt, default 10,000) and either a string `body`
+or a `json` value. Use `request` for other options. The callback returns a
+`Response` and Go parses its bytes, just as it parses HTTP and command output.
+
+References also work in snippets. Paths must start with
 `./`, stay inside the Source directory (including symlinks), and name a real module.
 Validation checks definitions and file existence without evaluating author code;
 named exports are checked when called. A module may export multiple callbacks.
@@ -384,7 +389,8 @@ const result = await client.run({ feedId: "rss:feed", params: { url: "https://ex
 return { execution: result.execution, sample: result.data.slice(0, 3) }
 ```
 
-Registered Feeds use their stored Source secrets. In-memory previews accept
+Registered Feeds use their stored Source secrets. Run in-memory previews through
+local IPC or a desktop session. They accept
 `{ sourceId, source, feedId, params?, debug?, useSourceSecrets? }`; `feedId` is
 unqualified and `source` is an object, not a file path. Use
 `useSourceSecrets: true` only when the preview should inherit stored secrets.

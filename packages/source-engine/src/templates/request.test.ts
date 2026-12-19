@@ -1,15 +1,14 @@
 import { describe, expect, it } from "bun:test"
-import { compileFeedFetchOptions, compileFeedRequest, staticFeedRequest } from "./request"
+import { compileFeedFetchOptions, compileFeedRequest } from "./request"
 
 describe("source request templates", () => {
-  it("renders the bare URL and the complete request from the same scope", () => {
+  it("renders the URL, query and request body from the same scope", () => {
     const request = compileFeedRequest({
       url: "https://example.com/search/{{ feed.params.category | url_path }}",
       query: { q: "{{ feed.params.q }}", optional: "{{ feed.params.optional }}", enabled: false, count: 0 },
       fetchOptions: { json: { q: "{{ feed.params.q }}" } },
     }, "test.loader")
     const initialScope = { feed: { params: { category: "news" } } }
-    expect(request.renderUrl(initialScope)).toBe("https://example.com/search/news")
     expect(request.renderRequestUrl(initialScope)).toBe("https://example.com/search/news?enabled=false&count=0")
     const scope = { feed: { params: { category: "a/b", q: "A&B 中文" } } }
     const url = new URL(request.renderRequestUrl(scope))
@@ -21,15 +20,6 @@ describe("source request templates", () => {
     expect(request.renderFetchOptions(scope)).toEqual({ json: { q: "A&B 中文" } })
     const secondScope = { feed: { params: { category: "other", q: "next" } } }
     expect(request.renderFetchOptions(secondScope)).toEqual({ json: { q: "next" } })
-  })
-
-  it("checks static routes without guessing a path affected by a dynamic query", () => {
-    const literal = { url: "https://example.com/feed ", query: { page: 1 } }
-    const dynamic = { url: "https://example.com/feed ", query: { q: "{{ feed.params.q }}" } }
-    const ordinary = { ...dynamic, url: "https://example.com/feed" }
-    expect(staticFeedRequest(literal, compileFeedRequest(literal, "test.loader"))?.url).toBe("https://example.com/feed%20?page=1")
-    expect(staticFeedRequest(dynamic, compileFeedRequest(dynamic, "test.loader"))).toBeUndefined()
-    expect(staticFeedRequest(ordinary, compileFeedRequest(ordinary, "test.loader"))?.url).toBe("https://example.com/feed")
   })
 
   it("preserves JSON types while keeping headers and mixed text as strings", () => {
@@ -69,7 +59,7 @@ describe("source request templates", () => {
     const scope = { feed: { params: {} } }
     for (const url of ["{{ feed.params.url }}", " "]) {
       const request = compileFeedRequest({ url }, "test.loader")
-      expect(() => request.renderUrl(scope))
+      expect(() => request.renderRequestUrl(scope))
         .toThrow("test.loader.url: Request URL is missing")
     }
     const headers = compileFeedFetchOptions({ headers: { authorization: "Bearer {{ feed.params.token }}" } }, "test.loader.fetchOptions")

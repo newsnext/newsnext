@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/script"
 )
 
@@ -35,7 +34,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err != nil || source == nil || source.Feeds["example:latest"] == nil {
 		t.Fatal("manifest did not resolve", err)
 	}
-	if source.Feeds["example:latest"]["name"] != "Latest posts" {
+	if source.Feeds["example:latest"].descriptor["name"] != "Latest posts" {
 		t.Fatal("catalog lost the Feed definition name")
 	}
 	if source.Dependencies[source.Modules["./loaders.ts"]] != fileHash(module) {
@@ -57,7 +56,8 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err != nil || source == nil || source.Revision == before {
 		t.Fatal("module change did not invalidate Source", err)
 	}
-	output, err := cat.engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": source.Definition, "modules": source.Modules, "feedKey": "latest", "params": Object{"owner": "Alice"}}, source.Directory, script.Host{}, nil)
+	engine := testSourceEngine(t, cat)
+	output, err := source.Feeds["example:latest"].run(t.Context(), engine, source, Object{"owner": "Alice"}, nil, script.Host{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,13 +65,13 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw(output.Collected)), "Hello Alice") || output.Dependencies[resolvedHelper] == "" {
-		t.Fatal("callback or transitive dependency missing", string(raw(output.Collected)), output.Dependencies)
+	if !strings.Contains(string(raw(output.Data)), "Hello Alice") || output.Dependencies[resolvedHelper] == "" {
+		t.Fatal("callback or transitive dependency missing", string(raw(output.Data)), output.Dependencies)
 	}
 	if changed, _ := cat.RecordDependencies(source.ID, source.Revision, "latest", "input", output.Dependencies); !changed {
 		t.Fatal("execution dependencies were not recorded")
 	}
-	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
+	service := &Server{Config: cat.config, engine: engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
 	value, err := service.developerRun(context.Background(), Object{"feedId": "example:latest"})
 	if err != nil || !strings.Contains(string(raw(value)), "Hello Alice") {
 		t.Fatal("registered manifest callback did not execute through the server", err, string(raw(value)))
@@ -95,7 +95,7 @@ func TestSourceModulesRejectMissingFilesAndEscapingSymlinks(t *testing.T) {
 		t.Skip(err)
 	}
 	for _, module := range []string{"../outside.js", "/absolute.js", "./missing.js", "./escape.js"} {
-		definition, _ := json.Marshal(Object{"feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"load": module + "#load"}}}})
+		definition := Object{"feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"load": module + "#load"}}}}
 		if _, err := sourceModules(definition, root); err == nil {
 			t.Fatalf("accepted invalid module %q", module)
 		}
@@ -122,7 +122,7 @@ func TestSourceReplacesRemovedFeedDependencies(t *testing.T) {
 	if err := cat.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
+	service := &Server{Config: cat.config, engine: testSourceEngine(t, cat), catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
 	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:latest"}); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestSourceTracksConditionalImportsAcrossInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := builtinRSSTestServer(t)
-	service.Config, service.catalog, service.engine, service.browsers = cat.config, cat, cat.engine, &browsers{}
+	service.Config, service.catalog, service.engine, service.browsers = cat.config, cat, testSourceEngine(t, cat), &browsers{}
 	service.httpClient = &http.Client{Transport: http.DefaultTransport}
 	for _, mode := range []string{"a", "b"} {
 		if _, err := service.loadFeed(t.Context(), "example:latest", Object{"mode": mode}, "", nil); err != nil {
@@ -307,5 +307,45 @@ func TestSourceRecoversRestoredCallbackAfterFailedRefresh(t *testing.T) {
 	}
 	if source, err := cat.Resolve(t.Context(), "cold"); err != nil || source == nil || source.Feeds["cold:latest"] == nil {
 		t.Fatal("First callback creation did not recover without a manifest edit", err)
+	}
+}
+
+func TestSourceModuleSymlinkRetarget(t *testing.T) {
+	cat := testCatalog(t)
+	dir := filepath.Join(cat.config.Sources, "example")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"source.json": `{"title":"Example","color":"blue","feeds":[{"id":"latest","network":[],"loader":{"type":"custom","load":"./alias.js#loadItems"}}]}`,
+		"first.js":    "export function loadItems(){}",
+		"second.js":   "export function loadItems(){}",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(dir, "alias.js")
+	if err := os.Symlink("first.js", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := cat.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var revision string
+	for _, target := range []string{"first.js", "second.js"} {
+		if revision != "" {
+			if err := os.Remove(link); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, link); err != nil {
+				t.Fatal(err)
+			}
+		}
+		source, err := cat.Resolve(t.Context(), "example")
+		if err != nil || source == nil || source.Revision == revision || filepath.Base(source.Modules["./alias.js"]) != target {
+			t.Fatalf("did not resolve module to %s: %v", target, err)
+		}
+		revision = source.Revision
 	}
 }

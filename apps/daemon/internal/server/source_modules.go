@@ -3,54 +3,47 @@ package server
 import (
 	"fmt"
 	"strings"
-
-	"github.com/MoeForge/moego/json"
 )
+
+type sourceModulePaths map[string]string
+
+func (modules sourceModulePaths) add(directory string, loader Object) error {
+	for _, kind := range []string{"load", "request"} {
+		value, exists := loader[kind]
+		if !exists {
+			continue
+		}
+		module, export, found := strings.Cut(text(value), "#")
+		if !found || export == "" || strings.Contains(export, "#") {
+			return invalid("Source callbacks must use ./module.js#exportName")
+		}
+		if !strings.HasPrefix(module, "./") {
+			return invalid("Source modules must use a relative ./ path")
+		}
+		if modules[module] != "" {
+			continue
+		}
+		path, err := safeFile(directory, strings.TrimPrefix(module, "./"))
+		if err != nil {
+			return fmt.Errorf("Invalid Source module %q: %w", module, err)
+		}
+		modules[module] = path
+	}
+	return nil
+}
 
 // Resolve manifest references without evaluating any author code. Import-time
 // dependencies are recorded by the execution's existing module loader.
-func sourceModules(definition json.RawMessage, directory string) (map[string]string, error) {
-	var manifest struct {
-		Snippets map[string]struct {
-			Loader map[string]json.RawMessage `json:"loader"`
-		} `json:"snippets"`
-		Feeds []struct {
-			Loader map[string]json.RawMessage `json:"loader"`
-		} `json:"feeds"`
+func sourceModules(manifest Object, directory string) (sourceModulePaths, error) {
+	modules := sourceModulePaths{}
+	for _, snippet := range object(manifest["snippets"]) {
+		if err := modules.add(directory, object(object(snippet)["loader"])); err != nil {
+			return nil, err
+		}
 	}
-	if err := json.Unmarshal(definition, &manifest); err != nil {
-		return nil, err
-	}
-	modules := map[string]string{}
-	loaders := []map[string]json.RawMessage{}
-	for _, snippet := range manifest.Snippets {
-		loaders = append(loaders, snippet.Loader)
-	}
-	for _, feed := range manifest.Feeds {
-		loaders = append(loaders, feed.Loader)
-	}
-	for _, loader := range loaders {
-		for _, kind := range []string{"load", "request"} {
-			raw, exists := loader[kind]
-			if !exists {
-				continue
-			}
-			var reference string
-			if err := json.Unmarshal(raw, &reference); err != nil {
-				return nil, fmt.Errorf("Invalid Source %s reference: %w", kind, err)
-			}
-			module, export, found := strings.Cut(reference, "#")
-			if !found || export == "" || strings.Contains(export, "#") {
-				return nil, invalid("Source callbacks must use ./module.js#exportName")
-			}
-			if !strings.HasPrefix(module, "./") {
-				return nil, invalid("Source modules must use a relative ./ path")
-			}
-			path, err := safeFile(directory, strings.TrimPrefix(module, "./"))
-			if err != nil {
-				return nil, fmt.Errorf("Invalid Source module %q: %w", module, err)
-			}
-			modules[module] = path
+	for _, feed := range array(manifest["feeds"]) {
+		if err := modules.add(directory, object(object(feed)["loader"])); err != nil {
+			return nil, err
 		}
 	}
 	return modules, nil

@@ -267,7 +267,11 @@ func requiresDesktopRPC(method string, params Object) bool {
 		"app.selectBrowser", "app.webAccess", "app.updateProxy", "app.checkWebPort", "app.updateWebAccess":
 		return true
 	case "app.action":
-		return desktopDiagnosticAction(text(params["name"]))
+		// An inline definition includes its own network and command grants.
+		// Only a trusted local caller may supply one. Installed Feeds keep
+		// using the permissions in the host's catalog.
+		name := text(params["name"])
+		return desktopDiagnosticAction(name) || name == "developer.runFeed" && object(params["input"])["source"] != nil
 	default:
 		return false
 	}

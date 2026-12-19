@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"net/http"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,13 +10,28 @@ import (
 	"newsnext/server/internal/script"
 )
 
-func TestHTMLLegacyEncoding(t *testing.T) {
-	resources, err := filepath.Abs("../../dist")
-	if err != nil {
-		t.Fatal(err)
+func TestHTMLDecoder(t *testing.T) {
+	for _, tc := range []struct {
+		label string
+		data  []byte
+		want  string
+	}{
+		{"", []byte("\ufeffA"), "A"},
+		{"utf-8", []byte("\ufeff\ufeffA"), "\ufeffA"},
+		{"utf-8", []byte{65, 0xff, 66}, "A�B"},
+		{"utf-16le", []byte{0xff, 0xfe, 65, 0}, "A"},
+		{"utf-16be", []byte{0xfe, 0xff, 0, 65}, "A"},
+		{"iso-8859-1", []byte{0x80}, "€"},
+		{"utf-8", []byte{0, 65, 66, 0}[1:3], "AB"},
+	} {
+		decode := compileHTMLDecoder(tc.label)
+		if got, err := decode(tc.data); err != nil || got != tc.want {
+			t.Errorf("%q %x produced %q, %v, want %q", tc.label, tc.data, got, err, tc.want)
+		}
 	}
-	engine := script.New(resources)
-	defer engine.Close()
+}
+
+func TestHTMLLegacyEncoding(t *testing.T) {
 	body := []byte("<article><h2>\xd6\xd0\xce\xc4</h2><a href='/item'>Link</a></article>")
 	for _, encoding := range []string{"gb2312", "GBK", "gb18030", "unsupported-encoding"} {
 		t.Run(encoding, func(t *testing.T) {
@@ -34,9 +48,9 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 					}}},
 				},
 			}
-			output, err := engine.Run(ctx, "load", input, t.TempDir(), script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
+			output, err := testSourceLoad(ctx, nil, input, t.TempDir(), script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/articles", 200, body), nil
-			}}, nil)
+			}})
 			if encoding == "unsupported-encoding" {
 				if err == nil || !strings.Contains(err.Error(), encoding) {
 					t.Fatalf("Expected unsupported encoding error, got %v", err)
@@ -46,7 +60,7 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			load, err := finalizeFeedCollection(ctx, output.Collected)
+			load, err := finalizeFeedCollection(ctx, Object{}, output.Data)
 			if err != nil {
 				t.Fatal(err)
 			}

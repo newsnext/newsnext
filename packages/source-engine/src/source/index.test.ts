@@ -1,6 +1,6 @@
 import type { FeedImageProxyOptions, FeedNetworkRule, FeedRadarRule } from "@newsnext/sdk/models"
 import type { FeedConfig } from "@newsnext/sdk/source"
-import type { FeedExecutionContext } from "../types"
+import type { FeedExecutionContext } from "../../test/types"
 
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
@@ -268,12 +268,12 @@ describe("source templates", () => {
     expect(resolveRules([defaultRender]).feeds.test?.network).toEqual([defaultRender])
     expect(() => resolveRules([{ ...defaultRender, scheme: "http" }])).toThrow(/exact HTTPS host/)
     // @ts-expect-error Rendering always uses the selected browser session.
-    expect(() => resolveRules([{ ...render, credentials: "include" }])).toThrow(/credentials/)
+    expect(() => resolveRules([{ ...render, credentials: "include" }])).toThrow(/network\.0\.(credentials|transport)/)
     expect(() => resolveRules([{ ...render, methods: ["POST"] }])).toThrow(/GET/)
     expect(() => resolveRules([{ ...render, host: "*.example.com" }])).toThrow(/exact HTTPS host/)
     expect(() => resolveRules([{ ...render, transport: "extension.fetch" }])).toThrow(/transport|waitFor/)
     // @ts-expect-error Render opens the requested URL directly.
-    expect(() => resolveRules([{ ...render, context: "https://example.com" }])).toThrow(/context/)
+    expect(() => resolveRules([{ ...render, context: "https://example.com" }])).toThrow(/network\.0\.(context|transport)/)
     const tab = { host: rule.host, transport: "extension.fetch", context: "https://page.example/" } satisfies FeedNetworkRule
     expect(resolveRules([tab]).feeds.test?.network).toEqual([tab])
     expect(() => resolveRules([{ ...tab, context: "tab" }])).toThrow(/context/)
@@ -372,18 +372,18 @@ describe("source templates", () => {
     } as unknown as FeedRadarRule]))).toThrow("radar.0.match.query")
   })
 
-  it("rejects unsafe parameter validation regexes", () => {
+  it.each(["123", ""])("rejects unsafe parameter validation regexes with default %j", (value) => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       params: {
         id: {
           type: "text",
           title: "ID",
-          default: "123",
+          default: value,
           validate: { regex: "^(a+)+$" },
         },
       },
-    })).toThrow("test:test.params.id.validate.regex is invalid")
+    })).toThrow("params.id.validate.regex is invalid")
   })
 
   it("does not compile template syntax in non-template source fields", () => {
@@ -667,7 +667,7 @@ describe("source Source validation", () => {
       title: "Source",
       color: "blue",
       feeds: [],
-    })).toThrow("feed count")
+    })).toThrow("/feeds': minItems")
 
     expect(() => resolveSource("test", {
       title: "Source",
@@ -691,7 +691,7 @@ describe("source Source validation", () => {
         },
       }],
     })).toThrow(
-      "feeds.0.id",
+      "/feeds/0/id",
     )
   })
 

@@ -70,7 +70,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	if _, _, err := database.retainContext(ctx, "scope", snapshot, &cardProjection{id: "card", value: raw(cardSnapshot{Load: snapshot})}); err != nil {
 		t.Fatal(err)
 	}
-	source := &Source{ID: "example", Revision: "fixed", Feeds: map[string]Object{card.FeedID: feed}}
+	source := &Source{ID: "example", Revision: "fixed", Feeds: map[string]*sourceLoader{card.FeedID: {descriptor: feed}}}
 	service := &Server{
 		engine: engine, database: database,
 		workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}},
@@ -131,7 +131,7 @@ func TestNativeFeedCancellation(t *testing.T) {
 	if _, err := normalizeFeedOutput(ctx, Object{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Output cancellation lost: %v", err)
 	}
-	if _, err := finalizeFeedCollection(ctx, Object{}); !errors.Is(err, context.Canceled) {
+	if _, err := finalizeFeedCollection(ctx, Object{}, Object{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Terminal collection cancellation lost: %v", err)
 	}
 	if _, err := parseRSS(ctx, []byte("<feed/>")); !errors.Is(err, context.Canceled) {
@@ -149,7 +149,11 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	defer engine.Close()
 	directory := t.TempDir()
 	entry := filepath.Join(directory, "loaders.mjs")
-	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {return {items:[{title:typeof params.count+":"+params.count+":"+params.owner,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}}}`), 0600); err != nil {
+	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {
+  const title = typeof params.count + ":" + params.count + ":" + params.owner
+  params.owner = "modified"
+  params.count = 99
+  return {items:[{title,url:"https://example.com/post",content:{html:'<p>Body <a href="/link">link</a></p>'}}],metadata:{description:"Loaded"}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	definition := Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed",
@@ -159,16 +163,8 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
 	}}}
 	ctx := context.Background()
-	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "source": definition}, directory, script.Host{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var feeds []Object
-	if err := json.Unmarshal(output.Value, &feeds); err != nil || len(feeds) != 1 {
-		t.Fatalf("Invalid catalog: %s, %v", output.Value, err)
-	}
-	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
-	if err := source.setCatalogFeeds(feeds); err != nil {
+	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
+	if err := source.compile(ctx, source.Definition); err != nil {
 		t.Fatal(err)
 	}
 	service := &Server{
@@ -220,10 +216,10 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+			output, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
 			var load Load
 			if err == nil {
-				load, err = finalizeFeedCollection(context.Background(), output.Collected)
+				load, err = finalizeFeedCollection(context.Background(), Object{}, output.Data)
 			}
 			if test.failure != "" {
 				if err == nil || !strings.Contains(err.Error(), test.failure) {
@@ -243,9 +239,6 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 }
 
 func TestNativeRSSProcessing(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
 	for _, test := range []struct{ name, body, url, markdown, failure string }{
 		{"atom", `<feed><title>Feed</title><link href="/home"/><entry><title>Post</title><link href="/post"/><content><![CDATA[<p><a href="/link">Link</a></p>]]></content></entry></feed>`, "https://configured.example/post", "[Link](https://configured.example/link)", ""},
 		{"json", `{"version":"https://jsonfeed.org/version/1.1","title":"Feed","home_page_url":"/home","items":[{"title":"Post","url":"https://example.test/post","content_html":"<p><a href='/link'>Link</a></p>"}]}`, "https://example.test/post", "[Link](https://configured.example/link)", ""},
@@ -254,18 +247,18 @@ func TestNativeRSSProcessing(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fetches := 0
-			output, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://configured.example/root/",
+			output, err := testSourceLoad(context.Background(), nil, Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://configured.example/root/",
 				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
 			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
-			}}, nil)
+			}})
 			if fetches != 1 {
 				t.Fatalf("RSS bridge count differs: fetch=%d", fetches)
 			}
 			var load Load
 			if err == nil {
-				load, err = finalizeFeedCollection(context.Background(), output.Collected)
+				load, err = finalizeFeedCollection(context.Background(), Object{}, output.Data)
 			}
 			if test.failure != "" {
 				if err == nil || !strings.Contains(err.Error(), test.failure) {
@@ -286,9 +279,6 @@ func TestNativeRSSProcessing(t *testing.T) {
 }
 
 func TestRSSFetchRetries(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
 	input := Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://example.test/", "title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}
 	for _, status := range []int{503, 204, 205} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
@@ -306,7 +296,7 @@ func TestRSSFetchRetries(t *testing.T) {
 			}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			output, err := engine.Run(ctx, "load", input, t.TempDir(), host, nil)
+			output, err := testSourceLoad(ctx, nil, input, t.TempDir(), host)
 			if status == 204 || status == 205 {
 				if err == nil || !strings.Contains(err.Error(), "Cannot fetch RSS data") || attempts != 1 {
 					t.Fatalf("Empty response: attempts=%d, err=%v", attempts, err)
@@ -316,7 +306,7 @@ func TestRSSFetchRetries(t *testing.T) {
 			if err != nil || attempts != 2 {
 				t.Fatalf("RSS retry: attempts=%d, err=%v", attempts, err)
 			}
-			load, err := finalizeFeedCollection(ctx, output.Collected)
+			load, err := finalizeFeedCollection(ctx, Object{}, output.Data)
 			if err != nil || len(load.Result.Items) != 1 {
 				t.Fatalf("Retried RSS: %v", err)
 			}
@@ -325,9 +315,6 @@ func TestRSSFetchRetries(t *testing.T) {
 }
 
 func TestRSSFetchCancellation(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
 	started, stopped := make(chan struct{}), make(chan struct{})
 	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 		defer close(stopped)
@@ -340,7 +327,7 @@ func TestRSSFetchCancellation(t *testing.T) {
 	finished := make(chan error, 1)
 	directory := t.TempDir()
 	go func() {
-		_, err := engine.Run(ctx, "load", Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host, nil)
+		_, err := testSourceLoad(ctx, nil, Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}}, directory, host)
 		finished <- err
 	}()
 	select {
@@ -355,7 +342,7 @@ func TestRSSFetchCancellation(t *testing.T) {
 			t.Fatal("Canceled RSS returned a result")
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("RSS VM survived cancellation")
+		t.Fatal("RSS load survived cancellation")
 	}
 	select {
 	case <-stopped:

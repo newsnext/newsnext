@@ -58,8 +58,8 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 		if execution == nil {
 			return imageResult{}, "", fail("FEED_NOT_FOUND", "Feed is unavailable")
 		}
-		if execution.source != nil {
-			matched, err := matchFeedNetwork(execution.source.imageProxy[feedID], http.MethodGet, parsed)
+		if execution.plan != nil {
+			matched, err := matchFeedNetwork(execution.plan.imageProxy, http.MethodGet, parsed)
 			if err != nil {
 				return imageResult{}, "", err
 			}

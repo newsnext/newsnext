@@ -7,36 +7,9 @@ import (
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/MoeForge/moego/json"
-	"newsnext/server/internal/script"
 )
 
-func (source *Source) setCatalogFeeds(feeds []Object) error {
-	descriptors := make(map[string]Object, len(feeds))
-	networks := make(map[string][]feedNetworkRule, len(feeds))
-	imageProxy := make(map[string][]feedNetworkRule)
-	for _, feed := range feeds {
-		id := text(feed["id"])
-		var rules []feedNetworkRule
-		if err := json.Unmarshal(raw(feed["network"]), &rules); err != nil || rules == nil {
-			return fmt.Errorf("Invalid network rules for Feed %q", id)
-		}
-		descriptors[id] = feed
-		networks[id] = rules
-		if value := feed["imageProxy"]; value != nil {
-			var options []feedNetworkRule
-			if err := json.Unmarshal(raw(value), &options); err != nil {
-				return fmt.Errorf("Invalid image proxy options for Feed %q", id)
-			}
-			imageProxy[id] = options
-		}
-	}
-	source.Feeds, source.requestNetworks, source.imageProxy = descriptors, networks, imageProxy
-	return nil
-}
-
-// Resolve executes only the requested Source. Unrelated entries never hold its lock.
+// Resolve compiles only the requested Source. Unrelated entries never hold its lock.
 func (c *catalog) Resolve(ctx context.Context, id string) (*Source, error) {
 	for {
 		if err := ctx.Err(); err != nil {
@@ -46,7 +19,7 @@ func (c *catalog) Resolve(ctx context.Context, id string) (*Source, error) {
 		if source == nil {
 			return nil, nil
 		}
-		if source.Feeds != nil && dependenciesUnchanged(source.Dependencies) {
+		if source.Feeds != nil && source.unchanged() {
 			if len(source.Feeds) == 0 {
 				return nil, nil
 			}
@@ -91,7 +64,7 @@ func (c *catalog) resolve(ctx context.Context, source *Source) (*Source, error) 
 		changed[id] = true
 	}
 	for id, feed := range next.Feeds {
-		c.feeds[id] = feed
+		c.feeds[id] = feed.descriptor
 		changed[id] = true
 	}
 	c.sources[source.ID] = next
@@ -120,7 +93,10 @@ func (c *catalog) ResolveFeed(ctx context.Context, id string) (Object, error) {
 	if err != nil || source == nil {
 		return nil, err
 	}
-	return clone(source.Feeds[id]), nil
+	if plan := source.Feeds[id]; plan != nil {
+		return clone(plan.descriptor), nil
+	}
+	return nil, nil
 }
 
 func (c *catalog) ResolveAll(ctx context.Context) error {
@@ -146,43 +122,26 @@ func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, er
 	}
 	for _, path := range source.Paths {
 		definition, err := readBounded(path, 16*1024*1024)
-		input := Object{"sourceId": source.ID, "source": json.RawMessage(definition)}
-		var modules map[string]string
-		var output script.Result
+		source.Directory = filepath.Dir(path)
 		if err == nil {
 			execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-			output, err = c.engine.Run(execution, "catalog", input, filepath.Dir(path), script.Host{}, nil)
+			err = source.compile(execution, definition)
 			cancel()
-		}
-		if err == nil {
-			modules, err = sourceModules(definition, filepath.Dir(path))
 		}
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
-		}
-		var feeds []Object
-		if err == nil {
-			err = json.Unmarshal(output.Value, &feeds)
-		}
-		if err == nil {
-			err = source.setCatalogFeeds(feeds)
 		}
 		if err != nil {
 			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
 			continue
 		}
-		source.Definition = definition
-		source.Directory, source.Modules = filepath.Dir(path), modules
-		for _, module := range modules {
+		for _, module := range source.Modules {
 			source.Dependencies[module] = fileHash(module)
-		}
-		for path, hash := range output.Dependencies {
-			source.Dependencies[path] = hash
 		}
 		break
 	}
 	if source.Feeds == nil {
-		source.Feeds = map[string]Object{}
+		source.Feeds = map[string]*sourceLoader{}
 	}
 	observed := map[string]string{}
 	for path := range previous.Dependencies {

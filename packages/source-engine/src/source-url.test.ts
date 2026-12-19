@@ -2,19 +2,17 @@ import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
 import { resolveSource, validateFeedLoaderOutput, unexpectedExec } from "../test/runtime"
 import { resolveFeedMetadata } from "./feed/metadata"
-import { toFeedDescriptor } from "./request"
-import { parseSourceBaseUrl, resolveSourceUrl } from "./source-url"
+import { resolveSourceUrl } from "./source-url"
 
 describe("source base URL", () => {
   it("accepts absolute HTTP(S) URLs and rejects unsafe bases", () => {
-    expect(parseSourceBaseUrl("https://example.com/news/", "test.baseUrl"))
-      .toBe("https://example.com/news/")
-    expect(() => parseSourceBaseUrl("/news", "test.baseUrl"))
-      .toThrow("test.baseUrl must be an absolute HTTP(S) URL")
-    expect(() => parseSourceBaseUrl("file:///news", "test.baseUrl"))
-      .toThrow("test.baseUrl must be an absolute HTTP(S) URL without credentials")
-    expect(() => parseSourceBaseUrl("https://user:secret@example.com", "test.baseUrl"))
-      .toThrow("test.baseUrl must be an absolute HTTP(S) URL without credentials")
+    const compile = (baseUrl: string) => resolveSource("example", {
+      title: "Example", color: "blue", baseUrl, feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "/rss" } }],
+    })
+    expect(compile("https://example.com/news/").feeds.feed!.source.baseUrl).toBe("https://example.com/news/")
+    for (const base of ["/news", "file:///news", "https://user:secret@example.com"]) {
+      expect(() => compile(base)).toThrow("baseUrl")
+    }
   })
   it("resolves only completed root-relative URLs", () => {
     expect(resolveSourceUrl("/items", "https://example.com/news/")).toBe("https://example.com/items")
@@ -32,8 +30,7 @@ describe("source base URL", () => {
       baseUrl: "https://example.com/news/",
       feeds: [{ id: "latest", network: [], params: { home: { type: "text", title: "Home", default: "/users/alice" } }, metadata: { url: "{{ feed.params.home }}" }, loader: { type: "json", url: "/api", fields: { title: "title", url: "url" } } }],
     }
-    const feed = resolveSource("example", definition).feeds.latest!
-    const descriptor = toFeedDescriptor("example:latest", feed)
+    const descriptor = resolveSource("example", definition).feeds.latest!
     expect(descriptor).not.toHaveProperty("baseUrl")
     expect(descriptor.source.baseUrl).toBe("https://example.com/news/")
     expect(descriptor.metadata.url).toBe("{{ feed.params.home }}")

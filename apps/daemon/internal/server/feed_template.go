@@ -24,7 +24,17 @@ type feedTemplateExpression struct {
 	offset   int
 }
 
+var feedTemplatePaths = map[string][]string{
+	"radarParams":   {"radar.path", "radar.query"},
+	"radarMetadata": {"feed.params", "feed.paramLabels", "radar.page", "radar.path", "radar.query"},
+	"metadata":      {"feed.params", "feed.paramLabels"},
+	"request":       {"feed.params"},
+	"field":         {"feed.params", "feed.paramLabels", "request.url", "field.value"},
+	"jsonField":     {"item", "feed.params", "feed.paramLabels", "request.url", "field.value"},
+}
+
 type feedTemplateParser struct {
+	paths    []string
 	source   string
 	position int
 }
@@ -191,10 +201,13 @@ func (p *feedTemplateParser) value(depth int) (feedTemplateValue, error) {
 		}
 		prefix = append(prefix, name)
 	}
-	if len(prefix) < 2 || prefix[0] != "feed" || (prefix[1] != "params" && prefix[1] != "paramLabels") {
-		return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: feed.params, feed.paramLabels", strings.Join(prefix, "."))
+	for _, path := range p.paths {
+		root, key, nested := strings.Cut(path, ".")
+		if root == prefix[0] && (!nested || len(prefix) > 1 && prefix[1] == key) {
+			return value, nil
+		}
 	}
-	return value, nil
+	return feedTemplateValue{}, fmt.Errorf("Template path %q is not available; expected one of: %s", strings.Join(prefix, "."), strings.Join(p.paths, ", "))
 }
 
 func (p *feedTemplateParser) expression(start int) (feedTemplateExpression, error) {
@@ -259,7 +272,10 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 	if v.root == "" {
 		return v.literal, nil
 	}
-	current := scope[v.root]
+	current, found := scope[v.root]
+	if !found {
+		return feedUndefined, nil
+	}
 	for _, key := range v.keys {
 		value, err := key.lookup(scope)
 		if err != nil {
@@ -294,7 +310,7 @@ func (v feedTemplateValue) lookup(scope Object) (any, error) {
 	return current, nil
 }
 
-func (e feedTemplateExpression) render(scope Object) (string, error) {
+func (e feedTemplateExpression) evaluate(scope Object) (any, error) {
 	var value any
 	for _, candidate := range e.values {
 		var err error
@@ -307,10 +323,20 @@ func (e feedTemplateExpression) render(scope Object) (string, error) {
 			break
 		}
 	}
-	if _, missing := value.(undefinedFeedValue); value == nil || missing {
-		return "", nil
+	if _, missing := value.(undefinedFeedValue); value == nil || missing || !e.encoded {
+		return value, nil
 	}
+	text, err := templateText(value)
+	if err != nil {
+		return nil, err
+	}
+	return encodeFeedURLComponent(text), nil
+}
+
+func templateText(value any) (string, error) {
 	switch value.(type) {
+	case nil, undefinedFeedValue:
+		return "", nil
 	case string, float64, int, int64, bool:
 	default:
 		return "", fmt.Errorf("Template output must be a string, number, or boolean")
@@ -319,15 +345,13 @@ func (e feedTemplateExpression) render(scope Object) (string, error) {
 	if feedTextLength(text) > 100000 {
 		return "", fmt.Errorf("Template output cannot exceed 100000 characters")
 	}
-	if e.encoded {
-		text = encodeFeedURLComponent(text)
-	}
 	return text, nil
 }
 
-func compileNativeFeedTemplate(template string) ([]feedTemplatePart, error) {
+func compileNativeFeedTemplate(template, slot string) ([]feedTemplatePart, error) {
+	key := slot + "\x00" + template
 	feedTemplates.Lock()
-	parts, found := feedTemplates.entries[template]
+	parts, found := feedTemplates.entries[key]
 	feedTemplates.Unlock()
 	if found {
 		return parts, nil
@@ -345,8 +369,10 @@ func compileNativeFeedTemplate(template string) ([]feedTemplatePart, error) {
 			break
 		}
 		start := cursor + offset
-		parts = append(parts, feedTemplatePart{text: template[cursor:start]})
-		parser := feedTemplateParser{source: template, position: start + 2}
+		if start > cursor {
+			parts = append(parts, feedTemplatePart{text: template[cursor:start]})
+		}
+		parser := feedTemplateParser{source: template, position: start + 2, paths: feedTemplatePaths[slot]}
 		expression, err := parser.expression(start)
 		if err != nil {
 			return nil, err
@@ -361,7 +387,7 @@ func compileNativeFeedTemplate(template string) ([]feedTemplatePart, error) {
 			break
 		}
 	}
-	feedTemplates.entries[template] = parts
+	feedTemplates.entries[key] = parts
 	feedTemplates.Unlock()
 	return parts, nil
 }
@@ -389,42 +415,84 @@ func (v feedTemplateValue) validateParams(params Object) error {
 	return nil
 }
 
-func renderFeedTemplate(template string, scope, params Object, location string) (string, error) {
-	parts, err := compileNativeFeedTemplate(template)
+func bindFeedTemplate(template string, params Object, location, slot string) ([]feedTemplatePart, error) {
+	parts, err := compileNativeFeedTemplate(template, slot)
 	if err != nil {
-		return "", fmt.Errorf("Invalid source template at %s: %w", location, err)
+		return nil, fmt.Errorf("Invalid source template at %s: %w", location, err)
 	}
-	for _, part := range parts {
-		if part.expression == nil {
-			continue
-		}
-		for _, value := range part.expression.values {
-			if err := value.validateParams(params); err != nil {
-				return "", fmt.Errorf("Invalid source template at %s: %w", location, err)
+	if params != nil {
+		for _, part := range parts {
+			if part.expression == nil {
+				continue
+			}
+			for _, value := range part.expression.values {
+				if err := value.validateParams(params); err != nil {
+					return nil, fmt.Errorf("Invalid source template at %s: %w", location, err)
+				}
 			}
 		}
 	}
+	return parts, nil
+}
+
+// Match the SDK's XML entity escaping only for interpolated HTML values.
+func escapeFeedHTML(value string) string {
+	var out strings.Builder
+	for _, r := range value {
+		switch r {
+		case '&':
+			out.WriteString("&amp;")
+		case '<':
+			out.WriteString("&lt;")
+		case '>':
+			out.WriteString("&gt;")
+		case '"':
+			out.WriteString("&quot;")
+		case '\'':
+			out.WriteString("&apos;")
+		default:
+			if r < 128 {
+				out.WriteRune(r)
+			} else {
+				out.WriteString("&#" + strconv.Itoa(int(r)) + ";")
+			}
+		}
+	}
+	return out.String()
+}
+
+func compileLoaderTemplate(template string, params Object, location, slot string, html bool) (func(Object) (string, error), error) {
+	parts, err := bindFeedTemplate(template, params, location, slot)
+	if err != nil {
+		return nil, err
+	}
+	return func(scope Object) (string, error) {
+		return renderFeedTemplate(parts, scope, location, html)
+	}, nil
+}
+
+func renderFeedTemplate(parts []feedTemplatePart, scope Object, location string, html bool) (string, error) {
 	var output strings.Builder
 	length := 0
-	appendText := func(text string) error {
-		length += feedTextLength(text)
-		if length > 100000 {
-			return fmt.Errorf("Failed to render source template at %s: Template output cannot exceed 100000 characters", location)
-		}
-		output.WriteString(text)
-		return nil
-	}
 	for _, part := range parts {
 		text := part.text
 		if expression := part.expression; expression != nil {
-			text, err = expression.render(scope)
+			value, err := expression.evaluate(scope)
+			if err == nil {
+				text, err = templateText(value)
+			}
 			if err != nil {
 				return "", fmt.Errorf("Failed to render source template at %s: %w in %s at offset %d", location, err, expression.source, expression.offset)
 			}
+			if html {
+				text = escapeFeedHTML(text)
+			}
 		}
-		if err := appendText(text); err != nil {
-			return "", err
+		length += feedTextLength(text)
+		if length > 100000 {
+			return "", fmt.Errorf("Failed to render source template at %s: Template output cannot exceed 100000 characters", location)
 		}
+		output.WriteString(text)
 	}
 	return output.String(), nil
 }
@@ -436,7 +504,11 @@ func renderFeedMetadataValue(ctx context.Context, value any, scope, params Objec
 	switch value := value.(type) {
 	case string:
 		if strings.Contains(value, "{{") || strings.Contains(value, "{%") {
-			return renderFeedTemplate(value, scope, params, location)
+			parts, err := bindFeedTemplate(value, params, location, "metadata")
+			if err != nil {
+				return nil, err
+			}
+			return renderFeedTemplate(parts, scope, location, false)
 		}
 	case []any:
 		result := make([]any, len(value))

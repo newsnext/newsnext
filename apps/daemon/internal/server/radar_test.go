@@ -53,7 +53,7 @@ func TestRadarPlanInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logs.close()
-	cat := &catalog{config: config, engine: engine, logs: logs, events: &eventBus{}}
+	cat := &catalog{config: config, logs: logs, events: &eventBus{}}
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,6 @@ func TestRadarPlanInvalidation(t *testing.T) {
 	}
 	replacement := script.New(resources)
 	defer replacement.Close()
-	cat.engine = replacement
 	write(`,"radar":[]`)
 	if err := cat.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
@@ -116,7 +115,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	feed := Object{"id": "example:feed", "params": Object{"scope": Object{"type": "text", "default": "all"}}, "radar": []any{Object{"id": "page", "match": Object{"hosts": []string{"example.test"}}, "patch": Object{"params": Object{"scope": Object{"type": "selected", "select": "button", "active": ".active", "values": []string{"one", "two"}}}}}}}
 	app := &Server{Config: Config{Options: Options{Root: t.TempDir()}}, ctx: context.Background(), engine: engine, catalog: &catalog{
 		feeds:   map[string]Object{"example:feed": feed},
-		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]Object{"example:feed": feed}}},
+		sources: map[string]*Source{"example": {ID: "example", Feeds: map[string]*sourceLoader{"example:feed": {descriptor: feed}}}},
 	}}
 	workspace, err := openWorkspace(app.Config.Root, false, nil)
 	if err != nil {

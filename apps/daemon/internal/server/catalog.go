@@ -15,18 +15,15 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
-	"newsnext/server/internal/script"
 )
 
 var identifier = regexp.MustCompile(`^[\w-]+$`)
 
 type Source struct {
 	ID, Revision, SecretID, Directory string
-	Modules                           map[string]string
+	Modules                           sourceModulePaths
 	Definition                        json.RawMessage
-	Feeds                             map[string]Object
-	requestNetworks                   map[string][]feedNetworkRule
-	imageProxy                        map[string][]feedNetworkRule
+	Feeds                             map[string]*sourceLoader
 	Dependencies                      map[string]string
 	baseDependencies                  map[string]string
 	feedDependencies                  map[string]map[string]string
@@ -56,7 +53,6 @@ type catalog struct {
 	mu                  sync.RWMutex
 	refreshMu           sync.Mutex
 	config              Config
-	engine              *script.Engine
 	logs                *logger
 	sources             map[string]*Source
 	feeds               map[string]Object
@@ -183,7 +179,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	for id, entries := range paths {
 		previous := c.Source(id)
 		if previous != nil && slices.Equal(previous.Paths, entries) {
-			if previous.Feeds == nil || len(previous.Feeds) > 0 && dependenciesUnchanged(previous.Dependencies) {
+			if previous.Feeds == nil || len(previous.Feeds) > 0 && previous.unchanged() {
 				sources[id] = previous
 				continue
 			}
@@ -220,7 +216,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	feeds := map[string]Object{}
 	for _, source := range sources {
 		for id, feed := range source.Feeds {
-			feeds[id] = feed
+			feeds[id] = feed.descriptor
 		}
 	}
 	indexed := len(c.sources) != len(sources)
@@ -349,10 +345,16 @@ func (s *Source) rebuildDependencies() {
 	s.Dependencies = combineDependencyGraphs(s.baseDependencies, s.feedDependencies)
 }
 
-// A removed dependency invalidates its last observed hash once. Keeping an
-// absent path stable lets the next successful execution replace its graph.
-func dependenciesUnchanged(dependencies map[string]string) bool {
-	for path, hash := range dependencies {
+func (s *Source) unchanged() bool {
+	// Hashes of resolved files alone miss a retargeted module symlink.
+	for ref, path := range s.Modules {
+		current, err := filepath.EvalSymlinks(filepath.Join(s.Directory, ref))
+		if err != nil || current != path {
+			return false
+		}
+	}
+	// A missing dependency invalidates its last observed hash only once.
+	for path, hash := range s.Dependencies {
 		if fileHash(path) != hash {
 			return false
 		}

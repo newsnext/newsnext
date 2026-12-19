@@ -190,11 +190,9 @@
     "packages/source-engine": {
       "name": "@newsnext/source-engine",
       "dependencies": {
-        "@jmespath-community/jmespath": "1.6.0",
         "@newsnext/sdk": "workspace:*",
         "@newsnext/shared": "workspace:*",
         "entities": "^9.0.0",
-        "ky": "catalog:",
         "path-to-regexp": "^9.0.1",
       },
       "devDependencies": {
@@ -482,8 +480,6 @@
     "@img/sharp-win32-x64": ["@img/sharp-win32-x64@0.35.6", "", { "os": "win32", "cpu": "x64" }, "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ=="],
 
     "@internationalized/number": ["@internationalized/number@3.6.9", "", { "dependencies": { "@swc/helpers": "^0.5.0" } }, "sha512-GgWy2caO/+hV9sT/oCTWGHvbjmJMPT9kkXzoKRLnkEq7adghhR7UprhvY9sXrKfrp3NcDfhF6QQHXR1KfQbB8g=="],
-
-    "@jmespath-community/jmespath": ["@jmespath-community/jmespath@1.6.0", "", { "bin": { "jp": "dist/cli.mjs" } }, "sha512-SJr6Iy2nErKvR5s8evC9APNU0fjaMvBHZubRVjHka29fdxW+9L+mPdWWW2jQTWxF6Yd/hJPYFtt/EsjWobdS9g=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

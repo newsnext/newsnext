@@ -2,9 +2,9 @@ import { Buffer } from "node:buffer"
 import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import { parseRss } from "../../test/runtime"
-import { readRssBytes } from "./rss"
+import { readLoaderBytes } from "./response"
 
-describe("RSS input", () => {
+describe("request response bytes", () => {
   it("stops and cancels an oversized stream without a declared length", async () => {
     let cancelled = false
     const chunk = new Uint8Array(1 << 20)
@@ -16,7 +16,7 @@ describe("RSS input", () => {
         cancelled = true
       },
     }))
-    await expect(readRssBytes(response)).rejects.toThrow("RSS feed exceeds 16 MiB")
+    await expect(readLoaderBytes(response)).rejects.toThrow("Loader response exceeds 16 MiB")
     expect(cancelled).toBe(true)
     expect(response.body?.locked).toBe(false)
   })
@@ -30,7 +30,7 @@ describe("RSS input", () => {
         controller.close()
       },
     }))
-    const data = await readRssBytes(response)
+    const data = await readLoaderBytes(response)
     expect(data.byteLength).toBe(16 << 20)
     expect(data[0]).toBe(255)
     expect(data.at(-1)).toBe(254)

@@ -2,11 +2,12 @@ import type { FeedParamSchemaMap, FeedRadarRule, HtmlFieldConfig } from "@newsne
 import { isFeedMetadataKey, isFeedPresentationType } from "@newsnext/sdk/models"
 import { firstJsonSchemaIssue, radarPageParamDefinition } from "@newsnext/sdk/schemas"
 import { informationFieldEntries } from "../information"
-import { FEED_LIMITS } from "../limits"
 import { validateFieldTransforms } from "../loaders/field-transforms"
 import { validateFeedParamValue } from "../params/index"
 import { compileFeedTemplate, isTemplate } from "../templates/index"
 import { compileRadarPath } from "./path"
+
+const maxRadarSelectorLength = 500
 
 export function validateRadarRules(
   rules: FeedRadarRule[] | undefined,
@@ -176,7 +177,7 @@ function validateRadarHtmlField(
       || selectors.length === 0
       || selectors.some(selector =>
         typeof selector !== "string"
-        || selector.length > FEED_LIMITS.maxRadarFieldSelectorLength,
+        || selector.length > maxRadarSelectorLength,
       )
     )
   ) {
@@ -191,7 +192,7 @@ function validateRadarHtmlField(
     && (
       typeof field.attr !== "string"
       || !field.attr.trim()
-      || field.attr.length > FEED_LIMITS.maxRadarFieldAttributeLength
+      || field.attr.length > 100
       || !/^[\w:.-]+$/.test(field.attr)
     )
   ) {
@@ -248,7 +249,7 @@ function validateRadarTraversals(
         selector !== undefined
         && (
           typeof selector !== "string"
-          || selector.length > FEED_LIMITS.maxRadarFieldSelectorLength
+          || selector.length > maxRadarSelectorLength
         )
       )
     ) {

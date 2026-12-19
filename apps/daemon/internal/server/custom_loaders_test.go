@@ -36,7 +36,7 @@ func TestCustomLoaderProcessing(t *testing.T) {
 		"id": "feed", "network": testNetwork("https://example.test", networkDirect),
 		"params": Object{"category": Object{"type": "select", "title": "Category", "default": "news", "values": []any{Object{"value": "news", "label": "News"}}}},
 		"loader": Object{"type": "custom", "load": "./loaders.ts#loadFeed"},
-	}}}, "modules": Object{"./loaders.ts": entry}, "params": Object{"category": "news"}}
+	}}}, "params": Object{"category": "news"}}
 	requests := []string{}
 	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 		requests = append(requests, request.URL.Path)
@@ -53,11 +53,11 @@ func TestCustomLoaderProcessing(t *testing.T) {
 		}
 		return testHTTPResponse(request.URL.String(), 200, []byte(body)), nil
 	}}
-	output, err := engine.Run(context.Background(), "load", input, directory, host, nil)
+	output, err := testSourceLoad(context.Background(), engine, input, directory, host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	load, err := finalizeFeedCollection(context.Background(), output.Collected)
+	load, err := finalizeFeedCollection(context.Background(), object(input["params"]), output.Data)
 	if err != nil {
 		t.Fatal(err)
 	}

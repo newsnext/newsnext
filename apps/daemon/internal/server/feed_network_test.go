@@ -70,20 +70,12 @@ export async function load({ mode }, ctx) {
   ]
 }`)
 	ctx := t.Context()
-	output, err := engine.Run(ctx, "catalog", Object{"sourceId": "example", "source": definition}, directory, script.Host{}, nil)
-	if err != nil {
+	source := &Source{ID: "example", Definition: definition, Directory: directory, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
+	if err := source.compile(ctx, source.Definition); err != nil {
 		t.Fatal(err)
 	}
-	var feeds []Object
-	if err := json.Unmarshal(output.Value, &feeds); err != nil || len(feeds) != 3 {
-		t.Fatalf("Invalid catalog: %s, %v", output.Value, err)
-	}
-	source := &Source{ID: "example", Definition: definition, Directory: directory, Modules: map[string]string{"./loaders.mjs": entry}, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
-	if err := source.setCatalogFeeds(feeds); err != nil {
-		t.Fatal(err)
-	}
-	if feedRequiresBrowser(source.Feeds["example:static"], source.requestNetworks["example:static"]) || len(source.requestNetworks["example:signed"]) != 1 {
-		t.Fatalf("Unexpected Feed network catalog: %s", output.Value)
+	if source.Feeds["example:static"].requiresBrowser || len(source.Feeds["example:signed"].network) != 1 {
+		t.Fatalf("Unexpected Feed network catalog: %s", raw(source.Feeds))
 	}
 
 	var calls []string
@@ -120,7 +112,7 @@ export async function load({ mode }, ctx) {
 		{"signed", "https://api.example/signed/article?stamp=42&sign=f2c8ae55b0131494c350093ede096e07"},
 		{"post", "https://api.example/submit?page=7"},
 	} {
-		load, err := service.executeSourceFeed(ctx, source, test.key, Object{}, nil, nil)
+		load, err := service.executeFeed(ctx, source.execution(test.key), Object{}, nil, nil)
 		if err != nil || len(load.Result.Items) != 1 {
 			t.Fatalf("%s: %v, %s", test.key, err, raw(load))
 		}
@@ -133,12 +125,12 @@ export async function load({ mode }, ctx) {
 	}
 	count := len(calls)
 	for _, mode := range []string{"escape", "unknown", "post", "sdk", "fs", "global"} {
-		if _, err := service.executeSourceFeed(ctx, source, "signed", Object{"mode": mode}, nil, nil); err == nil || len(calls) != count {
+		if _, err := service.executeFeed(ctx, source.execution("signed"), Object{"mode": mode}, nil, nil); err == nil || len(calls) != count {
 			t.Fatalf("%s reached the outbound transport or failed to reject: %v, %v", mode, err, calls)
 		}
 	}
 	redirect = true
-	if _, err := service.executeSourceFeed(ctx, source, "signed", Object{}, nil, nil); err == nil || len(calls) != count+1 {
+	if _, err := service.executeFeed(ctx, source.execution("signed"), Object{}, nil, nil); err == nil || len(calls) != count+1 {
 		t.Fatalf("Redirect was followed or not rejected: %v, %v", err, calls)
 	}
 }
@@ -232,7 +224,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.feedNetworkFetch(feedID, source.requestNetworks[feedID], app.browsers.Capture(), nil, false, nil)(request); err == nil || !strings.Contains(err.Error(), "has no network rule") {
+	if _, err := app.feedNetworkFetch(feedID, source.Feeds[feedID].network, app.browsers.Capture(), nil, false, nil)(request); err == nil || !strings.Contains(err.Error(), "has no network rule") {
 		t.Fatalf("Loader could use an image proxy route: %v", err)
 	}
 	if _, _, err := app.loadImage(ctx, imageURL, feedID); err != nil {

@@ -19,7 +19,6 @@ import (
 func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t *testing.T) {
 	cat := testCatalog(t)
 	ctx := context.Background()
-	cat.engine = nil
 	app := &Server{catalog: cat, workspace: &Workspace{}}
 	if err := cat.Refresh(ctx); err != nil {
 		t.Fatal(err)
@@ -356,7 +355,7 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 
 func TestRSSConfigRejectsInvalidRules(t *testing.T) {
 	cat := testCatalog(t)
-	app := &Server{Config: cat.config, engine: cat.engine, ctx: t.Context()}
+	app := &Server{Config: cat.config, ctx: t.Context()}
 	for _, config := range []string{
 		`{"network":[{"host":"*.forum.test","transport":"extension.fetch","credentials":"include"}]}`,
 		`{"network":[{"host":"forum.test","transport":"unsupported"}]}`,

@@ -200,23 +200,20 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 		t.Fatalf("Changed import reused: %s", second.Value)
 	}
 }
-func TestRSSNativeXMLHost(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := script.New(resources)
-	defer engine.Close()
+func TestRSSNativeXMLDecoding(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		xml  []byte
 	}{{"utf8", []byte(`<rss><channel><title>001</title><item><title>Café</title><link>https://example.test/post?x=1&amp;y=2</link></item></channel></rss>`)}, {"latin1", []byte("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><item><title>Caf\xe9</title><link>https://example.test/post</link></item></channel></rss>")}} {
 		t.Run(test.name, func(t *testing.T) {
 			source := Object{"title": "RSS", "color": "orange", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
-			result, err := engine.Run(context.Background(), "load", Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+			result, err := testSourceLoad(context.Background(), nil, Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/feed", 200, test.xml), nil
-			}}, nil)
+			}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			load, err := finalizeFeedCollection(context.Background(), result.Collected)
+			load, err := finalizeFeedCollection(context.Background(), Object{}, result.Data)
 			if err != nil || len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "Café" {
 				t.Fatalf("RSS result: %s, %v", raw(load), err)
 			}

@@ -54,8 +54,16 @@ func TestLoaderCommandPolicy(t *testing.T) {
 	literal := "$(echo hi); *"
 	args := []any{"-test.run=^TestLoaderCommandHelper$", "--", literal}
 	c := loaderCommands{rules: []any{Object{"command": command, "args": args}, Object{"command": "none", "args": []any{}}}}
-	if !c.allows("none", nil) || c.allows("none", []string{"x"}) || c.allows(command, nil) || c.allows("other", nil) {
-		t.Fatal("incorrect exec match")
+	for _, tc := range []struct {
+		command string
+		args    []any
+		allowed bool
+	}{
+		{"none", nil, true}, {"none", []any{"x"}, false}, {command, nil, false}, {"other", nil, false},
+	} {
+		if matchesExecRule(c.rules, tc.command, tc.args, false) != tc.allowed {
+			t.Fatalf("incorrect exec match for %q %v", tc.command, tc.args)
+		}
 	}
 	run := func(ctx context.Context, value any) (Object, error) {
 		return c.run(ctx, raw(Object{"command": command, "args": []any{args[0], args[1], value}}))
@@ -64,8 +72,10 @@ func TestLoaderCommandPolicy(t *testing.T) {
 	if err != nil || got["stdout"] != literal || got["stderr"] != "diagnostic" || got["exitCode"] != 7 {
 		t.Fatal(got, err)
 	}
-	if _, err := run(t.Context(), "other"); err == nil || errorValue(err).Code != "FORBIDDEN" {
-		t.Fatal(err)
+	for _, arg := range []string{"other", "{{ feed.params.mode }}"} {
+		if _, err := run(t.Context(), arg); err == nil || errorValue(err).Code != "FORBIDDEN" {
+			t.Fatal(err)
+		}
 	}
 	c.rules = []any{Object{"command": command}}
 	if _, err := run(t.Context(), nil); err == nil {
@@ -104,7 +114,7 @@ func TestLoaderExecSourceAndWidget(t *testing.T) {
 	if err := cat.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
+	service := &Server{Config: cat.config, engine: testSourceEngine(t, cat), catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
 	got, err := service.developerRun(t.Context(), Object{"feedId": "example:allowed"})
 	if err != nil || !strings.Contains(string(raw(got)), `"ran"`) {
 		t.Fatal(got, err)
@@ -188,7 +198,7 @@ func TestStructuredCommandLoaders(t *testing.T) {
 	if err := cat.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	service := &Server{Config: cat.config, engine: cat.engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
+	service := &Server{Config: cat.config, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
 	for _, key := range []string{"html", "embedded", "rss", "failed"} {
 		got, err := service.developerRun(t.Context(), Object{"feedId": "example:" + key})
 		if key == "failed" {

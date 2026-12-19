@@ -172,8 +172,7 @@ func backgroundRequestPlan(request *http.Request) (*browserRulePlan, error) {
 
 func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool, onTabHTTPError func(string, int)) func(*http.Request) (*http.Response, error) {
 	var count atomic.Int32
-	return func(request *http.Request) (response *http.Response, resultErr error) {
-		defer func() { resultErr = scriptHostError(resultErr) }()
+	return func(request *http.Request) (*http.Response, error) {
 		rule, err := matchFeedNetwork(rules, request.Method, request.URL)
 		if err == nil {
 			if rule != nil && count.Add(1) > 64 {
@@ -189,7 +188,7 @@ func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease 
 			return nil, err
 		}
 
-		response, err = s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
+		response, err := s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
 		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.usesTab() {
 			onTabHTTPError(rule.Context, response.StatusCode)
 		}

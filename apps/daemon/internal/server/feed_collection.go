@@ -7,19 +7,21 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-func finalizeFeedCollection(ctx context.Context, collected Object) (Load, error) {
-	output, err := normalizeFeedOutput(ctx, collected["result"])
+func finalizeFeedCollection(ctx context.Context, params, result Object) (Load, error) {
+	timestamp := now()
+	output, err := normalizeFeedOutput(ctx, result)
 	if err != nil {
 		return Load{}, err
 	}
+	items := array(output["items"])
 	load := Load{
-		Params:    object(collected["params"]),
-		FetchedAt: int64(number(collected["fetchedAt"])),
-		LoadedAt:  int64(number(collected["loadedAt"])),
-		Result:    FeedResult{Items: []json.RawMessage{}, Metadata: object(output["metadata"])},
+		Params:    params,
+		FetchedAt: timestamp,
+		LoadedAt:  timestamp,
+		Result:    FeedResult{Items: make([]json.RawMessage, len(items)), Metadata: object(output["metadata"])},
 	}
-	for _, item := range array(output["items"]) {
-		load.Result.Items = append(load.Result.Items, raw(item))
+	for i, item := range items {
+		load.Result.Items[i] = raw(item)
 	}
 	encoded, err := marshal(load)
 	if err != nil {

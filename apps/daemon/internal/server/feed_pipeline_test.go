@@ -13,15 +13,15 @@ func BenchmarkFeedPipeline(b *testing.B) {
 	for i := range items {
 		items[i] = Object{"title": fmt.Sprintf("Article %d", i), "url": fmt.Sprintf("https://example.test/%d", i), "content": Object{"text": strings.Repeat("news ", 800)}}
 	}
-	input := Object{"result": Object{"items": items}, "params": Object{}, "fetchedAt": now(), "loadedAt": now()}
+	input := Object{"items": items}
 	b.Run("Validate500", func(b *testing.B) {
 		for b.Loop() {
-			if _, err := finalizeFeedCollection(b.Context(), input); err != nil {
+			if _, err := finalizeFeedCollection(b.Context(), Object{}, input); err != nil {
 				b.Fatal(err)
 			}
 		}
 	})
-	load, err := finalizeFeedCollection(b.Context(), input)
+	load, err := finalizeFeedCollection(b.Context(), Object{}, input)
 	if err != nil {
 		b.Fatal(err)
 	}

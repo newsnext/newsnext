@@ -3,12 +3,70 @@ package server
 import (
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"newsnext/server/internal/script"
 )
+
+func TestWidgetLoaderPlanReuse(t *testing.T) {
+	app, directory := widgetTestServer(t, Object{
+		"title": "Quote", "network": []any{Object{"host": "price.test"}},
+		"loader": Object{"type": "json", "url": "https://price.test/gold", "fields": Object{"price": "value"}},
+	})
+	manifest, err := app.widgets.manifest(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(dir string, definition Object) *Source {
+		t.Helper()
+		source, err := app.widgets.widgetSource(t.Context(), dir, definition)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return source
+	}
+	first := lookup(directory, manifest)
+	if err := app.widgets.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if lookup(directory, clone(manifest)) != first {
+		t.Fatal("Unchanged loader was recompiled")
+	}
+	if lookup(filepath.Join(t.TempDir(), "example"), manifest) == first {
+		t.Fatal("Loader crossed Widget directories")
+	}
+	object(array(manifest["network"])[0])["host"] = "other.test"
+	if lookup(directory, manifest) == first || object(array(first.Feeds["widget-example:data"].descriptor["network"])[0])["host"] != "price.test" {
+		t.Fatal("A permission change reused or mutated a compiled loader")
+	}
+	if err := app.widgets.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if app.widgets.loaders["example"] != nil {
+		t.Fatal("Catalog refresh retained a stale loader")
+	}
+}
+
+func TestWidgetLoaderRechecksRequestModule(t *testing.T) {
+	app, directory := widgetTestServer(t, dataWidget(Object{}))
+	path := filepath.Join(directory, "request.js")
+	if err := writePrivateBytes(path, []byte("export function request() {}")); err != nil {
+		t.Fatal(err)
+	}
+	manifest := Object{"loader": Object{"type": "json", "request": "./request.js#request", "fields": Object{"price": "value"}}}
+	if err := app.widgets.validateLoader(directory, manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.widgets.validateLoader(directory, manifest); err == nil {
+		t.Fatal("Missing request callback was accepted from cache")
+	}
+}
 
 func TestWidgetSourceLoaders(t *testing.T) {
 	for _, tc := range []struct {

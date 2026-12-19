@@ -3,7 +3,6 @@ import type { SourceManifest } from "@newsnext/sdk/source"
 import { createFetch } from "@newsnext/sdk/fetch"
 import { describe, expect, it } from "bun:test"
 import { resolveSource, unexpectedExec } from "../../test/runtime"
-import { toFeedDescriptor } from "../request"
 
 const native = { host: "example.com" } satisfies FeedNetworkRule
 const browser = { host: "example.com", transport: "extension.fetch" } satisfies FeedNetworkRule
@@ -18,7 +17,7 @@ describe("source manifest resolution", () => {
   it("resolves inherited static definitions without changing the input", () => {
     const json = resolveSource("example", JSON.parse(JSON.stringify(source))).feeds.feed!
     const resolved = resolveSource("example", source).feeds.feed!
-    expect(toFeedDescriptor("example:feed", json)).toEqual(toFeedDescriptor("example:feed", resolved))
+    expect(json).toEqual({ ...resolved, loader: expect.any(Function) })
     expect(resolved.source).toEqual({ title: "Example", color: "slate", baseUrl: "https://example.com/" })
     expect(resolved.network).toEqual([native])
   })
@@ -32,7 +31,7 @@ describe("source manifest resolution", () => {
       ],
     } satisfies SourceManifest
     const resolved = resolveSource("example", definition)
-    expect(toFeedDescriptor("example:feed", resolved.feeds.feed!).network).toEqual([native])
+    expect(resolved.feeds.feed!.network).toEqual([native])
     expect(resolved.feeds.browser?.network).toEqual([browser])
   })
 

@@ -34,9 +34,14 @@ func testCatalog(t *testing.T) *catalog {
 		t.Fatal(err)
 	}
 	t.Cleanup(logs.close)
-	engine := script.New(resources)
+	return &catalog{config: config, logs: logs, events: &eventBus{}}
+}
+
+func testSourceEngine(t *testing.T, cat *catalog) *script.Engine {
+	t.Helper()
+	engine := script.New(cat.config.Resources)
 	t.Cleanup(engine.Close)
-	return &catalog{config: config, engine: engine, logs: logs, events: &eventBus{}}
+	return engine
 }
 
 const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`

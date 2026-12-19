@@ -1,4 +1,2 @@
-export { resolveSourceMetadata } from "../source-url"
-export { inspectSourceFeed } from "./inspection"
-export { resolveSourceManifest } from "./manifest"
+export { resolveSourceMetadata, resolveSourceUrl } from "../source-url"
 export { expandFeedConfig } from "./snippets"

@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"slices"
 	"strings"
 )
 
@@ -36,8 +35,8 @@ func (s *Server) collectionFeed(card Card) (available, requiresBrowser bool) {
 	if source.Feeds == nil {
 		return true, false // Resolve the descriptor before deciding whether to load.
 	}
-	feed := source.Feeds[id]
-	return feed != nil, feedRequiresBrowser(feed, source.requestNetworks[id])
+	plan := source.Feeds[id]
+	return plan != nil, plan != nil && plan.requiresBrowser
 }
 
 // Take one catalog view for a batch of new cards. Other workspace mutations
@@ -66,24 +65,25 @@ type feedExecution struct {
 	feed     Object
 	revision string
 	source   *Source
+	plan     *sourceLoader
 	key      string
 	rssRule  *feedNetworkRule
 }
 
+func (source *Source) execution(key string) *feedExecution {
+	plan := source.Feeds[source.ID+":"+key]
+	if plan == nil {
+		return nil
+	}
+	return &feedExecution{feed: plan.descriptor, plan: plan, revision: source.Revision, source: source, key: key}
+}
+
 func (execution *feedExecution) requiresBrowser() bool {
-	return execution.rssRule != nil || execution.source != nil && feedRequiresBrowser(execution.feed, execution.source.requestNetworks[text(execution.feed["id"])])
+	return execution.rssRule != nil || execution.plan != nil && execution.plan.requiresBrowser
 }
 
 func (execution *feedExecution) mayUseBrowser() bool {
-	return execution.rssRule != nil || execution.source != nil && slices.ContainsFunc(execution.source.requestNetworks[text(execution.feed["id"])], func(rule feedNetworkRule) bool {
-		return rule.usesBrowser()
-	})
-}
-
-func feedRequiresBrowser(feed Object, rules []feedNetworkRule) bool {
-	return len(array(feed["secrets"])) > 0 || len(rules) > 0 && !slices.ContainsFunc(rules, func(rule feedNetworkRule) bool {
-		return !rule.usesBrowser()
-	})
+	return execution.rssRule != nil || execution.plan != nil && execution.plan.mayUseBrowser
 }
 
 func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExecution, error) {
@@ -99,10 +99,10 @@ func (s *Server) resolveFeedExecution(ctx context.Context, id string) (*feedExec
 		return nil, invalid("Invalid Feed ID")
 	}
 	source, err := s.catalog.Resolve(ctx, sourceID)
-	if err != nil || source == nil || source.Feeds[id] == nil {
+	if err != nil || source == nil {
 		return nil, err
 	}
-	return &feedExecution{feed: source.Feeds[id], revision: source.Revision, source: source, key: key}, nil
+	return source.execution(key), nil
 }
 
 // Each RSS subscription selects its transport by URL.
@@ -135,11 +135,4 @@ func (execution *feedExecution) currentLocked(c *catalog) bool {
 	}
 	source := c.sources[execution.source.ID]
 	return source != nil && source.Revision == execution.revision
-}
-
-func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
-	if execution.source == nil {
-		return s.executeBuiltinRSS(ctx, params, execution.rssRule, lease, traces)
-	}
-	return s.executeSourceFeed(ctx, execution.source, execution.key, params, lease, traces)
 }

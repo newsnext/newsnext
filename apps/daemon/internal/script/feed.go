@@ -2,7 +2,6 @@ package script
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/engine"
@@ -14,24 +13,19 @@ func captureFeedResult(rt *moejs.Runtime, value moejs.Value) (Object, error) {
 	if err != nil {
 		return nil, feedCaptureError(rt, err)
 	}
-	collected, ok := decoded.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("Expected a Feed collection result")
-	}
-	if output, ok := collected["result"].(map[string]any); ok {
-		original, err := rt.Get(value, "result")
+	output, _ := decoded.(Object)
+	// An explicit null is invalid. A missing or undefined metadata field
+	// is equivalent to omitting it, including for custom JS getters.
+	if metadata, present := output["metadata"]; present && metadata == nil {
+		original, err := rt.Get(value, "metadata")
 		if err != nil {
-			return nil, err
+			return nil, feedCaptureError(rt, err)
 		}
-		metadata, err := rt.Get(original, "metadata")
-		if err != nil {
-			return nil, err
-		}
-		if metadata.IsUndefined() {
+		if original.IsUndefined() {
 			delete(output, "metadata")
 		}
 	}
-	return collected, nil
+	return output, nil
 }
 
 func feedCaptureError(rt *moejs.Runtime, err error) error {

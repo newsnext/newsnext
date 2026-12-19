@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MoeForge/moego/base64"
 	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/htmlprocessing"
 )
@@ -57,6 +58,37 @@ func TestFeedRuntimeBridge(t *testing.T) {
 	var result any
 	var err error
 	switch request.Method {
+	case "inspectFeed":
+		result, err = (&Server{}).developerInspect(ctx, object(request.Args[0]))
+	case "compileSource", "parseLoader":
+		source := &Source{ID: text(request.Args[0])}
+		if err = source.compile(ctx, []byte(text(request.Args[1]))); err != nil {
+			break
+		}
+		if request.Method == "compileSource" {
+			feeds := Object{}
+			for id, plan := range source.Feeds {
+				feeds[id] = Object{"descriptor": plan.descriptor, "module": plan.module, "exportName": plan.exportName, "custom": plan.parse == nil}
+			}
+			result = feeds
+			break
+		}
+		plan := source.Feeds[text(request.Args[2])]
+		var body []byte
+		body, err = base64.StdEncoding.DecodeString(text(request.Args[3]))
+		if err == nil {
+			result, err = plan.parse(ctx, body, text(request.Args[4]), object(request.Args[5]))
+		}
+		if err == nil {
+			err = prepareLoaderHTML(ctx, result, plan.baseURL)
+		}
+	case "embeddedJson":
+		config := object(request.Args[1])
+		read, compileErr := compileLoaderJSON(Object{"embeddedJson": config})
+		err = compileErr
+		if err == nil {
+			result, _, err = read(ctx, []byte(text(request.Args[0])))
+		}
 	case "htmlToMarkdown":
 		var baseURL *string
 		if len(request.Args) > 1 {
@@ -79,7 +111,9 @@ func TestFeedRuntimeBridge(t *testing.T) {
 			delete(value, "metadata")
 		}
 		value := decode(request.Args[0])
-		result, err = normalizeFeedOutput(ctx, value)
+		if err = prepareLoaderHTML(ctx, value, ""); err == nil {
+			result, err = normalizeFeedOutput(ctx, value)
+		}
 	case "parseRss":
 		var data []byte
 		switch value := request.Args[0].(type) {

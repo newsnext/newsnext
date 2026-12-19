@@ -14,6 +14,7 @@ require (
 	github.com/evanw/esbuild v0.28.2
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gofrs/flock v0.13.2
+	github.com/jmespath-community/go-jmespath v1.1.1
 	github.com/klauspost/compress v1.20.2
 	github.com/liustack/sqlite v0.11.0
 	github.com/nationallibraryofnorway/whatwg-url v0.9.1
@@ -29,5 +30,6 @@ require (
 	github.com/sixafter/aes-ctr-drbg v1.23.0 // indirect
 	github.com/sixafter/prng-chacha v1.20.0 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/exp v0.0.0-20261204235906-32bfc6760be1 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 )

@@ -40,8 +40,17 @@ func TestFeedParity(t *testing.T) {
 			var result any
 			var err error
 			switch fixture.Operation {
-			case "snippets", "request":
-				t.Skip("VM-local configuration is checked by verify-feed-parity.ts")
+			case "request":
+				loader := clone(object(input["config"]))
+				loader["queryKeys"] = input["queryKeys"]
+				render, compileErr := compileLoaderURL(loader, "", nil, "example:feed.loader")
+				if compileErr != nil {
+					err = compileErr
+				} else {
+					result, err = render(object(input["scope"]))
+				}
+			case "snippets":
+				result = expandFeedConfig(object(input["feed"]), object(input["snippets"]), nil)
 			case "params":
 				result, err = normalizeFeedParams(ctx, object(input["feed"]), object(input["params"]))
 			case "metadata":

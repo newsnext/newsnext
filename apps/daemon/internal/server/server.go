@@ -117,7 +117,7 @@ func (s *Server) start() error {
 	context.AfterFunc(s.ctx, outbound.CloseIdleConnections)
 	s.httpClient = &http.Client{Timeout: 60 * time.Second, Transport: requestTransport{queue: s.networkQueue, base: outbound}}
 	s.rssClient = &http.Client{Timeout: 60 * time.Second, Transport: outbound}
-	s.catalog = &catalog{config: s.Config, engine: s.engine, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events, dependenciesChanged: s.dependenciesChanged}
+	s.catalog = &catalog{config: s.Config, logs: s.logs, sources: map[string]*Source{}, feeds: map[string]Object{}, events: &s.events, dependenciesChanged: s.dependenciesChanged}
 	catalogStarted := time.Now()
 	if err := s.catalog.Refresh(s.ctx); err != nil {
 		return err

@@ -1,10 +1,10 @@
 import type { EmbeddedJsonOptions } from "@newsnext/sdk/models"
+import { feedConfigSchema, firstJsonSchemaIssue } from "@newsnext/sdk/schemas"
 import { describe, expect, it } from "bun:test"
-import { runtime } from "../../test/runtime"
-import { parseEmbeddedJson } from "./embedded-json"
+import { callNative } from "../../../../scripts/test-feed-host"
 
 describe("parseEmbeddedJson with Go extraction", () => {
-  const parse = (html: string, options: EmbeddedJsonOptions) => parseEmbeddedJson(html, options, runtime.extractHtml)
+  const parse = (html: string, options: EmbeddedJsonOptions) => callNative("embeddedJson", html, options)
 
   it("parses nested JSON and preserves literal script text", () => {
     const value = { text: "中文 &quot; <b>title</b>", items: [{ createdAt: "2026-10-09T11:42:37Z" }] }
@@ -21,8 +21,8 @@ describe("parseEmbeddedJson with Go extraction", () => {
     for (const root of [null, 42, "text", [1, 2], true, false]) {
       expect(parse(`<script>${JSON.stringify(root)}</script>`, { select: "script" })).toEqual(root)
     }
-    expect(parse(`<script>1e400</script>`, { select: "script" })).toBe(Infinity)
-    expect(parse(`<script>{"text":"\\ud800"}</script>`, { select: "script" })).toEqual({ text: "\uD800" })
+    expect(() => parse(`<script>1e400</script>`, { select: "script" })).toThrow("Invalid embedded JSON")
+    expect(parse(`<script>{"text":"\\ud800"}</script>`, { select: "script" })).toEqual({ text: "\uFFFD" })
   })
 
   it("reports missing, empty, or invalid data without evaluating JavaScript", () => {
@@ -52,8 +52,12 @@ describe("parseEmbeddedJson with Go extraction", () => {
     expect(() => parse(`<script></script><script>{"value":1}</script>`, { select: "script" })).toThrow("content is empty")
     expect(() => parse(`<script>invalid</script><script>{"value":1}</script>`, { select: "script" })).toThrow("Invalid embedded JSON")
     expect(() => parse(`<div class="data"></div><div class="data" data-json="42"></div>`, { select: ".data", attr: "data-json" })).toThrow("content is empty")
-    expect(() => parse(`<script>42</script>`, { select: "script", attr: "" })).toThrow("content is empty")
-    expect(() => parse(`<script>42</script>`, { select: "missing", attr: "" })).toThrow("element not found")
+  })
+
+  it("rejects empty attribute names in the loader schema", () => {
+    const loader = { type: "json", url: "https://example.com", fields: { title: "title", url: "url" }, embeddedJson: { select: "script" } }
+    expect(firstJsonSchemaIssue(feedConfigSchema, { loader, network: [] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, { loader: { ...loader, embeddedJson: { select: "script", attr: "" } }, network: [] })).toBeDefined()
   })
 
   it.each(["script:first", "script:eq(0)"])("retains selector %s", (select) => {
@@ -71,17 +75,4 @@ describe("parseEmbeddedJson with Go extraction", () => {
     expect(parse(`<textarea>["&amp;"]</textarea>`, { select: "textarea" })).toEqual(["&amp;"])
     expect(parse(`<table><tr><td data-json="42"></td></tr></table>`, { select: "table > tr > td", attr: "data-json" })).toBe(42)
   })
-})
-
-it("preserves extractor cancellation errors", () => {
-  const failure = new Error("Extraction canceled")
-  let caught: unknown
-  try {
-    parseEmbeddedJson("<script>42</script>", { select: "script" }, () => {
-      throw failure
-    })
-  } catch (error) {
-    caught = error
-  }
-  expect(caught).toBe(failure)
 })

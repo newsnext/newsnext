@@ -1,4 +1,4 @@
-import type { RuntimeFeed } from "@newsnext/source-engine/types"
+import type { FeedDescriptor } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import { parseFeedParams } from "./index"
 
@@ -10,7 +10,7 @@ describe("feed parameter coercion", () => {
         latest: { type: "switch", default: false as boolean, title: "Latest" },
         q: { type: "text", default: "top", title: "Query" },
       },
-    } satisfies Pick<RuntimeFeed, "params">
+    } satisfies Pick<FeedDescriptor, "params">
 
     expect(parseFeedParams(feedDefinition.params, {
       page: "2",
@@ -36,7 +36,7 @@ describe("feed parameter coercion", () => {
           title: "Tags",
         },
       },
-    } satisfies Pick<RuntimeFeed, "params">
+    } satisfies Pick<FeedDescriptor, "params">
 
     expect(parseFeedParams(feedDefinition.params, {
       tags: "tech,world",

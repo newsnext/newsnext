@@ -289,6 +289,20 @@ parameters, `transform` for conversions, and JavaScript for conditional logic.
 Numeric formatting can use `number_format`, including percent formatting.
 Opaque numeric identifiers should be text parameters with string defaults.
 
+Use `seconds_to_ms` for Unix seconds and `date_to_ms` for ISO timestamps.
+Explicit offsets take precedence. For wall times, specify an IANA timezone,
+for example `{ "op": "date_to_ms", "format": "yyyy-MM-dd HH:mm:ss", "timezone": "Asia/Shanghai" }`.
+The declarative loader accepts calendar tokens `yyyy`, `yy`, `y`, `M` through
+`MMMM`, `d`, `dd`, `EEE`, `EEEE`, `H`, `HH`, `h`, `hh`, `a`, `m`, `mm`, `s`, `ss`,
+fractional seconds `.S` through `.SSS`, and offsets `X` through `XXX` or `x`
+through `xxx`. Quote literal letters, as in `yyyy-MM-dd'T'HH:mm:ssXXX`.
+A format without a timezone defaults to `Asia/Shanghai`. Unsupported tokens
+fail validation.
+
+`relative_date_to_ms` reads labels such as `5m`, `2 hours ago`, `昨天 16:30`
+and `08-31 16:30`. It uses the configured timezone (UTC by default) to resolve
+relative days and the current year for month/day labels.
+
 Template variables are supplied by the engine according to the field location:
 
 | Location                              | Available variables                                                           |
@@ -320,9 +334,10 @@ extraction belongs in `select`, including loader metadata.
 
 ## Structured loaders
 
-Feeds and Widgets combine one input with one format. Each input returns a
-`Response` for the same extraction pipeline. Catalog validation compiles both
-parts without executing commands or request callbacks.
+Feeds and Widgets combine one input with one format. Go reads bytes from the
+input and applies the selected parser, field transforms and templates. It compiles
+the rules when the Source is resolved, without executing commands or callbacks.
+Only `request` and `custom` run JavaScript during Feed loading.
 
 | Input         | Configuration                              | Available formats |
 | ------------- | ------------------------------------------ | ----------------- |
@@ -343,10 +358,19 @@ export function request(params, ctx) {
 
 Choose exactly one input. Only `url` accepts `query` and `fetchOptions` and
 provides `request.url` in templates. A callback owns its URL and options.
-The Source or Widget `baseUrl` still resolves
-root-relative item URLs for all inputs. The RSS loader reads up to 16 MiB of
-response bytes from any input and passes them to the Go parser. Built-in
-`rss:feed` subscriptions run entirely in Go.
+The Source or Widget `baseUrl` resolves root-relative item URLs for all inputs.
+HTTP and callback bodies are limited to 16 MiB. A local command shares 4 MiB
+between stdout and stderr. Built-in `rss:feed` subscriptions run entirely in Go.
+
+`fetchOptions` accepts `method`, `headers`, `timeout` and either a string `body`
+or a `json` value. The default method is GET. GET and HEAD cannot have a body.
+Set `timeout` in milliseconds per attempt, from 1 to 60,000 (default 10,000).
+Only GET retries transient failures, up to three retries. For custom HTTP
+behavior, use `request` with `ctx.fetch`.
+
+`query` replaces existing values in place and appends new keys in declaration
+order. Null and empty values remove a key. Limit the configuration to 10,000
+keys and both rendered parameters and the encoded query to 100,000 bytes each.
 
 ## Local commands
 
@@ -591,7 +615,7 @@ requests only through an extension transport. A tab rule can open its page
 before reading declared local storage from the same origin.
 For non-rendering requests, redirects stop at the response that issued them.
 
-Set loader headers in `fetchOptions.headers` for JSON or HTML, or pass `headers`
+Set loader headers in `fetchOptions.headers` for any URL input, or pass `headers`
 to `ctx.fetch` in a callback.
 
 For website-managed localStorage credentials, `cache: false` and

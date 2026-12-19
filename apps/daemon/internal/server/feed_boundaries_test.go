@@ -15,25 +15,7 @@ import (
 
 func TestFeedExecutionBoundaries(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
-	// Instrument the private test resources, keeping production manifests static.
-	instrumented := t.TempDir()
-	files, err := filepath.Glob(filepath.Join(resources, "*.js"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range files {
-		body, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if filepath.Base(path) == "source-executor.js" {
-			body = append([]byte(`const native=__newsnextProcessing.extractHtml;__newsnextProcessing.extractHtml=(...args)=>{console.log('native HTML extraction');return native(...args)};`), body...)
-		}
-		if err := os.WriteFile(filepath.Join(instrumented, filepath.Base(path)), body, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	engine := script.New(instrumented)
+	engine := script.New(resources)
 	defer engine.Close()
 	for _, test := range []struct {
 		kind, loader, body string
@@ -67,17 +49,32 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 					feeds = append(feeds, Object{"use": []string{"common"}, "id": fmt.Sprintf("other_%d", index), "network": []any{}, "metadata": Object{"title": "{{ item }}"}, "loader": Object{"type": "rss", "url": "/other"}})
 				}
 				definition := Object{"baseUrl": "https://example.test/", "title": "Example", "color": "blue", "snippets": Object{"common": Object{}}, "feeds": feeds}
-				input := Object{"sourceId": "example", "source": definition, "modules": Object{"./loaders.mjs": entry}, "feedKey": "feed"}
+				// Only custom loaders can reach the VM. The complete catalog must
+				// validate every Feed, including templates in unrelated entries.
+				if count > 1 {
+					source := &Source{ID: "example"}
+					if err := source.compile(t.Context(), raw(definition)); err == nil || !strings.Contains(err.Error(), "item") {
+						t.Fatalf("Catalog skipped validation of other Feeds: %v", err)
+					}
+				}
+				for _, sibling := range feeds[1:] {
+					delete(object(sibling), "metadata")
+				}
+				input := Object{"sourceId": "example", "source": definition, "feedKey": "feed"}
+				var runtime *script.Engine
+				if test.kind == "custom" {
+					runtime = engine
+				}
 				fetches := 0
 				host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
 					fetches++
 					return testHTTPResponse("https://example.test/feed", 200, []byte(test.body)), nil
 				}}
-				output, err := engine.Run(context.Background(), "load", input, directory, host, nil)
+				output, err := testSourceLoad(t.Context(), runtime, input, directory, host)
 				if err != nil {
 					t.Fatal(err)
 				}
-				load, err := finalizeFeedCollection(context.Background(), output.Collected)
+				load, err := finalizeFeedCollection(context.Background(), Object{}, output.Data)
 				if err != nil || len(load.Result.Items) != 1 {
 					t.Fatalf("Invalid collection: %v", err)
 				}
@@ -91,18 +88,8 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				if fetches != test.fetches {
 					t.Fatalf("Bridge count: fetch=%d, want %d", fetches, test.fetches)
 				}
-				wantExtractions := 0
-				if strings.HasPrefix(test.kind, "html") || strings.HasPrefix(test.kind, "embedded-json") {
-					wantExtractions = 1
-				}
-				if calls := strings.Count(output.Stdout, "native HTML extraction\n"); calls != wantExtractions {
-					t.Fatalf("HTML host call count: %d, want %d", calls, wantExtractions)
-				}
-				if count > 1 {
-					_, err := engine.Run(context.Background(), "catalog", Object{"sourceId": "example", "source": definition}, directory, host, nil)
-					if err == nil || !strings.Contains(err.Error(), "item") {
-						t.Fatalf("Catalog skipped validation of other Feeds: %v", err)
-					}
+				if test.kind != "custom" && len(output.Dependencies) != 0 {
+					t.Fatal("Native loader imported a script")
 				}
 			})
 		}
@@ -110,7 +97,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 }
 
 func TestCollectedFeedResultLimit(t *testing.T) {
-	_, err := finalizeFeedCollection(context.Background(), Object{"result": Object{"items": []any{Object{"title": "Post", "url": "/post", "content": Object{"text": strings.Repeat("x", 16<<20)}}}}})
+	_, err := finalizeFeedCollection(context.Background(), Object{}, Object{"items": []any{Object{"title": "Post", "url": "/post", "content": Object{"text": strings.Repeat("x", 16<<20)}}}})
 	if err == nil || !strings.Contains(err.Error(), "exceeds 16 MiB") {
 		t.Fatalf("Collection size limit was lost: %v", err)
 	}
@@ -126,9 +113,18 @@ func TestCollectedFeedGetterError(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := engine.Run(context.Background(), "load", Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "modules": Object{"./source.mjs": entry}, "feedKey": "feed"}, directory, script.Host{}, nil)
+	_, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
 	failure, ok := err.(*script.Error)
 	if !ok || failure.Code != "SOURCE_LOGIN_REQUIRED" || failure.Message != "Login required" || failure.LoginURL != "https://example.test/login" {
 		t.Fatalf("Structured capture error lost: %#v", err)
 	}
+}
+
+func testSourceLoad(ctx context.Context, engine *script.Engine, input Object, directory string, host script.Host) (script.Result, error) {
+	source := &Source{ID: text(input["sourceId"]), Directory: directory}
+	if err := source.compile(ctx, raw(input["source"])); err != nil {
+		return script.Result{}, err
+	}
+	plan := source.Feeds[source.ID+":"+text(input["feedKey"])]
+	return plan.run(ctx, engine, source, object(input["params"]), nil, host, nil, nil)
 }

@@ -29,6 +29,7 @@ type widgets struct {
 	inputGeneration map[string]string
 	running         sharedWork[*widgetExecution]
 	definitions     map[string]Object
+	loaders         map[string]*Source
 	scheduler       *widgetScheduler
 	revision        uint64
 	targetMu        sync.Mutex
@@ -39,7 +40,7 @@ type widgets struct {
 }
 
 func newWidgets(app *Server) *widgets {
-	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}, inputGraphs: map[string]map[string]map[string]string{}, inputOrder: map[string][]string{}, inputGeneration: map[string]string{}}
+	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}, inputGraphs: map[string]map[string]map[string]string{}, inputOrder: map[string][]string{}, inputGeneration: map[string]string{}, loaders: map[string]*Source{}}
 }
 func (i *widgets) allLocations() map[string]string {
 	result := map[string]string{}
@@ -253,6 +254,9 @@ func (i *widgets) Refresh(ctx context.Context) error {
 	if changed || canonical(i.definitions) != canonical(definitions) {
 		i.revision++
 	}
+	maps.DeleteFunc(i.loaders, func(id string, source *Source) bool {
+		return locations[id] != source.Directory || source.Revision != fingerprint("widget-data", widgetDataIdentity(definitions[id]))
+	})
 	i.entries, i.locations, i.definitions = entries, locations, definitions
 	for directory := range i.dependencies {
 		found := false
@@ -549,6 +553,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			}
 		}
 		var data any = queries
+		var encoded json.RawMessage
 		loader := object(manifest["loader"])
 		if loader["type"] != "history" {
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
@@ -560,9 +565,14 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			for path, hash := range result.Dependencies {
 				inputs[path] = hash
 			}
-			data = nil
-			if err := json.Unmarshal(result.Value, &data); err != nil {
-				return nil, err
+			encoded = result.Value
+			if result.Data != nil {
+				data = result.Data
+			} else {
+				data = nil
+				if err := json.Unmarshal(encoded, &data); err != nil {
+					return nil, err
+				}
 			}
 		}
 		refreshedAt := now()
@@ -587,8 +597,11 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
+				if encoded == nil {
+					encoded = raw(data)
+				}
 				entries := map[string]json.RawMessage{
-					key: raw(data), key + ":inputs": raw(inputs),
+					key: encoded, key + ":inputs": raw(inputs),
 					key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough}),
 				}
 				if failed {

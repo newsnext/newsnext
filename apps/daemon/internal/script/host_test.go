@@ -6,33 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/MoeForge/moego/json"
 )
-
-func TestTextDecoderHostMatchesPortableDecoding(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := New(resources)
-	defer engine.Close()
-	code := `return [
-__newsnextProcessing.decodeText(new Uint8Array([0xef,0xbb,0xbf,65]),'utf-8'),
-__newsnextProcessing.decodeText(new Uint8Array([65,0xff,66]),'utf-8'),
-__newsnextProcessing.decodeText(new Uint8Array([0xff,0xfe,65,0]),'utf-16le'),
-__newsnextProcessing.decodeText(new Uint8Array([0xfe,0xff,0,65]),'utf-16be'),
-__newsnextProcessing.decodeText(new Uint8Array([0x80]),'iso-8859-1'),
-__newsnextProcessing.decodeText(new Uint8Array([0,65,66,0]).subarray(1,3),'utf-8')];`
-	output, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var packet struct{ Result []string }
-	if err := json.Unmarshal(output.Value, &packet); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Join(packet.Result, "|") != "A|A�B|A|A|€|AB" {
-		t.Fatalf("TextDecoder semantics changed: %q", packet.Result)
-	}
-}
 
 func TestConsoleHostAccumulatesBoundedOutput(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")

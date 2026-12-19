@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MoeForge/moego/json"
 	"newsnext/server/internal/script"
 )
 
@@ -79,42 +78,24 @@ func validateSourceFile(ctx context.Context, engine *script.Engine, name, path s
 	if err != nil {
 		return 0, err
 	}
-	definition := json.RawMessage(body)
-	if _, err := sourceModules(definition, filepath.Dir(path)); err != nil {
-		return 0, err
-	}
 	execution, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	input := Object{"sourceId": name, "source": definition}
-	result, err := engine.Run(execution, "validate", input, filepath.Dir(path), script.Host{}, nil)
-	if err != nil {
+	source := &Source{ID: name, Directory: filepath.Dir(path)}
+	if err := source.compileManifest(execution, body, true); err != nil {
 		return 0, err
 	}
-	var validation struct {
-		FeedCount int `json:"feedCount"`
-		Requests  []struct {
-			FeedID     string            `json:"feedId"`
-			URL        string            `json:"url"`
-			Method     string            `json:"method"`
-			Network    []feedNetworkRule `json:"network"`
-			HasSecrets bool              `json:"hasSecrets"`
-		} `json:"requests"`
-	}
-	if err := json.Unmarshal(result.Value, &validation); err != nil {
-		return 0, err
-	}
-	for _, request := range validation.Requests {
-		address, err := parseNetworkURL(request.URL)
-		if err != nil {
-			return 0, fmt.Errorf("%s.loader.url: %w", request.FeedID, err)
-		}
-		rule, err := matchFeedNetwork(request.Network, request.Method, address)
-		if err == nil {
-			err = validateFeedNetworkAccess(request.FeedID, request.Method, address, rule, request.HasSecrets)
-		}
-		if err != nil {
-			return 0, fmt.Errorf("%s.loader.url: %w", request.FeedID, err)
+	radar := []Object{}
+	for id, plan := range source.Feeds {
+		config := plan.descriptor
+		if len(array(config["radar"])) > 0 {
+			radar = append(radar, Object{"id": id, "params": config["params"], "radar": config["radar"]})
 		}
 	}
-	return validation.FeedCount, nil
+	// Path syntax belongs to the Radar matcher, outside Feed loading.
+	if len(radar) > 0 {
+		if _, err := engine.Run(execution, "validateRadar", radar, filepath.Dir(path), script.Host{}, nil); err != nil {
+			return 0, err
+		}
+	}
+	return len(source.Feeds), nil
 }

@@ -351,7 +351,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			lease := app.browsers.Capture()
 			done := make(chan error, 1)
 			go func() {
-				_, err := app.executeSourceFeed(ctx, source, "feed", Object{}, lease, nil)
+				_, err := app.executeFeed(ctx, source.execution("feed"), Object{}, lease, nil)
 				done <- err
 			}()
 			select {

@@ -148,38 +148,37 @@ func cacheDependenciesMatch(cached, verified map[string]string) bool {
 	return true
 }
 
-func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
-	if source == nil {
+func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
+	if execution == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	feedID := source.ID + ":" + key
-	feed := source.Feeds[feedID]
-	if feed == nil {
-		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
+	if execution.source == nil {
+		return s.executeBuiltinRSS(ctx, params, execution.rssRule, lease, traces)
 	}
-	return runSourceLoader(s, ctx, source, key, params, lease, traces, nil, func(output script.Result) (Load, error) {
-		changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
-		if changed {
-			s.noteDependencies()
-		}
-		if evicted {
-			s.invalidateFeedRequests()
-		}
-		for path, hash := range source.Dependencies {
-			if fileHash(path) != hash {
-				return Load{}, fail("ABORTED", "Source changed while its Feed was loading")
+	source, key := execution.source, execution.key
+	return runSourceLoader(s, ctx, execution, params, lease, traces, nil, func(output script.Result) (Load, error) {
+		if len(output.Dependencies) > 0 {
+			changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
+			if changed {
+				s.noteDependencies()
 			}
+			if evicted {
+				s.invalidateFeedRequests()
+			}
+		}
+		if !source.unchanged() {
+			return Load{}, fail("ABORTED", "Source changed while its Feed was loading")
 		}
 		if lease != nil && lease.Used.Load() {
 			if err := s.browsers.Assert(lease); err != nil {
 				return Load{}, err
 			}
 		}
-		load, err := finalizeFeedCollection(ctx, output.Collected)
+		load, err := finalizeFeedCollection(ctx, params, output.Data)
 		if err != nil {
 			return Load{}, err
 		}
-		load.Result, err = resolveFeedResult(ctx, feed, feedID, load.Params, load.Result)
+		load.Result, err = resolveFeedResult(ctx, execution.feed, source.ID+":"+key, load.Params, load.Result)
 		if err != nil {
 			return Load{}, err
 		}
@@ -188,11 +187,31 @@ func (s *Server) executeSourceFeed(ctx context.Context, source *Source, key stri
 }
 
 // runSourceLoader shares network enforcement, credentials and retries across output formats.
-func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key string, params Object, lease *BrowserLease, traces *fetchDiagnostics, widget Object, finish func(script.Result) (T, error)) (result T, resultErr error) {
-	feedID := source.ID + ":" + key
-	feed := source.Feeds[feedID]
-	rules := source.requestNetworks[feedID]
+func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics, widget Object, finish func(script.Result) (T, error)) (result T, resultErr error) {
+	source, plan := execution.source, execution.plan
+	feedID := source.ID + ":" + execution.key
+	feed, rules := execution.feed, plan.network
 	definitions := array(feed["secrets"])
+	commands := loaderCommands{rules: array(feed["exec"])}
+	complete := func(output script.Result, err error) (T, error) {
+		if (err != nil || widget != nil) && lease != nil && lease.Used.Load() {
+			if changed := s.browsers.Assert(lease); changed != nil {
+				return result, changed
+			}
+		}
+		if err != nil {
+			return result, scriptError(err)
+		}
+		if !unchanged(output.Dependencies) {
+			return result, fail("ABORTED", "Source dependencies changed while loading")
+		}
+		return finish(output)
+	}
+	// Native inputs without credentials need only the permission-checked transports.
+	if plan.open != nil && len(definitions) == 0 {
+		host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, false, nil)}
+		return complete(plan.run(ctx, s.engine, source, params, nil, host, &commands, widget))
+	}
 	secretID := source.SecretID
 	if secretID == "" {
 		secretID = source.ID
@@ -297,7 +316,6 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 		}
 	}
 	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0, onTabHTTPError), RSS: parseRSS}
-	commands := loaderCommands{rules: array(feed["exec"])}
 	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
 		if method == "source.exec" {
 			value, err := commands.run(ctx, input)
@@ -358,18 +376,10 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 			return scriptHostError(s.SDK(ctx, request, yield))
 		}
 	}
-	input := Object{"sourceId": source.ID, "feedKey": key, "params": params, "secrets": secrets, "source": source.Definition, "modules": source.Modules}
-	directory := source.Directory
-	if directory == "" {
-		directory = s.Config.Root
+	run := func() (script.Result, error) {
+		return plan.run(ctx, s.engine, source, params, secrets, host, &commands, widget)
 	}
-	method := "load"
-	if widget != nil {
-		method = "loadWidget"
-		input["context"] = widget["context"]
-		input["widgetOutput"] = widget["widgetOutput"]
-	}
-	output, err := s.engine.Run(ctx, method, input, directory, host, nil)
+	output, err := run()
 	rejected := map[string]string{}
 	credentialMu.Lock()
 	for key := range failedKeys {
@@ -378,7 +388,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 		}
 	}
 	credentialMu.Unlock()
-	if object(widget["context"])["liveWidgetId"] == nil && err != nil && len(rejected) > 0 && errorValue(scriptError(err)).Code == "FEED_LOGIN_REQUIRED" {
+	if widget["liveWidgetId"] == nil && err != nil && len(rejected) > 0 && errorValue(scriptError(err)).Code == "FEED_LOGIN_REQUIRED" {
 		if readErr := readSecrets(rejected); readErr != nil {
 			return result, readErr
 		}
@@ -387,26 +397,9 @@ func runSourceLoader[T any](s *Server, ctx context.Context, source *Source, key 
 				return result, scriptError(err)
 			}
 		}
-		input["secrets"] = secrets
-		output, err = s.engine.Run(ctx, method, input, directory, host, nil)
+		output, err = run()
 	}
-	if err != nil {
-		if lease != nil && lease.Used.Load() {
-			if changed := s.browsers.Assert(lease); changed != nil {
-				return result, changed
-			}
-		}
-		return result, scriptError(err)
-	}
-	if !unchanged(output.Dependencies) {
-		return result, fail("ABORTED", "Source dependencies changed while loading")
-	}
-	if widget != nil && lease != nil && lease.Used.Load() {
-		if err := s.browsers.Assert(lease); err != nil {
-			return result, err
-		}
-	}
-	return finish(output)
+	return complete(output, err)
 }
 
 func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
@@ -644,24 +637,16 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if sourceID := text(input["sourceId"]); sourceID != "" {
 		key := feedID
 		definition := raw(input["source"])
-		output, err := s.engine.Run(ctx, "catalog", Object{"sourceId": sourceID, "source": definition}, s.Config.Root, s.scriptHost(), nil)
-		if err != nil {
-			return nil, scriptError(err)
-		}
-		var feeds []Object
-		if err := json.Unmarshal(output.Value, &feeds); err != nil {
-			return nil, err
-		}
 		secretID := sourceID
 		if !boolean(input["useSourceSecrets"]) {
 			secretID = "developer:" + sourceID
 		}
-		source := &Source{ID: sourceID, SecretID: secretID, Definition: definition, Dependencies: map[string]string{}}
-		if err := source.setCatalogFeeds(feeds); err != nil {
+		source := &Source{ID: sourceID, SecretID: secretID}
+		if err := source.compile(ctx, definition); err != nil {
 			return nil, err
 		}
 		feedID = sourceID + ":" + key
-		execution = &feedExecution{feed: source.Feeds[feedID], source: source, key: key}
+		execution = source.execution(key)
 	} else {
 		var err error
 		execution, err = s.resolveLoadExecution(ctx, feedID, object(input["params"]))
@@ -669,7 +654,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 			return nil, err
 		}
 	}
-	if execution == nil || execution.feed == nil {
+	if execution == nil {
 		return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
 	params, err := normalizeFeedParams(ctx, execution.feed, object(input["params"]))

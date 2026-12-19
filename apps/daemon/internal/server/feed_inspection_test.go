@@ -9,7 +9,7 @@ import (
 
 func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 	cat := testCatalog(t)
-	service := &Server{Config: cat.config, catalog: cat, engine: cat.engine, workspace: &Workspace{}}
+	service := &Server{Config: cat.config, catalog: cat, workspace: &Workspace{}}
 	directory := filepath.Join(cat.config.Sources, "example")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)

@@ -56,7 +56,7 @@ describe("shared Feed metadata", () => {
       title: "Example",
       color: "blue",
       feeds: [{ id: "feed", network: [], metadata: { title: [{ name: `{{ ${path} }}` }] }, loader: { type: "custom", load: async () => ({ items: [] }) } }],
-    })).toThrow(/example:feed.metadata.title/)
+    })).toThrow(/example:feed.*metadata\.title\.0\.name/)
   })
 })
 

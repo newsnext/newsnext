@@ -3,9 +3,6 @@ package server
 import (
 	"context"
 	"time"
-
-	"github.com/MoeForge/moego/json"
-	"newsnext/server/internal/script"
 )
 
 func (s *Server) developerInspect(ctx context.Context, input Object) (any, error) {
@@ -23,13 +20,18 @@ func (s *Server) developerInspect(ctx context.Context, input Object) (any, error
 		}
 		sourceID, key, definition = execution.source.ID, execution.key, execution.source.Definition
 	}
-	output, err := s.engine.Run(ctx, "inspect", Object{"sourceId": sourceID, "source": definition, "feedKey": key}, s.Config.Root, script.Host{}, nil)
+	manifest, err := parseSourceManifest(sourceID, definition)
 	if err != nil {
-		return nil, scriptError(err)
-	}
-	var result Object
-	if err := json.Unmarshal(output.Value, &result); err != nil {
 		return nil, err
 	}
-	return result, nil
+	for _, entry := range array(manifest["feeds"]) {
+		feed := object(entry)
+		if feed["id"] != key {
+			continue
+		}
+		trace := feedTrace{origins: Object{}, omitted: []string{}}
+		config := expandFeedConfig(feed, object(manifest["snippets"]), &trace)
+		return Object{"feedId": sourceID + ":" + key, "config": config, "origins": trace.origins, "omitted": trace.omitted}, nil
+	}
+	return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 }

@@ -1,12 +1,13 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import type { HttpInput } from "@newsnext/sdk/source"
-import type { Options } from "ky"
 import type { CompiledFeedTemplateValue } from "./index"
 import { resolveSourceUrl } from "../source-url"
 import { compileFeedTemplate, compileFeedTemplateValue, TemplateRenderError } from "./index"
 import { compileFeedJsonTemplate } from "./json"
 import { resolveFeedQuery } from "./query"
-import { compileTemplateTree, isTemplate } from "./tree"
+import { compileTemplateTree } from "./tree"
+
+type Options = NonNullable<HttpInput["fetchOptions"]>
 
 /** Headers/body text stay strings. Only fetchOptions.json preserves whole-expression types. */
 export function compileFeedFetchOptions(value: Options | undefined, location: string, params?: FeedParamSchemaMap): CompiledFeedTemplateValue<Options | undefined> {
@@ -24,31 +25,8 @@ function compileRequestOptions<T>(value: T, location: string, params?: FeedParam
   return tree as CompiledFeedTemplateValue<T>
 }
 
-export interface CompiledFeedRequest {
-  /** Static routing needs only the URL, without optional query/body values. */
-  readonly renderUrl: (context: object) => string
-  readonly renderRequestUrl: (context: object) => string
-  readonly renderFetchOptions: (context: object) => Options | undefined
-}
-
-export interface StaticFeedRequest {
-  url: string
-  fetchOptions: Pick<Options, "method" | "baseUrl" | "prefix">
-}
-
-export function staticFeedRequest(config: HttpInput, request: CompiledFeedRequest): StaticFeedRequest | undefined {
-  if (isTemplate(config.url)) return undefined
-  const { method, baseUrl, prefix } = config.fetchOptions ?? {}
-  if ([method, baseUrl, prefix].some(value => value !== undefined && (typeof value !== "string" || isTemplate(value)))) return undefined
-  const dynamicQuery = Object.values(config.query ?? {}).some(value => typeof value === "string" && isTemplate(value))
-  // A query can keep trailing URL whitespace from being stripped by the URL parser.
-  if (dynamicQuery && /\s(?:[?#]|$)/.test(config.url)) return undefined
-  const url = dynamicQuery ? request.renderUrl({}) : request.renderRequestUrl({})
-  return { url, fetchOptions: { method, baseUrl, prefix } }
-}
-
 /** Compile once when resolving a Feed; execution only supplies its parameter scope. */
-export function compileFeedRequest(config: HttpInput, location: string, params?: FeedParamSchemaMap, baseUrl?: string): CompiledFeedRequest {
+export function compileFeedRequest(config: HttpInput, location: string, params?: FeedParamSchemaMap, baseUrl?: string) {
   const url = compileFeedTemplate(config.url, { location: `${location}.url`, slot: "request", params })
   const query = compileFeedTemplateValue(config.query, { location: `${location}.query`, slot: "request", params })
   const fetchOptions = compileFeedFetchOptions(config.fetchOptions, `${location}.fetchOptions`, params)
@@ -65,8 +43,7 @@ export function compileFeedRequest(config: HttpInput, location: string, params?:
     }
   }
   return {
-    renderUrl: context => completeUrl(renderRawUrl(context)),
-    renderRequestUrl: context => completeUrl(resolveFeedQuery(renderRawUrl(context), query.render(context))),
-    renderFetchOptions: context => fetchOptions.render(context),
+    renderRequestUrl: (context: object) => completeUrl(resolveFeedQuery(renderRawUrl(context), query.render(context))),
+    renderFetchOptions: (context: object) => fetchOptions.render(context),
   }
 }

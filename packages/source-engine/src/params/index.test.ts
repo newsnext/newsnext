@@ -2,7 +2,7 @@ import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import {
   parseFeedParamValue,
-  validateFeedParamDefinitions,
+  parseCatalogParams,
   validateFeedParamPatch,
   validateFeedParamValue,
 } from "./index"
@@ -133,17 +133,17 @@ describe("source parameter validation", () => {
   })
 
   it("validates parameter definitions before runtime", () => {
-    expect(() => validateFeedParamDefinitions({
+    expect(() => parseCatalogParams({
       id: {
         ...params.id,
         validate: { regex: "^(a+)+$" },
       },
     }, "source.params")).toThrow("source.params.id.validate.regex is invalid")
-    expect(() => validateFeedParamDefinitions({
+    expect(() => parseCatalogParams({
       id: {
         ...params.id,
         required: "yes",
       },
-    }, "source.params")).toThrow("source.params.id.required must be boolean")
+    }, "source.params")).toThrow("Invalid parameter definitions at source.params")
   })
 })

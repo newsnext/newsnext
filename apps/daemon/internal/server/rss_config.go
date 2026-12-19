@@ -1,14 +1,11 @@
 package server
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/MoeForge/moego/json"
-	"newsnext/server/internal/script"
 )
 
 // Validate once at startup with the same schema and rule checks as authored Feeds.
@@ -21,13 +18,13 @@ func (s *Server) loadRSSConfig() error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Second)
-	defer cancel()
-	result, err := s.engine.Run(ctx, "validateRssConfig", config, s.Config.Root, script.Host{}, nil)
-	if err != nil {
-		return scriptError(err)
+	if err := validate("rss", config); err != nil {
+		return err
 	}
-	return json.Unmarshal(result.Value, &s.rssNetwork)
+	if err := json.Unmarshal(raw(config["network"]), &s.rssNetwork); err != nil {
+		return err
+	}
+	return validateRequestRoutes("network", s.rssNetwork)
 }
 
 func (s *Server) rssBrowserRule(params Object) (*feedNetworkRule, error) {
