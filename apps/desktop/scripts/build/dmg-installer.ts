@@ -15,11 +15,13 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     const source = join(dirname(target), appName)
     const kilobytes = Number.parseInt(await $`du -Ask ${source}`.text(), 10)
     if (!Number.isSafeInteger(kilobytes)) throw new TypeError("Could not measure the App bundle")
-    await $`hdiutil convert ${join(import.meta.dirname, "../../internal/app/assets/dmg/layout.dmg")} -format UDRW -o ${writable}`
-    const size = Math.ceil((Bun.file(writable).size + kilobytes * 1024) / 1024 / 1024) + 8
-    await $`hdiutil resize -size ${size}m ${writable}`
+    const template = join(import.meta.dirname, "../../internal/app/assets/dmg/layout.dmg")
+    await $`diskutil image create from --format RAW ${template} ${writable}`
+    const mib = 1024 * 1024
+    const size = Math.ceil((Bun.file(writable).size + kilobytes * 1024) / mib) + 8
     await mkdir(mount)
-    await $`hdiutil attach -readwrite -noverify -noautoopen -nobrowse -mountpoint ${mount} ${writable}`
+    await $`diskutil image resize --size ${size * mib} ${writable}`
+    await $`diskutil image attach --mountOptions nobrowse --mountPoint ${mount} ${writable}`
     attached = true
     await $`ditto --noclone ${source} ${join(mount, appName)}`
     await copyFile(join(source, "Contents/Resources/AppIcon.icns"), join(mount, ".VolumeIcon.icns"))
@@ -34,9 +36,9 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     }
     await $`codesign --verify --deep --strict ${join(mount, appName)}`
     await rm(join(mount, ".fseventsd"), { recursive: true, force: true })
-    await $`hdiutil detach ${mount}`
+    await $`diskutil eject ${mount}`
     attached = false
-    await $`hdiutil convert ${writable} -format ULMO -o ${image}`
+    await $`diskutil image create from --format ULMO ${writable} ${image}`
     const identity = macos.signingIdentity
     if (identity && identity !== "-") await $`codesign --force --timestamp --sign ${identity} ${image}`
     if (macos.notarize) {
@@ -50,7 +52,7 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     await rename(image, target)
     console.log(`NewsNext installer: ${target}`)
   } finally {
-    if (attached) await $`hdiutil detach -force ${mount}`
+    if (attached) await $`diskutil eject force ${mount}`
     await rm(work, { recursive: true, force: true })
   }
 }
