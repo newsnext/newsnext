@@ -1,6 +1,7 @@
 import type { HeaderNotification } from "../notification"
 import type { TitleIslandFeature } from "./feature"
 import type { BoardFolderItem, BoardFolderModel } from "@/components/board-folder"
+import type { Board, LiveWidget } from "@/lib/board"
 import type { CardDropDestination } from "@/lib/board/card-drop-target"
 import type { SortableTarget } from "@/lib/board/sortable-data"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
@@ -197,18 +198,19 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
         setDrag({ target, boardId: source?.id ?? null, incoming: incoming ?? "slate", folders: boards.filter(board => board.id !== source?.id).map(liveCardFolder) })
       } else {
         const appearances = readWidgetAppearanceSnapshots()
+        const widgetThumbnail = (item: LiveWidget | undefined, boardColor: Board["color"] = "slate") => ({
+          color: item?.patch?.metadata?.color ?? (item && appearances[item.widgetId]?.color) ?? boardColor,
+          layout: item?.layout ?? { width: 2, height: 2 },
+        })
         const source = boards.find(board => board.id === target.boardId)
         const widget = source?.nextLayer.liveWidgets.find(item => item.liveWidgetId === target.liveWidgetId)
-        const incoming = {
-          color: (widget && appearances[widget.widgetId]?.color) ?? source?.color ?? "slate",
-          layout: widget?.layout ?? { width: 2, height: 2 },
-        }
+        const incoming = widgetThumbnail(widget, source?.color)
         const folders = boards.filter(board => board.id !== target.boardId).map(({ id, name, color, nextLayer }) => ({
           id,
           name,
           color,
           total: nextLayer.liveWidgets.length,
-          preview: nextLayer.liveWidgets.slice(0, 16).map(item => ({ color: appearances[item.widgetId]?.color ?? color, layout: item.layout })),
+          preview: nextLayer.liveWidgets.slice(0, 16).map(item => widgetThumbnail(item, color)),
         }))
         setDrag({ target, boardId: target.boardId, incoming, folders })
       }

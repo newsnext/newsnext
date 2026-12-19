@@ -10,8 +10,8 @@ const moveLiveCard = vi.fn()
 const deleteLiveCard = vi.fn()
 const deleteWidget = vi.fn()
 const boards = [
-  { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ cardId: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "widget", widgetId: "prices", layout: { width: 3, height: 1 } }] } },
-  { id: "to", color: "blue", name: "Target", nowLayer: { liveCards: [{ cardId: "two", source: { color: "teal" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "wide", widgetId: "chart", layout: { width: 4, height: 2 } }, { liveWidgetId: "small", widgetId: "time", layout: { width: 2, height: 1 } }] } },
+  { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ cardId: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "widget", widgetId: "prices", patch: { metadata: { color: "green" } }, layout: { width: 3, height: 1 } }] } },
+  { id: "to", color: "blue", name: "Target", nowLayer: { liveCards: [{ cardId: "two", source: { color: "teal" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "wide", widgetId: "prices", patch: { metadata: { color: "pink" } }, layout: { width: 4, height: 2 } }, { liveWidgetId: "small", widgetId: "prices", layout: { width: 2, height: 1 } }] } },
 ]
 let monitor: {
   onDragStart: (event: { source: { data: ReturnType<typeof getSortableData> } }) => void
@@ -19,6 +19,7 @@ let monitor: {
   onDrop: (event: ReturnType<typeof over>) => void
 }
 let enterTrash: (event: { source: { data: object } }) => void
+vi.mock("@/components/next-layer/catalog/widget-appearance", () => ({ readWidgetAppearanceSnapshots: () => ({ prices: { color: "amber" } }) }))
 vi.mock("@/store/board", () => ({ boards: () => boards, moveLiveCard, deleteLiveCard }))
 vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { delete: deleteWidget } } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -114,9 +115,12 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     monitor.onDragStart({ source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } })
     flush()
     const widgetFolder = root.querySelector("[data-board-folder]")!
-    const sizes = () => Array.from(widgetFolder.querySelectorAll<HTMLElement>("[data-folder-thumbnail]"), item => [item.style.width, item.style.height])
+    const thumbnails = () => Array.from(widgetFolder.querySelectorAll<HTMLElement>("[data-folder-thumbnail]"))
+    const sizes = () => thumbnails().map(item => [item.style.width, item.style.height])
     expect(sizes()).toEqual([["65.92px", "40px"], ["32px", "19.04px"]])
     const slot = widgetFolder.querySelector<HTMLElement>("[data-folder-slot]")!
+    expect(slot.classList.contains("green")).toBe(true)
+    expect(thumbnails().map(item => item.className)).toEqual(["pink", "amber"])
     const initialSlot = slot.style.cssText
     expect(slot.hasAttribute("data-short")).toBe(true)
     monitor.onDrag(over(widgetFolder, { kind: "board", boardId: "to" }))
