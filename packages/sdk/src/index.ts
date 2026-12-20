@@ -1,6 +1,6 @@
-import type { CallOptions } from "./client/types.js"
+import type { CallOptions, ScriptExec } from "./client/types.js"
+import type { FetchInstance } from "./fetch.js"
 import { NewsNextClient as BaseClient } from "./client/index.js"
-import { browserFetch } from "./client/transports/host-fetch.js"
 import { transport } from "./client/transports/host.js"
 
 export type * from "./client/actions.js"
@@ -11,8 +11,15 @@ export { createFetch } from "./fetch.js"
 /** Client for the execution-local NewsNext host. */
 export class NewsNextClient extends BaseClient {
   constructor(options: CallOptions = {}) {
-    super(options, transport, browserFetch)
+    super(options, transport)
   }
+}
+
+/** Script Actions receive data from their caller and have no NewsNext client. */
+export interface ActionContext {
+  fetch: FetchInstance
+  exec: ScriptExec
+  signal: AbortSignal
 }
 
 export function createClient(options: CallOptions = {}): NewsNextClient {

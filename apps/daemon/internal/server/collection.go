@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,17 +18,19 @@ const collectionCacheTTL int64 = 60_000
 const defaultCollectionInterval int64 = 10 * 60 * 1000
 
 type collectionPolicy struct {
-	Next      int64                  `json:"next_run_at"`
-	Interval  int64                  `json:"-"`
-	Retry     int64                  `json:"retry_interval_ms"`
-	Last      *collectionObservation `json:"last"`
-	Changes   Object                 `json:"last_changes"`
-	Attempt   *int64                 `json:"last_attempt_at"`
-	Fetched   *int64                 `json:"last_fetched_at"`
-	Changed   *int64                 `json:"last_changed_at"`
-	Outcome   *string                `json:"last_outcome"`
-	Error     *string                `json:"last_error"`
-	ErrorCode *string                `json:"last_error_code"`
+	Next        int64 `json:"next_run_at"`
+	Interval    int64 `json:"-"`
+	Retry       int64 `json:"retry_interval_ms"`
+	RetryAfter  int64 `json:"retry_after,omitempty"`
+	waitBrowser bool
+	Last        *collectionObservation `json:"last"`
+	Changes     Object                 `json:"last_changes"`
+	Attempt     *int64                 `json:"last_attempt_at"`
+	Fetched     *int64                 `json:"last_fetched_at"`
+	Changed     *int64                 `json:"last_changed_at"`
+	Outcome     *string                `json:"last_outcome"`
+	Error       *string                `json:"last_error"`
+	ErrorCode   *string                `json:"last_error_code"`
 }
 type collectionItem struct {
 	Key      string `json:"key"`
@@ -55,29 +58,53 @@ func (p *collectionPolicy) restore() {
 		p.Last = nil
 		p.Next = now()
 	}
+	if browserOfflineError(p.ErrorCode) {
+		p.pauseForBrowser()
+	}
+	p.Next = max(p.Next, p.RetryAfter)
 }
 func pointer[T any](v T) *T { return &v }
 func (p *collectionPolicy) cached() {
 	p.Attempt = pointer(now())
 	p.Outcome = pointer("cached")
 	p.Error, p.ErrorCode = nil, nil
+	p.RetryAfter, p.waitBrowser = 0, false
 	p.Retry = 60000
 	p.Next = now() + 60000
 }
 func (p *collectionPolicy) failed(err error) {
 	failure := errorValue(err)
-	systemic := strings.HasPrefix(failure.Code, "BROWSER_") || strings.HasPrefix(failure.Code, "DATABASE_") || failure.Code == "LIVE_CARD_FAILED" || failure.Code == "ACTION_NOT_AVAILABLE"
+	// Request errors (including browser network errors) use ordinary backoff.
+	// Persistent configuration failures should not be probed every minute.
+	systemic := strings.HasPrefix(failure.Code, "DATABASE_")
+	switch failure.Code {
+	case "LIVE_CARD_FAILED", "ACTION_NOT_AVAILABLE", "BROWSER_PERMISSION_DENIED", "BROWSER_INVALID_REQUEST", "BROWSER_RESPONSE_TOO_LARGE", "BROWSER_SELECTOR_NOT_FOUND":
+		systemic = true
+	}
 	p.Attempt = pointer(now())
 	p.Outcome = pointer("error")
 	p.Error = pointer(failure.Message)
 	p.ErrorCode = pointer(failure.Code)
-	p.Next = now() + p.Retry
+	p.RetryAfter, p.waitBrowser = 0, false
+	var deferred *deferredLoadError
+	if errors.As(err, &deferred) {
+		p.RetryAfter = deferred.retryAt
+	}
+	p.Next = max(*p.Attempt+p.Retry, p.RetryAfter)
 	if systemic {
-		p.Next = now() + 600000
+		p.Next = max(*p.Attempt+600000, p.RetryAfter)
 		p.Retry = 60000
 	} else {
 		p.Retry = min(int64(600000), p.Retry*2)
 	}
+}
+
+// Mixed-transport Feeds may discover a browser dependency only at run time.
+// Resume on the next online tick without polling the disconnected browser.
+func (p *collectionPolicy) pauseForBrowser() {
+	p.waitBrowser = true
+	p.Retry = 60000
+	p.Next = max(now(), p.RetryAfter)
 }
 func (p *collectionPolicy) observe(load Load) {
 	currentTime := now()
@@ -96,6 +123,7 @@ func (p *collectionPolicy) observe(load Load) {
 	p.Attempt = pointer(now())
 	p.Outcome = pointer("fresh")
 	p.Error, p.ErrorCode = nil, nil
+	p.RetryAfter, p.waitBrowser = 0, false
 	p.Retry = 60000
 	p.Fetched = pointer(load.FetchedAt)
 	if p.Last != nil {
@@ -275,7 +303,9 @@ func (c *collector) rescheduleFeeds(browserOnly bool) {
 				continue
 			}
 		}
-		p.Next = due
+		// A new Source definition may no longer need a browser.
+		p.waitBrowser = false
+		p.Next = max(due, p.RetryAfter)
 		c.dirty = true
 	}
 }
@@ -384,6 +414,9 @@ func (c *collector) tick() time.Duration {
 		}
 		if p := c.policies[key]; p != nil {
 			c.configurePolicy(p, interval)
+			if p.waitBrowser && online == nil {
+				continue
+			}
 			if p.Next > current {
 				next = min(next, p.Next)
 				continue
@@ -471,6 +504,7 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		c.wake()
 	}()
 	ctx := c.app.ctx
+	onlineAtStart := connection
 	execution, err := c.app.resolveLoadExecution(ctx, card.Card.FeedID, object(card.Card.Patch["params"]))
 	if execution == nil || !execution.requiresBrowser() {
 		connection = nil
@@ -502,7 +536,7 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 	}
 	if err != nil && errorValue(err).Code == "BROWSER_CHANGED" {
 		if p := c.policies[key]; p != nil {
-			p.Next = now()
+			p.Next = max(now(), p.RetryAfter)
 		}
 		c.dirty = true
 		return
@@ -515,6 +549,11 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 		}
 		firstFailure := p.Outcome == nil || *p.Outcome != "error" || browserOfflineError(p.ErrorCode)
 		p.failed(err)
+		// A script can throw an offline code while the same session is healthy.
+		// Keep its normal backoff instead of immediately waking in a loop.
+		if browserOfflineError(p.ErrorCode) && (onlineAtStart == nil || onlineAtStart.Err() != nil) {
+			p.pauseForBrowser()
+		}
 		if firstFailure && !browserOfflineError(p.ErrorCode) {
 			c.app.events.publish(Event{Name: "collection.failed", Payload: Object{"cardId": card.ID, "feedId": card.Card.FeedID}})
 		}
@@ -631,7 +670,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 			activity = "due"
 		}
 		_, requiresBrowser := c.app.collectionFeed(card)
-		if !online && requiresBrowser || c.interval(cards) == 0 && !c.active[key] {
+		if !online && (requiresBrowser || p.waitBrowser) || c.interval(cards) == 0 && !c.active[key] {
 			activity = "paused"
 		}
 		ids := []string{}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -66,10 +67,10 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 					runtime = engine
 				}
 				fetches := 0
-				host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+				host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 					fetches++
 					return testHTTPResponse("https://example.test/feed", 200, []byte(test.body)), nil
-				}}
+				})}
 				output, err := testSourceLoad(t.Context(), runtime, input, directory, host)
 				if err != nil {
 					t.Fatal(err)

@@ -1,3 +1,4 @@
+import { BrowserFetchError, fetchFailure } from "./fetch-error"
 import { loopbackHttpOrigin } from "./loopback-address"
 import { renderPage } from "./render-page"
 import { tabFetch } from "./tab-fetch"
@@ -78,7 +79,12 @@ export class BrowserHttpConnection {
     await this.#send("/api/browser/rpc", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(error === undefined ? { id, result } : { id, error: { code: "BROWSER_REQUEST_FAILED", message: error instanceof Error ? error.message : String(error) } }),
+      body: JSON.stringify(error === undefined
+        ? { id, result }
+        : { id, error: {
+            code: error instanceof BrowserFetchError ? error.code : "BROWSER_REQUEST_FAILED",
+            message: error instanceof Error ? error.message : String(error),
+          } }),
     })
   }
 
@@ -122,8 +128,11 @@ export class BrowserHttpConnection {
   }
 
   async fetch(id: string, input: Record<string, unknown>, signal: AbortSignal, deadline = Date.now() + 60_000): Promise<void> {
-    const url = new URL(String(input.url))
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid browser fetch URL")
+    const url = URL.parse(String(input.url))
+    if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password)
+      throw new BrowserFetchError("BROWSER_INVALID_REQUEST", "Invalid browser fetch URL")
+    if (deadline <= Date.now()) throw new BrowserFetchError("BROWSER_TIMEOUT", "Browser request timed out")
+    signal.throwIfAborted()
     const path = `/api/browser/requests/${encodeURIComponent(id)}`
     let body: ArrayBuffer | undefined
     if (input.hasBody) body = await (await this.#send(`${path}/request-body`, { signal })).arrayBuffer()
@@ -139,10 +148,12 @@ export class BrowserHttpConnection {
       ? await renderPage(url, input, deadline, MAX_BODY_BYTES, signal)
       : typeof input.context === "string"
         ? await tabFetch(input.context, url, init, deadline, MAX_BODY_BYTES, signal)
-        : await fetch(url, init)
+        : await fetch(url, init).catch((error) => {
+            throw fetchFailure(error)
+          })
     const reader = response.body?.getReader()
     try {
-      if (Number(response.headers.get("content-length")) > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")
+      if (Number(response.headers.get("content-length")) > MAX_BODY_BYTES) throw new BrowserFetchError("BROWSER_RESPONSE_TOO_LARGE", "Browser response exceeds 16 MiB")
       await this.reply(id, { status: response.status, statusText: response.statusText, headers: [...response.headers], url: response.url })
       await this.#uploadBody(path, reader, signal)
     } finally {
@@ -180,7 +191,7 @@ export class BrowserHttpConnection {
         if (result.done) break
         const value = result.value
         total += value.byteLength
-        if (total > MAX_BODY_BYTES) throw new Error("Browser response exceeds 16 MiB")
+        if (total > MAX_BODY_BYTES) throw new BrowserFetchError("BROWSER_RESPONSE_TOO_LARGE", "Browser response exceeds 16 MiB")
         for (let offset = 0; offset < value.byteLength;) {
           const length = Math.min(this.#chunkBytes - used, value.byteLength - offset)
           const part = value.subarray(offset, offset + length)

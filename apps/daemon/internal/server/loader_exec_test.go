@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +32,18 @@ func TestLoaderCommandHelper(t *testing.T) {
 		fmt.Print(`<script>[{"name":"One","link":"/one"}]</script>`)
 	case "overflow":
 		fmt.Print(strings.Repeat("a", 4<<20+1))
+	case "spawn", "orphan":
+		child := exec.Command(os.Args[0], os.Args[1], "--", "ready")
+		child.Stdout, child.Stderr = os.Stdout, os.Stderr
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		if os.Args[3] == "spawn" {
+			child.Wait()
+		}
+	case "ready":
+		fmt.Print("ready")
+		time.Sleep(10 * time.Second)
 	case "sleep":
 		time.Sleep(10 * time.Second)
 	default:
@@ -45,13 +60,79 @@ func loaderTestCommand(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("SHELL", "")
 	t.Setenv("PATH", filepath.Dir(path))
-	return filepath.Base(path)
+	return strings.TrimSuffix(filepath.Base(path), ".exe")
+}
+
+func TestLoaderCommandLookup(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("PATH", ".")
+	name := "newsnext-doctor-tool"
+	file := name
+	if runtime.GOOS == "windows" {
+		file += ".exe"
+	}
+	if err := os.WriteFile(file, []byte("invalid executable"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loaderCommandPath(name, os.Getenv("PATH")); !errors.Is(err, exec.ErrNotFound) {
+		t.Fatal("Resolved relative PATH entry", err)
+	}
+	t.Setenv("PATH", dir)
+	if path, err := loaderCommandPath(name, os.Getenv("PATH")); err != nil || path != filepath.Join(dir, file) {
+		t.Fatal(path, err)
+	}
+	c := loaderCommands{rules: []any{Object{"command": name}}}
+	if _, err := c.execute(t.Context(), name, []any{}); err == nil || errorValue(err).Code != "EXEC_FAILED" {
+		t.Fatal("Invalid program must fail without a shell fallback", err)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.execute(t.Context(), name, []any{}); err == nil || errorValue(err).Code != "EXEC_NOT_FOUND" {
+		t.Fatal("Expected missing command", err)
+	}
+}
+
+func TestLoaderCommandDescendants(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"spawn", "orphan"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			cmd := loaderCommand{path: exe, dir: t.TempDir(), args: []string{"-test.run=^TestLoaderCommandHelper$", "--", mode}, env: []string{"SystemRoot=" + os.Getenv("SystemRoot")}}
+			out, writer := io.Pipe()
+			defer out.Close()
+			done := make(chan error, 1)
+			go func() {
+				_, err := cmd.capture(ctx, writer, io.Discard)
+				writer.Close()
+				done <- err
+			}()
+			if mode == "spawn" {
+				ready := make([]byte, len("ready"))
+				if _, err := io.ReadFull(out, ready); err != nil || string(ready) != "ready" {
+					t.Fatal("Descendant did not start", err)
+				}
+				cancel()
+			}
+			// A live descendant keeps the output pipe open past the drain timeout.
+			io.Copy(io.Discard, out)
+			if err := <-done; err != nil || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				t.Fatal("Process group failed to release stdout", err, ctx.Err())
+			}
+		})
+	}
 }
 
 func TestLoaderCommandPolicy(t *testing.T) {
 	command := loaderTestCommand(t)
-	literal := "$(echo hi); *"
+	literal := `中文 $(echo hi); * "quoted" & %PATH% \`
 	args := []any{"-test.run=^TestLoaderCommandHelper$", "--", literal}
 	c := loaderCommands{rules: []any{Object{"command": command, "args": args}, Object{"command": "none", "args": []any{}}}}
 	for _, tc := range []struct {
@@ -86,7 +167,12 @@ func TestLoaderCommandPolicy(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	if _, err := run(ctx, "sleep"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := run(ctx, "sleep"); !errors.Is(err, context.DeadlineExceeded) || errorValue(err).Code != "TIMEOUT" {
+		t.Fatal(err)
+	}
+	aborted, abort := context.WithCancel(t.Context())
+	abort()
+	if _, err := run(aborted, "sleep"); !errors.Is(err, context.Canceled) || errorValue(err).Code != "ABORTED" {
 		t.Fatal(err)
 	}
 }
@@ -202,7 +288,7 @@ func TestStructuredCommandLoaders(t *testing.T) {
 	for _, key := range []string{"html", "embedded", "rss", "failed"} {
 		got, err := service.developerRun(t.Context(), Object{"feedId": "example:" + key})
 		if key == "failed" {
-			if err == nil || !strings.Contains(err.Error(), "exited with code 7") {
+			if err == nil || errorValue(err).Code != "EXEC_FAILED" || !strings.Contains(err.Error(), "exited with code 7") {
 				t.Fatal(err)
 			}
 			continue

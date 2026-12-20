@@ -24,11 +24,11 @@ func TestSlowScriptsAllowQueuedExecution(t *testing.T) {
 	directory := t.TempDir()
 	for range baseScriptExecutions {
 		workers.Go(func() {
-			_, err := engine.Run(holding, "execute", Object{"kind": "eval", "script": `await __newsnextTransport.call("hold", {}, "hold", 60000)`}, directory, Host{Call: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			_, err := engine.Run(holding, "evaluate", Object{"script": `await client.status()`}, directory, Host{SDK: func(ctx context.Context, _ Object, _ func(any) error) error {
 				ready <- struct{}{}
 				<-ctx.Done()
-				return nil, ctx.Err()
-			}}, nil)
+				return ctx.Err()
+			}})
 			if holding.Err() == nil {
 				t.Errorf("Holding script stopped unexpectedly: %v", err)
 			}
@@ -43,7 +43,7 @@ func TestSlowScriptsAllowQueuedExecution(t *testing.T) {
 			t.Fatal("Holding scripts did not fill the baseline capacity")
 		}
 	}
-	output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `return 42`}, directory, Host{}, nil)
+	output, err := engine.Run(ctx, "evaluate", Object{"script": `return 42`}, directory, Host{})
 	if err != nil {
 		t.Fatalf("Queued script could not bypass slow executions: %v", err)
 	}
@@ -72,10 +72,10 @@ func TestCancelSleepingScript(t *testing.T) {
 			finished := make(chan error, 5)
 			directory := t.TempDir()
 			run := func() {
-				_, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `await new Promise(resolve => { setTimeout(resolve, 5000); void __newsnextTransport.call("ready", {}, "ready", 60000); })`}, directory, Host{Call: func(context.Context, string, json.RawMessage) (any, error) {
+				_, err := engine.Run(ctx, "evaluate", Object{"script": `await new Promise(resolve => { setTimeout(resolve, 5000); void client.status(); })`}, directory, Host{SDK: func(_ context.Context, _ Object, yield func(any) error) error {
 					ready <- struct{}{}
-					return nil, nil
-				}}, nil)
+					return yield(Object{})
+				}})
 				finished <- err
 			}
 			count := 1

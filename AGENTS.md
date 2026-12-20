@@ -419,6 +419,40 @@ of specific Bun releases and canary revisions.
   imports, and isolate mutable VM state. Coalesce module loads per path, keep file
   I/O and compilation outside the shared cache lock, and pin imports per execution.
   Trusted local scripts are not an OS sandbox.
+- Eval and the native Console share a restricted Go host. Inject only `client`.
+  Allow public SDK modules and Buffer. Exclude local imports, filesystem access,
+  HTTP transports, raw RPC and Action directory execution. Test website requests
+  with `client.run()`. Check both SDK call paths against the same allowlist.
+  Eval retains business reads and writes. Registered Feeds retain their
+  manifest grants. Check inline Feed previews after snippet expansion
+  to prevent scripts granting themselves commands, secrets or direct HTTP.
+- Keep Action discovery and execution together in the daemon registry. Use
+  `client.actions.list()` and `client.actions.execute()` for built-in, standalone
+  and plugin Actions. Built-ins win exact name collisions. Plugins package
+  resources and `client.plugins.list()` describes their contents. Source callbacks
+  have no business SDK. Widget loaders can call permitted built-in queries and
+  plugin Actions. Widget views only get the permitted queries. Keep instance
+  Actions scoped to their LiveWidget and `app.action` scoped to built-ins.
+- Standalone, plugin and development-directory Action scripts receive input
+  from their caller. Never install the application transport or pass a client
+  to them, including for built-in queries. Keep data selection and composition
+  in Widgets or eval. Share implementation through ordinary package modules.
+  Confine imports to the plugin root for plugin Actions and the Action
+  directory for standalone and development runs. Allow bundled SDK helpers.
+  Keep Action and eval entry points separate.
+- Source, Widget and Action scripts share `ctx.exec` and the same manifest
+  rules, argv checks, concurrency limits and per-execution command budget.
+  Install the command binding only for an execution with declared `exec`
+  rules. Keep it separate from the application transport and unavailable to
+  eval. Never pass shell strings or inherit another manifest's grants.
+  Keep command lookup and cleanup in the daemon. On macOS and Linux, lazily
+  cache the interactive login shell's PATH per daemon. Only the fixed host
+  probe may invoke the shell. Bound it to two seconds and fall back to the
+  inherited PATH. Windows uses the inherited PATH and explicit .exe resolution.
+  Search absolute entries and pass the same PATH to command processes. Use
+  a Unix process group or a Windows job assigned at process creation.
+  Keep `doctor.commands` on local IPC. Resolve installed declarations on demand
+  through the same cache and omit arguments from diagnostics.
 - Sources use a static `source.json` manifest with optional named `load`/`request`
   module references. Catalog resolution must not evaluate those modules; resolve
   references inside the Source directory and track execution dependencies.
@@ -442,7 +476,9 @@ of specific Bun releases and canary revisions.
   `standard_runtime.go` installs standard Web/Node APIs;
   `processing.go` registers Nano IDs, UUIDs, hashing, dates, text and HTML processing;
   `application_transport.go` owns business calls, cancellation and SDK streams.
-  Their private bridges are implementation details, not author-facing APIs.
+  Install the business transport only for eval and Widget callbacks.
+  Bind command execution and Source secret updates separately when declared.
+  Keep the SDK in process. Local IPC accepts named business calls only.
   HTML processing uses synchronous moejs host methods. The SDK owns a shared
   `parseHtml` chain API; HTML parsing, `stripHtml` and hashing bind directly to the
   execution-local Go host. Keep one implementation, with no JavaScript parser
@@ -451,7 +487,7 @@ of specific Bun releases and canary revisions.
   they are not an independently runnable package or Cloudflare Worker SDK.
   Backend contracts and binding helpers live inside `packages/sdk`; Go registers
   the host before module evaluation. Keep application transport in
-  `client/transports/host.ts` and browser fetch selection in
+  `client/transports/host.ts` and request policy serialization in
   `client/transports/host-fetch.ts`. Structured Feed and Widget loaders pass
   bounded bytes from HTTP, command stdout or a callback's `Response` to the
   same Go format parser. Keep the built-in `rss:feed` subscription path entirely in Go. Runtime executors import
@@ -492,12 +528,26 @@ of specific Bun releases and canary revisions.
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring
   and form feedback use the portable TypeScript helpers.
-- ky owns retries and timeouts for `ctx.fetch` and SDK calls via `@newsnext/sdk/fetch`.
-  Declarative URL inputs and built-in RSS share the Go request policy.
+- Use [`ctx.fetch`](skills/newsnext-sdk/references/sdk.md#http-requests) for
+  website requests in loaders and Actions. Do not expose global `fetch`.
+  Go selects the transport from the executing Feed, Widget or Action's own
+  `network` rules. Omitted or empty Action rules deny all HTTP. Validate
+  routes on discovery and execution, including directory runs. The SDK
+  builds requests and exposes response readers.
+  Go owns timeouts and retries for script requests, declarative
+  URL inputs and built-in RSS. Resolve omitted retry counts after routing. Allow
+  one retry for bodyless GETs by default and none for `extension.render`.
+  Retry only eligible HTTP statuses and explicit transient network errors.
+  Pass long `Retry-After` deadlines on failed loads to the collector per stream.
+  Never shorten them to fit the 10-second in-request wait limit or a Board interval.
+  Back off transient browser failures like direct failures. Pause on confirmed
+  disconnect and resume when the selected browser reconnects, including mixed
+  Feeds whose actual request needed a browser.
+  Preserve cancellation, credential recovery and non-retryable browser errors.
+  An injected fetch implementation owns its own timeout and retry policy.
   The Go hostname scheduler allows one active request and one start per rolling
-  500 ms by default. Retries rejoin it; cancellation and selected-browser leases
-  span native/browser transports. Keep images in their own queue below; reuse
-  the scheduler implementation and do not duplicate ky execution.
+  500 ms by default. Retries rejoin it. Cancellation and selected-browser leases
+  span native/browser transports. Reuse the scheduler for the separate image queue below.
   Native and browser requests hold their slot until the response body ends or closes.
   Native Messaging only authenticates a one-use HTTP ticket. Commands use authenticated
   loopback HTTP/SSE on the Web port, even with Web access disabled. Route
@@ -506,8 +556,8 @@ of specific Bun releases and canary revisions.
   Forward the first response bytes immediately, then batch small reads for
   up to 4 ms within the negotiated chunk limit. Await consumption before
   the next binary POST and mark the last buffered data as final. Keep browser and Web/desktop credentials separate.
-- Remote Feed images and collection requests use the same rule matcher and
-  outbound dispatcher. The first matching rule wins. Collection requests
+- Remote Feed images, Actions and loaders use the same rule matcher and
+  outbound dispatcher. The first matching rule wins. Actions and loaders
   require a `network` match. Images use `imageProxy` and default to `direct`
   when no rule matches.
   App-owned and built-in RSS images
@@ -523,9 +573,9 @@ of specific Bun releases and canary revisions.
   Limit images to 16 MiB and 30 seconds overall, with five seconds for native
   requests. Rule updates wait until active browser requests receive response
   headers.
-- Source HTTP uses `ctx.fetch` and Feed network rules. Source module imports stay
-  within the Source and bundled runtime. Other authorized local scripts use
-  `node:fs/promises` for file I/O. Use the SDK `hash` helper. Preserve structured errors,
+- Source module imports stay within the Source and bundled runtime.
+  Keep filesystem APIs out of script VMs. Bundle static JSON through imports.
+  Use the SDK `hash` helper. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.
   SDK requests use canonical methods and flat fields; embedded clients do not spawn CLI.
 - Bound caches explicitly (`@newsnext/shared/memory-cache` in TS). Keep Feed request

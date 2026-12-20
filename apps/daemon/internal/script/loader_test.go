@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,48 @@ import (
 
 	"github.com/MoeForge/moejs"
 )
+
+func TestEvalImports(t *testing.T) {
+	resources, _ := filepath.Abs("../../dist")
+	engine := New(resources)
+	defer engine.Close()
+	dir := t.TempDir()
+	entry := filepath.Join(dir, "index.mjs")
+	if err := os.WriteFile(entry, []byte("export default () => 42"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": "return 1"}, dir, Host{}); err == nil {
+		t.Fatal("Unexpected legacy script entrypoint")
+	}
+	if _, err := engine.Run(t.Context(), "runAction", Object{"entry": entry}, "", Host{}); err == nil {
+		t.Fatal("Missing Action directory fell back to the working directory")
+	}
+	// A module compiled by an Action must stay unavailable to a later eval.
+	if _, err := engine.Run(t.Context(), "runAction", Object{"entry": entry}, dir, Host{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{
+		"node:fs", "node:fs/promises", "fs", "fs/promises", "node:child_process",
+		entry, (&url.URL{Scheme: "file", Path: filepath.ToSlash(entry)}).String(),
+		"./index.mjs", "./action-executor.js", "./eval-executor.js", "@newsnext/sdk/internal/host",
+	} {
+		code := fmt.Sprintf("await import(%q)", name)
+		_, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, dir, Host{})
+		if err == nil || !strings.Contains(err.Error(), "unavailable in eval") {
+			t.Errorf("Expected eval import denial for %q, got %v", name, err)
+		}
+	}
+	code := `
+const {Buffer} = await import("node:buffer")
+const {groupCount} = await import("@newsnext/sdk/analytics")
+const {normalizeWhitespace} = await import("@newsnext/sdk/source")
+const label = normalizeWhitespace(Buffer.from(" hello ").toString())
+return groupCount([label], value => value)[0].label`
+	result, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, dir, Host{})
+	if err != nil || !strings.Contains(string(result.Value), `"result":"hello"`) {
+		t.Fatalf("Eval helper imports: %s %v", result.Value, err)
+	}
+}
 
 func TestLoaderSessionPinsImportsAndInvalidatesChangedDependencies(t *testing.T) {
 	directory := t.TempDir()

@@ -9,6 +9,6 @@ export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
 
 /** Creates an internal client for an application-owned transport. */
-export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}, fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>): NewsNextClient {
-  return new NewsNextClient(options, transport, fetch)
+export function createClientWithTransport(transport: SdkTransport, options: CallOptions = {}): NewsNextClient {
+  return new NewsNextClient(options, transport)
 }

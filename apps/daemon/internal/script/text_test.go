@@ -54,7 +54,7 @@ try {
 } catch (error) {
   if (!error.message.includes("16 MiB")) throw error
 }`
-	if _, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil); err != nil {
+	if _, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, t.TempDir(), Host{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -125,7 +125,7 @@ export function load() {
 	for _, method := range []string{"load", "loadWidget"} {
 		t.Run(method, func(t *testing.T) {
 			input := Object{"module": module, "exportName": "load", "params": Object{}, "context": Object{"widgetId": "test"}}
-			if _, err := engine.Run(t.Context(), method, input, directory, Host{}, nil); err != nil {
+			if _, err := engine.Run(t.Context(), method, input, directory, Host{}); err != nil {
 				t.Fatal(err)
 			}
 		})

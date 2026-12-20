@@ -27,7 +27,7 @@ func TestSourceParsersWithoutLoader(t *testing.T) {
       }
       if(!htmlToMarkdown('<a href="/story">Read</a>', 'https://example.test/').includes('https://example.test/story'))throw Error('Markdown base lost');
       return true;`
-	_, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), script.Host{RSS: parseRSS}, nil)
+	_, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, t.TempDir(), script.Host{RSS: parseRSS})
 	if err != nil {
 		t.Fatal(err)
 	}

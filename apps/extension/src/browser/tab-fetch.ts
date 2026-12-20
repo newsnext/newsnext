@@ -1,4 +1,6 @@
+import type { FetchCode } from "./fetch-error"
 import { browser } from "@wxt-dev/browser"
+import { BrowserFetchError, fetchFailure, pageFailure } from "./fetch-error"
 
 const REQUEST_TAB_ALARM_PREFIX = "request-tab:"
 const REQUEST_TAB_LIFETIME_MS = 60_000
@@ -46,9 +48,9 @@ async function openRequestTab(page: URL, temporary = false): Promise<number> {
   // With private access enabled the current window can be incognito.
   const windows = (await browser.windows.getAll({ windowTypes: ["normal"] })).filter(win => !win.incognito)
   const windowId = (windows.find(win => win.focused) ?? windows[0])?.id
-  if (windowId === undefined) throw new Error("Open a regular browser window to continue")
+  if (windowId === undefined) throw new BrowserFetchError("BROWSER_TAB_UNAVAILABLE", "Open a regular browser window to continue")
   const { id } = await browser.tabs.create({ windowId, url: page.href, active: false })
-  if (id === undefined) throw new Error("Request tab is unavailable")
+  if (id === undefined) throw new BrowserFetchError("BROWSER_TAB_UNAVAILABLE", "Request tab is unavailable")
   if (temporary) {
     unavailableTabs.add(id)
     return id
@@ -76,23 +78,31 @@ export async function withTemporaryRequestTab<T>(page: URL, signal: AbortSignal,
   }
 }
 
+export async function getRequestTab(tabId: number) {
+  try {
+    return await browser.tabs.get(tabId)
+  } catch (error) {
+    throw fetchFailure(error, "BROWSER_TAB_CLOSED")
+  }
+}
+
 export async function waitForRequestTab(tabId: number, signal: AbortSignal, deadline = Infinity): Promise<string> {
   while (true) {
     signal.throwIfAborted()
-    if (Date.now() >= deadline) throw new Error("Request tab timed out")
-    const tab = await browser.tabs.get(tabId)
-    if (tab.incognito) throw new Error("Request tab is private")
+    if (Date.now() >= deadline) throw new BrowserFetchError("BROWSER_TIMEOUT", "Request tab timed out")
+    const tab = await getRequestTab(tabId)
+    if (tab.incognito) throw new BrowserFetchError("BROWSER_PERMISSION_DENIED", "Request tab is private")
     if (tab.status === "complete" && !tab.pendingUrl && tab.url !== "about:blank") {
-      if (!tab.url) throw new Error("Request tab URL is unavailable")
+      if (!tab.url) throw new BrowserFetchError("BROWSER_TAB_UNAVAILABLE", "Request tab URL is unavailable")
       return tab.url
     }
     await new Promise(resolve => setTimeout(resolve, 100))
   }
 }
 
-export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (tabId: number, opened: boolean) => Promise<T>): Promise<T> {
+export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (tabId: number, opened: boolean) => Promise<T>, deadline = Infinity): Promise<T> {
   if (!["http:", "https:"].includes(page.protocol) || page.username || page.password)
-    throw new Error("Invalid request tab URL")
+    throw new BrowserFetchError("BROWSER_INVALID_REQUEST", "Invalid request tab URL")
   signal.throwIfAborted()
   const tabs = await browser.tabs.query({ url: `${page.origin}/*` })
   signal.throwIfAborted()
@@ -112,8 +122,8 @@ export async function withRequestTab<T>(page: URL, signal: AbortSignal, run: (ta
   tabUses.set(tabId, use)
   try {
     try {
-      const url = await waitForRequestTab(tabId, signal)
-      if (new URL(url).origin !== page.origin) throw new Error("Request tab changed origin")
+      const url = await waitForRequestTab(tabId, signal, deadline)
+      if (new URL(url).origin !== page.origin) throw new BrowserFetchError("BROWSER_PERMISSION_DENIED", "Request tab changed origin")
     } finally {
       if (opening && openingTabs.get(page.origin) === opening)
         openingTabs.delete(page.origin)
@@ -146,15 +156,17 @@ function encodeBody(bytes: Uint8Array): string {
 
 // Chrome serializes the injected function and its arguments into the isolated world.
 async function fetchInPage(id: string, origin: string, request: TabRequest, deadline: number, maxBytes: number) {
-  if (location.origin !== origin) throw new Error("Request tab changed origin")
+  const fail = (code: FetchCode, message: string) => ({ error: { code, message } })
+  if (location.origin !== origin) return fail("BROWSER_PERMISSION_DENIED", "Request tab changed origin")
   const scope = globalThis as typeof globalThis & { __newsnextTabFetches?: Map<string, AbortController> }
   const pending = scope.__newsnextTabFetches ??= new Map()
   const controller = new AbortController()
   pending.set(id, controller)
-  const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - Date.now()))
+  let receivedHeaders = false
+  const timer = setTimeout(() => controller.abort(new DOMException("Tab fetch timed out", "TimeoutError")), Math.max(0, deadline - Date.now()))
   try {
     controller.signal.throwIfAborted()
-    if (deadline <= Date.now()) throw new Error("Tab fetch timed out")
+    if (deadline <= Date.now()) return fail("BROWSER_TIMEOUT", "Tab fetch timed out")
     const response = await fetch(request.url, {
       method: request.method,
       headers: request.headers,
@@ -163,9 +175,10 @@ async function fetchInPage(id: string, origin: string, request: TabRequest, dead
       redirect: "error",
       signal: controller.signal,
     })
+    receivedHeaders = true
     if (Number(response.headers.get("content-length")) > maxBytes) {
-      await response.body?.cancel()
-      throw new Error("Browser response exceeds 16 MiB")
+      await response.body?.cancel().catch(() => {})
+      return fail("BROWSER_RESPONSE_TOO_LARGE", "Browser response exceeds 16 MiB")
     }
     const chunks: string[] = []
     const reader = response.body?.getReader()
@@ -176,7 +189,7 @@ async function fetchInPage(id: string, origin: string, request: TabRequest, dead
           const { done, value } = await reader.read()
           if (done) break
           bytes += value.byteLength
-          if (bytes > maxBytes) throw new Error("Browser response exceeds 16 MiB")
+          if (bytes > maxBytes) return fail("BROWSER_RESPONSE_TOO_LARGE", "Browser response exceeds 16 MiB")
           let binary = ""
           for (let offset = 0; offset < value.length; offset += 16_384)
             binary += String.fromCharCode(...value.subarray(offset, offset + 16_384))
@@ -188,6 +201,12 @@ async function fetchInPage(id: string, origin: string, request: TabRequest, dead
       }
     }
     return { status: response.status, statusText: response.statusText, headers: [...response.headers], url: response.url, chunks }
+  } catch (error) {
+    // executeScript cannot reliably transfer thrown exceptions between worlds.
+    const failure = (controller.signal.reason ?? error) as { name?: string, message?: string, code?: unknown, cause?: { code?: unknown } } | null
+    // Tab fetch buffers the body here. A failed read must not replay a request.
+    const code = receivedHeaders ? undefined : failure?.code ?? failure?.cause?.code
+    return { failure: { name: failure?.name, message: failure?.message, code: typeof code === "string" ? code : undefined } }
   } finally {
     clearTimeout(timer)
     pending.delete(id)
@@ -200,8 +219,14 @@ function cancelInPage(id: string): void {
 }
 
 export async function tabFetch(address: string, url: URL, init: RequestInit & { body?: ArrayBuffer }, deadline: number, maxBytes: number, signal: AbortSignal) {
-  const page = new URL(address)
-  return withRequestTab(page, signal, id => fetchFromTab(id, page.origin, url, init, deadline, maxBytes, signal))
+  const page = URL.parse(address)
+  if (!page) throw new BrowserFetchError("BROWSER_INVALID_REQUEST", "Invalid request tab URL")
+  try {
+    return await withRequestTab(page, signal, id => fetchFromTab(id, page.origin, url, init, deadline, maxBytes, signal), deadline)
+  } catch (error) {
+    signal.throwIfAborted()
+    throw fetchFailure(error, "BROWSER_TAB_UNAVAILABLE")
+  }
 }
 
 async function fetchFromTab(tabId: number, origin: string, url: URL, init: RequestInit & { body?: ArrayBuffer }, deadline: number, maxBytes: number, signal: AbortSignal) {
@@ -232,6 +257,8 @@ async function fetchFromTab(tabId: number, origin: string, url: URL, init: Reque
     ])
     signal.throwIfAborted()
     if (!execution?.result) throw new Error("Request tab stopped before the response arrived")
+    if ("error" in execution.result) throw pageFailure(execution.result.error)
+    if (execution.result.failure) throw fetchFailure(execution.result.failure)
     const { chunks, headers, ...metadata } = execution.result
     let index = 0
     return {
@@ -245,6 +272,10 @@ async function fetchFromTab(tabId: number, origin: string, url: URL, init: Reque
         },
       }),
     }
+  } catch (error) {
+    signal.throwIfAborted()
+    if (!(error instanceof BrowserFetchError)) await getRequestTab(tabId)
+    throw error
   } finally {
     signal.removeEventListener("abort", abort)
   }

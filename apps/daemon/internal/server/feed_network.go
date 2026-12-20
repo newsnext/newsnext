@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 
 	"github.com/MoeForge/moego/regexp"
+
+	"newsnext/server/internal/requestpolicy"
 )
 
 const (
@@ -122,9 +124,9 @@ func (rule feedNetworkRule) usesTab() bool {
 	return rule.Transport == networkExtensionFetch && rule.Context != ""
 }
 
-func validateFeedNetworkAccess(feedID, method string, address *url.URL, rule *feedNetworkRule, hasSecrets bool) error {
+func validateNetworkAccess(owner, method string, address *url.URL, rule *feedNetworkRule, hasSecrets bool) error {
 	if rule == nil {
-		return invalid(fmt.Sprintf("Feed %q has no network rule for %s %s%s", feedID, method, networkOrigin(address), address.EscapedPath()))
+		return invalid(fmt.Sprintf("%q has no network rule for %s %s%s", owner, method, networkOrigin(address), address.EscapedPath()))
 	}
 	if rule.Transport == networkExtensionRender && (method != http.MethodGet || address.Scheme != "https" || rule.Host != networkHost(address) || rule.Credentials != "" || rule.Context != "") {
 		return invalid("extension.render requires GET on an exact HTTPS host without credentials or context")
@@ -170,34 +172,43 @@ func backgroundRequestPlan(request *http.Request) (*browserRulePlan, error) {
 	return &browserRulePlan{rules: rules, revision: fingerprint("browser-rules", rules)}, nil
 }
 
-func (s *Server) feedNetworkFetch(feedID string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool, onTabHTTPError func(string, int)) func(*http.Request) (*http.Response, error) {
+func (s *Server) networkFetch(owner string, rules []feedNetworkRule, lease *BrowserLease, traces *fetchDiagnostics, hasSecrets bool, onTabHTTPError func(string, int)) requestpolicy.Fetch {
 	var count atomic.Int32
-	return func(request *http.Request) (*http.Response, error) {
+	return func(request *http.Request, options requestpolicy.Options) (*http.Response, error) {
 		rule, err := matchFeedNetwork(rules, request.Method, request.URL)
-		if err == nil {
-			if rule != nil && count.Add(1) > 64 {
-				err = invalid("Feed execution exceeds 64 network requests")
-			} else {
-				err = validateFeedNetworkAccess(feedID, request.Method, request.URL, rule, hasSecrets)
-			}
-		}
 		if err != nil {
 			if request.Body != nil {
 				request.Body.Close()
 			}
 			return nil, err
 		}
-
-		response, err := s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
-		if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.usesTab() {
-			onTabHTTPError(rule.Context, response.StatusCode)
+		retries := requestpolicy.DefaultRetries
+		if rule != nil && rule.Transport == networkExtensionRender {
+			// Rendering navigates a tab and can execute page scripts again.
+			retries = 0
 		}
-		return response, err
+		return options.Do(request, func(request *http.Request) (*http.Response, error) {
+			err := validateNetworkAccess(owner, request.Method, request.URL, rule, hasSecrets)
+			if err == nil && count.Add(1) > 64 {
+				err = invalid("Execution exceeds 64 network requests")
+			}
+			if err != nil {
+				if request.Body != nil {
+					request.Body.Close()
+				}
+				return nil, err
+			}
+			response, err := s.sendNetworkRequest(request, rule, lease, s.httpClient.Transport, s.networkQueue, traces)
+			if onTabHTTPError != nil && err == nil && response.StatusCode >= http.StatusBadRequest && rule.usesTab() {
+				onTabHTTPError(rule.Context, response.StatusCode)
+			}
+			return response, err
+		}, retries)
 	}
 }
 
-// The caller owns matching, cancellation and caching. Both collections and
-// images reach the wire through this dispatcher.
+// The caller owns matching, cancellation and caching. Loaders, Actions
+// and images reach the wire through this dispatcher.
 func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule, lease *BrowserLease, native http.RoundTripper, queue *requestQueue, traces *fetchDiagnostics) (*http.Response, error) {
 	request = request.Clone(request.Context())
 	request.Host = request.URL.Host
@@ -216,10 +227,7 @@ func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule
 			}
 			return nil, fail("BROWSER_DISCONNECTED", "Browser is unavailable")
 		}
-		options := browserFetchOptions{credentials: "omit", redirect: "error", contextURL: rule.Context}
-		if rule.Credentials == "include" {
-			options.credentials = "include"
-		}
+		options := browserFetchOptions{credentials: rule.Credentials, contextURL: rule.Context}
 		if rule.Transport == networkExtensionRender {
 			// moejs supplies this default even when the loader has no headers.
 			if accept := request.Header.Values("Accept"); len(accept) == 1 && accept[0] == "*/*" {
@@ -254,7 +262,7 @@ func (s *Server) sendNetworkRequest(request *http.Request, rule *feedNetworkRule
 	switch response.StatusCode {
 	case 301, 302, 303, 307, 308:
 		response.Body.Close()
-		return nil, fail("HTTP_ERROR", "Feed network rules do not follow redirects")
+		return nil, fail("HTTP_ERROR", "Network rules do not follow redirects")
 	}
 	for name := range response.Header {
 		if strings.HasPrefix(strings.ToLower(name), "x-newsnext-") {

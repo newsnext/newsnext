@@ -41,7 +41,7 @@ beforeEach(() => {
   mocks.get.mockResolvedValue(tab)
   mocks.create.mockResolvedValue(tab)
   mocks.remove.mockResolvedValue(undefined)
-  mocks.inject.mockImplementation(async ({ func, args }) => [{ result: await func(...args) }])
+  mocks.inject.mockImplementation(async ({ func, args }) => [{ result: JSON.parse(JSON.stringify(await func(...args) ?? null)) }])
   vi.stubGlobal("location", new URL(page))
 })
 afterEach(() => {
@@ -76,9 +76,38 @@ it("checks the origin again inside the selected tab", async () => {
   vi.stubGlobal("location", new URL("https://other.example/"))
   const fetch = vi.fn()
   vi.stubGlobal("fetch", fetch)
-  await expect(tabFetch(page, address, {}, Date.now() + 1000, maxBody, new AbortController().signal)).rejects.toThrow("changed origin")
+  await expect(tabFetch(page, address, {}, Date.now() + 1000, maxBody, new AbortController().signal)).rejects.toMatchObject({ code: "BROWSER_PERMISSION_DENIED" })
   expect(mocks.create).not.toHaveBeenCalled()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it("preserves isolated failures as serializable data and distinguishes a closed tab", async () => {
+  const run = () => tabFetch(page, address, {}, Date.now() + 1000, 3, new AbortController().signal)
+  vi.stubGlobal("fetch", vi.fn()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockRejectedValueOnce(new TypeError("fetch failed", { cause: { code: "EAI_AGAIN" } }))
+    .mockResolvedValueOnce(new Response("large")))
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_FETCH_FAILED" })
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_NETWORK_TRANSIENT" })
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_RESPONSE_TOO_LARGE" })
+  mocks.inject.mockResolvedValueOnce([{ result: { error: { code: "BROWSER_NETWORK_TRANSIENT", message: "retry" } } }])
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_FETCH_FAILED" })
+  mocks.inject.mockRejectedValueOnce(new Error("Injection failed"))
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_TAB_UNAVAILABLE" })
+  mocks.get.mockResolvedValueOnce(tab).mockRejectedValueOnce(new Error("Gone"))
+  mocks.inject.mockResolvedValueOnce([])
+  await expect(run()).rejects.toMatchObject({ code: "BROWSER_TAB_CLOSED" })
+})
+
+it("never reports a mid-body disconnect as a retryable connection error", async () => {
+  const disconnect = new TypeError("connection lost", { cause: { code: "ECONNRESET" } })
+  vi.stubGlobal("fetch", async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.error(disconnect)
+    },
+  })))
+  await expect(tabFetch(page, address, {}, Date.now() + 1000, maxBody, new AbortController().signal))
+    .rejects.toMatchObject({ code: "BROWSER_FETCH_FAILED" })
 })
 
 it("cancels the request running inside the tab", async () => {

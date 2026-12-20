@@ -75,5 +75,5 @@ func (plan *sourceLoader) validateStaticRoute(id string, loader Object) error {
 	if err != nil {
 		return err
 	}
-	return validateFeedNetworkAccess(id, method, target, rule, len(array(plan.descriptor["secrets"])) > 0)
+	return validateNetworkAccess(id, method, target, rule, len(array(plan.descriptor["secrets"])) > 0)
 }

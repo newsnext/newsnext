@@ -8,10 +8,20 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
 const feedCacheTTL int64 = 70_000
+
+// A shared load may have both foreground and automatic callers. Only the
+// collector schedules a future attempt, and all callers see the original error.
+type deferredLoadError struct {
+	error
+	retryAt int64
+}
+
+func (e *deferredLoadError) Unwrap() error { return e.error }
 
 type loadController struct{ cancel context.CancelFunc }
 type sharedLoad struct {
@@ -96,8 +106,12 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	shared, err := s.loads.do(ctx, s.ctx, cacheKey, func(ctx context.Context) (sharedLoad, error) {
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
+		ctx, retryAfter := requestpolicy.TrackRetryAfter(ctx)
 		load, err := s.executeFeed(ctx, execution, params, lease, nil)
 		if err != nil {
+			if at := retryAfter.Deadline(); at.After(time.Now()) {
+				err = &deferredLoadError{error: err, retryAt: at.UnixMilli()}
+			}
 			return sharedLoad{}, err
 		}
 		used := lease != nil && lease.Used.Load()
@@ -192,7 +206,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 	feedID := source.ID + ":" + execution.key
 	feed, rules := execution.feed, plan.network
 	definitions := array(feed["secrets"])
-	commands := loaderCommands{rules: array(feed["exec"])}
+	commands := loaderCommands{rules: array(feed["exec"]), paths: &s.commandPaths}
 	complete := func(output script.Result, err error) (T, error) {
 		if (err != nil || widget != nil) && lease != nil && lease.Used.Load() {
 			if changed := s.browsers.Assert(lease); changed != nil {
@@ -209,7 +223,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 	}
 	// Native inputs without credentials need only the permission-checked transports.
 	if plan.open != nil && len(definitions) == 0 {
-		host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, false, nil)}
+		host := script.Host{Fetch: s.networkFetch(feedID, rules, lease, traces, false, nil)}
 		return complete(plan.run(ctx, s.engine, source, params, nil, host, &commands, widget))
 	}
 	secretID := source.SecretID
@@ -315,45 +329,40 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 			}
 		}
 	}
-	host := script.Host{Fetch: s.feedNetworkFetch(feedID, rules, lease, traces, len(definitions) > 0, onTabHTTPError), RSS: parseRSS}
-	host.Call = func(ctx context.Context, method string, input json.RawMessage) (any, error) {
-		if method == "source.exec" {
-			value, err := commands.run(ctx, input)
-			return value, scriptHostError(err)
-		}
-		if method != "source.secrets" || len(definitions) == 0 {
-			return nil, scriptHostError(invalid("Host call is unavailable in this Feed"))
-		}
-		var changes struct {
-			Updates Object   `json:"updates"`
-			Values  []string `json:"values"`
-		}
-		if err := json.Unmarshal(input, &changes); err != nil {
-			return nil, err
-		}
-		credentialMu.Lock()
-		sensitive = append(sensitive, changes.Values...)
-		for _, value := range changes.Updates {
-			if value, ok := value.(string); ok {
-				sensitive = append(sensitive, value)
+	host := script.Host{Fetch: s.networkFetch(feedID, rules, lease, traces, len(definitions) > 0, onTabHTTPError), Exec: commands.scriptExec(), RSS: parseRSS}
+	if len(definitions) > 0 {
+		host.SaveSecrets = func(ctx context.Context, input json.RawMessage) (Object, error) {
+			var changes struct {
+				Updates Object   `json:"updates"`
+				Values  []string `json:"values"`
 			}
-		}
-		credentialMu.Unlock()
-		accepted := Object{}
-		for _, value := range definitions {
-			definition := object(value)
-			key := text(definition["key"])
-			if definition["cache"] != false {
-				if value, ok := changes.Updates[key].(string); ok {
-					accepted[key] = value
+			if err := json.Unmarshal(input, &changes); err != nil {
+				return nil, err
+			}
+			credentialMu.Lock()
+			sensitive = append(sensitive, changes.Values...)
+			for _, value := range changes.Updates {
+				if value, ok := value.(string); ok {
+					sensitive = append(sensitive, value)
 				}
 			}
+			credentialMu.Unlock()
+			accepted := Object{}
+			for _, value := range definitions {
+				definition := object(value)
+				key := text(definition["key"])
+				if definition["cache"] != false {
+					if value, ok := changes.Updates[key].(string); ok {
+						accepted[key] = value
+					}
+				}
+			}
+			if len(accepted) == 0 {
+				return nil, nil
+			}
+			_, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions, "updates": accepted}}, lease, "")
+			return nil, scriptHostError(err)
 		}
-		if len(accepted) == 0 {
-			return nil, nil
-		}
-		_, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions, "updates": accepted}}, lease, "")
-		return nil, scriptHostError(err)
 	}
 
 	if widget != nil {
@@ -362,11 +371,9 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 				return yield(emptyWidgetPage())
 			}
 			switch request["method"] {
-			case "history.query", "history.search", "history.export", "actions.list", "plugins.list", "plugins.actions", "plugins.execute":
-			case "actions.execute":
-				if !widgetQuery(text(request["name"])) {
-					return scriptHostError(fail("FORBIDDEN", "Widgets may only call query Actions"))
-				}
+			case "history.query", "history.search", "history.export", "plugins.list":
+			case "actions.list", "actions.execute":
+				ctx = context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
 			case "cache.getMany", "cache.putMany":
 				request["namespace"] = "widget-" + fingerprint("widget-cache", []any{source.ID, request["namespace"]})
 			default:
@@ -647,6 +654,18 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		}
 		feedID = sourceID + ":" + key
 		execution = source.execution(key)
+		if execution != nil && ctx.Value(evalPreviewKey{}) == true {
+			// Check expanded rules, including inherited snippets. Installed
+			// Feeds keep the grants from their own manifests.
+			if len(array(execution.feed["exec"])) != 0 || len(array(execution.feed["secrets"])) != 0 {
+				return nil, fail("FORBIDDEN", "Install the Source before using commands or secrets in eval")
+			}
+			for _, rule := range execution.plan.network {
+				if !rule.usesBrowser() {
+					return nil, fail("FORBIDDEN", "Install the Source before using direct network rules in eval")
+				}
+			}
+		}
 	} else {
 		var err error
 		execution, err = s.resolveLoadExecution(ctx, feedID, object(input["params"]))

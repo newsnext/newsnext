@@ -14,6 +14,13 @@ import (
 var contractJSON []byte
 
 type ActionDescriptor struct {
+	Origin      string `json:"origin"`
+	PluginID    string `json:"pluginId,omitempty"`
+	PluginName  string `json:"pluginName,omitempty"`
+	directory   string
+	importRoot  string
+	network     []feedNetworkRule
+	execRules   []any
 	Name        string `json:"name"`
 	Kind        string `json:"kind"`
 	Description string `json:"description"`
@@ -45,7 +52,9 @@ func initializeContracts() error {
 		for key, value := range contracts.Schemas {
 			definitions[key] = value
 		}
-		for _, action := range contracts.Actions {
+		for i := range contracts.Actions {
+			action := &contracts.Actions[i]
+			action.Origin = "builtin"
 			definitions[action.Name+".input"] = action.Input
 			definitions[action.Name+".output"] = action.Output
 		}

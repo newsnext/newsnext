@@ -598,22 +598,10 @@ func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
 	if !allowed[method] {
 		return nil, fail("FORBIDDEN", "Widget SDK method is not permitted")
 	}
-	if method == "actions.execute" && !widgetQuery(text(input["name"])) {
-		return nil, fail("FORBIDDEN", "Widget SDK only permits query Actions")
+	if method == "actions.list" || method == "actions.execute" {
+		ctx = context.WithValue(ctx, actionScopeKey{}, widgetViewActions)
 	}
 	values := []any{}
 	err := s.SDK(ctx, input, func(value any) error { values = append(values, value); return nil })
 	return values, err
-}
-
-func widgetQuery(name string) bool {
-	if desktopDiagnosticAction(name) || name == "daemon.getLogs" || strings.HasPrefix(name, "developer.") {
-		return false
-	}
-	for _, action := range contracts.Actions {
-		if action.Name == name && action.Kind == "query" {
-			return true
-		}
-	}
-	return false
 }

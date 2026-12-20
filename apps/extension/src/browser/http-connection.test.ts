@@ -53,6 +53,35 @@ it("rejects non-local bootstrap addresses", () => {
   for (const url of ["https://127.0.0.1", "http://evil.test", "http://user@127.0.0.1", "http://127.0.0.1/?ticket=x"]) expect(() => new BrowserHttpConnection(url)).toThrow("loopback")
 })
 
+it("sends typed website failures to the daemon without trusting message text or arbitrary error codes", async () => {
+  const connection = new BrowserHttpConnection("http://127.0.0.1:1234")
+  const input = { url: "https://example.test/items", method: "GET" }
+  const signal = new AbortController().signal
+  const codes: string[] = []
+  let failure: unknown
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init: RequestInit) => {
+    if (String(url) === input.url) throw failure
+    codes.push(JSON.parse(String(init.body)).error.code)
+    return new Response(null, { status: 204 })
+  })
+  for (const [error, code] of [
+    [new TypeError("Failed to fetch. CORS. ECONNRESET"), "BROWSER_FETCH_FAILED"],
+    [{ code: "BROWSER_NETWORK_TRANSIENT" }, "BROWSER_FETCH_FAILED"],
+    [new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }), "BROWSER_NETWORK_TRANSIENT"],
+    [new DOMException("blocked", "SecurityError"), "BROWSER_PERMISSION_DENIED"],
+    [new DOMException("cancelled", "AbortError"), "BROWSER_ABORTED"],
+    [new DOMException("expired", "TimeoutError"), "BROWSER_TIMEOUT"],
+  ] as const) {
+    failure = error
+    await connection.fetch("test", input, signal).catch(reason => connection.reply("test", null, reason))
+    expect(codes.shift()).toBe(code)
+  }
+  await connection.reply("other", null, Object.assign(new Error("unrelated"), { code: "ECONNRESET" }))
+  expect(codes).toEqual(["BROWSER_REQUEST_FAILED"])
+  await expect(connection.fetch("test", { ...input, url: "not a URL" }, signal)).rejects.toMatchObject({ code: "BROWSER_INVALID_REQUEST" })
+  await expect(connection.fetch("test", input, signal, Date.now() - 1)).rejects.toMatchObject({ code: "BROWSER_TIMEOUT" })
+})
+
 function openBrowserSession(stall: "session" | "events" | "stream" = "stream") {
   const opened = Promise.withResolvers<ReadableStreamDefaultController<Uint8Array>>()
   const fetch = vi.fn(async (url: string, { signal }: { signal: AbortSignal }) => {
@@ -222,6 +251,6 @@ it("rejects oversized streams without sending a final marker", async () => {
   source.enqueue(Uint8Array.of(1))
   source.enqueue(new Uint8Array(16 * 1024 * 1024))
   source.close()
-  await expect(pending).rejects.toThrow("exceeds 16 MiB")
+  await expect(pending).rejects.toMatchObject({ code: "BROWSER_RESPONSE_TOO_LARGE", message: "Browser response exceeds 16 MiB" })
   expect(chunks).toEqual([{ sequence: 0, body: [1], final: false }])
 })

@@ -3,7 +3,24 @@ package server
 import (
 	"strings"
 	"testing"
+
+	"newsnext/server/internal/requestpolicy"
 )
+
+func TestLoaderRetryContracts(t *testing.T) {
+	for _, retry := range []any{0, requestpolicy.MaxRetries, -1, requestpolicy.MaxRetries + 1, 1.5, false, "1", nil} {
+		loader := Object{"type": "rss", "url": "https://example.test/rss", "fetchOptions": Object{"retry": retry}}
+		feed := Object{"loader": loader, "network": []any{}}
+		widget := Object{"title": "Latest", "loader": loader}
+		valid := retry == 0 || retry == requestpolicy.MaxRetries
+		if err := validateExpandedFeed("sample:news", 0, feed, nil, feed); (err == nil) != valid || err != nil && !strings.Contains(err.Error(), "loader.fetchOptions.retry") {
+			t.Fatalf("Unexpected Feed validation for retry=%#v: %v", retry, err)
+		}
+		if err := validate("widget", widget); (err == nil) != valid {
+			t.Fatalf("Unexpected Widget validation for retry=%#v: %v", retry, err)
+		}
+	}
+}
 
 func TestExpandedFeedDiagnostics(t *testing.T) {
 	html := Object{"type": "html", "url": "https://example.test", "fields": Object{"title": "h2", "url": Object{"select": "a", "attr": "href"}}}

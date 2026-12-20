@@ -20,7 +20,7 @@ beforeEach(() => {
   mocks.create.mockResolvedValue(tab)
   mocks.get.mockResolvedValue(tab)
   mocks.remove.mockResolvedValue(undefined)
-  mocks.inject.mockImplementation(async ({ func, args }) => [{ result: await func(...args) }])
+  mocks.inject.mockImplementation(async ({ func, args }) => [{ result: JSON.parse(JSON.stringify(await func(...args))) }])
   vi.stubGlobal("location", url)
   vi.stubGlobal("performance", { getEntriesByType: () => [{ responseStatus: 200 }] })
 })
@@ -47,6 +47,15 @@ it("preserves the navigation status without a selector", async () => {
   expect((await render()).status).toBe(403)
 })
 
+it("returns a known HTTP failure without waiting for the success selector", async () => {
+  vi.stubGlobal("performance", { getEntriesByType: () => [{ responseStatus: 503 }] })
+  document.body.textContent = "Service unavailable"
+  const response = await render("article")
+  expect(response.status).toBe(503)
+  expect(await new Response(response.body).text()).toContain("Service unavailable")
+  expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(13)
+})
+
 it("rejects a different page before injection or after extraction", async () => {
   const moved = { ...tab, url: "https://example.test/account" }
   mocks.get.mockResolvedValueOnce(moved)
@@ -58,9 +67,23 @@ it("rejects a different page before injection or after extraction", async () => 
 })
 
 it("closes the temporary tab on selector timeout and bounds UTF-8 bytes", async () => {
-  await expect(render(".absent", undefined, 4096, 80)).rejects.toThrow(/timed out/i)
+  await expect(render(".absent", undefined, 4096, 80)).rejects.toMatchObject({ code: "BROWSER_SELECTOR_NOT_FOUND" })
   document.body.textContent = "中文".repeat(50)
-  await expect(render("", undefined, document.documentElement.outerHTML.length)).rejects.toThrow("exceeds")
+  await expect(render("", undefined, document.documentElement.outerHTML.length)).rejects.toMatchObject({ code: "BROWSER_RESPONSE_TOO_LARGE" })
+  expect(mocks.remove).toHaveBeenCalledTimes(2)
+})
+
+it("distinguishes invalid render selectors from redirected documents", async () => {
+  const query = vi.spyOn(document, "querySelector").mockImplementationOnce(() => {
+    throw new DOMException("Invalid selector", "SyntaxError")
+  })
+  try {
+    await expect(render("[")).rejects.toMatchObject({ code: "BROWSER_INVALID_REQUEST" })
+  } finally {
+    query.mockRestore()
+  }
+  vi.stubGlobal("performance", { getEntriesByType: () => [{ redirectCount: 1 }] })
+  await expect(render()).rejects.toMatchObject({ code: "BROWSER_RENDER_FAILED" })
   expect(mocks.remove).toHaveBeenCalledTimes(2)
 })
 

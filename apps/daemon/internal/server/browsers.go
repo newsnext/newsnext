@@ -41,7 +41,6 @@ type browsers struct {
 	cancel          context.CancelFunc
 	config          Config
 	events          *eventBus
-	requests        *requestQueue
 	closed          bool
 	workspace       *Workspace
 
@@ -49,9 +48,9 @@ type browsers struct {
 	cancelOnline context.CancelFunc
 }
 
-func newBrowsers(config Config, events *eventBus, requests *requestQueue, workspace *Workspace) *browsers {
+func newBrowsers(config Config, events *eventBus, workspace *Workspace) *browsers {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, requests: requests, workspace: workspace}
+	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, workspace: workspace}
 }
 func (b *browsers) status() Object { b.mu.Lock(); defer b.mu.Unlock(); return b.statusLocked() }
 func (b *browsers) statusLocked() Object {

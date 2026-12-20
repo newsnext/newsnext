@@ -29,6 +29,7 @@ type Error struct {
 	RPCCode     int      `json:"-"`
 }
 
+func (e *Error) Retryable() bool      { return e.Code == "BROWSER_NETWORK_TRANSIENT" }
 func (e *Error) Error() string        { return e.Message }
 func fail(code, message string) error { return &Error{Code: code, Message: message, RPCCode: -32000} }
 func invalid(message string) error {

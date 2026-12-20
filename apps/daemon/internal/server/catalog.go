@@ -39,16 +39,6 @@ type Plugin struct {
 	Sources   []string `json:"sources"`
 	Directory string   `json:"-"`
 }
-type localAction struct {
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	Kind         string `json:"kind"`
-	InputSchema  Object `json:"inputSchema"`
-	OutputSchema Object `json:"outputSchema"`
-	PluginID     string `json:"pluginId,omitempty"`
-	PluginName   string `json:"pluginName,omitempty"`
-	Directory    string `json:"-"`
-}
 type catalog struct {
 	mu                  sync.RWMutex
 	refreshMu           sync.Mutex
@@ -290,36 +280,6 @@ func (c *catalog) Plugins() []Plugin {
 	defer c.mu.RUnlock()
 	return append([]Plugin{}, c.plugins...)
 }
-func (c *catalog) Actions(plugin bool) []localAction {
-	roots := []Plugin{{Directory: c.config.Root}}
-	if plugin {
-		roots = c.Plugins()
-	}
-	result := []localAction{}
-	for _, root := range roots {
-		directory := c.config.Actions
-		if plugin {
-			directory = filepath.Join(root.Directory, "actions")
-		}
-		for _, name := range directories(directory) {
-			manifest, err := readJSON(filepath.Join(directory, name, "action.json"))
-			if err == nil {
-				err = validate("action", manifest)
-			}
-			if err != nil {
-				c.logs.write("warn", "newsnext::actions", fmt.Sprintf("Skipping Action %s: %v", name, err))
-				continue
-			}
-			fullName := name
-			if plugin {
-				fullName = root.ID + "." + name
-			}
-			result = append(result, localAction{Name: fullName, Description: text(manifest["description"]), Kind: "command", InputSchema: object(manifest["inputSchema"]), OutputSchema: object(manifest["outputSchema"]), PluginID: root.ID, PluginName: root.Name, Directory: filepath.Join(directory, name)})
-		}
-	}
-	return result
-}
-
 func (c *catalog) SourceCount() int { c.mu.RLock(); defer c.mu.RUnlock(); return len(c.sources) }
 
 func (c *catalog) RecordDependencies(id, revision, feedKey, inputKey string, dependencies map[string]string) (bool, bool) {

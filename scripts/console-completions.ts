@@ -5,28 +5,22 @@ import { actionContracts } from "@newsnext/sdk/actions"
 // so their names and object parameters come from the Action contracts.
 type Methods<T> = { [K in keyof T as T[K] extends (...args: never[]) => unknown ? K : never]: string }
 type Members = {
-  [K in keyof NewsNextClient]: K extends "fetch" ? Partial<Methods<NewsNextClient[K]>>
-    : NewsNextClient[K] extends (...args: never[]) => unknown ? string : Methods<NewsNextClient[K]>
+  [K in keyof NewsNextClient]: NewsNextClient[K] extends (...args: never[]) => unknown ? string : Methods<NewsNextClient[K]>
 }
 const members = {
-  actions: { list: "options?", execute: "name, input, options?" },
+  actions: { list: "options?", execute: "name, input?, options?" },
   cache: { getMany: "query, options?", putMany: "query, options?", getOrComputeMany: "query, compute, options?" },
-  fetch: {
-    get: "url, options?", post: "url, options?", put: "url, options?", patch: "url, options?",
-    delete: "url, options?", head: "url, options?", create: "options?", extend: "options",
-  },
   history: {
     latest: "query?, options?", search: "query, options?", datasetPage: "query?, options?",
     datasets: "query?, options?", observations: "query, options?", get: "datasetId, observedAt, options?",
     compare: "query, options?", export: "query, options?",
   },
   liveCards: { data: "query, options?" },
-  localActions: { list: "options?", execute: "name, input?, options?", runDirectory: "directory, input?, options?" },
-  plugins: { list: "options?", actions: "options?", execute: "name, input?, options?" },
+  plugins: { list: "options?" },
   run: "input, options?",
   status: "options?",
   widgets: { data: "query, options?", readSnapshot: "query, options?" },
-} satisfies Members
+} satisfies Omit<Members, "actions"> & { actions: Omit<Members["actions"], "runDirectory"> }
 
 function argumentsHint(schema: object): string {
   if ("anyOf" in schema && Array.isArray(schema.anyOf))

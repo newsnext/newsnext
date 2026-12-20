@@ -1,4 +1,4 @@
-import type { ActionDescriptor, ActionListOptions } from "@newsnext/sdk"
+import type { ActionDescriptor, ActionListOptions, ActionContext } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
 import { createClient, NewsNextError } from "@newsnext/sdk"
@@ -14,10 +14,10 @@ import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
 const params = { user: { type: "text", title: "User", default: "" } } as const
 const feed: FeedConfig<typeof params> = { network: [], params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
   const user: string = params.user.toLowerCase()
-  const json = await context.fetch.get("https://example.com/json").json<{ items: NewsItem[] }>()
-  const html = parseHtml(await context.fetch.get("https://example.com/html").text())
+  const json = await context.fetch("https://example.com/json").json<{ items: NewsItem[] }>()
+  const html = parseHtml(await context.fetch("https://example.com/html").text())
   const markdown: string = htmlToMarkdown(html("article").html() ?? "", "https://example.com/")
-  const rss = parseRss(new Uint8Array(await context.fetch.get("https://example.com/rss").arrayBuffer()))
+  const rss = parseRss(new Uint8Array(await context.fetch("https://example.com/rss").arrayBuffer()))
   const combined: import("@newsnext/sdk/models").FeedLoaderOutput = { items: [...json.items, ...rss.items] }
   void [combined, markdown]
   const signal: AbortSignal = context.signal
@@ -50,12 +50,27 @@ const hostClient = new RuntimeClient({}, async function* () {
 })
 const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
 const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCards.data
-const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
+const actionFilter: ActionListOptions = { prefix: "board.", origin: "builtin", timeoutMs: 1000 }
+const boards: ReturnType<typeof client.actions.board.list> = client.actions.execute("board.list")
+void boards
+void client.actions.execute("echo")
+void client.actions.execute("sample.echo", { value: 42 }, { timeoutMs: 1000 })
+// @ts-expect-error Built-in calls still require the declared fields.
+void client.actions.execute("liveCard.load", { wrong: true })
+// @ts-expect-error A required built-in input cannot be omitted.
+void client.actions.execute("liveCard.load")
 const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
 const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
-const fetchJson: Promise<{ title: string }> = client.fetch.get("https://example.com/items", { searchParams: { page: 1 } }).json<{ title: string }>()
-const nativeFetch = client.fetch.extend({ fetch: globalThis.fetch })
-const postJson: Promise<{ ok: boolean }> = nativeFetch.post("https://example.com/items", { json: { title: "News" } }).json<{ ok: boolean }>()
+declare const ctx: ActionContext
+const commandResult: Promise<{ stdout: string, stderr: string, exitCode: number }> = ctx.exec("gh", ["api", "notifications"] as const)
+void commandResult
+// @ts-expect-error Commands take a literal argv of strings.
+void ctx.exec("gh", [42])
+// @ts-expect-error Script Actions receive data from the caller.
+void ctx.client
+const fetchJson: Promise<{ title: string }> = ctx.fetch("https://example.com/items", { searchParams: { page: 1 } }).json<{ title: string }>()
+const nativeFetch = ctx.fetch.extend({ fetch: globalThis.fetch })
+const postJson: Promise<{ ok: boolean }> = nativeFetch("https://example.com/items", { method: "POST", json: { title: "News" } }).json<{ ok: boolean }>()
 const sharedFetch = createFetch({ timeout: 1000, retry: 0 })
 const generatedUuid: string = uuid()
 const generatedId: string = nanoid(36)

@@ -337,9 +337,16 @@ An Action receives `(input, ctx)` with `widgetId`, `liveWidgetId`, resolved
 commit together on success. A concurrent change can reject the commit.
 Read the latest state before retrying. External side effects cannot roll back.
 
-Install only trusted scripts and plugins. Widget scripts can read History,
-call query Actions, use a definition-specific SDK cache and invoke installed plugins. Plugins can
-have their own side effects. Workspace mutation Actions are unavailable.
+Widget instance Actions are scoped to one placement. Call them with
+`widget.actions.execute()` from the view. They stay outside the shared catalog.
+
+In a loader or instance Action, `ctx.client.actions.list()` exposes permitted
+built-in queries and installed plugin Actions. Use
+`ctx.client.actions.execute("example.summarize", { items })` to pass selected
+items to a trusted plugin. The plugin Action uses its own network and command rules.
+It receives no NewsNext client, so query the data it needs in the Widget.
+Standalone local Actions and workspace mutations are unavailable.
+The view's SDK client can only discover and execute permitted built-in queries.
 
 ## Custom HTML views
 

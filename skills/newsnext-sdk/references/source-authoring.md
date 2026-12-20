@@ -64,15 +64,36 @@ For JSON, HTML or RSS, set `loader.exec` to an argument array such as
 Each remaining string stays one argument after `feed.params` interpolation.
 The parser reads stdout after a zero exit code. Omit all HTTP options.
 
-Declare matching `exec` rules on the Feed, snippet or Widget. For example,
+Declare matching `exec` rules on the Feed, snippet, Widget or [Action](plugins.md#local-commands). For example,
 `"exec": [{ "command": "gh", "args": ["api", "notifications"] }]` permits
 `await ctx.exec("gh", ["api", "notifications"])` in a callback. Check `exitCode`
 before reading `stdout` or `stderr`. Arguments match exactly. Use `args: []` for
 no arguments. Omitting `args` permits any invocation. Without a rule, the daemon rejects the call.
 
+Use the same bare name (for example, `gh`) on every platform. The daemon searches
+absolute directories and passes the same `PATH` to the tool. It runs the tool
+directly without shell expansion. Windows uses the server's inherited `PATH`,
+looks for `gh.exe` and skips batch files and PowerShell scripts.
+
+On macOS and Linux the first lookup launches the user's `$SHELL` as an
+interactive login shell. This runs the user's startup files. The daemon takes
+only `PATH` from the shell and falls back to its inherited `PATH` if the probe
+fails or exceeds two seconds. Restart the server to pick up path changes.
+
+Run `newsnext doctor` with the server running to check which tools it can find
+and which Feeds, Widgets and Actions declare them. The check shares the cached
+`PATH` and may trigger the initial shell lookup. It does not invoke the declared
+tools, check authentication or print arguments. In `--json` output, a missing
+tool has `code: "EXEC_NOT_FOUND"`.
+
+A failed launch raises `EXEC_FAILED`. A nonzero exit also raises `EXEC_FAILED`
+in `loader.exec`. In scripts, `ctx.exec` returns the exit code so you can handle
+it yourself. A timeout raises `TIMEOUT`, cancellation raises `ABORTED` and
+exceeding the call or output budget raises `EXEC_LIMIT`.
+
 Only run trusted commands. They have the daemon user's privileges and can access
 files and networks independently of network rules. Keep credentials out of arguments.
-Each load allows eight calls. Each call has 30 seconds including queue time and
+Each execution allows eight calls. Each call has 30 seconds including queue time and
 4 MiB of combined output. Commands run without interactive input in a temporary directory.
 
 ### Network rules
@@ -94,9 +115,13 @@ returns rendered HTML. For example, use
 `{ "host": "example.com", "path": "/latest", "transport": "extension.render", "waitFor": "article a" }`.
 The optional CSS selector waits for dynamic content after load. Use GET,
 an exact HTTPS host and no custom headers, body, `credentials` or `context`.
-The request deadline includes the wait. A redirect or changed page URL rejects
-the snapshot. Rendering returns up to 16 MiB of HTML without the original
-response headers. Image proxy and built-in RSS rules cannot use rendering.
+The request deadline includes the wait. When the browser reports an HTTP
+error status, rendering returns the error page without waiting for the selector.
+A redirect or changed page URL rejects the snapshot. Rendering returns up to
+16 MiB of HTML without the original headers. If the browser omits the status,
+the snapshot uses 200. A retry opens a new tab and runs the page again, so
+rendering defaults to a single attempt. Image proxy and built-in RSS rules
+cannot use rendering.
 For background and tab requests, enable site credentials only on an exact
 HTTPS host with `credentials: "include"`. Feeds with browser `secrets` use an
 extension transport for every request.
@@ -127,7 +152,7 @@ for relative imports. A custom loader references a named export:
 
 ```js
 export async function loadLatest(params, ctx) {
-  const response = await ctx.fetch.get("https://example.com/items").json()
+  const response = await ctx.fetch("https://example.com/items").json()
   return { items: response.items }
 }
 ```
@@ -137,10 +162,12 @@ with a custom request, use the same reference shape in `loader.request`.
 The callback shares the `load` context and builds its own URL and options.
 Only the built-in `url` input accepts `query` and `fetchOptions` and exposes
 `request.url` to templates. `fetchOptions` accepts `method`, string-valued `headers`,
-`timeout` (1–60,000 ms per attempt, default 10,000) and either a string `body`
-or a `json` value. Use `request` for other options. The callback returns a
-`Response`. HTTP and callback bodies are limited to 16 MiB. GET and HEAD
-cannot send a body. Only GET retries transient failures, up to three times.
+`timeout` (1–60,000 ms per attempt, default 10,000), `retry` (0–63 additional
+attempts) and either a string `body` or a `json` value. Use `request` for other
+options. The callback returns a `Response`. HTTP and callback bodies are limited
+to 16 MiB. GET and HEAD cannot send a body. Only GET retries transient failures.
+The [retry policy](sdk.md#http-requests) defaults to one retry for `direct` and
+`extension.fetch` (including tabs) and 0 for `extension.render`.
 `query` replaces existing keys, removes null or empty values and appends new keys
 in declaration order. Allow at most 10,000 keys and 100,000 bytes each for
 rendered parameters and the encoded query.
@@ -153,8 +180,8 @@ named exports are checked when called. A module may export multiple callbacks.
 ## Custom loader processing
 
 Custom loaders use ordinary JavaScript for requests, field mapping, filtering,
-sorting and metadata. Use `ctx.fetch` for the retries, timeouts,
-network policy and cancellation. Parse JSON with `response.json()` and HTML
+sorting and metadata. Use [`ctx.fetch`](sdk.md#http-requests) for retries,
+timeouts, network policy and cancellation. Parse JSON with `response.json()` and HTML
 with `parseHtml(html)`. The SDK does not expose declarative loaders as callable
 helpers.
 
@@ -185,7 +212,7 @@ omit the repeated body in the loader.
 ```js
 export async function loadLatest(params, ctx) {
   const marketType = { cn: 12, hk: 13, us: 11 }[params.market]
-  const response = await ctx.fetch.get(ctx.resolveUrl("/stocks"), {
+  const response = await ctx.fetch(ctx.resolveUrl("/stocks"), {
     searchParams: { type: marketType },
   }).json()
   return {
@@ -475,18 +502,39 @@ or `feed`. Arrays have one origin. Callback references remain strings, and no
 Source module, request or browser credential is evaluated. Inspection accepts
 incomplete manifests for diagnosis. [Run the Feed](#validate) to verify the result.
 
+## Using Feed data in other scripts
+
+Source callbacks have no business SDK access. Keep translations, summaries and
+other Action calls in a consuming Widget or eval script. Read LiveCard snapshots
+or history to reuse collected data without executing the Feed again.
+
 ## Test requests
 
-```js
-const response = await client.fetch.get("https://example.com/api/items", {
-  headers: [["Accept", "application/json"]],
-})
-return { status: response.status, url: response.url, headers: [...response.headers], bodyPreview: (await response.text()).slice(0, 1000) }
-```
+In `newsnext eval`, use `client.run()` to test the Feed's network rules and
+loader together. Pass `debug: true` for request diagnostics. For example, to
+preview an endpoint returning an `items` array through the selected browser:
 
-Confirm content type, redirects, encoding and item shape with a minimal request.
-`client.fetch` uses the selected browser's session. See
-[SDK execution](sdk.md#execution) for ky options, HTTP defaults and scheduling.
+```js
+return await client.run({
+  sourceId: "example",
+  feedId: "items",
+  debug: true,
+  source: {
+    title: "Example",
+    color: "blue",
+    feeds: [{
+      id: "items",
+      network: [{ host: "example.com", transport: "extension.fetch" }],
+      loader: {
+        type: "json",
+        url: "https://example.com/api/items",
+        items: "items",
+        fields: { title: "title", url: "url" },
+      },
+    }],
+  },
+})
+```
 
 For a feed URL, test the standard parser first:
 
@@ -495,11 +543,11 @@ const result = await client.run({ feedId: "rss:feed", params: { url: "https://ex
 return { execution: result.execution, sample: result.data.slice(0, 3) }
 ```
 
-Registered Feeds use their stored Source secrets. Run in-memory previews through
-local IPC or a desktop session. They accept
-`{ sourceId, source, feedId, params?, debug?, useSourceSecrets? }`; `feedId` is
-unqualified and `source` is an object, not a file path. Use
-`useSourceSecrets: true` only when the preview should inherit stored secrets.
+Registered Feeds use their manifest permissions and stored Source secrets.
+For an in-memory preview in eval, pass `{ sourceId, source, feedId, params?, debug? }`
+to `client.run`. Use an unqualified `feedId` and a manifest object for `source`.
+Eval allows browser network rules for these previews. Install the Source before
+testing direct requests, commands, secrets or local loader modules.
 For `FEED_LOGIN_REQUIRED`, open `loginUrl` and rerun. Pass large numeric IDs as strings.
 
 The daemon checks `ctx.fetch` against the Feed's network rules before

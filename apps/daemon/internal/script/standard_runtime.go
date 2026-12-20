@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path/filepath"
 	"strings"
 	_ "time/tzdata"
 
@@ -22,20 +21,15 @@ type runtimeEnvironment struct {
 func (environment *runtimeEnvironment) Close() { environment.close() }
 
 // Own the lifetime of standard Web/Node APIs and their execution-local output.
-func installStandardRuntime(ctx context.Context, loop *eventloop.Loop, directory string, client *http.Client, noFileSystem bool) (*runtimeEnvironment, error) {
+func installStandardRuntime(ctx context.Context, loop *eventloop.Loop, client *http.Client) (*runtimeEnvironment, error) {
 	rt := loop.Runtime()
-	web, err := webapi.Install(loop, webapi.Options{Client: client})
+	// Each VM runs once. Inherit the execution deadline and values as well as cancellation.
+	web, err := webapi.Install(loop, webapi.Options{Client: client, Context: ctx})
 	if err != nil {
 		return nil, err
 	}
-	web.SetContext(ctx)
 	stop := context.AfterFunc(ctx, func() { web.Close(); loop.Interrupt(context.Cause(ctx)) })
-	options := node.Options{Buffer: true}
-	if !noFileSystem {
-		root := filepath.VolumeName(directory) + string(filepath.Separator)
-		options.FS = &node.FSOptions{Root: root, Mount: root, Cwd: directory, Write: true}
-	}
-	files, err := node.InstallLoop(loop, options)
+	files, err := node.InstallLoop(loop, node.Options{Buffer: true})
 	if err != nil {
 		stop()
 		web.Close()

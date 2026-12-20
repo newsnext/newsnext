@@ -192,7 +192,7 @@ func TestRadarReadsFreshPage(t *testing.T) {
 	}
 	t.Cleanup(func() { workspace.Close() })
 	app.workspace = workspace
-	app.browsers = newBrowsers(app.Config, &app.events, newRequestQueue(context.Background(), defaultRequestPolicy), app.workspace)
+	app.browsers = newBrowsers(app.Config, &app.events, app.workspace)
 	app.browsers.app = app
 	app.web = newWebServer(app)
 	t.Setenv("NEWSNEXT_WEB_PORT", "0")

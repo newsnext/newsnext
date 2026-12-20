@@ -210,19 +210,37 @@ func TestSourceFetchTransports(t *testing.T) {
 			})
 		}
 	}
-	t.Run("sdk", func(t *testing.T) {
+	// The Action manifest selects both transports, including when called by eval.
+	action := filepath.Join(app.Config.Actions, "network")
+	if err := os.MkdirAll(action, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rules := append(testNetwork(web.URL, networkExtensionFetch), testNetwork(web.URL, networkDirect)...)
+	object(rules[0])["path"] = "/browser"
+	object(rules[1])["path"] = "/items"
+	if err := writePrivate(filepath.Join(action, "action.json"), Object{"description": "Network", "network": rules, "inputSchema": Object{"type": "object"}, "outputSchema": Object{"type": "object"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivate(filepath.Join(action, "config.json"), Object{"origin": web.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(action, "index.mjs"), []byte(`
+import config from "./config.json" with {type:"json"}
+export default async function({browser}, ctx) {
+  return await ctx.fetch(config.origin + (browser ? "/browser" : "/items"), {retry: 0}).json()
+}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("installed-action-browser", func(t *testing.T) {
 		before := browserRequests.Load()
 		results := make(chan error, 4)
 		for range 4 {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
-				output, err := app.engine.Run(ctx, "execute", Object{"kind": "eval", "script": fmt.Sprintf(`return await client.fetch.get(%q,{retry:0}).json()`, web.URL+"/items")}, root, app.scriptHost(), nil)
-				if err == nil {
-					var value Object
-					if json.Unmarshal(output.Value, &value) != nil || object(value["result"])["title"] != "browser" {
-						err = fmt.Errorf("Invalid SDK fetch result: %s", output.Value)
-					}
+				value, err := app.Call(ctx, "actions.execute", Object{"name": "network", "input": Object{"browser": true}})
+				if err == nil && object(value)["title"] != "browser" {
+					err = fmt.Errorf("Invalid Action fetch result: %s", raw(value))
 				}
 				results <- err
 			}()
@@ -233,18 +251,19 @@ func TestSourceFetchTransports(t *testing.T) {
 			}
 		}
 		if browserRequests.Load()-before != 4 {
-			t.Fatal("SDK fetch did not send exactly one browser request per attempt")
+			t.Fatal("Action fetch did not send exactly one browser request per attempt")
 		}
 	})
-	t.Run("sdk-native", func(t *testing.T) {
+	const runAction = `return await client.actions.execute("network")`
+	t.Run("installed-action-native", func(t *testing.T) {
 		beforeNative, beforeBrowser := nativeRequests.Load(), browserRequests.Load()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		value, err := app.Call(ctx, "javascript.eval", Object{"script": fmt.Sprintf(`const {createFetch}=await import('@newsnext/sdk/fetch');return [await createFetch().get(%q,{retry:0}).json(),await client.fetch.extend({fetch:globalThis.fetch}).get(%q,{retry:0}).json()]`, web.URL+"/items", web.URL+"/items")})
+		value, err := app.Call(ctx, "javascript.eval", Object{"script": runAction})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if text(object(value)["stdout"]) != "[{\"title\":\"native\"},{\"title\":\"native\"}]\n" || nativeRequests.Load()-beforeNative != 2 || browserRequests.Load() != beforeBrowser {
+		if text(object(value)["stdout"]) != "{\"title\":\"native\"}\n" || nativeRequests.Load()-beforeNative != 1 || browserRequests.Load() != beforeBrowser {
 			t.Fatalf("SDK native fetch used the wrong transport: %s", raw(value))
 		}
 	})
@@ -271,16 +290,17 @@ func TestSourceFetchTransports(t *testing.T) {
 				return err
 			},
 			func() error {
-				_, err := app.Call(ctx, "javascript.eval", Object{"script": fmt.Sprintf(`return await client.fetch.get(%q,{retry:0}).json()`, web.URL+"/items")})
+				_, err := app.Call(ctx, "actions.execute", Object{"name": "network", "input": Object{"browser": true}})
 				return err
 			},
 			func() error {
-				_, err := app.Call(ctx, "javascript.eval", Object{"script": fmt.Sprintf(`return await client.fetch.extend({fetch:globalThis.fetch}).get(%q,{retry:0}).json()`, web.URL+"/items")})
+				// Use the Action directly here so the queue check fits the four baseline VM slots.
+				_, err := app.Call(ctx, "actions.execute", Object{"name": "network", "input": Object{}})
 				return err
 			},
 			func() error {
 				request, _ := http.NewRequestWithContext(ctx, "GET", web.URL+"/items", nil)
-				response, err := app.browsers.Fetch(request, nil)
+				response, err := app.browsers.fetch(request, nil, app.networkQueue, browserFetchOptions{})
 				if err == nil {
 					_, err = io.Copy(io.Discard, response.Body)
 					response.Body.Close()
@@ -321,10 +341,20 @@ func TestSourceFetchTransports(t *testing.T) {
 	})
 }
 
+func runTestAction(t *testing.T, app *Server, body string) (any, error) {
+	t.Helper()
+	dir := t.TempDir()
+	code := "export default async function(_, ctx) {\n" + body + "\n}"
+	if err := os.WriteFile(filepath.Join(dir, "index.mjs"), []byte(code), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return app.runAction(t.Context(), ActionDescriptor{directory: dir, importRoot: dir, network: []feedNetworkRule{{Host: "example.test", Transport: networkExtensionFetch}}, Input: Object{}, Output: Object{}}, Object{}, 0)
+}
+
 func TestScriptBrowserFetchStructuredError(t *testing.T) {
 	app := browserTestApp(t)
-	value, err := app.Call(context.Background(), "javascript.eval", Object{"script": `try{await client.fetch.get('https://example.test/',{retry:0})}catch(error){return error.code}`})
-	if err != nil || text(object(value)["stdout"]) != "\"BROWSER_DISCONNECTED\"\n" {
+	value, err := runTestAction(t, app, `try{await ctx.fetch('https://example.test/',{retry:0})}catch(error){return error.code}`)
+	if err != nil || value != "BROWSER_DISCONNECTED" {
 		t.Fatalf("Lost browser error code: %s %v", raw(value), err)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -30,11 +31,11 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	ready := make(chan struct{}, 4)
 	for range 4 {
 		workers.Go(func() {
-			_, err := engine.Run(holding, "execute", Object{"kind": "eval", "script": `await __newsnextTransport.call("hold", {}, "hold", 60000)`}, t.TempDir(), script.Host{Call: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			_, err := engine.Run(holding, "evaluate", Object{"script": `await client.status()`}, t.TempDir(), script.Host{SDK: func(ctx context.Context, _ Object, _ func(any) error) error {
 				ready <- struct{}{}
 				<-ctx.Done()
-				return nil, ctx.Err()
-			}}, nil)
+				return ctx.Err()
+			}})
 			if holding.Err() == nil {
 				t.Errorf("Holding script stopped unexpectedly: %v", err)
 			}
@@ -249,10 +250,10 @@ func TestNativeRSSProcessing(t *testing.T) {
 			fetches := 0
 			output, err := testSourceLoad(context.Background(), nil, Object{"sourceId": "rss", "feedKey": "feed", "source": Object{"baseUrl": "https://configured.example/root/",
 				"title": "RSS", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}},
-			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+			}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 				fetches++
 				return testHTTPResponse("https://redirect.example/news/feed", 200, []byte(test.body)), nil
-			}})
+			})})
 			if fetches != 1 {
 				t.Fatalf("RSS bridge count differs: fetch=%d", fetches)
 			}
@@ -283,7 +284,7 @@ func TestRSSFetchRetries(t *testing.T) {
 	for _, status := range []int{503, 204, 205} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			attempts := 0
-			host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+			host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 				attempts++
 				response := testHTTPResponse("https://example.test/feed", 200, []byte(`<feed><entry><title>Post</title><link href='/post'/></entry></feed>`))
 				response.Header.Set("Retry-After", "0")
@@ -293,7 +294,7 @@ func TestRSSFetchRetries(t *testing.T) {
 					response.Body = io.NopCloser(strings.NewReader("Unparsed HTTP error"))
 				}
 				return response, nil
-			}}
+			})}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			output, err := testSourceLoad(ctx, nil, input, t.TempDir(), host)
@@ -316,12 +317,12 @@ func TestRSSFetchRetries(t *testing.T) {
 
 func TestRSSFetchCancellation(t *testing.T) {
 	started, stopped := make(chan struct{}), make(chan struct{})
-	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+	host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 		defer close(stopped)
 		close(started)
 		<-request.Context().Done()
 		return nil, request.Context().Err()
-	}}
+	})}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	finished := make(chan error, 1)

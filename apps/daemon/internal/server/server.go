@@ -47,6 +47,7 @@ type Server struct {
 	requests            sync.WaitGroup
 	startedAt           int64
 	loads               sharedWork[sharedLoad]
+	commandPaths        commandPathCache
 	images              imageCache
 	radarPlans          radarPlanCache
 	cardMu              sync.Mutex
@@ -57,8 +58,6 @@ type Server struct {
 	generation          uint64
 	dependenciesChanged chan struct{}
 }
-
-func Start(options Options) (*Server, error) { return StartContext(context.Background(), options) }
 
 func StartContext(parent context.Context, options Options) (*Server, error) {
 	config, err := ResolveConfig(options)
@@ -101,12 +100,13 @@ func (s *Server) start() error {
 	if err != nil {
 		return err
 	}
+	s.commandPaths.lifetime = s.ctx
 	s.networkQueue = newRequestQueue(s.ctx, defaultRequestPolicy)
 	s.imageQueue = newRequestQueue(s.ctx, imageRequestPolicy)
 	imageTransport := newDirectImageTransport()
 	s.imageTransport = requestTransport{queue: s.imageQueue, base: imageTransport}
 	context.AfterFunc(s.ctx, imageTransport.CloseIdleConnections)
-	s.browsers = newBrowsers(s.Config, &s.events, s.networkQueue, s.workspace)
+	s.browsers = newBrowsers(s.Config, &s.events, s.workspace)
 	s.browsers.app = s
 	s.engine = script.New(s.Config.Resources)
 	if err := s.loadRSSConfig(); err != nil {
@@ -221,6 +221,7 @@ func (s *Server) Close(ctx context.Context) error {
 		}
 		s.widgets.running.wait()
 	}
+	s.commandPaths.pending.wait()
 	s.events.close()
 	if s.workspace != nil {
 		s.workspace.Close()
@@ -322,10 +323,6 @@ func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, 
 		return s.connectDesktop(peer, input)
 	case "desktop.connection":
 		return s.desktopConnection(peer)
-	}
-	if method == "sdk.request" {
-		err := s.SDK(ctx, params, func(value any) error { return peer.Notify("sdk.data", value) })
-		return nil, err
 	}
 	if method == "logsFollow" {
 		limit := int(number(params["limit"]))

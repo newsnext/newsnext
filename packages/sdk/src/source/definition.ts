@@ -92,6 +92,8 @@ export interface HttpInput {
     method?: string
     headers?: Record<string, string>
     timeout?: number
+    /** GET retries (0–63). Omit to use the transport default. */
+    retry?: number
   } & ({ body?: string, json?: never } | { json?: unknown, body?: never })
   url: string
   exec?: never

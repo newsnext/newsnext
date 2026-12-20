@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -20,14 +21,14 @@ func TestFeedNetworkRules(t *testing.T) {
 	if err := os.WriteFile(entry, []byte(`
 import { hash } from "@newsnext/sdk/source"
 export async function load({ mode }, ctx) {
-  if (mode === "sdk") {
-    const denial = await __newsnextTransport.call("catalog.reload", {}, "test", 1000)
-    if (denial.error) throw new Error(denial.error.message)
-  }
+  if ("__newsnextTransport" in globalThis || "__newsnextSaveSecrets" in globalThis) throw new Error("Unexpected Source binding")
+  if (mode === "sdk") await (await import("@newsnext/sdk")).client.status()
   if (mode === "fs") await import("node:fs").then(fs => fs.readFileSync("/etc/hosts"))
   if (mode === "global") await globalThis.fetch("https://api.example/signed/article")
   const path = { escape: "/signed/%2fother", unknown: "/other" }[mode] ?? "/signed/article"
   const url = "https://api.example" + path
+  if (mode === "override") await ctx.fetch(url, { fetch: globalThis.fetch })
+  if (mode === "extend") await ctx.fetch.extend({ fetch: globalThis.fetch })(url)
   const sign = hash("stamp=42", "MD5")
   const searchParams = new URLSearchParams([["stamp", "42"], ["sign", sign]])
   const response = await ctx.fetch(url, {
@@ -124,7 +125,7 @@ export async function load({ mode }, ctx) {
 		}
 	}
 	count := len(calls)
-	for _, mode := range []string{"escape", "unknown", "post", "sdk", "fs", "global"} {
+	for _, mode := range []string{"escape", "unknown", "post", "sdk", "fs", "global", "override", "extend"} {
 		if _, err := service.executeFeed(ctx, source.execution("signed"), Object{"mode": mode}, nil, nil); err == nil || len(calls) != count {
 			t.Fatalf("%s reached the outbound transport or failed to reject: %v, %v", mode, err, calls)
 		}
@@ -224,7 +225,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.feedNetworkFetch(feedID, source.Feeds[feedID].network, app.browsers.Capture(), nil, false, nil)(request); err == nil || !strings.Contains(err.Error(), "has no network rule") {
+	if _, err := app.networkFetch(feedID, source.Feeds[feedID].network, app.browsers.Capture(), nil, false, nil)(request, requestpolicy.Options{}); err == nil || !strings.Contains(err.Error(), "has no network rule") {
 		t.Fatalf("Loader could use an image proxy route: %v", err)
 	}
 	if _, _, err := app.loadImage(ctx, imageURL, feedID); err != nil {
@@ -321,11 +322,11 @@ func TestRenderRequiresExactGET(t *testing.T) {
 		{Transport: networkExtensionRender, Host: "*.example"},
 		{Transport: networkExtensionRender, Host: rule.Host, Context: "https://api.example/"},
 	} {
-		if validateFeedNetworkAccess("render", request.Method, request.URL, &bad, false) == nil {
+		if validateNetworkAccess("render", request.Method, request.URL, &bad, false) == nil {
 			t.Fatalf("accepted invalid rule: %+v", bad)
 		}
 	}
-	if validateFeedNetworkAccess("render", http.MethodPost, request.URL, &rule, false) == nil {
+	if validateNetworkAccess("render", http.MethodPost, request.URL, &rule, false) == nil {
 		t.Fatal("accepted POST render")
 	}
 	request.Header.Set("X-Custom", "value")

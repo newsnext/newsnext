@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -38,7 +39,7 @@ func TestCustomLoaderProcessing(t *testing.T) {
 		"loader": Object{"type": "custom", "load": "./loaders.ts#loadFeed"},
 	}}}, "params": Object{"category": "news"}}
 	requests := []string{}
-	host := script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+	host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 		requests = append(requests, request.URL.Path)
 		var body string
 		switch request.URL.Path {
@@ -52,7 +53,7 @@ func TestCustomLoaderProcessing(t *testing.T) {
 			t.Fatalf("Unexpected request: %s", request.URL)
 		}
 		return testHTTPResponse(request.URL.String(), 200, []byte(body)), nil
-	}}
+	})}
 	output, err := testSourceLoad(context.Background(), engine, input, directory, host)
 	if err != nil {
 		t.Fatal(err)

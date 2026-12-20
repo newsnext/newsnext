@@ -1,25 +1,62 @@
-import type { KyInstance, Options } from "ky"
-import ky from "ky"
+import type { FetchDefaults, FetchOptions } from "./fetch-options.js"
+import { isBodyTimeout, readHTTPError, TimeoutError } from "./fetch-errors.js"
+import { mergeOptions, prepareFetch } from "./fetch-options.js"
+import { sendFetch } from "./transports/host-fetch.js"
 
-const DEFAULT_TIMEOUT_MS = 10_000
-const DEFAULT_RETRY_COUNT = 3
+export type { FetchOptions } from "./fetch-options.js"
 
-const baseFetch = ky.create({
-  credentials: "include",
-  fetch: (input, init) => globalThis.fetch(input, init),
-  timeout: DEFAULT_TIMEOUT_MS,
-  retry: {
-    afterStatusCodes: [429, 503],
-    backoffLimit: DEFAULT_TIMEOUT_MS,
-    jitter: true,
-    limit: DEFAULT_RETRY_COUNT,
-    maxRetryAfter: DEFAULT_TIMEOUT_MS,
-    methods: ["get"],
-    statusCodes: [429, 500, 502, 503, 504],
-  },
-})
+export interface FetchResponse extends Promise<Response> {
+  json: <T = unknown>() => Promise<T>
+  text: () => Promise<string>
+  arrayBuffer: () => Promise<ArrayBuffer>
+}
 
-/** Shared HTTP defaults for SDK requests and Feed loaders. */
-export function createFetch(options: Options = {}): KyInstance {
-  return baseFetch.extend(options)
+export interface FetchInstance {
+  (input: RequestInfo | URL, options?: FetchOptions): FetchResponse
+  extend: (defaults: FetchOptions) => FetchInstance
+}
+
+async function execute({ request, send, timeout, retry, throwHttpErrors }: ReturnType<typeof prepareFetch>) {
+  const response = await sendFetch(send, request, timeout, retry)
+  if (request.signal.aborted) {
+    void response.body?.cancel().catch(() => {})
+    request.signal.throwIfAborted()
+  }
+  if (!response.ok && throwHttpErrors) throw await readHTTPError(request, response)
+  return response
+}
+
+function instance(defaults: FetchDefaults): FetchInstance {
+  function fetch(input: RequestInfo | URL, options: FetchOptions = {}) {
+    let request: Request
+    // Normalize synchronously, but report invalid options through the same promise as transport errors.
+    async function run() {
+      const prepared = prepareFetch(input, defaults, options)
+      request = prepared.request
+      return execute(prepared)
+    }
+    const pending = run()
+    // Keep the original Response and its single-use body for callers that await fetch.
+    async function read<T>(consume: (response: Response) => Promise<T>): Promise<T> {
+      const response = await pending
+      try {
+        return await consume(response)
+      } catch (error) {
+        request.signal.throwIfAborted()
+        if (isBodyTimeout(error)) throw new TimeoutError(request)
+        throw error
+      }
+    }
+    return Object.assign(pending, {
+      json: <T = unknown>() => read(response => response.json() as Promise<T>),
+      text: () => read(response => response.text()),
+      arrayBuffer: () => read(response => response.arrayBuffer()),
+    })
+  }
+  fetch.extend = (options: FetchOptions) => instance(mergeOptions(defaults, options))
+  return fetch
+}
+
+export function createFetch(defaults: FetchOptions = {}): FetchInstance {
+  return instance(mergeOptions({}, defaults))
 }

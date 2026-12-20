@@ -1,6 +1,5 @@
 import type { FeedSecrets } from "@newsnext/sdk/models"
-import { createFetch } from "@newsnext/sdk/fetch"
-import { callHost, fetchThroughHost } from "@newsnext/sdk/internal/host"
+import { saveSecrets, scriptContext } from "@newsnext/sdk/internal/host"
 import { readLoaderBytes } from "@newsnext/source-engine/loaders/response"
 import { resolveSourceUrl } from "@newsnext/source-engine/source"
 
@@ -34,10 +33,7 @@ export async function loadWidget(input: LoadInput & { context: Record<string, un
 }
 
 export async function load(input: LoadInput, context?: Record<string, unknown>) {
-  const signal = new AbortController().signal
-  const send = globalThis.fetch
-  Object.defineProperty(globalThis, "fetch", { value: undefined, writable: false, configurable: false })
-  const fetch = createFetch({ signal, fetch: (input, init) => fetchThroughHost(send, input, init) })
+  const runtime = scriptContext()
   const updates: Record<string, string> = Object.create(null)
   const values = new Set<string>()
   const secrets = new Proxy(Object.assign(Object.create(null) as FeedSecrets, input.secrets), {
@@ -66,10 +62,8 @@ export async function load(input: LoadInput, context?: Record<string, unknown>) 
     if (typeof callback !== "function") throw new TypeError(`Source module must export function '${input.exportName}'`)
     return await callback(input.params, {
       ...context,
-      fetch,
+      ...runtime,
       resolveUrl: (url: string) => resolveSourceUrl(url, input.baseUrl),
-      exec: (command: string, args: string[] = []) => callHost("source.exec", { command, args }, { signal }),
-      signal,
       get secrets() {
         return secrets
       },
@@ -77,7 +71,7 @@ export async function load(input: LoadInput, context?: Record<string, unknown>) 
   } finally {
     // A refreshed login remains useful even if a later request fails. Await the
     // browser acknowledgement before the execution result or error can escape.
-    if (Object.keys(updates).length) await callHost("source.secrets", { updates, values: [...values] })
+    if (Object.keys(updates).length) await saveSecrets(updates, [...values])
   }
 }
 

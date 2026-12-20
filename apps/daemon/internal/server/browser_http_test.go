@@ -168,7 +168,7 @@ func TestBrowserBinaryStreamingAndQueue(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	request, _ := http.NewRequestWithContext(ctx, "GET", "https://example.test/start", nil)
-	response, err := app.browsers.Fetch(request, nil)
+	response, err := app.browsers.fetch(request, nil, app.networkQueue, browserFetchOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,7 +424,7 @@ func TestFetchDiagnosticsRedaction(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer secret")
 	lease := app.browsers.Capture()
 	response, err := traceFetch(request, networkExtensionFetch, lease.ID, diagnostics, func(request *http.Request) (*http.Response, error) {
-		return app.browsers.Fetch(request, lease)
+		return app.browsers.fetch(request, lease, app.networkQueue, browserFetchOptions{})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -470,7 +470,7 @@ func TestBrowserDisconnectCancelsQueuedFetch(t *testing.T) {
 	finished := make(chan error, 1)
 	go func() {
 		request, _ := http.NewRequestWithContext(ctx, "GET", "https://example.test/", nil)
-		response, err := app.browsers.Fetch(request, nil)
+		response, err := app.browsers.fetch(request, nil, app.networkQueue, browserFetchOptions{})
 		if response != nil {
 			response.Body.Close()
 		}
@@ -553,8 +553,8 @@ func TestBrowserDecodedContentEncoding(t *testing.T) {
 		response.Header.Set("Content-Length", "100")
 		return response, nil
 	})
-	result, err := app.Call(context.Background(), "javascript.eval", Object{"script": `const value=await client.fetch.get('https://example.test/feed',{retry:0}).json();return value.value.length`})
-	if err != nil || text(object(result)["stdout"]) != "40000\n" {
+	result, err := runTestAction(t, app, `const value=await ctx.fetch('https://example.test/feed',{retry:0}).json();return value.value.length`)
+	if err != nil || result != float64(40000) {
 		t.Fatalf("Browser body decoded twice or truncated: %s %v", raw(result), err)
 	}
 }

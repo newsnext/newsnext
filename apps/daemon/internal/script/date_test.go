@@ -12,7 +12,7 @@ func TestSourceDateAPIs(t *testing.T) {
 	}
 	engine := New(resources)
 	defer engine.Close()
-	_, err = engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": `
+	_, err = engine.Run(t.Context(), "evaluate", Object{"script": `
 const {parseDate, parseRelativeDate} = await import('@newsnext/sdk/source')
 function check(actual, expected) {
   if (!Object.is(actual, expected)) throw new Error('Got ' + actual + ', expected ' + expected)
@@ -85,7 +85,7 @@ __newsnextProcessing.dateToMs = (...args) => {
 }
 check(parseDate('2025-01-01'), 42)
 check(calls, 1)
-`}, t.TempDir(), Host{}, nil)
+`}, t.TempDir(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

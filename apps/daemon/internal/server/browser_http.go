@@ -469,21 +469,9 @@ func (b *browserResponseBody) Close() error { defer b.once.Do(b.finish); return 
 
 type browserFetchOptions struct {
 	credentials string
-	redirect    string
 	contextURL  string
 	render      Object
 	plan        *browserRulePlan
-}
-
-func (b *browsers) Fetch(request *http.Request, lease *BrowserLease) (*http.Response, error) {
-	options := browserFetchOptions{
-		credentials: request.Header.Get("X-NewsNext-Credentials"),
-		redirect:    request.Header.Get("X-NewsNext-Redirect"),
-	}
-	request = request.Clone(request.Context())
-	request.Header.Del("X-NewsNext-Credentials")
-	request.Header.Del("X-NewsNext-Redirect")
-	return b.fetch(request, lease, b.requests, options)
 }
 
 func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requestQueue, options browserFetchOptions) (*http.Response, error) {
@@ -498,13 +486,13 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		"url":      request.URL.String(),
 		"method":   request.Method,
 		"headers":  headers,
-		"redirect": cmp.Or(options.redirect, "follow"),
+		"redirect": "error",
 		"hasBody":  hasBody,
 	}
 	if options.render != nil {
 		input["render"] = options.render
 	} else {
-		input["credentials"] = cmp.Or(options.credentials, "include")
+		input["credentials"] = cmp.Or(options.credentials, "omit")
 	}
 	if options.contextURL != "" {
 		if _, err := parseNetworkURL(options.contextURL); err != nil {

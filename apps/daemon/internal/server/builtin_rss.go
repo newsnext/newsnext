@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"newsnext/server/internal/htmlprocessing"
+	"newsnext/server/internal/requestpolicy"
 )
 
 const rssDefaultURL = "https://news.ycombinator.com/rss"
@@ -28,7 +29,7 @@ func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, rule *fee
 	if err != nil {
 		return Load{}, err
 	}
-	body, err := fetchLoaderBody(request, func(request *http.Request) (*http.Response, error) {
+	fetch := requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 		if rule != nil {
 			return s.sendNetworkRequest(request, rule, lease, s.rssClient.Transport, s.networkQueue, traces)
 		}
@@ -37,7 +38,8 @@ func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, rule *fee
 			s.logConnectionReset(err)
 		}
 		return response, err
-	}, loaderHTTPTimeout, "RSS")
+	})
+	body, err := fetchLoaderBody(request, fetch, requestpolicy.Options{Timeout: requestpolicy.DefaultTimeout}, "RSS")
 	if err != nil {
 		return Load{}, err
 	}

@@ -5,7 +5,11 @@ description: Query NewsNext history, manage Boards and LiveCards, and develop we
 
 # NewsNext SDK
 
-Run JavaScript with `newsnext eval`; `client` is already available:
+Run trusted JavaScript with `newsnext eval`. Use the injected `client` to
+access NewsNext. To [test website requests](references/source-authoring.md#test-requests),
+run a Feed with `client.run()`. Eval has no `ctx` or global `fetch`.
+Eval can change NewsNext data and invoke installed Actions. For file input,
+read the file outside eval and pass its content as data.
 
 ```sh
 newsnext eval 'return await client.actions.board.list()'

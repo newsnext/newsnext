@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -46,7 +47,7 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 			}
 			input["source"] = definition
 			fetches := 0
-			bridge := script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
+			bridge := script.Host{Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 				fetches++
 				if request.URL.String() != expectedURL || request.Method != "POST" {
 					return nil, fmt.Errorf("Unexpected request: %s %s", request.Method, request.URL)
@@ -56,7 +57,7 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 					return nil, fmt.Errorf("JSON body types changed: %s", data)
 				}
 				return testHTTPResponse(expectedURL, 200, []byte(body)), nil
-			}}
+			})}
 			output, err := testSourceLoad(context.Background(), engine, input, directory, bridge)
 			if err != nil {
 				t.Fatal(err)
@@ -103,13 +104,13 @@ func TestRSSRequestInputs(t *testing.T) {
 		}
 		source := Object{"title": "Test", "color": "blue", "baseUrl": "https://example.test/", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": loader}}}
 		calls := 0
-		host := script.Host{RSS: parseRSS, Fetch: func(r *http.Request) (*http.Response, error) {
+		host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(r *http.Request) (*http.Response, error) {
 			calls++
 			if r.URL.String() != endpoint || r.Header.Get("X-Example") != "yes" {
 				return nil, fmt.Errorf("RSS options lost")
 			}
 			return testHTTPResponse(endpoint, 200, []byte(xml)), nil
-		}}
+		})}
 		result, err := testSourceLoad(t.Context(), engine, Object{"sourceId": "example", "source": source, "feedKey": "feed"}, dir, host)
 		if err != nil {
 			t.Fatal(err)

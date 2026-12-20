@@ -442,6 +442,14 @@ func TestConsoleCompletions(t *testing.T) {
 	}
 }
 
+func TestConsoleOmitsUnavailableCompletions(t *testing.T) {
+	for _, input := range []string{"client.fet", "client.fetch.", "ctx.", "ctx.client.", "ctx.fetch.", "client.localActions.", "client.plugins.execute", "client.plugins.actions", "client.actions.runDirectory"} {
+		if got := consoleSuggestions(input, len(input)); got != nil {
+			t.Fatalf("Unexpected suggestions for %s: %+v", input, got)
+		}
+	}
+}
+
 func TestConsoleJSONMenu(t *testing.T) {
 	c := newConsole(t.Context(), "")
 	c.add("input", "query()")

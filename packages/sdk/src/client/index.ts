@@ -1,30 +1,26 @@
-import type { KyInstance } from "ky"
 import type { AllActionContract } from "../actions/index.js"
 import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
-import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginActionDescriptor, PluginDescriptor, StandaloneActionDescriptor, Status } from "./types.js"
+import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginDescriptor, Status } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
-import { createFetch } from "./fetch.js"
 import { historyTime, NewsNextError, singleResponse, timeRange } from "./protocol.js"
 import { createWidgetMethods } from "./widgets.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
+type ExecuteArgs<Name extends string> = Name extends ActionName
+  ? keyof ActionInput<Name> extends never
+    ? [input?: Record<string, never>, options?: CallOptions]
+    : [input: ActionInput<Name>, options?: CallOptions]
+  : [input?: JsonObject, options?: CallOptions]
+
 export class NewsNextClient {
   private readonly options: CallOptions
   private readonly transport: SdkTransport
-  readonly fetch: KyInstance
-  constructor(
-    options: CallOptions,
-    transport: SdkTransport,
-    fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
-  ) {
+
+  constructor(options: CallOptions, transport: SdkTransport) {
     this.options = { ...options }
     this.transport = transport
-    this.fetch = createFetch({
-      signal: options.signal,
-      fetch: fetch ?? (() => Promise.reject(new NewsNextError("FETCH_UNAVAILABLE", "This SDK transport does not provide browser fetch"))),
-    })
   }
 
   private async* stream<T>(request: object, options?: CallOptions): AsyncGenerator<T> {
@@ -42,24 +38,10 @@ export class NewsNextClient {
     return this.call({ method: "status" }, options)
   }
 
-  /** Packages and Actions installed under the local plugins directory. */
+  /** Installed packages and their contents. Use actions for discovery and execution. */
   readonly plugins = {
     list: (options?: CallOptions): Promise<PluginDescriptor[]> =>
       this.call({ method: "plugins.list" }, options),
-    actions: (options?: CallOptions): Promise<PluginActionDescriptor[]> =>
-      this.call({ method: "plugins.actions" }, options),
-    execute: <T extends JsonValue = JsonValue>(name: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
-      this.call({ method: "plugins.execute", name, input }, options),
-  }
-
-  /** Actions installed independently under the local actions directory. */
-  readonly localActions = {
-    list: (options?: CallOptions): Promise<StandaloneActionDescriptor[]> =>
-      this.call({ method: "localActions.list" }, options),
-    execute: <T extends JsonValue = JsonValue>(name: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
-      this.call({ method: "localActions.execute", name, input }, options),
-    runDirectory: <T extends JsonValue = JsonValue>(directory: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
-      this.call({ method: "actions.runDirectory", directory, input }, options),
   }
 
   private executeAction<T>(name: string, input: unknown, options: CallOptions): Promise<T> {
@@ -186,15 +168,23 @@ export class NewsNextClient {
       this.executeAction(name, input, options)
     )),
     {
-      /** Returns Action schemas, optionally filtered by exact name or prefix. */
+      /** Discover Actions available to this caller. */
       list: (options: ActionListOptions = {}): Promise<ActionDescriptor[]> => {
-        const { name, prefix, ...callOptions } = options
-        return this.call({ method: "actions.list", ...(name === undefined ? {} : { name }), ...(prefix === undefined ? {} : { prefix }) }, callOptions)
+        const { name, prefix, origin, ...callOptions } = options
+        return this.call({
+          method: "actions.list",
+          ...(name === undefined ? {} : { name }),
+          ...(prefix === undefined ? {} : { prefix }),
+          ...(origin === undefined ? {} : { origin }),
+        }, callOptions)
       },
-      /** Statically typed public Actions; no catalog request is needed before calling. */
-      execute: <Name extends ActionName>(name: Name, input: ActionInput<NoInfer<Name>>, options: CallOptions = {}): Promise<ActionResult<Name>> => {
-        return this.executeAction(name, input, options)
+      /** Built-in names retain their contracts. Installed Actions use JSON schemas at runtime. */
+      execute: <Name extends string>(name: Name, ...[input, options]: ExecuteArgs<NoInfer<Name>>): Promise<Name extends ActionName ? ActionResult<Name> : JsonValue> => {
+        return this.executeAction(name, input === undefined ? {} : input, options ?? {})
       },
+      /** Trusted local Action development only. Unavailable in eval and Widgets. */
+      runDirectory: <T extends JsonValue = JsonValue>(directory: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
+        this.call({ method: "actions.runDirectory", directory, input }, options),
     },
   )
 }

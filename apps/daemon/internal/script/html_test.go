@@ -28,7 +28,7 @@ func TestSharedSDKHTMLContract(t *testing.T) {
 		t.Run(fixture.Name, func(t *testing.T) {
 			input, _ := json.Marshal(fixture.HTML)
 			code := "const {parseHtml}=await import('@newsnext/sdk/source');const $=parseHtml(" + string(input) + ");" + fixture.Script
-			output, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil)
+			output, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, t.TempDir(), Host{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +60,7 @@ return {
   markdown: htmlToMarkdown('<p><a href="/story">Read</a></p>'),
   calls
 }`
-	output, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil)
+	output, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, t.TempDir(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,15 +97,15 @@ stripHtml.marker = 'changed'
 __newsnextProcessing.stripHtml = () => 'changed'
 if (stripHtml('<p>Text</p>') !== 'changed') throw new Error('Expected execution-local host')
 `
-	_, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), Host{}, nil)
+	_, err := engine.Run(t.Context(), "evaluate", Object{"script": code}, t.TempDir(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	output, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": `
+	output, err := engine.Run(t.Context(), "evaluate", Object{"script": `
 const {stripHtml} = await import('@newsnext/sdk/source')
 if (stripHtml.marker !== undefined) throw new Error('SDK function state crossed executions')
 return stripHtml('<p>text</p>')
-`}, t.TempDir(), Host{}, nil)
+`}, t.TempDir(), Host{})
 	if err != nil || string(output.Value) != `{"hasResult":true,"result":"text"}` {
 		t.Fatalf("SDK state crossed executions: %s,%v", output.Value, err)
 	}

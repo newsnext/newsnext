@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -54,9 +55,9 @@ func BenchmarkSourceLoad(b *testing.B) {
 				b.Fatal(err)
 			}
 			plan := source.Feeds["example:feed"]
-			host := script.Host{RSS: parseRSS, Fetch: func(req *http.Request) (*http.Response, error) {
+			host := script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 				return &http.Response{Request: req, StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
-			}}
+			})}
 			b.ReportAllocs()
 			for b.Loop() {
 				out, err := plan.run(b.Context(), engine, source, Object{}, nil, host, nil, nil)

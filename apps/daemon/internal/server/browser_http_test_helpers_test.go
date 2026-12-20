@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -139,7 +140,12 @@ func connectTestBrowser(t *testing.T, app *Server, browserID string, handler fun
 				command := object(message["request"])
 				value, err := handler(operation, text(command["name"]), object(command["input"]))
 				if err != nil {
-					response, _ := b.send("/api/browser/rpc", Object{"id": id, "error": Object{"code": "BROWSER_REQUEST_FAILED", "message": err.Error()}})
+					code := "BROWSER_REQUEST_FAILED"
+					var failure *Error
+					if errors.As(err, &failure) {
+						code = failure.Code
+					}
+					response, _ := b.send("/api/browser/rpc", Object{"id": id, "error": Object{"code": code, "message": err.Error()}})
 					if response != nil {
 						response.Body.Close()
 					}

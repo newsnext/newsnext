@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -171,7 +172,7 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	_, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": "while(true){}"}, t.TempDir(), script.Host{}, nil)
+	_, err := engine.Run(ctx, "evaluate", Object{"script": "while(true){}"}, t.TempDir(), script.Host{})
 	if err == nil || time.Since(started) > time.Second {
 		t.Fatalf("CPU cancellation failed: %v", err)
 	}
@@ -184,7 +185,7 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	os.WriteFile(entry, []byte(`import data from './data.json' with {type:'json'};export default()=>data`), 0600)
 	os.WriteFile(dependency, []byte(`{"value":1}`), 0600)
 	run := func() script.Result {
-		result, err := engine.Run(context.Background(), "execute", Object{"kind": "action", "entry": entry}, directory, script.Host{}, nil)
+		result, err := engine.Run(context.Background(), "runAction", Object{"entry": entry}, directory, script.Host{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -207,9 +208,9 @@ func TestRSSNativeXMLDecoding(t *testing.T) {
 	}{{"utf8", []byte(`<rss><channel><title>001</title><item><title>Café</title><link>https://example.test/post?x=1&amp;y=2</link></item></channel></rss>`)}, {"latin1", []byte("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><rss><channel><item><title>Caf\xe9</title><link>https://example.test/post</link></item></channel></rss>")}} {
 		t.Run(test.name, func(t *testing.T) {
 			source := Object{"title": "RSS", "color": "orange", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "rss", "url": "https://example.test/feed"}}}}
-			result, err := testSourceLoad(context.Background(), nil, Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: func(request *http.Request) (*http.Response, error) {
+			result, err := testSourceLoad(context.Background(), nil, Object{"sourceId": "rss", "feedKey": "feed", "source": source, "params": Object{}}, t.TempDir(), script.Host{RSS: parseRSS, Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/feed", 200, test.xml), nil
-			}})
+			})})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -386,7 +387,7 @@ func TestCollectionPolicy(t *testing.T) {
 	if p.Retry != 120000 || p.Outcome == nil || *p.Outcome != "error" {
 		t.Fatal("Retry policy")
 	}
-	p.failed(fail("BROWSER_DISCONNECTED", "offline"))
+	p.failed(fail("BROWSER_PERMISSION_DENIED", "denied"))
 	if p.Retry != 60000 || p.Next < now()+599000 {
 		t.Fatal("Systemic backoff")
 	}

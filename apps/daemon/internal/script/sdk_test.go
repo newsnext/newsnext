@@ -42,7 +42,7 @@ func TestSDKStreamOwnership(t *testing.T) {
 			}}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if _, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": test.code}, t.TempDir(), host, nil); err != nil {
+			if _, err := engine.Run(ctx, "evaluate", Object{"script": test.code}, t.TempDir(), host); err != nil {
 				t.Fatal(err)
 			}
 			select {
@@ -85,7 +85,7 @@ func TestSDKUnaryAbortAndErrors(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil)
+			output, err := engine.Run(ctx, "evaluate", Object{"script": code}, t.TempDir(), host)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -140,7 +140,7 @@ func TestSDKUnaryBoundary(t *testing.T) {
 				return nil
 			}}
 			code := `let entries=0;const native=__newsnextTransport.call;globalThis.__newsnextTransport.call=(...args)=>{entries++;return native(...args)};globalThis.__newsnextTransport.stream=()=>{throw Error('Unary request opened a stream')};let value,code;try{value=await client.status()}catch(error){code=error.code}return {entries,value,code}`
-			output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": code}, t.TempDir(), host, nil)
+			output, err := engine.Run(context.Background(), "evaluate", Object{"script": code}, t.TempDir(), host)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -165,35 +165,5 @@ func TestSDKUnaryBoundary(t *testing.T) {
 				t.Fatalf("Unary contract: calls=%d, output=%s", calls, output.Value)
 			}
 		})
-	}
-}
-
-func TestSDKUnaryTimeout(t *testing.T) {
-	resources, _ := filepath.Abs("../../dist")
-	engine := New(resources)
-	defer engine.Close()
-	stopped := make(chan struct{})
-	host := Host{SDK: func(ctx context.Context, _ Object, _ func(any) error) error {
-		defer close(stopped)
-		<-ctx.Done()
-		return &Error{Code: "DEADLINE", Message: ctx.Err().Error()}
-	}}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	output, err := engine.Run(ctx, "execute", Object{"kind": "eval", "script": `try{await client.status({timeoutMs:20})}catch(error){return error.code}`}, t.TempDir(), host, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var packet struct{ Result string }
-	if err := json.Unmarshal(output.Value, &packet); err != nil {
-		t.Fatal(err)
-	}
-	if packet.Result != "DEADLINE" {
-		t.Fatalf("Timeout lost: %s", output.Value)
-	}
-	select {
-	case <-stopped:
-	case <-time.After(time.Second):
-		t.Fatal("Timed out request survived")
 	}
 }

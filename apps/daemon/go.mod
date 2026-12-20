@@ -22,6 +22,7 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/sixafter/nanoid v1.68.0
 	golang.org/x/net v0.65.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 )
 
@@ -30,7 +31,6 @@ require (
 	github.com/sixafter/aes-ctr-drbg v1.23.0 // indirect
 	github.com/sixafter/prng-chacha v1.20.0 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 )
 
 replace github.com/MoeForge/moego => github.com/foursmith/moego v0.1.0-alpha.6.foursmith.1

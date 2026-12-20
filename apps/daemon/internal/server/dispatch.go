@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -39,25 +41,25 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		status["sourceCount"] = s.catalog.SourceCount()
 		status["paths"] = Object{"config": s.Config.Root, "database": s.Config.Database, "sources": s.Config.Sources, "widgets": s.Config.Widgets, "plugins": s.Config.Plugins, "actions": s.Config.Actions, "logs": s.Config.Logs}
 		return status, nil
+	case "doctor.commands":
+		return s.commandDiagnostics(ctx)
 	case "stop":
 		if len(input) != 0 {
 			return nil, invalid("Stop takes no parameters")
 		}
 		return nil, nil
 	case "actions.list":
-		result := []ActionDescriptor{}
-		for _, action := range contracts.Actions {
-			if name := text(input["name"]); name != "" && action.Name != name {
-				continue
-			}
-			if prefix := text(input["prefix"]); !strings.HasPrefix(action.Name, prefix) {
-				continue
-			}
-			result = append(result, action)
-		}
-		return result, nil
+		return s.registeredActions(ctx).list(input), nil
 	case "actions.execute":
-		return s.Action(ctx, text(input["name"]), object(input["input"]))
+		action, err := s.registeredActions(ctx).resolve(text(input["name"]))
+		if err != nil {
+			return nil, err
+		}
+		params := object(input["input"])
+		if action.Origin == "builtin" {
+			return s.runBuiltin(ctx, action, params)
+		}
+		return s.runAction(ctx, action, params, int64(number(input["timeoutMs"])))
 	case "collection.status":
 		return s.collection.Status(ctx)
 	case "history.query":
@@ -127,7 +129,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(duration)*time.Millisecond)
 		defer cancel()
-		output, err := s.engine.Run(ctx, "execute", Object{"kind": "eval", "script": code}, s.Config.Root, s.scriptHost(), s.httpClient)
+		output, err := s.engine.Run(ctx, "evaluate", Object{"script": code}, "", s.evalHost())
 		if err != nil {
 			return nil, scriptError(err)
 		}
@@ -151,30 +153,16 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		return Object{"stdout": output.Stdout, "stderr": output.Stderr}, nil
 	case "plugins.list":
 		return s.catalog.Plugins(), nil
-	case "plugins.actions":
-		return s.catalog.Actions(true), nil
-	case "localActions.list":
-		return s.catalog.Actions(false), nil
-	case "plugins.execute", "localActions.execute":
-		for _, action := range s.catalog.Actions(method == "plugins.execute") {
-			if action.Name == text(input["name"]) {
-				return s.runAction(ctx, action, object(input["input"]), int64(number(input["timeoutMs"])))
-			}
-		}
-		return nil, fail("ACTION_NOT_AVAILABLE", "Local Action is unavailable")
 	case "actions.runDirectory":
 		directory := text(input["directory"])
 		if !filepath.IsAbs(directory) {
 			return nil, invalid("Action directory must be absolute")
 		}
-		manifest, err := readJSON(filepath.Join(directory, "action.json"))
+		action, err := readScriptAction(directory, Plugin{})
 		if err != nil {
 			return nil, err
 		}
-		if err := validate("action", manifest); err != nil {
-			return nil, err
-		}
-		return s.runAction(ctx, localAction{Directory: directory, InputSchema: object(manifest["inputSchema"]), OutputSchema: object(manifest["outputSchema"])}, object(input["input"]), int64(number(input["timeoutMs"])))
+		return s.runAction(ctx, action, object(input["input"]), int64(number(input["timeoutMs"])))
 	case "widgets.data", "widgets.readSnapshot":
 		trigger := text(input["trigger"])
 		if trigger == "" {
@@ -199,29 +187,44 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		return nil, &Error{Code: "METHOD_NOT_FOUND", Message: "Unknown method '" + method + "'", RPCCode: -32601}
 	}
 }
-func (s *Server) scriptCall(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	input := Object{}
-	if err := json.Unmarshal(params, &input); err != nil {
-		return nil, err
-	}
-	value, err := s.Call(ctx, method, input)
-	return value, scriptHostError(err)
-}
-func (s *Server) scriptHost() script.Host {
-	var lease *BrowserLease
-	if s.browsers != nil {
-		lease = s.browsers.Capture()
-	}
-	return script.Host{Call: s.scriptCall, Fetch: func(request *http.Request) (*http.Response, error) {
-		if s.browsers == nil {
-			return nil, fail("BROWSER_DISCONNECTED", "Browser is unavailable")
+
+type evalPreviewKey struct{}
+
+// Eval has the business SDK, never the daemon's general RPC dispatcher.
+// Both unary and streaming requests pass through this check.
+func (s *Server) evalHost() script.Host {
+	sdk := func(ctx context.Context, request Object, yield func(any) error) error {
+		switch request["method"] {
+		case "status", "actions.list", "history.query", "history.search", "history.export",
+			"cache.getMany", "cache.putMany", "widgets.data", "widgets.readSnapshot",
+			"plugins.list":
+		case "actions.execute":
+			if request["name"] == "developer.runFeed" {
+				ctx = context.WithValue(ctx, evalPreviewKey{}, true)
+			}
+		default:
+			return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable in eval"))
 		}
-		response, err := s.browsers.Fetch(request, lease)
-		return response, scriptHostError(err)
-	}, RSS: parseRSS, SDK: func(ctx context.Context, request Object, yield func(any) error) error {
 		return scriptHostError(s.SDK(ctx, request, yield))
-	}}
+	}
+	return script.Host{SDK: sdk, RSS: parseRSS}
 }
+
+func scriptFetch(fetch requestpolicy.Fetch) requestpolicy.Fetch {
+	if fetch == nil {
+		return nil
+	}
+	return func(request *http.Request, options requestpolicy.Options) (*http.Response, error) {
+		response, err := fetch(request, options)
+		// Preserve native errors and expose structured daemon failures to scripts.
+		var failure *Error
+		if errors.As(err, &failure) {
+			err = scriptHostError(err)
+		}
+		return response, err
+	}
+}
+
 func scriptHostError(err error) error {
 	if err != nil {
 		failure := errorValue(err)
@@ -235,11 +238,11 @@ func scriptError(err error) error {
 	}
 	return err
 }
-func (s *Server) runAction(ctx context.Context, action localAction, input Object, timeout int64) (any, error) {
-	if err := validateJSONSchema(action.InputSchema, input); err != nil {
+func (s *Server) runAction(ctx context.Context, action ActionDescriptor, input Object, timeout int64) (any, error) {
+	if err := validateJSONSchema(action.Input, input); err != nil {
 		return nil, invalid(err.Error())
 	}
-	entry, err := safeFile(action.Directory, "index.mjs")
+	entry, err := safeFile(action.directory, "index.mjs")
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +254,14 @@ func (s *Server) runAction(ctx context.Context, action localAction, input Object
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
 	defer cancel()
-	output, err := s.engine.Run(ctx, "execute", Object{"kind": "action", "entry": entry, "input": input}, action.Directory, s.scriptHost(), s.httpClient)
+	var lease *BrowserLease
+	if s.browsers != nil && slices.ContainsFunc(action.network, feedNetworkRule.usesBrowser) {
+		lease = s.browsers.Capture()
+	}
+	fetch := s.networkFetch(action.Name, action.network, lease, nil, false, nil)
+	commands := loaderCommands{rules: action.execRules, paths: &s.commandPaths}
+	host := script.Host{Fetch: scriptFetch(fetch), Exec: commands.scriptExec(), RSS: parseRSS}
+	output, err := s.engine.Run(ctx, "runAction", Object{"entry": entry, "input": input}, action.importRoot, host)
 	if err != nil {
 		return nil, scriptError(err)
 	}
@@ -259,7 +269,7 @@ func (s *Server) runAction(ctx context.Context, action localAction, input Object
 	if err := json.Unmarshal(output.Value, &value); err != nil {
 		return nil, err
 	}
-	if err := validateJSONSchema(action.OutputSchema, value); err != nil {
+	if err := validateJSONSchema(action.Output, value); err != nil {
 		return nil, err
 	}
 	return value, nil
@@ -360,16 +370,16 @@ func (s *Server) identifyBrowser(ctx context.Context, input Object) (any, error)
 }
 
 func (s *Server) Action(ctx context.Context, name string, input Object) (any, error) {
-	var descriptor *ActionDescriptor
-	for index := range contracts.Actions {
-		if contracts.Actions[index].Name == name {
-			descriptor = &contracts.Actions[index]
-			break
-		}
-	}
+	// Application clients use built-in contracts only, never installed code.
+	descriptor := builtinAction(name)
 	if descriptor == nil {
 		return nil, fail("ACTION_NOT_AVAILABLE", "Unknown Action '"+name+"'")
 	}
+	return s.runBuiltin(ctx, *descriptor, input)
+}
+
+func (s *Server) runBuiltin(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
+	name := descriptor.Name
 	if err := validate(name+".input", input); err != nil {
 		return nil, err
 	}
@@ -377,7 +387,7 @@ func (s *Server) Action(ctx context.Context, name string, input Object) (any, er
 		// Mutation handlers may retain nested input in the Workspace.
 		input = clone(input)
 	}
-	result, err := s.action(ctx, *descriptor, input)
+	result, err := s.action(ctx, descriptor, input)
 	if err != nil {
 		return nil, err
 	}

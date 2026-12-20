@@ -1,17 +1,18 @@
-import type { KyInstance } from "ky"
+import type { ScriptExec } from "../client/types.js"
+import type { FetchInstance } from "../fetch.js"
 import type { FeedLoaderOutput, FeedParamSchemaMap, FeedSecrets, InferFeedParams } from "../models/index.js"
 
 export interface FeedLoaderContext {
   /** Resolve a completed root-relative URL using this Source; returned results stay literal. */
   resolveUrl: (url: string) => string
   /**
-   * Ky client using the selected browser's fetch implementation and execution signal.
+   * Fetch with the execution signal and Source network policy.
    * Browser and native fetch share declared network capabilities and the daemon's hostname queue.
    * Requests must match a declared network rule. Use resolveUrl for root-relative paths.
    */
-  fetch: KyInstance
+  fetch: FetchInstance
   /** Execute an allowed local command directly on the daemon host. */
-  exec: (command: string, args?: readonly string[]) => Promise<{ stdout: string, stderr: string, exitCode: number }>
+  exec: ScriptExec
   /**
    * Mutable credentials for this execution. Assign properties to refresh values;
    * delete a property or assign undefined to clear its browser-session override.

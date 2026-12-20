@@ -47,15 +47,39 @@ describe("portable manifest schemas", () => {
     }
   })
 
+  it("checks retry limits on Widget field and LiveCard loaders", () => {
+    for (const view of [{ entry: "index.html" }, { preset: "live-card" }]) {
+      const fields = "entry" in view ? { value: "price" } : { title: "name", url: "link" }
+      const widget = { title: "Latest", view }
+      for (const retry of [0, 63, -1, 64, 1.5, false, "1", null]) {
+        const loader = { type: "json", url: "https://example.com", fields, fetchOptions: { retry } }
+        const issue = firstJsonSchemaIssue(widgetManifestSchema, { ...widget, loader })
+        expect(issue === undefined).toBe(retry === 0 || retry === 63)
+      }
+    }
+  })
+
   it("validates all four manifest kinds and parameter definitions", () => {
     expect(firstJsonSchemaIssue(pluginManifestSchema, { name: "Example" })).toBeUndefined()
     expect(firstJsonSchemaIssue(pluginManifestSchema, { name: " " })).toBeDefined()
 
-    expect(firstJsonSchemaIssue(actionManifestSchema, {
+    const action = {
       description: "Run",
       inputSchema: { type: "object" },
       outputSchema: { type: "object" },
-    })).toBeUndefined()
+    }
+    expect(firstJsonSchemaIssue(actionManifestSchema, action)).toBeUndefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [
+      { host: "127.0.0.1:3425", scheme: "http", path: "/v1/chat/completions", methods: ["POST"] },
+    ] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [{ host: "site.test", transport: "unknown" }] })).toBeDefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [{ host: "site.test", methods: [] }] })).toBeDefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [
+      { command: "gh", args: ["api", "notifications"] }, { command: "example" },
+    ] })).toBeUndefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [{ command: "/bin/gh" }] })).toBeDefined()
+    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [{ command: "gh", args: [1] }] })).toBeDefined()
     expect(firstJsonSchemaIssue(actionManifestSchema, {
       description: "Run",
       inputSchema: [],

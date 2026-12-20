@@ -27,7 +27,6 @@
   },
   "dependencies": {
     "@newsnext/shared": "workspace:*",
-    "ky": "catalog:",
     "typebox": "^1.4.9"
   },
   "devDependencies": {

@@ -4,6 +4,7 @@
   "private": true,
   "sideEffects": false,
   "exports": {
+    "./response-body": "./src/response-body.ts",
     "./theme": "./src/theme.ts",
     "./favicon": "./src/favicon.ts",
     "./memory-cache": "./src/memory-cache.ts"

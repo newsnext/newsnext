@@ -15,6 +15,8 @@ import (
 	"newsnext/server/internal/script"
 )
 
+func Start(options Options) (*Server, error) { return StartContext(context.Background(), options) }
+
 func TestContracts(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
@@ -144,12 +146,12 @@ func TestMoejsSDK(t *testing.T) {
 	}
 	engine := script.New(directory)
 	defer engine.Close()
-	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": "const status = await client.status(); return { ready: status.ready };"}, t.TempDir(), script.Host{SDK: func(_ context.Context, request Object, yield func(any) error) error {
+	output, err := engine.Run(context.Background(), "evaluate", Object{"script": "const status = await client.status(); return { ready: status.ready };"}, t.TempDir(), script.Host{SDK: func(_ context.Context, request Object, yield func(any) error) error {
 		if request["method"] != "status" {
 			return fmt.Errorf("Unexpected SDK request %v", request["method"])
 		}
 		return yield(Object{"ready": true})
-	}}, nil)
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +196,9 @@ func TestNativeServer(t *testing.T) {
 	status, err := Call(ctx, service.Config.Endpoint, "status", Object{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, err := Call(ctx, service.Config.Endpoint, "sdk.request", Object{"version": 1, "method": "status"}); err == nil {
+		t.Fatal("Unexpected SDK forwarding over local IPC")
 	}
 	if number(object(status)["sourceCount"]) != 1 {
 		t.Fatalf("Source not discovered: %s; logs: %s", raw(status), raw(service.logs.list(50)))

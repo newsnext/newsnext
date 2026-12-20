@@ -1,67 +1,75 @@
 package script
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/MoeForge/moego/json"
+
+	"newsnext/server/internal/requestpolicy"
 )
 
 type scriptFetchTransport struct {
-	native     http.RoundTripper
-	host       Host
-	sourceLoad bool
+	fetch requestpolicy.Fetch
 }
+
+const policyHeader = "X-NewsNext-Fetch-Policy"
 
 func (t scriptFetchTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if !t.sourceLoad && request.Header.Get("X-NewsNext-Transport") != "extension.fetch" {
-		if t.native == nil {
-			return nil, errors.New("Native fetch is unavailable")
+	reject := func(err error) (*http.Response, error) {
+		if request.Body != nil {
+			request.Body.Close()
 		}
-		return t.native.RoundTrip(request)
-	}
-	if t.host.Fetch == nil {
-		return nil, errors.New("Host fetch is unavailable")
-	}
-	request = request.Clone(request.Context())
-	request.Header.Del("X-NewsNext-Transport")
-	response, err := t.host.Fetch(request)
-	if err != nil && response != nil && response.Body != nil {
-		response.Body.Close()
-	}
-	var failure *Error
-	if errors.As(err, &failure) {
-		encoded, _ := json.Marshal(failure)
-		return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{"X-Newsnext-Error": []string{string(encoded)}}, Body: http.NoBody, Request: request}, nil
-	}
-	if err != nil {
 		return nil, err
 	}
-	if response == nil {
-		return nil, errors.New("Host fetch returned no response")
+	if t.fetch == nil {
+		return reject(errors.New("Host fetch is unavailable"))
 	}
-	if response.Body == nil {
-		response.Body = http.NoBody
+	// Only the manifest can choose a transport.
+	request = request.Clone(request.Context())
+	options, err := parseFetchPolicy(request.Header.Get(policyHeader))
+	if err != nil {
+		return reject(err)
 	}
-	return response, nil
+	for name := range request.Header {
+		if strings.HasPrefix(strings.ToLower(name), "x-newsnext-") {
+			delete(request.Header, name)
+		}
+	}
+	response, err := t.fetch(request, options)
+	if err == nil {
+		response.Header.Del("X-NewsNext-Error")
+		return response, nil
+	}
+	var failure *Error
+	if errors.Is(err, context.DeadlineExceeded) && request.Context().Err() == nil {
+		failure = &Error{Code: "TIMEOUT", Message: "Request timed out"}
+	} else if !errors.As(err, &failure) {
+		return nil, err
+	}
+	encoded, _ := json.Marshal(failure)
+	return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{"X-Newsnext-Error": []string{string(encoded)}}, Body: http.NoBody, Request: request}, nil
 }
 
-// Feed executions send every request through their host network policy.
-func scriptHTTPClient(client *http.Client, host Host, sourceLoad bool) *http.Client {
-	if sourceLoad || host.Fetch != nil {
-		var native http.RoundTripper
-		if client != nil {
-			native = client.Transport
-			if native == nil {
-				native = http.DefaultTransport
-			}
-		}
-		configured := http.Client{}
-		if client != nil {
-			configured = *client
-		}
-		configured.Transport = scriptFetchTransport{native: native, host: host, sourceLoad: sourceLoad}
-		client = &configured
+func parseFetchPolicy(header string) (requestpolicy.Options, error) {
+	var options requestpolicy.Options
+	ms, count, ok := strings.Cut(header, ",")
+	timeout, err := strconv.ParseUint(ms, 10, 31)
+	if !ok || err != nil {
+		return options, errors.New("Invalid fetch policy")
 	}
-	return client
+	options.Timeout = time.Duration(timeout) * time.Millisecond
+	if count != "" {
+		n, err := strconv.ParseUint(count, 10, 31)
+		if err != nil || n > requestpolicy.MaxRetries {
+			return options, errors.New("Invalid fetch policy")
+		}
+		retries := int(n)
+		options.Retry = &retries
+	}
+	return options, nil
 }

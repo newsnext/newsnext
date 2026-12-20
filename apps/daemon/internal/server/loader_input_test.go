@@ -10,9 +10,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/MoeForge/moego/json"
+
+	"newsnext/server/internal/requestpolicy"
 )
 
 func TestLoaderInputRequest(t *testing.T) {
@@ -35,7 +36,7 @@ func TestLoaderInputRequest(t *testing.T) {
 	}
 	values := Object{"query": "a/b c", "count": 0, "nested": Object{"text": "{{ feed.params.private }}"}}
 	const wantURL = "https://example.com/search/a%2Fb%20c?keep=1&flag=false&count=0#anchor"
-	body, url, err := open(t.Context(), values, func(req *http.Request) (*http.Response, error) {
+	body, url, err := open(t.Context(), values, requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 		if req.Method != "POST" || req.URL.String() != strings.TrimSuffix(wantURL, "#anchor") || req.Header.Get("Content-Type") != "application/json" || req.Header.Get("X-Query") != "a/b c" || req.Header.Get("X-Count") != "0" {
 			t.Fatalf("Unexpected request: %v", req)
 		}
@@ -45,7 +46,7 @@ func TestLoaderInputRequest(t *testing.T) {
 			t.Fatalf("JSON changed: %s, %v", data, err)
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("result"))}, nil
-	}, nil)
+	}), nil)
 	if err != nil || string(body) != "result" || url != wantURL {
 		t.Fatal(string(body), url, err)
 	}
@@ -196,42 +197,39 @@ func TestLoaderHTTPRetry(t *testing.T) {
 		method           string
 		status, attempts int
 	}{
-		{"GET", 429, 4}, {"GET", 503, 4}, {"GET", 403, 1}, {"POST", 503, 1},
+		{"GET", 429, 2}, {"GET", 503, 2}, {"GET", 403, 1}, {"POST", 503, 1},
 	} {
 		attempts := 0
 		var last *loaderTestBody
-		_, err := fetchLoaderInput(t.Context(), "https://example.com", Object{"method": test.method}, func(req *http.Request) (*http.Response, error) {
+		_, err := fetchLoaderInput(t.Context(), "https://example.com", Object{"method": test.method}, requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 			if last != nil && !last.closed {
 				t.Fatal("Retried before releasing response")
 			}
 			attempts++
 			last = &loaderTestBody{Reader: strings.NewReader("error")}
 			return &http.Response{StatusCode: test.status, Header: http.Header{"Retry-After": {"0"}}, Body: last}, nil
-		})
+		}))
 		if err == nil || errorValue(err).Code != "HTTP_ERROR" || attempts != test.attempts || !last.closed {
 			t.Fatal(test, attempts, err)
 		}
-	}
-	if delay := loaderRetryDelay("86400", 0); delay != 10*time.Second {
-		t.Fatal(delay)
 	}
 }
 
 func TestLoaderHTTPCancellationAndPolicy(t *testing.T) {
 	attempts := 0
-	_, err := fetchLoaderInput(t.Context(), "https://example.com", Object{"timeout": 10}, func(req *http.Request) (*http.Response, error) {
+	_, err := fetchLoaderInput(t.Context(), "https://example.com", Object{"timeout": 10}, requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 		attempts++
 		<-req.Context().Done()
 		return nil, req.Context().Err()
-	})
+	}))
 	if attempts != 1 || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(attempts, err)
 	}
 	attempts = 0
-	_, err = fetchLoaderInput(t.Context(), "https://example.com", nil, func(req *http.Request) (*http.Response, error) {
+	_, err = fetchLoaderInput(t.Context(), "https://example.com", nil, requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 		attempts++
 		return nil, invalid("Denied by network rules")
-	})
+	}))
 	if attempts != 1 || err == nil || errorValue(err).Code != "INVALID_PARAMS" {
 		t.Fatal(attempts, err)
 	}
@@ -264,7 +262,7 @@ func TestLoaderInputResponseDecoding(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, browser := range []bool{false, true} {
-		body, err := fetchLoaderInput(t.Context(), "https://example.test", nil, func(req *http.Request) (*http.Response, error) {
+		body, err := fetchLoaderInput(t.Context(), "https://example.test", nil, requestpolicy.Standard(func(req *http.Request) (*http.Response, error) {
 			bytes := compressed.Bytes()
 			if browser {
 				bytes = []byte("decoded")
@@ -273,7 +271,7 @@ func TestLoaderInputResponseDecoding(t *testing.T) {
 			response.Header.Set("Content-Encoding", "gzip")
 			response.Uncompressed = browser
 			return response, nil
-		})
+		}))
 		if err != nil || string(body) != "decoded" {
 			t.Fatal(browser, err, string(body))
 		}

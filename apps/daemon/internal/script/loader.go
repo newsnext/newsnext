@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -67,13 +68,19 @@ func (l *Loader) allowImport(path string) error {
 	if err != nil {
 		return err
 	}
-	for _, root := range l.readRoots {
+	for i, root := range l.readRoots {
 		relative, err := filepath.Rel(root, resolved)
 		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-			return nil
+			// The runtime directory also contains native binaries and assets.
+			// Only bundled JavaScript and the package's own modules are imports.
+			ext := strings.ToLower(filepath.Ext(resolved))
+			if ext == ".js" || i == 0 && slices.Contains([]string{".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", ".json"}, ext) {
+				return nil
+			}
+			return fmt.Errorf("Only script modules and package JSON can be imported")
 		}
 	}
-	return fmt.Errorf("Script imports must stay in the Source directory or bundled runtime")
+	return fmt.Errorf("Script imports must stay in the package directory or bundled runtime")
 }
 
 var scriptEntrypoints = map[string]string{
@@ -81,6 +88,20 @@ var scriptEntrypoints = map[string]string{
 	"@newsnext/sdk/analytics": "analytics-api.js",
 	"@newsnext/sdk/fetch":     "fetch-api.js",
 	"@newsnext/sdk/source":    "source-api.js",
+}
+
+// Eval can load public SDK modules and Buffer. Only shipped modules may
+// resolve their own statically linked chunks, never a path supplied by eval.
+func evalResolver(resolve moejs.Resolver) moejs.Resolver {
+	return func(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
+		if _, ok := scriptEntrypoints[specifier]; ok || specifier == "node:buffer" || specifier == "buffer" {
+			return resolve(referrer, specifier)
+		}
+		if module, ok := referrer.(*moejs.Module); ok && slices.Contains(module.Requests(), specifier) {
+			return resolve(referrer, specifier)
+		}
+		return nil, fmt.Errorf("Module %q is unavailable in eval", specifier)
+	}
 }
 
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {

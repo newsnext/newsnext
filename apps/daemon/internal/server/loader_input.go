@@ -15,9 +15,10 @@ import (
 	"golang.org/x/text/encoding/unicode"
 
 	"newsnext/server/internal/feedvalue"
+	"newsnext/server/internal/requestpolicy"
 )
 
-type loaderInput = func(context.Context, Object, func(*http.Request) (*http.Response, error), *loaderCommands) ([]byte, string, error)
+type loaderInput = func(context.Context, Object, requestpolicy.Fetch, *loaderCommands) ([]byte, string, error)
 
 func compileLoaderInput(loader Object, baseURL string, params Object) (loaderInput, error) {
 	if argv := array(loader["exec"]); len(argv) > 0 {
@@ -26,7 +27,7 @@ func compileLoaderInput(loader Object, baseURL string, params Object) (loaderInp
 		if err != nil {
 			return nil, err
 		}
-		return func(ctx context.Context, values Object, _ func(*http.Request) (*http.Response, error), commands *loaderCommands) ([]byte, string, error) {
+		return func(ctx context.Context, values Object, _ requestpolicy.Fetch, commands *loaderCommands) ([]byte, string, error) {
 			rendered, err := args(Object{"feed": Object{"params": values}}, nil)
 			if err != nil {
 				return nil, "", err
@@ -36,7 +37,7 @@ func compileLoaderInput(loader Object, baseURL string, params Object) (loaderInp
 				return nil, "", err
 			}
 			if output.exitCode != 0 {
-				return nil, "", fmt.Errorf("%s exited with code %d", command, output.exitCode)
+				return nil, "", fail("EXEC_FAILED", fmt.Sprintf("%s exited with code %d", command, output.exitCode))
 			}
 			return output.stdout, "", nil
 		}, nil
@@ -56,7 +57,7 @@ func compileLoaderInput(loader Object, baseURL string, params Object) (loaderInp
 			return nil, err
 		}
 	}
-	return func(ctx context.Context, values Object, fetch func(*http.Request) (*http.Response, error), _ *loaderCommands) ([]byte, string, error) {
+	return func(ctx context.Context, values Object, fetch requestpolicy.Fetch, _ *loaderCommands) ([]byte, string, error) {
 		scope := Object{"feed": Object{"params": values}}
 		url, err := address(scope)
 		if err != nil {

@@ -6,6 +6,7 @@ import { parseHostMessage } from "@newsnext/internal-contracts/native-protocol"
 import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/protocol-version"
 import { browser } from "@wxt-dev/browser"
 import { defineBackground } from "wxt/utils/define-background"
+import { BrowserFetchError } from "../browser/fetch-error"
 import { BrowserHttpConnection } from "../browser/http-connection"
 import { localWebURL } from "../browser/loopback-address"
 import { identifyBrowserPage } from "../browser/page-identity"
@@ -132,16 +133,18 @@ async function receiveCommand(transport: BrowserHttpConnection, message: Browser
   const controller = new AbortController()
   active.set(id, controller)
   const deadline = Math.min(Date.now() + 600000, message.deadline ?? Date.now() + 60000)
-  const timer = setTimeout(() => controller.abort(), Math.max(1, deadline - Date.now()))
+  const isFetch = message.request.name === "browser.fetch"
+  const timer = setTimeout(() => controller.abort(isFetch ? new BrowserFetchError("BROWSER_TIMEOUT", "Browser request timed out") : undefined), Math.max(1, deadline - Date.now()))
   try {
-    if (message.request.name === "browser.fetch") {
+    if (isFetch) {
       await transport.fetch(id, message.request.input, controller.signal, deadline)
     } else {
       const result = await execute(message.request.name, message.request.input, controller.signal)
       await transport.reply(id, result)
     }
   } catch (error) {
-    if (!controller.signal.aborted) await transport.reply(id, null, error).catch(() => {})
+    const { aborted, reason } = controller.signal
+    if (!aborted || reason instanceof BrowserFetchError) await transport.reply(id, null, aborted ? reason : error).catch(() => {})
   } finally {
     clearTimeout(timer)
     active.delete(id)

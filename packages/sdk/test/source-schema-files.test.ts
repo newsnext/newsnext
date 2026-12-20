@@ -76,6 +76,12 @@ describe("source envelope and complete Feed schemas", () => {
   const feed = { loader }
   it.each([
     [true, feed],
+    [true, { loader: { ...loader, fetchOptions: { retry: 0 } } }],
+    [true, { loader: { ...loader, fetchOptions: { retry: 63 } } }],
+    [false, { loader: { ...loader, fetchOptions: { retry: 64 } } }],
+    [false, { loader: { ...loader, fetchOptions: { retry: -1 } } }],
+    [false, { loader: { ...loader, fetchOptions: { retry: 0.5 } } }],
+    [false, { loader: { ...loader, fetchOptions: { retry: "{{ feed.params.count }}" } } }],
     [true, { loader: { ...loader, embeddedJson: { select: "script" } } }],
     [false, { loader: { ...loader, embeddedJson: { select: "script", attr: "" } } }],
     [false, { loader: { ...loader, sortByTimestamp: "yes" } }],

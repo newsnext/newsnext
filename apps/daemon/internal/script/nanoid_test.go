@@ -14,7 +14,7 @@ func TestSDKNanoIDUsesGoHost(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := New(resources)
 	defer engine.Close()
-	_, err := engine.Run(t.Context(), "execute", Object{"kind": "eval", "script": `
+	_, err := engine.Run(t.Context(), "evaluate", Object{"script": `
  const {nanoid}=await import('@newsnext/sdk/source');
  let calls=0;const native=__newsnextProcessing.nanoid;
  __newsnextProcessing.nanoid=(...args)=>{calls++;return native(...args)};
@@ -52,7 +52,7 @@ func TestSDKNanoIDUsesGoHost(t *testing.T) {
  }
  if(!/^[0-9a-f]{32}$/.test(nanoid(32,'0123456789abcdef')))throw Error('Alphabet cache reuse changed');
  return true;
- `}, t.TempDir(), Host{}, nil)
+ `}, t.TempDir(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

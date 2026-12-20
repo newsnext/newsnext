@@ -1,7 +1,7 @@
 import * as Type from "typebox"
 import { COLORS } from "@newsnext/shared/theme"
 import { identifier, nonBlank, schemaRef, strictObject } from "./common"
-import { execRules, feedSecret, networkRule } from "./feed"
+import { execRules, feedSecret, networkRules } from "./feed"
 import { extractionDefs } from "./source-fields"
 import { loaderDefs, widgetFieldLoaders } from "./source-loaders"
 import { widgetParamsDefinition } from "./params"
@@ -92,7 +92,7 @@ export const widgetManifestDefinition = Type.Object({
   params: Type.Optional(widgetParamsDefinition),
   baseUrl: Type.Optional(nonBlank()),
   exec: execRules,
-  network: Type.Optional(Type.Array(networkRule, { maxItems: 32 })),
+  network: Type.Optional(networkRules),
   secrets: Type.Optional(Type.Array(feedSecret)),
   loader: Type.Optional(Type.Object({}, { additionalProperties: true })),
   view: Type.Optional(widgetView),

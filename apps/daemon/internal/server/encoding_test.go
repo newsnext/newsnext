@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
 
@@ -48,9 +49,9 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 					}}},
 				},
 			}
-			output, err := testSourceLoad(ctx, nil, input, t.TempDir(), script.Host{Fetch: func(request *http.Request) (*http.Response, error) {
+			output, err := testSourceLoad(ctx, nil, input, t.TempDir(), script.Host{Fetch: requestpolicy.Standard(func(request *http.Request) (*http.Response, error) {
 				return testHTTPResponse("https://example.test/articles", 200, body), nil
-			}})
+			})})
 			if encoding == "unsupported-encoding" {
 				if err == nil || !strings.Contains(err.Error(), encoding) {
 					t.Fatalf("Expected unsupported encoding error, got %v", err)

@@ -1,21 +1,12 @@
+import type { ActionOrigin } from "../actions/index.js"
 import type { BrowserConnectionsStatus } from "../models/service"
 
 export type { BrowserConnection, BrowserConnectionsStatus } from "../models/service"
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 export interface JsonObject { [key: string]: JsonValue }
-/** A locally installed plugin Action, loaded from the NewsNext config directory. */
-export interface PluginActionDescriptor {
-  name: string
-  description: string
-  kind: "command"
-  pluginId: string
-  pluginName: string
-  inputSchema: JsonObject
-  outputSchema: JsonObject
-}
-/** An Action installed directly under the local actions directory. */
-export type StandaloneActionDescriptor = Omit<PluginActionDescriptor, "pluginId" | "pluginName">
+/** Execute a command authorized by the current manifest, without a shell. */
+export type ScriptExec = (command: string, args?: readonly string[]) => Promise<{ stdout: string, stderr: string, exitCode: number }>
 /** A local package can provide any nonempty combination of these capabilities. */
 export interface PluginDescriptor {
   id: string
@@ -161,6 +152,8 @@ export interface Status {
 }
 
 export interface ActionListOptions extends CallOptions {
+  /** Restrict discovery to one installation origin. */
+  origin?: ActionOrigin
   /** Exact Action name. */
   name?: string
   /** Action name prefix, such as "liveCard.". */

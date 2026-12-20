@@ -11,6 +11,7 @@ const input = {
     method: Type.Optional(nonBlank()),
     headers: Type.Optional(Type.Record(nonBlank(), Type.String())),
     timeout: Type.Optional(Type.Integer({ minimum: 1, maximum: 60000 })),
+    retry: Type.Optional(Type.Integer({ minimum: 0, maximum: 63 })),
     body: Type.Optional(Type.String()),
     json: Type.Optional(Type.Unknown()),
   }, { additionalProperties: false, not: { required: ["body", "json"] } })),

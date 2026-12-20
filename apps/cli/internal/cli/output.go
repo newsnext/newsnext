@@ -131,7 +131,13 @@ func printSummary(output io.Writer, command string, value any, config configurat
 			}
 			Platform, Database, ConfigDirectory string
 			Daemon                              json.RawMessage
-			NativeHosts                         []struct {
+			CommandsError                       string
+			Commands                            []struct {
+				Command, Path string
+				Available     bool
+				UsedBy        []string
+			}
+			NativeHosts []struct {
 				Browser, Path, Error string
 				Present, Valid       bool
 				Supported            *bool
@@ -156,6 +162,28 @@ func printSummary(output io.Writer, command string, value any, config configurat
 			fmt.Fprintf(rows, "\nServer\tRunning (PID %d)\n", daemon.PID)
 			if daemon.WebURL != "" {
 				fmt.Fprintf(rows, "Web\t%s\n", daemon.WebURL)
+			}
+		}
+		fmt.Fprintln(rows, "\nLocal commands")
+		switch {
+		case daemon.Error != "":
+			fmt.Fprintln(rows, "  Skipped while the server is unavailable.")
+		case report.CommandsError != "":
+			fmt.Fprintf(rows, "  Check unavailable: %s\n", report.CommandsError)
+		case len(report.Commands) == 0:
+			fmt.Fprintln(rows, "  No commands declared.")
+		default:
+			missing := false
+			for _, item := range report.Commands {
+				state := item.Path
+				if !item.Available {
+					state = "Missing"
+					missing = true
+				}
+				fmt.Fprintf(rows, "  %s\t%s\n    Used by %s\n", item.Command, state, strings.Join(item.UsedBy, ", "))
+			}
+			if missing {
+				fmt.Fprintln(rows, "  Check the server's PATH and install any missing tools.")
 			}
 		}
 		fmt.Fprintln(rows, "\nBrowser bridges")

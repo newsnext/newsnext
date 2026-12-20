@@ -8517,6 +8517,217 @@
           "type": "string",
           "pattern": "\\S"
         },
+        "network": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "host",
+                  "transport"
+                ],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "scheme": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "http"
+                      },
+                      {
+                        "type": "string",
+                        "const": "https"
+                      }
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "pathPrefix": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "transport": {
+                    "type": "string",
+                    "const": "extension.render"
+                  },
+                  "waitFor": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 1024
+                  },
+                  "methods": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "GET"
+                        },
+                        {
+                          "type": "string",
+                          "const": "HEAD"
+                        },
+                        {
+                          "type": "string",
+                          "const": "POST"
+                        },
+                        {
+                          "type": "string",
+                          "const": "PUT"
+                        },
+                        {
+                          "type": "string",
+                          "const": "PATCH"
+                        },
+                        {
+                          "type": "string",
+                          "const": "DELETE"
+                        },
+                        {
+                          "type": "string",
+                          "const": "OPTIONS"
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "default": [
+                      "GET"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "host"
+                ],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "scheme": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "http"
+                      },
+                      {
+                        "type": "string",
+                        "const": "https"
+                      }
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "pathPrefix": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "transport": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": "direct"
+                      },
+                      {
+                        "type": "string",
+                        "const": "extension.fetch"
+                      }
+                    ],
+                    "default": "direct"
+                  },
+                  "context": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "credentials": {
+                    "type": "string",
+                    "const": "include"
+                  },
+                  "methods": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "GET"
+                        },
+                        {
+                          "type": "string",
+                          "const": "HEAD"
+                        },
+                        {
+                          "type": "string",
+                          "const": "POST"
+                        },
+                        {
+                          "type": "string",
+                          "const": "PUT"
+                        },
+                        {
+                          "type": "string",
+                          "const": "PATCH"
+                        },
+                        {
+                          "type": "string",
+                          "const": "DELETE"
+                        },
+                        {
+                          "type": "string",
+                          "const": "OPTIONS"
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "default": [
+                      "GET"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 32
+        },
+        "exec": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "command"
+            ],
+            "properties": {
+              "command": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$",
+                "maxLength": 128
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 4096
+                },
+                "maxItems": 128
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
         "inputSchema": {
           "type": "object",
           "properties": {},
@@ -11083,6 +11294,11 @@
                   "minimum": 1,
                   "maximum": 60000
                 },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
                 "body": {
                   "type": "string"
                 },
@@ -11240,6 +11456,11 @@
                   "minimum": 1,
                   "maximum": 60000
                 },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
                 "body": {
                   "type": "string"
                 },
@@ -11382,6 +11603,11 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 60000
+                },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
                 },
                 "body": {
                   "type": "string"
@@ -15382,6 +15608,11 @@
                       "minimum": 1,
                       "maximum": 60000
                     },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 63
+                    },
                     "body": {
                       "type": "string"
                     },
@@ -15508,6 +15739,11 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 60000
+                },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
                 },
                 "body": {
                   "type": "string"
@@ -15663,6 +15899,11 @@
                   "minimum": 1,
                   "maximum": 60000
                 },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
                 "body": {
                   "type": "string"
                 },
@@ -15803,6 +16044,11 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 60000
+                },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
                 },
                 "body": {
                   "type": "string"
@@ -15960,6 +16206,11 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 60000
+                },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
                 },
                 "body": {
                   "type": "string"
@@ -17089,6 +17340,11 @@
       "properties": {},
       "additionalProperties": false
     },
+    "rpc.doctor.commands": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
     "rpc.stop": {
       "type": "object",
       "properties": {},
@@ -17107,6 +17363,22 @@
         },
         "prefix": {
           "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "builtin"
+            },
+            {
+              "type": "string",
+              "const": "local"
+            },
+            {
+              "type": "string",
+              "const": "plugin"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -17119,13 +17391,19 @@
       ],
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "input": {
           "type": "object",
           "patternProperties": {
             "^.*$": {}
           }
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000
         }
       },
       "additionalProperties": false
@@ -17157,64 +17435,6 @@
     "rpc.plugins.list": {
       "type": "object",
       "properties": {},
-      "additionalProperties": false
-    },
-    "rpc.plugins.actions": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "rpc.plugins.execute": {
-      "type": "object",
-      "required": [
-        "name",
-        "input"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "input": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        },
-        "timeoutMs": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 600000
-        }
-      },
-      "additionalProperties": false
-    },
-    "rpc.localActions.list": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "rpc.localActions.execute": {
-      "type": "object",
-      "required": [
-        "name",
-        "input"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "input": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        },
-        "timeoutMs": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 600000
-        }
-      },
       "additionalProperties": false
     },
     "rpc.javascript.eval": {

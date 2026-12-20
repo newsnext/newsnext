@@ -10,22 +10,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
-	"math/rand/v2"
 	"net/http"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"golang.org/x/net/http/httpguts"
 
 	"newsnext/server/internal/feedvalue"
+	"newsnext/server/internal/requestpolicy"
 )
 
-const loaderHTTPTimeout = 10 * time.Second
-
-func fetchLoaderInput(ctx context.Context, address string, options Object, fetch func(*http.Request) (*http.Response, error)) ([]byte, error) {
+func fetchLoaderInput(ctx context.Context, address string, options Object, fetch requestpolicy.Fetch) ([]byte, error) {
 	var body io.Reader
 	contentType := ""
 	if data, ok := options["json"]; ok {
@@ -65,78 +60,39 @@ func fetchLoaderInput(ctx context.Context, address string, options Object, fetch
 			request.Header.Set(name, v)
 		}
 	}
-	timeout := loaderHTTPTimeout
+	policy := requestpolicy.Options{Timeout: requestpolicy.DefaultTimeout}
 	if value, ok := options["timeout"]; ok {
-		timeout = time.Duration(number(value)) * time.Millisecond
+		policy.Timeout = time.Duration(number(value)) * time.Millisecond
 	}
-	return fetchLoaderBody(request, fetch, timeout, "Feed")
-}
-
-// GET retries re-enter the caller's scheduler and permission checks. Always
-// close the previous body before waiting, including for browser transports.
-func fetchLoaderBody(request *http.Request, fetch func(*http.Request) (*http.Response, error), timeout time.Duration, name string) ([]byte, error) {
-	ctx := request.Context()
-	for attempt := 0; ; attempt++ {
-		if err := ctx.Err(); err != nil {
+	if value, ok := options["retry"]; ok {
+		if err := checkInteger(value, 0, requestpolicy.MaxRetries); err != nil {
 			return nil, err
 		}
-		body, delay, err := loaderHTTPAttempt(request, fetch, timeout, name, attempt)
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err == nil || delay < 0 || attempt == 3 || request.Method != http.MethodGet {
-			return body, err
-		}
-		select {
-		case <-time.After(delay):
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
+		retry := int(number(value))
+		policy.Retry = &retry
 	}
+	return fetchLoaderBody(request, fetch, policy, "Feed")
 }
 
-func loaderHTTPAttempt(request *http.Request, fetch func(*http.Request) (*http.Response, error), timeout time.Duration, name string, attempt int) ([]byte, time.Duration, error) {
-	ctx := request.Context()
-	if timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
-	}
-	response, err := fetch(request.WithContext(ctx))
-	if response != nil && response.Body != nil {
-		defer response.Body.Close()
-	}
-	if ctx.Err() != nil {
-		return nil, -1, ctx.Err()
-	}
+func fetchLoaderBody(request *http.Request, fetch requestpolicy.Fetch, policy requestpolicy.Options, name string) ([]byte, error) {
+	response, err := fetch(request, policy)
 	if err != nil {
-		var failure *Error
-		if errors.As(err, &failure) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, -1, err
-		}
-		return nil, loaderRetryDelay("", attempt), err
+		return nil, err
 	}
+	defer response.Body.Close()
 	status := response.StatusCode
 	if status < 200 || status >= 300 {
-		delay := time.Duration(-1)
-		if slices.Contains([]int{429, 500, 502, 503, 504}, status) {
-			retry := ""
-			if status == 429 || status == 503 {
-				retry = response.Header.Get("Retry-After")
-			}
-			delay = loaderRetryDelay(retry, attempt)
-		}
-		return nil, delay, fail("HTTP_ERROR", fmt.Sprintf("%s request failed with HTTP %d", name, status))
+		return nil, fail("HTTP_ERROR", fmt.Sprintf("%s request failed with HTTP %d", name, status))
 	}
-	if response.Body == nil || status == http.StatusNoContent || status == http.StatusResetContent || request.Method == http.MethodHead {
-		return nil, -1, nil
+	if response.Body == http.NoBody || status == http.StatusNoContent || status == http.StatusResetContent || request.Method == http.MethodHead {
+		return nil, nil
 	}
 	reader := response.Body
 	if !response.Uncompressed {
 		// Setting Accept-Encoding explicitly disables the transport's gzip decoder.
 		decoded, err := loaderContentDecoder(response)
 		if err != nil {
-			return nil, -1, err
+			return nil, err
 		}
 		if decoded != nil {
 			defer decoded.Close()
@@ -145,15 +101,15 @@ func loaderHTTPAttempt(request *http.Request, fetch func(*http.Request) (*http.R
 	}
 	body, err := io.ReadAll(io.LimitReader(reader, (16<<20)+1))
 	if err != nil {
-		return nil, -1, err
+		return nil, err
 	}
 	if len(body) > 16<<20 {
 		if name == "RSS" {
-			return nil, -1, errors.New("RSS feed exceeds 16 MiB")
+			return nil, errors.New("RSS feed exceeds 16 MiB")
 		}
-		return nil, -1, errors.New("Feed response exceeds 16 MiB")
+		return nil, errors.New("Feed response exceeds 16 MiB")
 	}
-	return body, -1, ctx.Err()
+	return body, request.Context().Err()
 }
 
 func loaderContentDecoder(response *http.Response) (io.ReadCloser, error) {
@@ -169,16 +125,4 @@ func loaderContentDecoder(response *http.Response) (io.ReadCloser, error) {
 		return flate.NewReader(reader), nil
 	}
 	return nil, nil
-}
-
-func loaderRetryDelay(value string, attempt int) time.Duration {
-	if value != "" {
-		if seconds, err := strconv.ParseFloat(value, 64); err == nil && !math.IsNaN(seconds) && !math.IsInf(seconds, 0) {
-			return time.Duration(max(0, min(seconds, 10)) * float64(time.Second))
-		}
-		if deadline, err := http.ParseTime(value); err == nil {
-			return max(0, min(time.Until(deadline), loaderHTTPTimeout))
-		}
-	}
-	return rand.N((300 * time.Millisecond) << attempt)
 }

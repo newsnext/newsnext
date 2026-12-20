@@ -2917,6 +2917,11 @@
                   "minimum": 1,
                   "maximum": 60000
                 },
+                "retry": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
                 "body": {
                   "type": "string"
                 },
@@ -3043,6 +3048,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 60000
+            },
+            "retry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
             },
             "body": {
               "type": "string"
@@ -3198,6 +3208,11 @@
               "minimum": 1,
               "maximum": 60000
             },
+            "retry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
             "body": {
               "type": "string"
             },
@@ -3338,6 +3353,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 60000
+            },
+            "retry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
             },
             "body": {
               "type": "string"
@@ -3495,6 +3515,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 60000
+            },
+            "retry": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
             },
             "body": {
               "type": "string"

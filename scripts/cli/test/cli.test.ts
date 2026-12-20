@@ -112,14 +112,14 @@ it("CLI operations connect to explicitly started isolated development daemons", 
     const loginError = await cli(one, ["eval", "try { await client.actions.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
     expect(loginError).toMatchObject({ name: "NewsNextError", code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
     expect(await cli(one, ["eval", "try { await client.actions.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
-    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.localActions.list()"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
+    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.actions.list({origin:'local'})"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
     await developmentDaemon(two)
     await cli(two, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"two\"}]}); return true"])
     const read = "return (await client.cache.getMany({namespace:\"scope\",keys:[\"key\"]})).key.value"
     expect(await cli(one, ["eval", read])).toBe("one")
     expect(await cli(two, ["eval", read])).toBe("two")
-    expect(await cli(one, ["eval", "return await client.localActions.execute('echo', {value:42})"])).toStrictEqual({ value: 42 })
+    expect(await cli(one, ["eval", "return await client.actions.execute('echo', {value:42})"])).toStrictEqual({ value: 42 })
     const alias = join(temporary, "alias")
     await symlink(one, alias, "junction")
     expect(await cli(alias, ["eval", read])).toBe("one")
@@ -156,7 +156,7 @@ it("ignores synchronized registries while preserving local plugins, Actions and 
     sources = await cli(root, ["eval", "return await client.actions.source.list()"])
     expect(sources.find(source => source.id === "shared")?.title).toBe("Private")
     expect(sources.find(source => source.id === "plugin-only")?.title).toBe("Plugin")
-    expect(await cli(root, ["eval", "return await client.plugins.execute('demo.echo', {value:42})"])).toEqual({ value: 42 })
+    expect(await cli(root, ["eval", "return await client.actions.execute('demo.echo', {value:42})"])).toEqual({ value: 42 })
     expect(await cli(root, ["eval", "return await client.plugins.list()"])).toMatchObject([{ id: "demo" }])
     expect(await cli(root, ["widget", "list"])).toMatchObject([{ id: "sample" }])
   } finally {
@@ -245,9 +245,28 @@ it("keeps public command results compact and preserves validation failures as da
     expect(status.code, status.stderr).toBe(0)
     expect(status.stdout).toContain("NewsNext Server is running")
     expect(Buffer.byteLength(status.stdout)).toBeLessThan(4096)
+    await write(join(root, "actions/inspect/action.json"), {
+      description: "Inspect",
+      inputSchema: {},
+      outputSchema: {},
+      exec: [{ command: "newsnext-test-missing-tool", args: ["private-arg"] }],
+    })
+    await write(join(root, "actions/inspect/index.mjs"), "throw new Error(\"ACTION_MUST_NOT_RUN\")")
+    const report = await result(["doctor", "--json"])
+    expect(report.code, report.stderr).toBe(0)
+    expect(JSON.parse(report.stdout).commands).toEqual([{
+      command: "newsnext-test-missing-tool",
+      available: false,
+      code: "EXEC_NOT_FOUND",
+      usedBy: ["action:inspect"],
+    }])
+    expect(report.stdout).not.toContain("private-arg")
     const doctor = await result(["doctor", "--json=false"])
     expect(doctor.code, doctor.stderr).toBe(0)
     expect(doctor.stdout).toContain("NewsNext diagnostics")
+    expect(doctor.stdout).toMatch(/newsnext-test-missing-tool\s+Missing/)
+    expect(doctor.stdout).toContain("action:inspect")
+    expect(doctor.stdout).not.toContain("private-arg")
 
     expect(await cli(root, ["--ipc-name", basename(endpoint), "widget", "list", "--json"])).toEqual([])
     const created = await result(["widget", "create", "audit", "--preset", "custom"])

@@ -11,15 +11,18 @@ import (
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/eventloop"
 	"github.com/MoeForge/moejs/node"
+
+	"newsnext/server/internal/requestpolicy"
 )
 
 type Object = map[string]any
-type HostCall func(context.Context, string, json.RawMessage) (any, error)
+type Binding func(context.Context, json.RawMessage) (Object, error)
 type Host struct {
-	Call  HostCall
-	SDK   SDKHandler
-	Fetch func(*http.Request) (*http.Response, error)
-	RSS   func(context.Context, []byte) (any, error)
+	SDK         SDKHandler
+	Exec        Binding
+	SaveSecrets Binding
+	Fetch       requestpolicy.Fetch
+	RSS         func(context.Context, []byte) (any, error)
 }
 type Error struct {
 	Code        string   `json:"code"`
@@ -54,7 +57,7 @@ func (e *Engine) Close() {
 
 type depthKey struct{}
 
-func (e *Engine) Run(ctx context.Context, method string, input any, directory string, host Host, client *http.Client) (Result, error) {
+func (e *Engine) Run(ctx context.Context, method string, input Object, directory string, host Host) (Result, error) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	stopEngine := context.AfterFunc(e.ctx, func() { cancel(context.Cause(e.ctx)) })
@@ -74,16 +77,37 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		return Result{}, err
 	}
 	loader := e.loader.Session(ctx)
-	if directory == "" {
-		directory = e.loader.Directory
+	resolver := node.Resolver(loader.Resolve)
+	// Restrict a copy of the host before installing any bindings.
+	var entry string
+	switch method {
+	case "evaluate":
+		entry = "eval-executor.js"
+		host.Exec, host.SaveSecrets, host.Fetch = nil, nil, nil
+		resolver = evalResolver(resolver)
+	case "runAction":
+		entry = "action-executor.js"
+		host.SDK, host.SaveSecrets = nil, nil
+	case "load", "loadWidget", "request":
+		entry = "source-executor.js"
+		// Only Widget callbacks carry a context from the caller.
+		if method == "load" || input["context"] == nil {
+			host.SDK = nil
+		}
+	default:
+		return Result{}, fmt.Errorf("Unknown script entrypoint %q", method)
 	}
-	sourceLoad := method == "load" || method == "loadWidget" || method == "request"
-	if sourceLoad {
+	var client *http.Client
+	if method != "evaluate" {
+		if directory == "" {
+			return Result{}, errors.New("Missing script package directory")
+		}
 		if err := loader.restrictImports(directory); err != nil {
 			return Result{}, err
 		}
+		client = &http.Client{Transport: scriptFetchTransport{fetch: host.Fetch}}
 	}
-	imp := node.Importer(&moejs.Importer{Resolve: loader.Resolve, Meta: loader.Meta})
+	imp := &moejs.Importer{Resolve: resolver, Meta: loader.Meta}
 	rt := moejs.NewRuntime(moejs.Options{Importer: imp, MemoryLimit: 256 << 20})
 	loop, err := eventloop.New(rt, eventloop.Options{})
 	if err != nil {
@@ -91,7 +115,7 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	}
 	defer loop.Terminate()
 
-	environment, err := installStandardRuntime(ctx, loop, directory, scriptHTTPClient(client, host, sourceLoad), sourceLoad)
+	environment, err := installStandardRuntime(ctx, loop, client)
 	if err != nil {
 		return Result{}, err
 	}
@@ -99,20 +123,27 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 	if err := installProcessingHost(ctx, rt, host); err != nil {
 		return Result{}, err
 	}
-	if err := installApplicationTransport(ctx, loop, host); err != nil {
-		return Result{}, err
+	if host.Exec != nil {
+		if err := installBinding(ctx, loop, "__newsnextExec", host.Exec); err != nil {
+			return Result{}, err
+		}
+	}
+	if host.SaveSecrets != nil {
+		if err := installBinding(ctx, loop, "__newsnextSaveSecrets", host.SaveSecrets); err != nil {
+			return Result{}, err
+		}
+	}
+	if host.SDK != nil {
+		if err := installApplicationTransport(ctx, loop, host.SDK); err != nil {
+			return Result{}, err
+		}
 	}
 	output := Result{}
-
-	entry := "script-executor.js"
-	if method != "execute" {
-		entry = "source-executor.js"
-	}
 	module, err := loader.Module(filepath.Join(e.loader.Directory, entry))
 	if err != nil {
 		return Result{}, err
 	}
-	module, err = moejs.Link(module, node.Resolver(loader.Resolve))
+	module, err = moejs.Link(module, resolver)
 	if err != nil {
 		return Result{}, err
 	}
@@ -157,7 +188,10 @@ func (e *Engine) Run(ctx context.Context, method string, input any, directory st
 		finished = true
 		return moejs.Undefined(), nil
 	})
-	helper, err := moejs.CompileFunction("script-call", "fn,arg,ok,bad", `try{Promise.resolve(fn(arg)).then(value=>ok(value===undefined?null:value),e=>bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl,diagnostics:e?.diagnostics}));}catch(e){bad({code:e?.code??"JAVASCRIPT_FAILED",message:e?.message??String(e),loginUrl:e?.loginUrl,diagnostics:e?.diagnostics});}`, moejs.FunctionOptions{})
+	helper, err := moejs.CompileFunction("script-call", "fn,arg,ok,bad", `
+const fail = e => bad({code:e?.code ?? "JAVASCRIPT_FAILED", message:e?.message ?? String(e), loginUrl:e?.loginUrl, diagnostics:e?.diagnostics})
+try { Promise.resolve(fn(arg)).then(value => ok(value ?? null), fail) }
+catch (e) { fail(e) }`, moejs.FunctionOptions{})
 	if err != nil {
 		return Result{}, err
 	}

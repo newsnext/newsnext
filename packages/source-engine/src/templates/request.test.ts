@@ -2,6 +2,13 @@ import { describe, expect, it } from "bun:test"
 import { compileFeedFetchOptions, compileFeedRequest } from "./request"
 
 describe("source request templates", () => {
+  it("preserves explicit retry counts and leaves transport defaults unset", () => {
+    for (const options of [{ timeout: 5000 }, { retry: 0 }, { retry: 63 }]) {
+      const request = compileFeedRequest({ url: "https://example.com", fetchOptions: options }, "test.loader")
+      expect(request.renderFetchOptions({})).toStrictEqual(options)
+    }
+  })
+
   it("renders the URL, query and request body from the same scope", () => {
     const request = compileFeedRequest({
       url: "https://example.com/search/{{ feed.params.category | url_path }}",

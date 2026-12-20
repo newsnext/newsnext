@@ -1,6 +1,6 @@
 import * as Type from "typebox"
 import { nonBlank, strictObject } from "./common"
-import { feedDefinition } from "./feed"
+import { execRules, feedDefinition, networkRules } from "./feed"
 import { paramsDefinition } from "./params"
 import { sourceManifestDefinition } from "./source"
 import { widgetManifestDefinition } from "./widget"
@@ -9,6 +9,8 @@ export const pluginManifestDefinition = strictObject({ name: nonBlank() })
 
 export const actionManifestDefinition = strictObject({
   description: nonBlank(),
+  network: Type.Optional(networkRules),
+  exec: execRules,
   inputSchema: Type.Object({}, { additionalProperties: true }),
   outputSchema: Type.Object({}, { additionalProperties: true }),
 })

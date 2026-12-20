@@ -18,7 +18,21 @@ For long scripts, pass stdin:
 newsnext eval < /absolute/path/script.js
 ```
 
-The injected `client` inherits the current daemon connection. Batch independent
+Only run trusted scripts. Eval and the desktop Console inject `client`.
+They can modify NewsNext data and invoke installed Actions by name.
+Installed Actions use their own [command](plugins.md#local-commands) and
+[network and import rules](plugins.md#network-and-imports). Eval cannot run commands directly.
+Their scripts have no NewsNext client. Query data and compose calls in eval or a Widget, then
+[pass the selected data as input](plugins.md#run-installed-actions).
+
+Eval can import `@newsnext/sdk`, its `/analytics`, `/fetch` and `/source`
+entry points, and `node:buffer`. It has no `ctx`, global `fetch` or HTTP
+transport. Importing `createFetch` does not grant network access. To test
+website requests, [run a Feed](source-authoring.md#test-requests) with
+`client.run()`. Filesystem access, local module imports, arbitrary daemon RPC
+and `client.actions.runDirectory` are unavailable.
+
+The client inherits the current daemon connection. Batch independent
 requests in one script and return only the required fields. `status()` reports
 Server health, connections, paths, and Source count. Read business data through
 Board, LiveCard, and Source Actions:
@@ -34,24 +48,86 @@ observation is excluded. Use an AbortSignal for a total export deadline.
 Clients need no close call. Abort or early iterator return cancels the request,
 but does not undo an Action already executed.
 
-`client.fetch` is a ky instance using the selected browser's fetch implementation:
+## HTTP requests
+
+In Source and Widget loaders and standalone or plugin Actions, use `ctx.fetch`
+with the executing manifest's [network rules](source-authoring.md#network-rules).
+The host selects the transport for each URL and method. Global `fetch` is unavailable.
+
+`ctx.fetch` accepts the usual Fetch API arguments plus the options below.
 
 ```js
-const items = await client.fetch.get("https://example.com/items", {
+const items = await ctx.fetch("https://example.com/items", {
   searchParams: { page: 1 },
   signal: AbortSignal.timeout(30_000),
 }).json()
-const result = await client.fetch.post("https://example.com/items", {
+const result = await ctx.fetch("https://example.com/items", {
+  method: "POST",
   json: { title: "News" },
 }).json()
 ```
 
-It shares HTTP defaults with `context.fetch`: 10 seconds per attempt, three
-retries for eligible GET failures, and HTTP errors reject. Use standard ky
-options (`timeout`, `retry`, `signal`, hooks and `.extend()`); each attempt sends
-one browser request. Responses are standard `Response` objects, including binary
-bodies. `@newsnext/sdk/fetch` exports `createFetch` for native/custom fetch
-implementations, plus ky's HTTP and timeout error helpers.
+Await the call for a standard `Response`, or chain `.json()`, `.text()` or
+`.arrayBuffer()` directly to read the body. Use `.extend()` to reuse defaults.
+
+```js
+const api = ctx.fetch.extend({ headers: { Accept: "application/json" }, timeout: 5000 })
+const response = await api("https://example.com/items", { throwHttpErrors: false })
+return { status: response.status, body: await response.text() }
+```
+
+- Each `.extend()` creates an independent fetch function. Headers merge case-insensitively
+  in this order: instance defaults, input `Request` headers, then call options.
+  Set a header to `null` to delete it. An `undefined` option inherits its default.
+- `searchParams` accepts a record, pairs, a query string or `URLSearchParams`.
+  Defaults replace matching URL parameters, and call options override defaults.
+  Use an array for repeated keys, `null` to delete a key and `undefined` to skip it.
+  Unrelated parameters keep their original encoding.
+- `json` serializes the request body and sets the JSON content type. Choose
+  `json` or `body` and set `method` explicitly when sending a body.
+- `timeout` sets the per-attempt timeout in milliseconds (default 10,000).
+  Set `timeout: false` to disable this per-attempt limit. Outer execution and
+  transport deadlines still apply. Signals from defaults, the input `Request`
+  and the call are combined. The first abort cancels the operation, including
+  any retry wait, and preserves the original reason.
+- `retry` sets the maximum number of additional attempts (0–63). Set `retry: 0`
+  to send once. Only GET requests without a body can retry. The default is 1
+  for direct, background and tab fetches and 0 for `extension.render`. Each
+  attempt counts toward the Feed's limit of 64 requests per execution.
+- The host retries HTTP 429, 500, 502, 503 and 504 or a confirmed transient
+  network error before a response is delivered. Timeouts, cancellation,
+  permission failures, ambiguous browser fetch errors, closed tabs and missing
+  selectors stop retries. A failure while reading the body never replays the request.
+- For HTTP 429 and 503, the host honors `Retry-After`. If the delay exceeds
+  10 seconds or the remaining execution time, the host returns the final HTTP
+  response immediately. When automatic Feed collection fails, the next attempt
+  waits for both the normal backoff and the server's deadline to expire.
+- A custom `fetch` implementation receives one normalized `Request`. It must
+  honor `request.signal` and manage its own timeouts and retries. Where direct
+  fetch is unavailable, explicitly passing `{ fetch: globalThis.fetch }` throws
+  a `TypeError` to prevent accidental use of the browser session.
+- Non-2xx responses throw `HTTPError` by default. Use `error.request` for the
+  original request and `error.response` for status, headers and a readable copy
+  of the body. The SDK reads up to 64 KiB. Above that limit it cancels the
+  stream, sets `error.truncated` and omits the body. Use `throwHttpErrors: false`
+  to handle the original response stream yourself.
+- `error.data` contains parsed JSON for JSON media types, a string for text or
+  malformed JSON, or a `Uint8Array` for binary content. Empty, unreadable and
+  oversized bodies yield `undefined`. Avoid logging request headers or error
+  payloads, which can contain credentials.
+
+`@newsnext/sdk/fetch` exports `createFetch`, `HTTPError`, `TimeoutError`,
+`isHTTPError` and `isTimeoutError`.
+
+```js
+const { isHTTPError } = await import("@newsnext/sdk/fetch")
+try {
+  return await ctx.fetch("https://example.com/items").json()
+} catch (error) {
+  if (isHTTPError(error) && error.response.status === 404) return []
+  throw error
+}
+```
 
 NewsNext routes SDK, Source and native script requests through the same daemon
 hostname scheduler across clients and VMs. Defaults are one active request and
@@ -85,10 +161,16 @@ Then inspect only the selected Action's `inputSchema` and `outputSchema`:
 return (await client.actions.list({ name: "liveCard.configure" }))[0]
 ```
 
-Omit filters to discover all Actions; unmatched filters return an empty list.
-Empty-input Actions may omit input. `actions.execute(name, input, options)` uses
-the same contracts. Local Actions and plugins have their own
-[discovery methods](plugins.md#run-installed-actions).
+Discovery returns only Actions available to the caller. Combine `name`, `prefix`
+and `origin` to narrow the list. Each descriptor has an `origin` of `builtin`,
+`local` or `plugin`. Plugin descriptors also include `pluginId` and `pluginName`.
+Unmatched filters return an empty list.
+
+Use `client.actions.execute(name, input, options)` for all three origins.
+An omitted input defaults to an empty object. Built-in shortcuts such as
+`client.actions.board.list()` call the same operation as
+`client.actions.execute("board.list")`. See [installed Actions](plugins.md#run-installed-actions)
+for naming and plugin discovery.
 
 For example, update one Board field and verify the returned entity:
 
@@ -160,10 +242,20 @@ concurrent callers can compute the same cold key.
 
 ## OPML import
 
+Read the file outside eval and serialize its text as a JavaScript string.
+For example, with Node.js installed, pipe the generated script through stdin
+to keep subscription URLs out of the command line.
+
+```sh
+node -e 'const xml = require("node:fs").readFileSync(0, "utf8")
+console.log("return await client.actions.board.importOpml(" + JSON.stringify({xml}) + ")")' < subscriptions.opml | newsnext eval
+```
+
+For XML already in the script, pass it directly.
+
 ```js
-return await client.actions.board.importOpml({
-  xml: await (await import("node:fs/promises")).readFile("/absolute/path/subscriptions.opml", "utf8"),
-})
+const xml = '<opml><body><outline text="News" xmlUrl="https://example.com/rss"/></body></opml>'
+return await client.actions.board.importOpml({ xml })
 ```
 
 The daemon validates OPML, deduplicates feed URLs, and atomically creates a Board

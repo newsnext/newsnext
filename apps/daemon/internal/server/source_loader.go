@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -81,13 +80,8 @@ func (plan *sourceLoader) run(ctx context.Context, engine *script.Engine, source
 		if plan.parse != nil {
 			method = "request"
 		}
-		if fetch := host.Fetch; fetch != nil {
-			host.Fetch = func(r *http.Request) (*http.Response, error) {
-				response, err := fetch(r)
-				return response, scriptHostError(err)
-			}
-		}
-		out, err = engine.Run(ctx, method, input, source.Directory, host, nil)
+		host.Fetch = scriptFetch(host.Fetch)
+		out, err = engine.Run(ctx, method, input, source.Directory, host)
 	}
 	if err != nil {
 		return script.Result{}, err

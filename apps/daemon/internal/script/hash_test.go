@@ -15,7 +15,7 @@ func TestSDKHashesUseGoHost(t *testing.T) {
 	}
 	engine := New(resources)
 	defer engine.Close()
-	output, err := engine.Run(context.Background(), "execute", Object{"kind": "eval", "script": `
+	output, err := engine.Run(context.Background(), "evaluate", Object{"script": `
 const {hash} = await import('@newsnext/sdk/source');
 let calls = 0;
 const native = __newsnextProcessing.hash;
@@ -33,7 +33,7 @@ for (const args of [['text','SHA-224'], [42,'MD5']]) {
   if (!failed) throw new Error('Invalid hash arguments accepted');
 }
 return result;
-`}, t.TempDir(), Host{}, nil)
+`}, t.TempDir(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}

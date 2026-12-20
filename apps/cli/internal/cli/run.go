@@ -237,10 +237,10 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 		}
 		return 0, print(value)
 	case "doctor":
-		status, err := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
+		status, statusErr := ipc.Call(ctx, c.Endpoint, "status", map[string]any{})
 		var daemon any = status
-		if err != nil {
-			daemon = map[string]any{"connected": false, "error": err.Error()}
+		if statusErr != nil {
+			daemon = map[string]any{"connected": false, "error": statusErr.Error()}
 		}
 		hosts := []any{}
 		for _, browser := range browsers {
@@ -250,7 +250,20 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			}
 			hosts = append(hosts, value)
 		}
-		return 0, print(map[string]any{"runtime": map[string]any{"name": "go", "version": runtime.Version()}, "platform": runtime.GOOS, "database": c.Database, "configDirectory": c.Root, "daemon": daemon, "nativeHosts": hosts})
+		report := map[string]any{
+			"runtime":  map[string]any{"name": "go", "version": runtime.Version()},
+			"platform": runtime.GOOS, "database": c.Database, "configDirectory": c.Root,
+			"daemon": daemon, "nativeHosts": hosts,
+		}
+		if statusErr == nil {
+			commands, err := ipc.Call(ctx, c.Endpoint, "doctor.commands", map[string]any{})
+			if err != nil {
+				report["commandsError"] = err.Error()
+			} else {
+				report["commands"] = commands
+			}
+		}
+		return 0, print(report)
 	}
 	return 0, errors.New("Unknown command")
 }

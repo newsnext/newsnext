@@ -15,7 +15,6 @@ const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const empty = object({})
 const action = object({ name: text, input: record })
-const localAction = object({ name: text, input: record, timeoutMs: Type.Optional(timeout) })
 export const widgetCreatePresets = ["live-card", "data-only", "word-cloud", "custom", "view-only"] as const
 const widgetInput = { widgetId: id, cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
@@ -92,16 +91,17 @@ export const rpcInputSchemas = {
   "app.updateWebAccess": object({ lanAccess: Type.Boolean(), enabled: Type.Optional(Type.Boolean()), port: Type.Optional(port) }),
   "app.ranking": object({ cardId: text, id: Type.Optional(id), url: text, feedVersion: version, params: record }),
   "status": empty,
+  "doctor.commands": empty,
   "stop": empty,
   "catalog.reload": empty,
-  "actions.list": object({ name: Type.Optional(text), prefix: Type.Optional(text) }),
-  "actions.execute": action,
+  "actions.list": object({
+    name: Type.Optional(text),
+    prefix: Type.Optional(text),
+    origin: Type.Optional(Type.Union([Type.Literal("builtin"), Type.Literal("local"), Type.Literal("plugin")])),
+  }),
+  "actions.execute": object({ name: id, input: record, timeoutMs: Type.Optional(timeout) }),
   "actions.runDirectory": object({ directory: text, input: record, timeoutMs: Type.Optional(timeout) }),
   "plugins.list": empty,
-  "plugins.actions": empty,
-  "plugins.execute": localAction,
-  "localActions.list": empty,
-  "localActions.execute": localAction,
   "javascript.eval": object({ script: text, timeoutMs: Type.Optional(timeout), pretty: Type.Optional(Type.Boolean()) }),
   "widgets.list": empty,
   "widgets.data": object({ ...widgetInput, trigger: Type.Optional(Type.Union([Type.Literal("visible"), Type.Literal("manual")])) }),

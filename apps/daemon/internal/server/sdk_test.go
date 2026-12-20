@@ -2,11 +2,53 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"newsnext/server/internal/script"
 )
+
+func TestEvalSDKPermissions(t *testing.T) {
+	app := browserTestApp(t)
+	host := app.evalHost()
+	if host.SaveSecrets != nil || host.Exec != nil || host.Fetch != nil {
+		t.Fatal("Eval must not expose raw daemon calls or HTTP requests")
+	}
+	for _, method := range []string{"actions.runDirectory", "javascript.eval", "app.state", "doctor.commands", "catalog.reload", "widgets.create", "unknown"} {
+		err := host.SDK(t.Context(), Object{"method": method, "version": 1}, func(any) error {
+			t.Fatal("Denied SDK method yielded data")
+			return nil
+		})
+		var failure *script.Error
+		if !errors.As(err, &failure) || failure.Code != "FORBIDDEN" {
+			t.Errorf("Expected SDK denial for %s, got %v", method, err)
+		}
+	}
+	// Inherited rules must be checked after expanding the selected Feed.
+	for name, options := range map[string]Object{
+		"direct":  {"network": testNetwork("https://example.test", networkDirect)},
+		"command": {"exec": []any{Object{"command": "example"}}},
+		"secrets": {"secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if options["network"] == nil {
+				options["network"] = testNetwork("https://example.test", networkExtensionFetch)
+			}
+			source := Object{
+				"title": "Example", "color": "blue", "snippets": Object{"common": options},
+				"feeds": []any{Object{"id": "feed", "use": []any{"common"}, "loader": Object{"type": "json", "url": "https://example.test/feed", "fields": Object{"title": "title", "url": "url"}}}},
+			}
+			code := fmt.Sprintf(`return await client.run({sourceId: "example", source: %s, feedId: "feed"})`, raw(source))
+			_, err := app.Call(t.Context(), "javascript.eval", Object{"script": code})
+			if err == nil || errorValue(err).Code != "FORBIDDEN" {
+				t.Fatalf("Expected restricted preview, got %v", err)
+			}
+		})
+	}
+}
 
 func sdkCacheServer(t testing.TB) *Server {
 	t.Helper()
