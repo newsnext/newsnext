@@ -1,17 +1,21 @@
 import type { MacOSConfig } from "mygo-cli"
 import { $ } from "bun"
-import { copyFile, mkdir, mkdtemp, open, rename, rm } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, mkdtempDisposable, open, rename, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { renderDmgArtwork } from "./dmg-artwork.ts"
 
 export async function customizeDmg(target: string, appName: string, macos: MacOSConfig = {}): Promise<void> {
   const artwork = await renderDmgArtwork()
-  const work = await mkdtemp(join(dirname(target), ".dmg-"))
+  // Keep the final rename on the target volume. Mounting there can require admin approval.
+  await using staging = await mkdtempDisposable(join(dirname(target), ".dmg-"))
+  const work = await mkdtemp(join(tmpdir(), "newsnext-dmg-"))
   const mount = join(work, "mount")
   let attached = false
   try {
     const writable = join(work, "writable.dmg")
-    const image = join(work, basename(target))
+    const image = join(staging.path, basename(target))
+    const artworkPath = join(staging.path, "background.tiff")
     const source = join(dirname(target), appName)
     const kilobytes = Number.parseInt(await $`du -Ask ${source}`.text(), 10)
     if (!Number.isSafeInteger(kilobytes)) throw new TypeError("Could not measure the App bundle")
@@ -25,12 +29,12 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     attached = true
     await $`ditto --noclone ${source} ${join(mount, appName)}`
     await copyFile(join(source, "Contents/Resources/AppIcon.icns"), join(mount, ".VolumeIcon.icns"))
-    await $`tiffutil -cathidpicheck ${join(artwork, "background.png")} ${join(artwork, "background@2x.png")} -out ${join(work, "background.tiff")}`
+    await $`tiffutil -cathidpicheck ${join(artwork, "background.png")} ${join(artwork, "background@2x.png")} -out ${artworkPath}`
     // Finder's background alias refers to this file ID; keep it when replacing the pixels.
     const background = await open(join(mount, ".background.tiff"), "r+")
     try {
       await background.truncate(0)
-      await background.writeFile(await Bun.file(join(work, "background.tiff")).bytes())
+      await background.writeFile(await Bun.file(artworkPath).bytes())
     } finally {
       await background.close()
     }
