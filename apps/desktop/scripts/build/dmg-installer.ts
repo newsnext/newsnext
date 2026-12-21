@@ -1,22 +1,20 @@
-import type { MacOSConfig } from "mygo-cli"
+import type { MacOSSigning } from "./macos-signing"
 import { $ } from "bun"
-import { copyFile, mkdir, mkdtemp, mkdtempDisposable, open, rename, rm } from "node:fs/promises"
+import { copyFile, mkdir, mkdtemp, open, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { renderDmgArtwork } from "./dmg-artwork.ts"
 
-export async function customizeDmg(target: string, appName: string, macos: MacOSConfig = {}): Promise<void> {
+export async function customizeDmg(image: string, appName: string, { identity, notaryProfile }: MacOSSigning): Promise<void> {
   const artwork = await renderDmgArtwork()
-  // Keep the final rename on the target volume. Mounting there can require admin approval.
-  await using staging = await mkdtempDisposable(join(dirname(target), ".dmg-"))
+  // Mounting on the workspace volume can require admin approval.
   const work = await mkdtemp(join(tmpdir(), "newsnext-dmg-"))
   const mount = join(work, "mount")
   let attached = false
   try {
     const writable = join(work, "writable.dmg")
-    const image = join(staging.path, basename(target))
-    const artworkPath = join(staging.path, "background.tiff")
-    const source = join(dirname(target), appName)
+    const artworkPath = join(work, "background.tiff")
+    const source = join(dirname(image), appName)
     const kilobytes = Number.parseInt(await $`du -Ask ${source}`.text(), 10)
     if (!Number.isSafeInteger(kilobytes)) throw new TypeError("Could not measure the App bundle")
     const template = join(import.meta.dirname, "../../internal/app/assets/dmg/layout.dmg")
@@ -43,20 +41,15 @@ export async function customizeDmg(target: string, appName: string, macos: MacOS
     await $`diskutil eject ${mount}`
     attached = false
     await $`diskutil image create from --format ULMO ${writable} ${image}`
-    const identity = macos.signingIdentity
-    if (identity && identity !== "-") await $`codesign --force --timestamp --sign ${identity} ${image}`
-    if (macos.notarize) {
-      if (!identity || identity === "-") throw new Error("DMG notarization requires a Developer ID signing identity")
-      const keychain = macos.notarize.keychain ? ["--keychain", macos.notarize.keychain] : []
-      const result = await $`xcrun notarytool submit ${image} --keychain-profile ${macos.notarize.keychainProfile} --wait --output-format json ${keychain}`.text()
-      if ((JSON.parse(result) as { status: string }).status !== "Accepted")
-        throw new Error(`DMG notarization failed: ${result}`)
-      await $`xcrun stapler staple ${image}`
-    }
-    await rename(image, target)
-    console.log(`NewsNext installer: ${target}`)
   } finally {
     if (attached) await $`diskutil eject force ${mount}`
     await rm(work, { recursive: true, force: true })
   }
+  await $`codesign --timestamp --sign ${identity} ${image}`
+  if (!notaryProfile) return
+  console.log(`Submitting ${basename(image)} to Apple for notarization and waiting for the result...`)
+  const result = await $`xcrun notarytool submit ${image} --keychain-profile ${notaryProfile} --wait --output-format json`.text()
+  if (JSON.parse(result).status !== "Accepted") throw new Error(`DMG notarization failed: ${result}`)
+  await $`xcrun stapler staple ${image}`
+  await $`xcrun stapler validate ${image}`
 }

@@ -10,7 +10,7 @@
     "preview:dmg": "bun scripts/build/dmg-artwork.ts",
     "typecheck": "bun check",
     "verify": "bun scripts/verify/index.ts",
-    "package:verification": "NEWSNEXT_DESKTOP_MODE=verification bun scripts/build/index.ts --skip-dmg",
+    "package:verification": "NEWSNEXT_DESKTOP_MODE=verification bun scripts/build/index.ts",
     "release": "bun scripts/build/release.ts",
     "package:development": "NEWSNEXT_DESKTOP_MODE=development bun scripts/build/index.ts",
     "build:assets": "bun scripts/build/app-icons.ts",

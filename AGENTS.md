@@ -76,7 +76,7 @@ of specific Bun releases and canary revisions.
 | `bun run check:generated`                            | Check generated contracts, Feed parity, native locale catalogs, SDK schemas and assets        |
 | `bun run build`, `build:web`, `build:landing`        | Build all components or one frontend (also `build:extension`)                                 |
 | `bun run build:cli`, `build:daemon`                  | Build the native CLI or daemon through the tooling workspace                                  |
-| `bun run package:desktop`                            | Production native App/installer for the current OS/CPU                                        |
+| `bun run package:desktop`                            | Production App/installer for the current OS/CPU with Apple notarization on macOS              |
 | `bun run package:desktop:dev`                        | Signed development App/installer with static Web resources                                    |
 | `bun run verify:desktop`                             | Packaged runtime/lifecycle checks with isolated data, without GUI                             |
 | `bun run --cwd apps/landing verify:build`            | Built landing routes under workerd with Node; run the landing root build first                |
@@ -84,7 +84,7 @@ of specific Bun releases and canary revisions.
 | `bun run generate`                                   | Explicitly regenerate contracts, schemas and native locale catalogs                           |
 | `bun run sources:validate [path]`                    | Validate development Sources, an explicit directory or one manifest                           |
 | `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
-| `bun run release:desktop`                            | Prepare signed local release artifacts; no upload/publication                                 |
+| `bun run release:desktop`                            | Prepare signed release artifacts with macOS notarization. No release publication              |
 
 - Keep workflows in the root `package.json`. Use `bun run --parallel` for
   independent tasks and `&&` for prerequisites. Workspace scripts own individual
@@ -769,6 +769,14 @@ of specific Bun releases and canary revisions.
   errors are logged without preventing startup; locale generation never runs it.
 - On macOS, MyGo assembles and signs the App. Generate the custom DMG and signed
   full update archive from that bundle.
+- macOS production packaging uses a `Developer ID Application` identity and the
+  `newsnext` keychain profile saved by `xcrun notarytool store-credentials`.
+  Override the profile with `NEWSNEXT_MACOS_NOTARY_PROFILE`. Wait for Apple
+  to accept the DMG, then staple and validate its ticket before replacing output.
+  Development and verification packages use `Apple Development` and skip notarization.
+  With multiple valid identities of the required type, select one by fingerprint
+  using `NEWSNEXT_MACOS_SIGNING_IDENTITY` for production or
+  `NEWSNEXT_MACOS_DEVELOPMENT_SIGNING_IDENTITY` for development and verification.
 
 - Development uses Bun, Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
   `v1.0.0-beta.14`, and MyGo npm tooling `1.0.0-beta.14`.
@@ -797,8 +805,7 @@ of specific Bun releases and canary revisions.
   signing keys for the `newsnext/app` update repository. Generate the first pair
   with pinned `mygo keygen` and retain it across releases. Use
   `NEWSNEXT_UPDATE_PUBLIC_KEY` and `MYGO_UPDATER_PRIVATE_KEY`; keep private keys
-  outside the checkout/resources. macOS signing/notarization uses
-  `NEWSNEXT_MACOS_SIGNING_IDENTITY` and `NEWSNEXT_MACOS_NOTARY_PROFILE` separately.
+  outside the checkout/resources.
 - Preserve the DMG Finder template's file IDs and update `dmgLayout` with geometry
   changes. Preview with `bun run --cwd apps/desktop preview:dmg`. Verify each target
   platform's artifacts/signatures before explicitly requested publication.

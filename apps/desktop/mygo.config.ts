@@ -22,9 +22,5 @@ export default defineConfig({
   resources: [...(packaged ? [`${generatedDirectory}/resources/app`] : []), `${generatedDirectory}/resources/bin`, `${generatedDirectory}/resources/build.json`, `${generatedDirectory}/tray.png`],
   i18n: { dir: "internal/app/locales", source: "en" },
   linux: { webview: true },
-  macos: {
-    minimumSystemVersion: "14.0",
-    signingIdentity: process.env.NEWSNEXT_MACOS_SIGNING_IDENTITY,
-    notarize: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE ? { keychainProfile: process.env.NEWSNEXT_MACOS_NOTARY_PROFILE } : undefined,
-  },
+  macos: { minimumSystemVersion: "14.0" },
 })
