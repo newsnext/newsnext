@@ -139,16 +139,16 @@ func TestSDKUnaryBoundary(t *testing.T) {
 				}
 				return nil
 			}}
-			code := `let entries=0;const native=__newsnextTransport.call;globalThis.__newsnextTransport.call=(...args)=>{entries++;return native(...args)};globalThis.__newsnextTransport.stream=()=>{throw Error('Unary request opened a stream')};let value,code;try{value=await client.status()}catch(error){code=error.code}return {entries,value,code}`
+			code := `if (typeof __newsnextTransport !== "undefined") throw Error("SDK bridge leaked")
+ let value,code;try{value=await client.status()}catch(error){code=error.code}return {value,code}`
 			output, err := engine.Run(context.Background(), "evaluate", Object{"script": code}, t.TempDir(), host)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var packet struct {
 				Result struct {
-					Entries int
-					Value   any
-					Code    string
+					Value any
+					Code  string
 				}
 			}
 			if err := json.Unmarshal(output.Value, &packet); err != nil {
@@ -161,7 +161,7 @@ func TestSDKUnaryBoundary(t *testing.T) {
 			if test.failure {
 				want = "LATE_ERROR"
 			}
-			if calls != 1 || packet.Result.Entries != 1 || packet.Result.Code != want || packet.Result.Value != nil {
+			if calls != 1 || packet.Result.Code != want || packet.Result.Value != nil {
 				t.Fatalf("Unary contract: calls=%d, output=%s", calls, output.Value)
 			}
 		})

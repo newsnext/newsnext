@@ -85,6 +85,30 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 	}
 }
 
+func TestPackageDiscoveryExcludesNodeModules(t *testing.T) {
+	cat := testCatalog(t)
+	root := cat.config.Sources
+	installed := filepath.Join(root, "node_modules", "source.json")
+	if err := writePrivateBytes(installed, []byte(`{"title":"Example","color":"blue","feeds":[{"id":"feed","network":[],"loader":{"type":"custom","load":"./items.js#load"}}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(directories(root)) != 0 || len(cat.scanSources(t.Context())) != 0 {
+		t.Fatal("discovered node_modules as a Plugin, Widget or Source")
+	}
+	if n, _, err := ValidateSources(t.Context(), root); err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+	if _, err := safeFile(root, "node_modules/source.json"); err == nil {
+		t.Fatal("allowed a file in node_modules")
+	}
+	if err := os.Symlink(installed, filepath.Join(root, "source.json")); err != nil {
+		t.Skip(err)
+	}
+	if _, err := readSourceManifest(filepath.Join(root, "source.json")); err == nil || !strings.Contains(err.Error(), "node_modules") {
+		t.Fatal("allowed a manifest link into node_modules", err)
+	}
+}
+
 func TestSourceModulesRejectMissingFilesAndEscapingSymlinks(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.js")

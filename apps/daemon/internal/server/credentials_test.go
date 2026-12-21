@@ -171,7 +171,7 @@ export async function load(_, ctx) {
 
 func TestSourceSecretsStayTemporaryAndUpdatesReturnToTheBrowser(t *testing.T) {
 	app := browserTestApp(t)
-	entry := filepath.Join(app.Config.Sources, "private", "loaders.mjs")
+	entry := filepath.Join(app.Config.Sources, "private", "loaders.js")
 	if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ export const rejected = async(_,ctx)=>{
 		Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"},
 		Object{"type": "cookie", "key": "removable", "origin": "https://example.test", "itemKey": "removable", "required": false},
 		Object{"type": "cookie", "key": "uncached", "origin": "https://example.test", "itemKey": "uncached", "cache": false, "required": false},
-	}}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{"load": "./loaders.mjs#feed"}}, Object{"use": []string{"common"}, "id": "failure", "loader": Object{"load": "./loaders.mjs#failure"}}, Object{"use": []string{"common"}, "id": "clear", "loader": Object{"load": "./loaders.mjs#clear"}}, Object{"use": []string{"common"}, "id": "unchanged", "loader": Object{"load": "./loaders.mjs#unchanged"}}, Object{"use": []string{"common"}, "id": "rejected", "loader": Object{"load": "./loaders.mjs#rejected"}}}}
+	}}}, "feeds": []any{Object{"use": []string{"common"}, "id": "feed", "loader": Object{"load": "./loaders.js#feed"}}, Object{"use": []string{"common"}, "id": "failure", "loader": Object{"load": "./loaders.js#failure"}}, Object{"use": []string{"common"}, "id": "clear", "loader": Object{"load": "./loaders.js#clear"}}, Object{"use": []string{"common"}, "id": "unchanged", "loader": Object{"load": "./loaders.js#unchanged"}}, Object{"use": []string{"common"}, "id": "rejected", "loader": Object{"load": "./loaders.js#rejected"}}}}
 	if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), definition); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ export const rejected = async(_,ctx)=>{
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || path == filepath.Join(app.Config.Sources, "private", "loaders.mjs") {
+		if entry.IsDir() || path == filepath.Join(app.Config.Sources, "private", "loaders.js") {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -303,7 +303,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			app := browserTestApp(t)
 			ready := make(chan struct{})
-			entry := filepath.Join(app.Config.Sources, "private", "loaders.mjs")
+			entry := filepath.Join(app.Config.Sources, "private", "loaders.js")
 			if err := os.MkdirAll(filepath.Dir(entry), 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -315,7 +315,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}}}}); err != nil {
+			if err := writePrivate(filepath.Join(filepath.Dir(entry), "source.json"), Object{"title": "Private", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "secrets": []any{Object{"type": "cookie", "key": "token", "origin": "https://example.test", "itemKey": "token"}}, "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

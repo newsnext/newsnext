@@ -8,9 +8,7 @@ export { portableJsonSchemas } from "./definitions"
 export { Check as checkParamsSchema } from "./compiled/params.gen"
 
 export const {
-  action: actionManifestSchema,
   params: paramsSchema,
-  plugin: pluginManifestSchema,
   source: sourceManifestSchema,
   feed: feedConfigSchema,
   widget: widgetManifestSchema,
@@ -28,5 +26,5 @@ export function firstJsonSchemaIssue(
     : { instancePath: issue.instancePath, message: issue.message }
 }
 
-export { rssConfigDefinition } from "./feed"
+export { networkRules, rssConfigDefinition } from "./feed"
 export { compileFeedRegex, validateFeedRegexInput } from "./source-regex"

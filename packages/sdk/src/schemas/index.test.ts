@@ -3,12 +3,10 @@ import { readFile } from "node:fs/promises"
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import {
-  actionManifestSchema,
   checkParamsSchema,
   feedConfigSchema,
   firstJsonSchemaIssue,
   paramsSchema,
-  pluginManifestSchema,
   sourceManifestSchema,
   widgetManifestSchema,
 } from "./index"
@@ -27,7 +25,6 @@ describe("portable manifest schemas", () => {
       [feedConfigSchema, { loader: { ...loader, load: "invalid" } }],
       [feedConfigSchema, { loader: { type: "rss", url: "https://example.test", fields: {} } }],
       [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],
-      [pluginManifestSchema, { name: "   " }],
       [{ type: "string", minLength: 2 }, "ok"],
       [{ type: "string", minLength: 2 }, ""],
     ]
@@ -47,45 +44,33 @@ describe("portable manifest schemas", () => {
     }
   })
 
-  it("checks retry limits on Widget field and LiveCard loaders", () => {
-    for (const view of [{ entry: "index.html" }, { preset: "live-card" }]) {
-      const fields = "entry" in view ? { value: "price" } : { title: "name", url: "link" }
-      const widget = { title: "Latest", view }
-      for (const retry of [0, 63, -1, 64, 1.5, false, "1", null]) {
-        const loader = { type: "json", url: "https://example.com", fields, fetchOptions: { retry } }
-        const issue = firstJsonSchemaIssue(widgetManifestSchema, { ...widget, loader })
-        expect(issue === undefined).toBe(retry === 0 || retry === 63)
-      }
+  it("requires local .js or .ts files for Source, Widget and Action callbacks", () => {
+    for (const [load, valid] of [
+      ["./lib/load.js#run", true],
+      ["./lib/load.ts#run", true],
+      ["./lib/load.mjs#run", false],
+      ["./lib/load.mts#run", false],
+      ["./node_modules/lib/load.js#run", false],
+      ["./lib/NODE_MODULES/load.js#run", false],
+    ] as const) {
+      const loader = { type: "custom", load }
+      const feed = { loader, network: [] }
+      const action = { title: "Test", actions: { run: load }, view: { entry: "index.html" } }
+      expect(firstJsonSchemaIssue(feedConfigSchema, feed) === undefined).toBe(valid)
+      expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, loader: { type: "rss", request: load } }) === undefined).toBe(valid)
+      expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Test", loader }) === undefined).toBe(valid)
+      expect(firstJsonSchemaIssue(widgetManifestSchema, action) === undefined).toBe(valid)
     }
   })
 
-  it("validates all four manifest kinds and parameter definitions", () => {
-    expect(firstJsonSchemaIssue(pluginManifestSchema, { name: "Example" })).toBeUndefined()
-    expect(firstJsonSchemaIssue(pluginManifestSchema, { name: " " })).toBeDefined()
-
-    const action = {
-      description: "Run",
-      inputSchema: { type: "object" },
-      outputSchema: { type: "object" },
+  it("keeps declarative extraction in Sources", () => {
+    for (const type of ["json", "html", "rss"]) {
+      const loader = { type, url: "https://example.com", ...(type === "rss" ? {} : { fields: { title: "title", url: "url" } }) }
+      expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Test", loader })).toBeDefined()
     }
-    expect(firstJsonSchemaIssue(actionManifestSchema, action)).toBeUndefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [
-      { host: "127.0.0.1:3425", scheme: "http", path: "/v1/chat/completions", methods: ["POST"] },
-    ] })).toBeUndefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [{ host: "site.test", transport: "unknown" }] })).toBeDefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, network: [{ host: "site.test", methods: [] }] })).toBeDefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [] })).toBeUndefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [
-      { command: "gh", args: ["api", "notifications"] }, { command: "example" },
-    ] })).toBeUndefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [{ command: "/bin/gh" }] })).toBeDefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, { ...action, exec: [{ command: "gh", args: [1] }] })).toBeDefined()
-    expect(firstJsonSchemaIssue(actionManifestSchema, {
-      description: "Run",
-      inputSchema: [],
-      outputSchema: { type: "object" },
-    })).toBeDefined()
+  })
 
+  it("validates both manifests and parameter definitions", () => {
     expect(firstJsonSchemaIssue(widgetManifestSchema, {
       title: "Feed",
       view: { preset: "live-card", query: "feed" },
@@ -208,7 +193,7 @@ it("validates Widget event declarations and explicit capabilities", () => {
   const definition = {
     title: "Daily report",
     on: { schedule: [{ cron: "0 9 * * *", timezone: "Asia/Shanghai" }], manual: {} },
-    loader: { type: "custom", load: "./data.mjs#load" },
+    loader: { type: "custom", load: "./data.js#load" },
   }
   expect(firstJsonSchemaIssue(widgetManifestSchema, definition)).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "index.html" } })).toBeUndefined()
@@ -224,8 +209,8 @@ it("validates Widget event declarations and explicit capabilities", () => {
     { ...definition, use: [] },
     { ...definition, omit: [] },
     { ...definition, loader: { url: "/partial" } },
-    { ...definition, data: { script: "data.mjs" } },
-    { ...definition, loader: { type: "custom", load: "data.mjs" } },
+    { ...definition, data: { script: "data.js" } },
+    { ...definition, loader: { type: "custom", load: "data.js" } },
     { ...definition, loader: { type: "custom", load: "../data.ts#load" } },
     { ...definition, loader: { type: "json", url: "/quote", fields: { price: "last" } }, view: { preset: "live-card", query: "feed" } },
   ]) expect(firstJsonSchemaIssue(widgetManifestSchema, value)).toBeDefined()

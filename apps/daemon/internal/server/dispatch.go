@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -39,7 +38,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		status["startedAt"] = s.startedAt
 		status["webUrl"] = s.URL()
 		status["sourceCount"] = s.catalog.SourceCount()
-		status["paths"] = Object{"config": s.Config.Root, "database": s.Config.Database, "sources": s.Config.Sources, "widgets": s.Config.Widgets, "plugins": s.Config.Plugins, "actions": s.Config.Actions, "logs": s.Config.Logs}
+		status["paths"] = Object{"config": s.Config.Root, "database": s.Config.Database, "sources": s.Config.Sources, "widgets": s.Config.Widgets, "plugins": s.Config.Plugins, "logs": s.Config.Logs}
 		return status, nil
 	case "doctor.commands":
 		return s.commandDiagnostics(ctx)
@@ -49,17 +48,21 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		}
 		return nil, nil
 	case "actions.list":
-		return s.registeredActions(ctx).list(input), nil
+		return s.listActions(ctx, input), nil
 	case "actions.execute":
-		action, err := s.registeredActions(ctx).resolve(text(input["name"]))
+		name := text(input["name"])
+		plugins := s.plugins.current.Load()
+		if registered := plugins.find(name); registered != nil {
+			if !callerActionScope(ctx).allows(registered.descriptor) {
+				return nil, fail("FORBIDDEN", "Action unavailable to Widgets")
+			}
+			return s.runPluginAction(ctx, registered, object(input["input"]), int64(number(input["timeoutMs"])))
+		}
+		action, err := callerActionScope(ctx).resolve(name, plugins)
 		if err != nil {
 			return nil, err
 		}
-		params := object(input["input"])
-		if action.Origin == "builtin" {
-			return s.runBuiltin(ctx, action, params)
-		}
-		return s.runAction(ctx, action, params, int64(number(input["timeoutMs"])))
+		return s.runBuiltin(ctx, action, object(input["input"]))
 	case "collection.status":
 		return s.collection.Status(ctx)
 	case "history.query":
@@ -151,18 +154,6 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 			output.Stdout += string(b) + "\n"
 		}
 		return Object{"stdout": output.Stdout, "stderr": output.Stderr}, nil
-	case "plugins.list":
-		return s.catalog.Plugins(), nil
-	case "actions.runDirectory":
-		directory := text(input["directory"])
-		if !filepath.IsAbs(directory) {
-			return nil, invalid("Action directory must be absolute")
-		}
-		action, err := readScriptAction(directory, Plugin{})
-		if err != nil {
-			return nil, err
-		}
-		return s.runAction(ctx, action, object(input["input"]), int64(number(input["timeoutMs"])))
 	case "widgets.data", "widgets.readSnapshot":
 		trigger := text(input["trigger"])
 		if trigger == "" {
@@ -182,6 +173,9 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		if err := s.catalog.Refresh(ctx); err != nil {
 			return nil, err
 		}
+		if err := s.refreshPlugins(ctx); err != nil {
+			return nil, err
+		}
 		return nil, s.widgets.Refresh(ctx)
 	default:
 		return nil, &Error{Code: "METHOD_NOT_FOUND", Message: "Unknown method '" + method + "'", RPCCode: -32601}
@@ -196,8 +190,7 @@ func (s *Server) evalHost() script.Host {
 	sdk := func(ctx context.Context, request Object, yield func(any) error) error {
 		switch request["method"] {
 		case "status", "actions.list", "history.query", "history.search", "history.export",
-			"cache.getMany", "cache.putMany", "widgets.data", "widgets.readSnapshot",
-			"plugins.list":
+			"cache.getMany", "cache.putMany", "widgets.data", "widgets.readSnapshot":
 		case "actions.execute":
 			if request["name"] == "developer.runFeed" {
 				ctx = context.WithValue(ctx, evalPreviewKey{}, true)
@@ -207,7 +200,7 @@ func (s *Server) evalHost() script.Host {
 		}
 		return scriptHostError(s.SDK(ctx, request, yield))
 	}
-	return script.Host{SDK: sdk, RSS: parseRSS}
+	return script.Host{SDK: sdk, Plugins: s.plugins.bindings(), RSS: parseRSS}
 }
 
 func scriptFetch(fetch requestpolicy.Fetch) requestpolicy.Fetch {
@@ -237,42 +230,6 @@ func scriptError(err error) error {
 		return &Error{Code: failure.Code, Message: failure.Message, LoginURL: failure.LoginURL, Diagnostics: failure.Diagnostics}
 	}
 	return err
-}
-func (s *Server) runAction(ctx context.Context, action ActionDescriptor, input Object, timeout int64) (any, error) {
-	if err := validateJSONSchema(action.Input, input); err != nil {
-		return nil, invalid(err.Error())
-	}
-	entry, err := safeFile(action.directory, "index.mjs")
-	if err != nil {
-		return nil, err
-	}
-	if timeout == 0 {
-		timeout = 60000
-	}
-	if timeout < 1 || timeout > 600000 {
-		return nil, invalid("Invalid Action timeout")
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
-	defer cancel()
-	var lease *BrowserLease
-	if s.browsers != nil && slices.ContainsFunc(action.network, feedNetworkRule.usesBrowser) {
-		lease = s.browsers.Capture()
-	}
-	fetch := s.networkFetch(action.Name, action.network, lease, nil, false, nil)
-	commands := loaderCommands{rules: action.execRules, paths: &s.commandPaths}
-	host := script.Host{Fetch: scriptFetch(fetch), Exec: commands.scriptExec(), RSS: parseRSS}
-	output, err := s.engine.Run(ctx, "runAction", Object{"entry": entry, "input": input}, action.importRoot, host)
-	if err != nil {
-		return nil, scriptError(err)
-	}
-	var value any
-	if err := json.Unmarshal(output.Value, &value); err != nil {
-		return nil, err
-	}
-	if err := validateJSONSchema(action.Output, value); err != nil {
-		return nil, err
-	}
-	return value, nil
 }
 func (s *Server) applicationCall(ctx context.Context, method string, input Object) (any, error) {
 	switch method {
@@ -521,6 +478,9 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return result, nil
 	case "feed.load":
+		if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
+			return s.loadWidgetFeed(ctx, scope, text(input["feedId"]), object(input["params"]))
+		}
 		return s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), nil)
 	case "feed.cancel":
 		s.loadMu.Lock()
@@ -561,7 +521,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 	}
 	if name == "liveWidget.create" && s.widgets != nil {
-		manifest, err := s.widgets.manifest(s.widgets.allLocations()[text(input["widgetId"])])
+		manifest, err := s.widgets.manifest(s.widgets.directory(text(input["widgetId"])))
 		if err != nil {
 			return nil, err
 		}

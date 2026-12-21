@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -73,7 +74,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	}
 	if entry, ok := cache[cacheKey]; ok {
 		var cached sharedLoad
-		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && cacheDependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
+		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && dependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
 			if lease != nil {
 				lease.Used.Store(cached.BrowserUsed)
 			}
@@ -82,6 +83,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 					return Load{}, err
 				}
 			}
+			recordWidgetDependencies(ctx, cached.Dependencies)
 			cached.Load.FetchProtected = true
 			cached.Load.LoadedAt = now()
 			return cached.Load, nil
@@ -120,8 +122,8 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 				return sharedLoad{}, err
 			}
 		}
-		shared := sharedLoad{Load: load, BrowserUsed: used}
-		if execution.source != nil {
+		shared := sharedLoad{Load: load, BrowserUsed: used, Dependencies: execution.privateDependencies}
+		if execution.source != nil && execution.privateDependencies == nil {
 			if current := s.catalog.Source(execution.source.ID); current != nil && current.Revision == execution.revision {
 				shared.Dependencies = current.Dependencies
 			}
@@ -144,22 +146,8 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 			return Load{}, err
 		}
 	}
+	recordWidgetDependencies(ctx, shared.Dependencies)
 	return shared.Load, nil
-}
-
-// Resolve already verified this Source for the current request. Older cache
-// entries may include conditional imports outside the current dependency graph.
-func cacheDependenciesMatch(cached, verified map[string]string) bool {
-	for path, hash := range cached {
-		current, ok := verified[path]
-		if !ok {
-			current = fileHash(path)
-		}
-		if hash == "" || current != hash {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
@@ -171,7 +159,9 @@ func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, para
 	}
 	source, key := execution.source, execution.key
 	return runSourceLoader(s, ctx, execution, params, lease, traces, nil, func(output script.Result) (Load, error) {
-		if len(output.Dependencies) > 0 {
+		if execution.privateDependencies != nil {
+			maps.Copy(execution.privateDependencies, output.Dependencies)
+		} else if len(output.Dependencies) > 0 {
 			changed, evicted := s.catalog.RecordDependencies(source.ID, source.Revision, key, fingerprint("feed-input", params), output.Dependencies)
 			if changed {
 				s.noteDependencies()
@@ -366,12 +356,13 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 	}
 
 	if widget != nil {
+		host.Plugins = s.plugins.bindings()
 		host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
 			if emptyWidgetSearch(request) {
 				return yield(emptyWidgetPage())
 			}
 			switch request["method"] {
-			case "history.query", "history.search", "history.export", "plugins.list":
+			case "history.query", "history.search", "history.export":
 			case "actions.list", "actions.execute":
 				ctx = context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
 			case "cache.getMany", "cache.putMany":

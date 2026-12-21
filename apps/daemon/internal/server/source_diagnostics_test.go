@@ -16,7 +16,7 @@ func TestLoaderRetryContracts(t *testing.T) {
 		if err := validateExpandedFeed("sample:news", 0, feed, nil, feed); (err == nil) != valid || err != nil && !strings.Contains(err.Error(), "loader.fetchOptions.retry") {
 			t.Fatalf("Unexpected Feed validation for retry=%#v: %v", retry, err)
 		}
-		if err := validate("widget", widget); (err == nil) != valid {
+		if err := validate("widget", widget); err == nil {
 			t.Fatalf("Unexpected Widget validation for retry=%#v: %v", retry, err)
 		}
 	}

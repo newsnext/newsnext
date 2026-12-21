@@ -16,10 +16,7 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 	if err != nil {
 		return nil, err
 	}
-	directory := s.widgets.allLocations()[definition]
-	if directory == "" {
-		return nil, invalid("Unknown Widget")
-	}
+	directory := s.widgets.directory(definition)
 	manifest, err := s.widgets.manifest(directory)
 	if err != nil {
 		return nil, err

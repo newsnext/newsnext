@@ -17,7 +17,7 @@ import (
 
 func TestFeedNetworkRules(t *testing.T) {
 	directory := t.TempDir()
-	entry := filepath.Join(directory, "loaders.mjs")
+	entry := filepath.Join(directory, "loaders.js")
 	if err := os.WriteFile(entry, []byte(`
 import { hash } from "@newsnext/sdk/source"
 export async function load({ mode }, ctx) {
@@ -61,7 +61,7 @@ export async function load({ mode }, ctx) {
       "network":[
         {"host":"api.example","pathPrefix":"/signed"}
       ],
-      "loader":{"type":"custom","load":"./loaders.mjs#load"}
+      "loader":{"type":"custom","load":"./loaders.js#load"}
     },
     {
       "id":"post",

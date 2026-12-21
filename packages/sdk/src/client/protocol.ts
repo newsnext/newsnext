@@ -2,6 +2,7 @@ import type { FeedFetchResult } from "../models/developer.js"
 import type { HistoryTime } from "./types.js"
 
 export const DEFAULT_TIMEOUT_MS = 60_000
+const MAX_REQUEST_BYTES = 8 * 1024 * 1024
 
 /** Shared request envelope and limits for embedded and Widget transports. */
 export function prepareRequest(request: object, timeoutMs = DEFAULT_TIMEOUT_MS): {
@@ -13,7 +14,9 @@ export function prepareRequest(request: object, timeoutMs = DEFAULT_TIMEOUT_MS):
   }
   const payload = { ...request, version: 1, timeoutMs }
   const serialized = JSON.stringify(payload)
-  if (new TextEncoder().encode(serialized).byteLength > 8 * 1024 * 1024) {
+  // Each UTF-16 code unit takes at most three UTF-8 bytes. Only encode
+  // requests whose actual size could fall on either side of the limit.
+  if (serialized.length > MAX_REQUEST_BYTES || (serialized.length * 3 > MAX_REQUEST_BYTES && new TextEncoder().encode(serialized).byteLength > MAX_REQUEST_BYTES)) {
     throw new RangeError("SDK request exceeds 8 MiB")
   }
   return { payload, serialized }

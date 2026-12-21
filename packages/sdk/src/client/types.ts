@@ -1,4 +1,3 @@
-import type { ActionOrigin } from "../actions/index.js"
 import type { BrowserConnectionsStatus } from "../models/service"
 
 export type { BrowserConnection, BrowserConnectionsStatus } from "../models/service"
@@ -7,14 +6,6 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 export interface JsonObject { [key: string]: JsonValue }
 /** Execute a command authorized by the current manifest, without a shell. */
 export type ScriptExec = (command: string, args?: readonly string[]) => Promise<{ stdout: string, stderr: string, exitCode: number }>
-/** A local package can provide any nonempty combination of these capabilities. */
-export interface PluginDescriptor {
-  id: string
-  name: string
-  actions: string[]
-  widgets: string[]
-  sources: string[]
-}
 export interface CacheEntry<T extends JsonValue = JsonValue> {
   value: T
   createdAt: number
@@ -135,7 +126,7 @@ export interface Status {
   startedAt: number
   browsers: BrowserConnectionsStatus["browsers"]
   selectedBrowserId: string | null
-  /** Number of configured local Sources, including plugin Sources. */
+  /** Number of configured local Sources. */
   sourceCount: number
   /** Effective local paths reported by the running Server. */
   paths: {
@@ -143,7 +134,6 @@ export interface Status {
     database: string
     sources: string
     widgets: string
-    actions: string
     plugins: string
     logs: string
   }
@@ -152,15 +142,11 @@ export interface Status {
 }
 
 export interface ActionListOptions extends CallOptions {
-  /** Restrict discovery to one installation origin. */
-  origin?: ActionOrigin
   /** Exact Action name. */
   name?: string
   /** Action name prefix, such as "liveCard.". */
   prefix?: string
 }
-
-export interface LiveCardDataQuery { cardId: string }
 
 /** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
 export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }

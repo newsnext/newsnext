@@ -11,14 +11,14 @@ import (
 	"newsnext/server/internal/htmlprocessing"
 )
 
-// Stream items through visit, or return just the document for a single Widget.
+// Stream items through visit and return the document for metadata.
 // empty distinguishes an empty selection from an absent array.
 type loaderReader func(ctx context.Context, body []byte, visit func(any) error) (document any, empty bool, err error)
 type loaderSelector func(context.Context, any) (any, error)
 
 type loaderFormat func(context.Context, []byte, string, Object) (Object, error)
 
-func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFields bool) (loaderFormat, error) {
+func compileLoaderFormat(loader Object, baseURL string, params Object) (loaderFormat, error) {
 	format := text(loader["type"])
 	if format == "rss" {
 		return func(ctx context.Context, body []byte, _ string, _ Object) (Object, error) {
@@ -31,11 +31,7 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 	if format == "html" {
 		fields.html, metadata.html = &columns, &header
 	}
-	kind := "fields"
-	if widgetFields {
-		kind = "widget"
-	}
-	projectFields, err := fields.record(object(loader["fields"]), kind, "loader.fields")
+	projectFields, err := fields.record(object(loader["fields"]), "fields", "loader.fields")
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +39,10 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 	if err != nil {
 		return nil, err
 	}
-	single := widgetFields && text(loader["items"]) == ""
 	var read loaderReader
 	switch format {
 	case "html":
-		read = compileLoaderHTML(loader, columns, header, single)
+		read = compileLoaderHTML(loader, columns, header)
 	case "json":
 		read, err = compileLoaderJSON(loader, fields.paths, metadata.paths)
 		if err != nil {
@@ -62,13 +57,6 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 			return nil, err
 		}
 		scope := newLoaderScope(ctx, requestURL, params, values)
-		if single {
-			document, _, err := read(ctx, body, nil)
-			if err != nil {
-				return nil, err
-			}
-			return projectFields.project(scope, document)
-		}
 		urls := sourceURLs{base: baseURL}
 		items := make([]any, 0, 32)
 		count := 0
@@ -81,14 +69,13 @@ func compileLoaderFormat(loader Object, baseURL string, params Object, widgetFie
 			if err != nil {
 				return err
 			}
-			if !widgetFields {
-				if item == nil {
-					return nil
-				}
-				prepareLoaderItem(item)
-				if err := urls.complete(item); err != nil {
-					return err
-				}
+
+			if item == nil {
+				return nil
+			}
+			prepareLoaderItem(item)
+			if err := urls.complete(item); err != nil {
+				return err
 			}
 			items = append(items, item)
 			return nil

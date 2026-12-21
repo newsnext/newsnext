@@ -23,7 +23,7 @@ func TestCollectorPersistsLongRetryAfterPerStream(t *testing.T) {
 		"snippets": {"_": {"network": [{"host": "retry.example"}]}},
 		"feeds": [
 			{"id": "native", "loader": {"type": "rss", "url": "https://retry.example/native"}},
-			{"id": "script", "loader": {"type": "custom", "load": "./loaders.mjs#load"}},
+			{"id": "script", "loader": {"type": "custom", "load": "./loaders.js#load"}},
 			{"id": "other", "loader": {"type": "rss", "url": "https://retry.example/other"}}
 		]
 	}`
@@ -34,7 +34,7 @@ func TestCollectorPersistsLongRetryAfterPerStream(t *testing.T) {
 		await ctx.fetch("https://retry.example/script")
 		return {items: []}
 	}`
-	if err := writePrivateBytes(filepath.Join(app.Config.Sources, "loaders.mjs"), []byte(module)); err != nil {
+	if err := writePrivateBytes(filepath.Join(app.Config.Sources, "loaders.js"), []byte(module)); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.catalog.Refresh(t.Context()); err != nil {

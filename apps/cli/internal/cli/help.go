@@ -55,7 +55,7 @@ func commandTree(development bool) *cobra.Command {
 	log := add(root, "log", "Show recent server logs", "Shows the latest 50 entries by default. --follow streams new entries across restarts.\nWith --follow, JSON output uses one entry per line (JSON Lines). Press Ctrl-C to stop.", "newsnext log\nnewsnext log --limit 20 --json\nnewsnext log --follow", cobra.NoArgs)
 	log.Flags().Bool("follow", false, "Keep streaming new entries")
 	log.Flags().Int("limit", 50, "Recent entry `count` (0 to 500)")
-	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client for NewsNext and client.run(...) to test Feeds.\nEval has no filesystem, local imports or fetch. Only run trusted scripts.\nThey can modify NewsNext data and invoke installed Actions with their own permissions.\nReturn a value to print it as JSON.", "newsnext eval 'return await client.actions.board.list()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
+	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client for NewsNext and client.run(...) to test Feeds.\nEval has no filesystem, local imports or fetch. Only run trusted scripts.\nThey can modify NewsNext data and run installed Feeds, Widgets and Plugin Actions.\nReturn a value to print it as JSON.", "newsnext eval 'return await client.actions.board.list()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
 	widget := add(root, "widget", "Manage Widgets", "", "newsnext widget list\nnewsnext widget create digest --preset word-cloud\nnewsnext widget validate digest", groupArguments)
 	widget.RunE = showHelp
 	list := add(widget, "list", "List installed Widgets", "", "newsnext widget list\nnewsnext widget list --json", cobra.NoArgs)

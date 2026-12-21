@@ -26,12 +26,15 @@ export interface LiveWidgetInstallSize {
   width?: number
 }
 
-export type WidgetMetadata = CardMetadata
+export interface WidgetMetadata extends CardMetadata {
+  icon?: string
+  presentation?: "auto" | "list" | "ranking"
+}
 
 export interface WidgetPatch {
   /** Display overrides; `null` resets the section, `{}` is an empty merge. Metadata never affects data identity. */
   metadata?: WidgetMetadata
-  /** Sparse data-param overrides; `{}` restores manifest defaults. Only resolved params affect data identity. */
+  /** Sparse data-param overrides. Set an individual field or the whole section to null to restore defaults. */
   params?: Record<string, unknown>
 }
 

@@ -5,6 +5,19 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 [mounting rules](PERFORMANCE_GUIDELINE.md#reactive-ownership) and
 [snapshot rules](PERFORMANCE_GUIDELINE.md#data-and-requests).
 
+## Definition and instance ownership
+
+- A Widget owns its backend modules, optional private `source.json` and
+  instance Actions. Reserve `assets/` for public view files. Serve the
+  declared icon and HTML entry directly. Do not serve backend files.
+- Only backend calls can resolve bare Feed IDs. Use the Widget directory
+  selected by the host. Keep private Feed permissions, credentials and
+  cache identity separate from the Widget and all other Sources.
+- Identify shared computations by inputs, including dependencies of loaded
+  Feeds. Instance metadata overrides (including icon and live-card
+  presentation) have no effect on data identity or scheduled runs.
+  Instance storage is keyed by `liveWidgetId`.
+
 ## Scheduling and snapshots
 
 - Resolve each scheduled occurrence in its configured timezone, including DST

@@ -25,6 +25,7 @@ type Server struct {
 	browsers            *browsers
 	catalog             *catalog
 	widgets             *widgets
+	plugins             pluginRegistry
 	collection          *collector
 	web                 *webServer
 	engine              *script.Engine
@@ -124,6 +125,9 @@ func (s *Server) start() error {
 	}
 	s.logs.write("info", "newsnext::startup", fmt.Sprintf("catalog=%.2fms, sources=%d", float64(time.Since(catalogStarted).Microseconds())/1000, s.catalog.SourceCount()))
 	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	if err := s.refreshPlugins(s.ctx); err != nil {
 		return err
 	}
 	s.widgets = newWidgets(s)

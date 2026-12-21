@@ -40,11 +40,11 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 	}
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
-	if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export const load = (_, { queries }) => ({ previews: queries.feed })`)); err != nil {
+	if err := writePrivateBytes(filepath.Join(directory, "data.js"), []byte(`export const load = (_, { queries }) => ({ previews: queries.feed })`)); err != nil {
 		t.Fatal(err)
 	}
 	object(manifest["loader"])["type"] = "custom"
-	object(manifest["loader"])["load"] = "./data.mjs#load"
+	object(manifest["loader"])["load"] = "./data.js#load"
 	if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}

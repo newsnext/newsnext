@@ -2,19 +2,18 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
+
+	"newsnext/server/internal/script"
 )
 
 var identifier = regexp.MustCompile(`^[\w-]+$`)
@@ -28,16 +27,8 @@ type Source struct {
 	baseDependencies                  map[string]string
 	feedDependencies                  map[string]map[string]string
 	dependencyOrder                   []string
-	Paths                             []string
+	manifestPath                      string
 	loading                           chan struct{}
-}
-type Plugin struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Actions   []string `json:"actions"`
-	Widgets   []string `json:"widgets"`
-	Sources   []string `json:"sources"`
-	Directory string   `json:"-"`
 }
 type catalog struct {
 	mu                  sync.RWMutex
@@ -48,7 +39,6 @@ type catalog struct {
 	feeds               map[string]Object
 	radarRevision       uint64
 	radar               radarIndex
-	plugins             []Plugin
 	events              *eventBus
 	dependenciesChanged chan<- struct{}
 }
@@ -66,6 +56,13 @@ func readJSON(path string) (Object, error) {
 		return nil, fmt.Errorf("Expected object in %s", path)
 	}
 	return result, nil
+}
+func readSourceManifest(path string) ([]byte, error) {
+	resolved, err := safeFile(filepath.Dir(path), filepath.Base(path))
+	if err != nil {
+		return nil, err
+	}
+	return readBounded(resolved, 16<<20)
 }
 func readBounded(path string, limit int64) ([]byte, error) {
 	info, err := os.Stat(path)
@@ -92,18 +89,24 @@ func readBounded(path string, limit int64) ([]byte, error) {
 	}
 	return b, nil
 }
+func validPackageID(id string) bool {
+	return identifier.MatchString(id) && !script.InNodeModules(id)
+}
+
 func directories(root string) []string {
 	entries, _ := os.ReadDir(root)
 	result := []string{}
 	for _, entry := range entries {
-		if entry.IsDir() && identifier.MatchString(entry.Name()) {
+		if entry.IsDir() && validPackageID(entry.Name()) {
 			result = append(result, entry.Name())
 		}
 	}
-	sort.Strings(result)
 	return result
 }
 func safeFile(root, name string) (string, error) {
+	if script.InNodeModules(name) {
+		return "", invalid("Files in node_modules are unavailable")
+	}
 	if name == "" || filepath.IsAbs(name) {
 		return "", invalid("File must stay inside its directory")
 	}
@@ -124,6 +127,9 @@ func safeFile(root, name string) (string, error) {
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
 		return "", invalid("File must stay inside its directory")
 	}
+	if script.InNodeModules(relative) {
+		return "", invalid("Files in node_modules are unavailable")
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
@@ -138,38 +144,49 @@ func fileHash(path string) string {
 	if err != nil {
 		return ""
 	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
+	return script.ContentDigest(b)
 }
+func (s *Source) recordManifestDependencies(definition []byte) {
+	s.Dependencies = map[string]string{s.manifestPath: ""}
+	if definition != nil {
+		s.Dependencies[s.manifestPath] = script.ContentDigest(definition)
+	}
+	for _, module := range s.Modules {
+		s.Dependencies[module] = fileHash(module)
+	}
+}
+
+func unchanged(inputs map[string]string) bool {
+	return dependenciesMatch(inputs, nil)
+}
+
+// Reuse hashes verified against disk in the same check. Conditional imports
+// outside that graph still need to be read.
+func dependenciesMatch(inputs, verified map[string]string) bool {
+	for path, hash := range inputs {
+		current, ok := verified[path]
+		if !ok {
+			current = fileHash(path)
+		}
+		if hash == "" || current != hash {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *catalog) Refresh(ctx context.Context) error {
 	c.refreshMu.Lock()
 	defer c.refreshMu.Unlock()
-	plugins := []Plugin{}
-	paths := map[string][]string{}
-	for _, id := range directories(c.config.Plugins) {
-		directory := filepath.Join(c.config.Plugins, id)
-		manifest, err := readJSON(filepath.Join(directory, "plugin.json"))
-		if err == nil {
-			err = validate("plugin", manifest)
-		}
-		if err != nil {
-			c.logs.write("warn", "newsnext::plugins", fmt.Sprintf("Skipping plugin %s: %v", id, err))
+	sources := map[string]*Source{}
+	for id, path := range c.scanSources(ctx) {
+		previous := c.Source(id)
+		if path == "" {
+			// Keep the ID visible to storage cleanup, but never choose between conflicting manifests.
+			sources[id] = &Source{ID: id, Feeds: map[string]*sourceLoader{}}
 			continue
 		}
-		plugin := Plugin{ID: id, Name: text(manifest["name"]), Directory: directory, Actions: directories(filepath.Join(directory, "actions")), Widgets: directories(filepath.Join(directory, "widgets")), Sources: []string{}}
-		for _, source := range c.scanSources(ctx, filepath.Join(directory, "sources")) {
-			plugin.Sources = append(plugin.Sources, source.ID)
-			paths[source.ID] = append(paths[source.ID], source.Path)
-		}
-		plugins = append(plugins, plugin)
-	}
-	for _, source := range c.scanSources(ctx, c.config.Sources) {
-		paths[source.ID] = append([]string{source.Path}, paths[source.ID]...)
-	}
-	sources := map[string]*Source{}
-	for id, entries := range paths {
-		previous := c.Source(id)
-		if previous != nil && slices.Equal(previous.Paths, entries) {
+		if previous != nil && previous.manifestPath == path {
 			if previous.Feeds == nil || len(previous.Feeds) > 0 && previous.unchanged() {
 				sources[id] = previous
 				continue
@@ -180,7 +197,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 			}
 			sources[id] = loaded
 		} else {
-			sources[id] = &Source{ID: id, Paths: entries, loading: make(chan struct{}, 1)}
+			sources[id] = &Source{ID: id, manifestPath: path, loading: make(chan struct{}, 1)}
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -190,7 +207,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	for id, next := range sources {
 		current := c.sources[id]
 		// A request may have resolved an entry while discovery was in progress.
-		if current != nil && next.Feeds == nil && slices.Equal(current.Paths, next.Paths) {
+		if current != nil && next.Feeds == nil && current.manifestPath == next.manifestPath {
 			sources[id] = current
 			continue
 		}
@@ -212,7 +229,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	}
 	indexed := len(c.sources) != len(sources)
 	for id, source := range sources {
-		if previous := c.sources[id]; previous == nil || !slices.Equal(previous.Paths, source.Paths) {
+		if previous := c.sources[id]; previous == nil || previous.manifestPath != source.manifestPath {
 			indexed = true
 		}
 	}
@@ -229,7 +246,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 			changed = append(changed, id)
 		}
 	}
-	c.sources, c.feeds, c.plugins = sources, feeds, plugins
+	c.sources, c.feeds = sources, feeds
 	if indexed || len(changed) > 0 {
 		c.radarRevision++
 	}
@@ -241,11 +258,10 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	return nil
 }
 
-type sourceEntry struct{ ID, Path string }
-
-func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
+func (c *catalog) scanSources(ctx context.Context) map[string]string {
+	root := c.config.Sources
 	entries, _ := os.ReadDir(root)
-	result := []sourceEntry{}
+	result := map[string]string{}
 	for _, entry := range entries {
 		if ctx.Err() != nil {
 			break
@@ -253,6 +269,9 @@ func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 		path := filepath.Join(root, entry.Name())
 		name := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
 		if entry.IsDir() {
+			if script.InNodeModules(entry.Name()) {
+				continue
+			}
 			name = entry.Name()
 			path = filepath.Join(path, "source.json")
 		} else if filepath.Ext(path) != ".json" || strings.Contains(name, ".test.") || strings.Contains(name, ".spec.") {
@@ -264,7 +283,12 @@ func (c *catalog) scanSources(ctx context.Context, root string) []sourceEntry {
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		result = append(result, sourceEntry{ID: name, Path: path})
+		if _, duplicate := result[name]; duplicate {
+			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping duplicate Source ID %q", name))
+			result[name] = ""
+		} else {
+			result[name] = path
+		}
 	}
 	return result
 }
@@ -275,12 +299,7 @@ func (c *catalog) Feeds() map[string]Object {
 	return clone(c.feeds)
 }
 func (c *catalog) Source(id string) *Source { c.mu.RLock(); defer c.mu.RUnlock(); return c.sources[id] }
-func (c *catalog) Plugins() []Plugin {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return append([]Plugin{}, c.plugins...)
-}
-func (c *catalog) SourceCount() int { c.mu.RLock(); defer c.mu.RUnlock(); return len(c.sources) }
+func (c *catalog) SourceCount() int         { c.mu.RLock(); defer c.mu.RUnlock(); return len(c.sources) }
 
 func (c *catalog) RecordDependencies(id, revision, feedKey, inputKey string, dependencies map[string]string) (bool, bool) {
 	c.mu.Lock()

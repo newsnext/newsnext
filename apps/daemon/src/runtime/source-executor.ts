@@ -2,6 +2,7 @@ import type { FeedSecrets } from "@newsnext/sdk/models"
 import { saveSecrets, scriptContext } from "@newsnext/sdk/internal/host"
 import { readLoaderBytes } from "@newsnext/source-engine/loaders/response"
 import { resolveSourceUrl } from "@newsnext/source-engine/source"
+import { installPlugins } from "./plugin-executor.js"
 
 interface LoadInput {
   module: string
@@ -33,7 +34,7 @@ export async function loadWidget(input: LoadInput & { context: Record<string, un
 }
 
 export async function load(input: LoadInput, context?: Record<string, unknown>) {
-  const runtime = scriptContext()
+  const runtime = scriptContext(context ? installPlugins : undefined)
   const updates: Record<string, string> = Object.create(null)
   const values = new Set<string>()
   const secrets = new Proxy(Object.assign(Object.create(null) as FeedSecrets, input.secrets), {
@@ -75,9 +76,8 @@ export async function load(input: LoadInput, context?: Record<string, unknown>) 
   }
 }
 
-export async function request(input: LoadInput & { context?: Record<string, unknown> }) {
-  const context = input.context && { ...input.context, client: (await import("@newsnext/sdk")).client }
-  const result = await load(input, context)
+export async function request(input: LoadInput) {
+  const result = await load(input)
   if (!(result instanceof Response)) throw new TypeError("request must return a Response")
   return readLoaderBytes(result)
 }

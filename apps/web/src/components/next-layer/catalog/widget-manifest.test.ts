@@ -49,7 +49,7 @@ describe("parseWidgetCatalog", () => {
     }
     const [manifest] = parseWidgetCatalog([widget], SERVER_URL)
     expect(manifest?.view).toBeUndefined()
-    for (const path of ["/widgets/other/index.html", "/widgets/headlines/view.mjs", "/index.html"]) {
+    for (const path of ["/widgets/other/index.html", "/widgets/headlines/view.js", "/index.html"]) {
       expect(() => parseWidgetCatalog([{ ...widget, url: `${SERVER_URL}${path}` }], SERVER_URL)).toThrow("invalid entry URL")
     }
   })

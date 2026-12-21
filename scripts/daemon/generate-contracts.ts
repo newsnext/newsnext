@@ -9,7 +9,7 @@ import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from 
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
 import { actionContracts } from "@newsnext/sdk/actions"
-import { portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
+import { networkRules, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { consoleCompletionsGo } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
 
@@ -31,6 +31,7 @@ const contracts = {
   schemas: {
     ...portableJsonSchemas,
     "rss": rssConfigDefinition,
+    "plugin.network": networkRules,
     "settings.appearancePatch": appearancePatchSchema,
     "browserRegister": browserRegisterSchema,
     "browserOperation": browserOperationSchema,

@@ -64,7 +64,7 @@ For JSON, HTML or RSS, set `loader.exec` to an argument array such as
 Each remaining string stays one argument after `feed.params` interpolation.
 The parser reads stdout after a zero exit code. Omit all HTTP options.
 
-Declare matching `exec` rules on the Feed, snippet, Widget or [Action](plugins.md#local-commands). For example,
+Declare matching `exec` rules on the Feed, snippet or Widget. For example,
 `"exec": [{ "command": "gh", "args": ["api", "notifications"] }]` permits
 `await ctx.exec("gh", ["api", "notifications"])` in a callback. Check `exitCode`
 before reading `stdout` or `stderr`. Arguments match exactly. Use `args: []` for
@@ -81,7 +81,7 @@ only `PATH` from the shell and falls back to its inherited `PATH` if the probe
 fails or exceeds two seconds. Restart the server to pick up path changes.
 
 Run `newsnext doctor` with the server running to check which tools it can find
-and which Feeds, Widgets and Actions declare them. The check shares the cached
+and which Feeds and Widgets declare them. The check shares the cached
 `PATH` and may trigger the initial shell lookup. It does not invoke the declared
 tools, check authentication or print arguments. In `--json` output, a missing
 tool has `code: "EXEC_NOT_FOUND"`.
@@ -142,9 +142,11 @@ directory for the closest transport and parameter shape. Each Feed needs a uniqu
 local `id` without colons or whitespace. Its full ID is `<source-id>:<feed-id>`.
 
 Use `<source-id>/source.json` for the static definition. Pure declarative Sources
-may use the standalone `<source-id>.json` shorthand. Keep optional `.js`, `.mjs`
-or `.ts` modules beside the manifest. Use ESM with explicit file extensions
-for relative imports. A custom loader references a named export:
+may use the standalone `<source-id>.json` shorthand. Use only one form per ID.
+The daemon skips conflicting definitions until the duplicate is removed. Keep optional `.js` or
+`.ts` modules beside the manifest. Use ESM with explicit file extensions
+for relative imports. Follow the [script import rules](sdk.md#script-imports)
+for both `load` and `request`. A custom loader references a named export:
 
 ```json
 { "type": "custom", "load": "./loaders.js#loadLatest" }

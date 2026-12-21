@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"newsnext/server/internal/script"
 )
 
 func ValidateSources(ctx context.Context, target string) (int, int, error) {
@@ -39,7 +41,7 @@ func ValidateSources(ctx context.Context, target string) (int, int, error) {
 	seen := map[string]bool{}
 	feedCount := 0
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".") {
+		if strings.HasPrefix(entry.Name(), ".") || entry.IsDir() && script.InNodeModules(entry.Name()) {
 			continue
 		}
 		name, path := entry.Name(), filepath.Join(target, entry.Name())
@@ -70,7 +72,7 @@ func validateSourceFile(ctx context.Context, name, path string) (_ int, err erro
 			err = fmt.Errorf("Invalid Source '%s': %w", path, err)
 		}
 	}()
-	body, err := readBounded(path, 16<<20)
+	body, err := readSourceManifest(path)
 	if err != nil {
 		return 0, err
 	}

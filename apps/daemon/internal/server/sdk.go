@@ -80,7 +80,7 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	delete(params, "method")
 	delete(params, "version")
 	delete(params, "timeoutMs")
-	if method == "actions.execute" || method == "actions.runDirectory" {
+	if method == "actions.execute" {
 		params["timeoutMs"] = timeout
 	}
 	value, err := call(method, params)

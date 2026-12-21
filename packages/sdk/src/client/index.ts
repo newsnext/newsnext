@@ -1,14 +1,14 @@
 import type { AllActionContract } from "../actions/index.js"
-import type { LiveCardReadResult } from "../models/live-card.js"
 import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
-import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, LiveCardDataQuery, Observation, ObservationPage, ObservationQuery, ObservationResult, PluginDescriptor, Status } from "./types.js"
+import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, Observation, ObservationPage, ObservationQuery, ObservationResult, Status } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
 import { historyTime, NewsNextError, singleResponse, timeRange } from "./protocol.js"
 import { createWidgetMethods } from "./widgets.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
-type ExecuteArgs<Name extends string> = Name extends ActionName
+type QualifiedAction = `${string}.${string}`
+type ExecuteArgs<Name extends QualifiedAction> = Name extends ActionName
   ? keyof ActionInput<Name> extends never
     ? [input?: Record<string, never>, options?: CallOptions]
     : [input: ActionInput<Name>, options?: CallOptions]
@@ -38,12 +38,6 @@ export class NewsNextClient {
     return this.call({ method: "status" }, options)
   }
 
-  /** Installed packages and their contents. Use actions for discovery and execution. */
-  readonly plugins = {
-    list: (options?: CallOptions): Promise<PluginDescriptor[]> =>
-      this.call({ method: "plugins.list" }, options),
-  }
-
   private executeAction<T>(name: string, input: unknown, options: CallOptions): Promise<T> {
     return this.call({
       method: "actions.execute",
@@ -66,12 +60,6 @@ export class NewsNextClient {
 
   run(input: RunInput, options: CallOptions = {}): Promise<RunResult> {
     return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
-  }
-
-  readonly liveCards = {
-    /** Load a saved LiveCard through the daemon with Feed snapshot protection. */
-    data: (query: LiveCardDataQuery, options: CallOptions = {}): Promise<LiveCardReadResult> =>
-      this.executeAction("liveCard.load", query, options),
   }
 
   readonly widgets = createWidgetMethods(this.call.bind(this))
@@ -170,21 +158,21 @@ export class NewsNextClient {
     {
       /** Discover Actions available to this caller. */
       list: (options: ActionListOptions = {}): Promise<ActionDescriptor[]> => {
-        const { name, prefix, origin, ...callOptions } = options
+        const { name, prefix, ...callOptions } = options
         return this.call({
           method: "actions.list",
           ...(name === undefined ? {} : { name }),
           ...(prefix === undefined ? {} : { prefix }),
-          ...(origin === undefined ? {} : { origin }),
         }, callOptions)
       },
-      /** Built-in names retain their contracts. Installed Actions use JSON schemas at runtime. */
-      execute: <Name extends string>(name: Name, ...[input, options]: ExecuteArgs<NoInfer<Name>>): Promise<Name extends ActionName ? ActionResult<Name> : JsonValue> => {
+      /** Check an exact Action name within this caller's scope. */
+      has: async (name: string, options: CallOptions = {}): Promise<boolean> => {
+        const actions = await this.actions.list({ ...options, name })
+        return actions.some(action => action.name === name)
+      },
+      execute: <Name extends QualifiedAction>(name: Name, ...[input, options]: ExecuteArgs<NoInfer<Name>>): Promise<Name extends ActionName ? ActionResult<Name> : JsonValue> => {
         return this.executeAction(name, input === undefined ? {} : input, options ?? {})
       },
-      /** Trusted local Action development only. Unavailable in eval and Widgets. */
-      runDirectory: <T extends JsonValue = JsonValue>(directory: string, input: JsonObject = {}, options?: CallOptions): Promise<T> =>
-        this.call({ method: "actions.runDirectory", directory, input }, options),
     },
   )
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
 	"strings"
 
 	"github.com/MoeForge/moego/json"
@@ -53,7 +54,8 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		s.widgets.mu.RLock()
 		definitions = clone(s.widgets.definitions)
 		s.widgets.mu.RUnlock()
-		for id, directory := range s.widgets.allLocations() {
+		for _, id := range directories(s.Config.Widgets) {
+			directory := filepath.Join(s.Config.Widgets, id)
 			manifest, err := s.widgets.manifest(directory)
 			if err != nil || canonical(manifest) != canonical(definitions[id]) {
 				// Execution reads the filesystem directly and may publish a newer

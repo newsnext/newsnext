@@ -3,21 +3,26 @@ import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { flush, For } from "solid-js"
+import { createSignal, flush, For } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
 import { LiveWidgetGrid } from "./live-widget-grid"
 
-const mocks = vi.hoisted(() => ({ status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
+const mocks = vi.hoisted(() => ({ metadata: vi.fn(), status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getWidgets: mocks.catalog } } }))
 vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
-vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", layout: { width: 2, height: 2 } }] } }] }))
+vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } }] } }] }))
 vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
-vi.mock("@/components/card-shell", () => ({ CardShell: (props: ParentProps) => <section>{props.children}</section> }))
-vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: () => null, CardHeaderActionButton: () => null }))
+vi.mock("@/components/card-shell", () => ({ CardShell: (props: ParentProps<{ header: JSX.Element }>) => (
+  <section>
+    {props.header}
+    {props.children}
+  </section>
+) }))
+vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
 vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { nodes: Array<{ id: string }>, renderItem: (node: () => { id: string }, slot: { current: HTMLElement | null }) => JSX.Element }) => (
   <div>
     <For each={props.nodes} keyed={node => node.id}>
@@ -37,7 +42,7 @@ vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { no
     </For>
   </div>
 ) }))
-vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown }) => <output>{JSON.stringify(props.items)}</output> }))
+vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown, ui: { presentation?: string } }) => <output data-mode={props.ui.presentation}>{JSON.stringify(props.items)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
 const manifest = { id: "clock", title: "Clock", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
@@ -80,6 +85,29 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   disposers.push(() => vi.unstubAllGlobals())
   return { client, root, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
 }
+
+it("applies placement display overrides without loading the data again", async () => {
+  const [metadata, setMetadata] = createSignal<{ icon?: string, presentation?: string }>({})
+  mocks.metadata.mockImplementation(metadata)
+  const { root } = mountGrid({ ...manifest, icon: "/widgets/clock/icon.svg", view: { ...manifest.view, presentation: "ranking" } })
+  const mode = () => root.querySelector("output")?.getAttribute("data-mode")
+  const icon = () => root.querySelector("header")?.getAttribute("data-icon")
+  await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
+  expect(mode()).toBe("ranking")
+  setMetadata({ icon: "https://example.org/other.png", presentation: "list" })
+  flush()
+  expect(mode()).toBe("list")
+  expect(icon()).toBe("https://example.org/other.png")
+  setMetadata({ presentation: "auto" })
+  flush()
+  expect(mode()).toBeNull()
+  expect(icon()).toBe("http://127.0.0.1:2333/widgets/clock/icon.svg")
+  setMetadata({})
+  flush()
+  expect(mode()).toBe("ranking")
+  expect(mocks.data).toHaveBeenCalledTimes(1)
+  expect(mocks.snapshot).toHaveBeenCalledTimes(1)
+})
 
 it("retains mounted Widget views after a catalog refresh fails", async () => {
   const { client, root } = mountGrid()

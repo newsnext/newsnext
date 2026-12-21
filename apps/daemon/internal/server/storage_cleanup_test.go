@@ -388,15 +388,13 @@ func TestStorageMissingSourceDefinitions(t *testing.T) {
 	s := readItemsServer(t)
 	ctx := t.Context()
 	s.catalog = testCatalog(t)
-	plugin := filepath.Join(s.catalog.config.Plugins, "demo")
 	root := s.catalog.config.Sources
 	directory := filepath.Join(root, "local", "source.json")
 	for path, body := range map[string]string{
-		directory:                                                   catalogDefinition,
-		filepath.Join(root, "flat.json"):                            catalogDefinition,
-		filepath.Join(root, "invalid.json"):                         "invalid JSON",
-		filepath.Join(plugin, "plugin.json"):                        `{"name":"Demo"}`,
-		filepath.Join(plugin, "sources", "provided", "source.json"): catalogDefinition,
+		directory:                                      catalogDefinition,
+		filepath.Join(root, "flat.json"):               catalogDefinition,
+		filepath.Join(root, "invalid.json"):            "invalid JSON",
+		filepath.Join(root, "provided", "source.json"): catalogDefinition,
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)

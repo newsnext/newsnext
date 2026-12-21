@@ -62,6 +62,8 @@ const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
 }))
 
 const LiveWidgetMetadataResult = strictObject({
+  icon: Type.Optional(Type.String()),
+  presentation: Type.Optional(stringEnum(["auto", "list", "ranking"] as const)),
   badge: Type.Optional(Type.String()),
   color: Type.Optional(stringEnum(COLORS)),
   desc: Type.Optional(Type.String()),
@@ -289,13 +291,7 @@ const liveWidgetConfigureAction = defineActionContract({
     liveWidgetId: LiveWidgetIdParam,
     patch: Type.Object({
       params: Type.Optional(Type.Union([Type.Null(), Type.Record(Type.String(), Type.Unknown())])),
-      metadata: Type.Optional(Type.Union([Type.Null(), Type.Object({
-        title: Type.Optional(Type.String()),
-        badge: Type.Optional(Type.String()),
-        desc: Type.Optional(Type.String()),
-        home: Type.Optional(Type.String()),
-        color: Type.Optional(stringEnum(COLORS)),
-      }, { additionalProperties: false })])),
+      metadata: Type.Optional(Type.Union([Type.Null(), LiveWidgetMetadataResult])),
     }, { additionalProperties: false }),
   }, { additionalProperties: false }),
   result: BoardLiveWidgetResult,

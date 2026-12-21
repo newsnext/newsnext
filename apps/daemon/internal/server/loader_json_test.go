@@ -18,7 +18,7 @@ func TestJSONSelectors(t *testing.T) {
 		"quoted":   `posts.#(title=="a)# || \"b\"")#.code`,
 		"complex":  "nested.1", "typed": "posts.#(ad!=0)#.title",
 	}
-	parse, err := compileLoaderFormat(Object{"type": "json", "fields": fields}, "", nil, true)
+	parse, err := compileTestProjection(Object{"type": "json", "fields": fields})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestJSONRowIsolation(t *testing.T) {
 		"content": Object{"text": "text", "thumbnail": "image"},
 		"info":    Object{"authors": Object{"items": "authors|@reverse", "fields": Object{"name": "name", "id": "id", "url": "uri", "icon": "image"}}},
 	}}
-	parse, err := compileLoaderFormat(loader, "https://example.test", nil, false)
+	parse, err := compileLoaderFormat(loader, "https://example.test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestJSONRowLimits(t *testing.T) {
 	if n != 1 || !errors.Is(err, context.Canceled) {
 		t.Fatal(n, err)
 	}
-	parse, err := compileLoaderFormat(Object{"type": "json", "items": "list", "fields": Object{"title": "title", "url": "url"}}, "", nil, false)
+	parse, err := compileLoaderFormat(Object{"type": "json", "items": "list", "fields": Object{"title": "title", "url": "url"}}, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestJSONProjectionOwnership(t *testing.T) {
 		"title": "title", "url": Object{"template": "/{{ item.profile.ids[0] }}/{{ item.profile.ids.length }}"},
 		"content": Object{"pictures": "photos"},
 		"info":    Object{"original": "photos"},
-	}}, "https://example.test", nil, false)
+	}}, "https://example.test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestJSONProjectionOwnership(t *testing.T) {
 }
 
 func TestJSONStrictInput(t *testing.T) {
-	parse, err := compileLoaderFormat(Object{"type": "json", "fields": Object{"value": "v"}}, "", nil, true)
+	parse, err := compileTestProjection(Object{"type": "json", "fields": Object{"value": "v"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestJSONStringFilterBeforeTemplate(t *testing.T) {
 	parse, err := compileLoaderFormat(Object{
 		"type": "json", "items": "data.list.#(symbol!%'')#",
 		"fields": Object{"title": "name", "url": Object{"select": "symbol", "template": "/S/{{ field.value }}"}},
-	}, "https://example.test", nil, false)
+	}, "https://example.test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,12 +177,12 @@ func TestJSONStringFilterBeforeTemplate(t *testing.T) {
 	}
 }
 
-func TestJSONWidgetRows(t *testing.T) {
+func TestJSONProjectionRows(t *testing.T) {
 	// Reusing the batch must not expose the preceding row on scalar inputs.
-	parse, err := compileLoaderFormat(Object{
+	parse, err := compileTestProjection(Object{
 		"type": "json", "items": "rows",
 		"fields": Object{"first": "0", "raw": "@this", "nested": "1.#.{'label':name,ids:tags.#.id}"},
-	}, "", nil, true)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestJSONWidgetRows(t *testing.T) {
 }
 
 func TestJSONFromString(t *testing.T) {
-	parse, err := compileLoaderFormat(Object{"type": "json", "fields": Object{"value": "payload|@fromstr"}}, "", nil, true)
+	parse, err := compileTestProjection(Object{"type": "json", "fields": Object{"value": "payload|@fromstr"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestJSONConstructedRows(t *testing.T) {
 	input := Object{"payload": string(raw(posts)), "rows": posts, "groups": []any{group}}
 	for _, items := range []string{`payload|@fromstr|@reverse`, `rows.#.{name,link,id,text}`, `groups.#.items.#.{name,link,id,text,letters:tags.#}|@flatten`, `groups.#.entries.#.post|@flatten`} {
 		loader := Object{"type": "json", "items": items, "fields": Object{"title": "name", "url": "link", "id": "id", "content": Object{"text": "text"}}}
-		parse, err := compileLoaderFormat(loader, "https://example.test/", nil, false)
+		parse, err := compileLoaderFormat(loader, "https://example.test/", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +247,7 @@ func TestJSONConstructedRows(t *testing.T) {
 func TestJSONProjectionBudgets(t *testing.T) {
 	project := func(expr string, body []byte) (any, error) {
 		t.Helper()
-		parse, err := compileLoaderFormat(Object{"type": "json", "fields": Object{"value": expr}}, "", nil, true)
+		parse, err := compileTestProjection(Object{"type": "json", "fields": Object{"value": expr}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,4 +275,38 @@ func TestJSONProjectionBudgets(t *testing.T) {
 	if _, err := project("{one:rows.#.v,two:rows.#.v}", input); err == nil || !strings.Contains(err.Error(), "16 MiB") {
 		t.Fatal(err)
 	}
+}
+
+// Exercise selector projections without requiring a valid NewsItem in each fixture.
+func compileTestProjection(loader Object) (loaderFormat, error) {
+	fields := loaderFieldCompiler{item: true}
+	project, err := fields.record(object(loader["fields"]), "projection", "loader.fields")
+	if err != nil {
+		return nil, err
+	}
+	// Fixtures target either item fields or the document returned for feed metadata.
+	read, err := compileLoaderJSON(loader, fields.paths, fields.paths)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, body []byte, url string, params Object) (Object, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		scope := newLoaderScope(ctx, url, nil, params)
+		if loader["items"] == nil {
+			root, _, err := read(ctx, body, func(any) error { return nil })
+			if err != nil {
+				return nil, err
+			}
+			return project.project(scope, root)
+		}
+		rows := []any{}
+		_, _, err := read(ctx, body, func(row any) error {
+			item, err := project.project(scope, row)
+			rows = append(rows, item)
+			return err
+		})
+		return Object{"items": rows}, err
+	}, nil
 }

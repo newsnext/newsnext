@@ -1,162 +1,108 @@
-# Local Actions and plugins
+# Plugin Actions
 
-A plugin packages Sources, Widgets and Actions together. Each can also be
-installed independently. A Source produces Feed data. A Widget can consume
-LiveCard snapshots or history and call an Action to process that data. A Widget
-can use a plugin Action even when they come from different packages.
+Use a Plugin to share an operation across Widgets, eval and the Console.
+For a single interactive Widget, use [instance Actions](widget-authoring.md#livewidget-state-and-actions).
 
-## Run installed Actions
+## Register
 
-Use `client.plugins.list()` for package contents. Use `client.actions.list()`
-to find callable Actions, including their input and output schemas.
+Find the Plugins directory in `(await client.status()).paths.plugins`.
+Each subdirectory names one Action namespace. For example, create
+`plugins/words/index.ts` with the following code.
 
-```js
-const local = await client.actions.list({ origin: "local" })
-const plugin = await client.actions.list({ origin: "plugin", prefix: "example." })
-return [...local, ...plugin].map(({ name, description }) => ({ name, description }))
+```ts
+import { definePlugin } from "@newsnext/sdk"
+
+function count({ text }: { text: string }) {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+export default definePlugin({
+  setup(ctx) {
+    ctx.registerActions({ count })
+  },
+})
 ```
 
-Call a standalone Action by its directory name, or qualify a plugin Action
-with its plugin ID. Built-in names take precedence over exact name collisions.
+The key `count` registers `words.count`. Use `ctx.registerAction("count", count)`
+for a single explicit name. Plain functions accept an object and return a JSON
+value or a promise for one.
 
-```js
-return await client.actions.execute("greet", { name: "Ada" })
+## Add validation
+
+When callers need a discoverable contract, replace the function above with a
+callable Action. Import `Type` from the daemon's bundled TypeBox entry.
+
+```ts
+import { defineAction, Type } from "@newsnext/sdk/plugin"
+
+const count = defineAction({
+  description: "Count whitespace-separated words.",
+  params: Type.Object({ text: Type.String() }, { additionalProperties: false }),
+  result: Type.Integer({ minimum: 0 }),
+  run({ text }) {
+    return text.trim().split(/\s+/).filter(Boolean).length
+  },
+})
 ```
 
-```js
-return await client.actions.execute("example.greet", { name: "Ada" })
-```
+The daemon checks `params` and `result` at the Action boundary. Keep schemas
+self-contained. Inside another handler call `count({ text }, ctx)` directly.
+This uses the same VM and context and skips a second SDK request and validation.
+For existing JSON Schema contracts, `registerAction` also accepts a third
+argument with `description`, `inputSchema` and `outputSchema`.
 
-Review the installed code and its `action.json` before calling it. Each
-Action uses its own network and command rules, including when invoked by a Widget or eval.
-Eval and Widgets cannot run arbitrary Action directories.
-
-Query NewsNext and combine operations in the Widget or eval script. Pass the
-data the Action needs as JSON. For example, in eval:
+## Call
 
 ```js
-const [card] = await client.actions.liveCard.list()
-if (!card) return null
-const { content } = await client.actions.liveCard.readSnapshot({ cardId: card.cardId })
-if (!content?.items.length) return null
-return client.actions.execute("example.summarize", { items: content.items })
+const { words } = client.actions
+return await words.count({ text: "Hello world" })
 ```
 
-## Author an Action
+For a dynamic name, call `client.actions.execute("words.count", { text: "Hello world" })`.
+Only check `await client.actions.has("words.count")` when the operation is optional.
+Use `await client.actions.list({ prefix: "words." })` for descriptions and schemas.
+Method properties are created on demand even when the Plugin is missing.
 
-Use `paths.actions` from `client.status()` for independent Actions. Each
-`<action-id>/` contains `action.json` and `index.mjs`.
+In TypeScript, use the same object for registration and client types. Include the
+declaration in the caller's type environment.
 
-Use the generated [Action schema](schemas/action.json) for manifest fields:
+```ts
+import type { PluginMethods } from "@newsnext/sdk"
 
-```json
-{
-  "description": "Return a greeting",
-  "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"], "additionalProperties": false },
-  "outputSchema": { "type": "object", "properties": { "message": { "type": "string" } }, "required": ["message"], "additionalProperties": false }
+const methods = { count }
+declare module "@newsnext/sdk" {
+  interface PluginActions {
+    words: PluginMethods<typeof methods>
+  }
 }
 ```
 
-```js
-export default async function greet({ name }, ctx) {
-  return { message: `Hello, ${name}` }
-}
-```
+Trusted SDK clients, Widget loaders and instance Action handlers can invoke
+Plugin Actions. Source loaders and HTML frames cannot.
 
-The second argument supplies `ctx.signal` for cancellation,
-[`ctx.fetch`](sdk.md#http-requests) for HTTP and `ctx.exec` for local commands.
-The host checks inputs and outputs against the manifest's schemas.
+## Runtime
 
-### Local commands
+Use exactly one entry, `index.js` or `index.ts`. Follow the
+[script import rules](sdk.md#script-imports) for setup and all Actions.
+Choose a namespace outside the
+built-in domains and avoid `list`, `has`, `execute`, `then` and prototype names.
+Declare 1–64 unique Action names using letters, digits and underscores,
+starting with a letter or underscore. Failed registration excludes the entire
+Plugin. Check the server log for diagnostics.
 
-An Action can run commands only when its own `action.json` declares matching
-[`exec` rules](source-authoring.md#local-commands). For example, add this field
-to allow one exact invocation of the GitHub CLI.
+Install only trusted local code. The host runs `setup` during discovery and
+on first use in each Widget or eval execution. Register synchronously and
+deterministically. Keep side effects in handlers. Only the handlers of a Plugin
+used by the current script are loaded into its VM. Repeated calls in that
+execution reuse the same functions. Module state expires when the script ends.
 
-```json
-{
-  "exec": [{ "command": "gh", "args": ["api", "notifications"] }]
-}
-```
+Plugin code shares the caller's JS globals and execution deadline. Keep state
+local to the module, handle cancellation and avoid blocking the event loop.
+The Plugin SDK exposes helpers without the caller's application client. Keep
+inputs and results JSON-compatible. Direct daemon requests without a calling
+script run in their own temporary VM.
 
-```js
-export default async function notifications(_, ctx) {
-  const { stdout, exitCode } = await ctx.exec("gh", ["api", "notifications"])
-  if (exitCode !== 0) throw new Error(`gh exited with code ${exitCode}`)
-  return { notifications: JSON.parse(stdout) }
-}
-```
-
-Prefer exact arguments. An empty `args` array permits only a command with
-no arguments. Omitting `args` allows arbitrary arguments. Commands run as
-the daemon user and can access files and networks independently of the
-script's restrictions. Review the command before installing the Action.
-
-### Network and imports
-
-Omit `network` or set it to `[]` to deny HTTP through `ctx.fetch`. To use HTTP, add
-[network rules](source-authoring.md#network-rules) to that Action's own
-`action.json`. For example, the following field permits a single POST route.
-
-```json
-{
-  "network": [{ "host": "api.example.com", "path": "/v1/summarize", "methods": ["POST"] }]
-}
-```
-
-```js
-export default async function summarize({ items }, ctx) {
-  return ctx.fetch("https://api.example.com/v1/summarize", { method: "POST", json: { items } }).json()
-}
-```
-
-The first matching rule chooses direct HTTP (default), `extension.fetch` or
-`extension.render`. Browser credentials require an explicit rule. Requests
-cannot follow redirects. Each execution allows 64 attempts including retries.
-Global `fetch` and browser secret bindings are unavailable.
-
-Standalone and plugin Actions have no `ctx.client` or application transport.
-Imported clients cannot query NewsNext, run built-ins or invoke another
-Action, even in the same plugin. Put shared code in ordinary ESM modules
-such as `lib/translate.mjs` and import them from each entry point.
-
-JavaScript and TypeScript modules execute in the daemon's moejs runtime.
-Keep imports and dependencies inside the plugin package or, for a standalone
-Action, inside its own directory. Import static data with
-`import schema from "./schema.json" with { type: "json" }`. Filesystem APIs
-such as `node:fs` and `node:fs/promises` are unavailable.
-The host supplies `@newsnext/sdk/analytics`.
-Exercise the Action with representative input before delivery.
-
-The host provides Web request/response APIs, timers, `AbortController` and `node:buffer`.
-Use `hash(text, algorithm)`, `nanoid(size, alphabet?)` and `uuid()` from `@newsnext/sdk/source`
-for hashing and secure random identifiers. Use SDK helpers for HTML parsing and
-transformations. Other Node built-ins and Bun APIs are unavailable.
-
-## Bundle capabilities
-
-Place a package in `<plugin-id>/` under `paths.plugins` from `client.status()`.
-Its `plugin.json` follows the [Plugin schema](schemas/plugin.json):
-
-```json
-{ "name": "Example" }
-```
-
-Capabilities are discovered relative to the plugin directory, with no
-per-capability manifest list:
-
-| Directory                | Contents                                                                  |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `actions/<action-name>/` | `action.json` and `index.mjs`, as above                                   |
-| `widgets/<widget-id>/`   | [Widget files](widget-authoring.md)                                       |
-| `sources/`               | [Source manifests and callback modules](source-authoring.md#source-files) |
-
-Include at least one capability. Plugin IDs and Action names use letters,
-digits, underscores, and hyphens; names are qualified as `<plugin-id>.<action-name>`.
-Standalone capabilities work without a plugin. A standalone Source takes
-priority over a plugin Source with the same ID and replaces the entire Source;
-removing it restores the lower-priority definition.
-
-Action execution validates its manifest, input and output on each call. Missing
-Actions return `ACTION_NOT_AVAILABLE`; script failures preserve structured error
-codes such as `JAVASCRIPT_FAILED`. Invalid plugins are omitted from discovery.
+For HTTP, declare top-level `network` using [Source network rules](source-authoring.md#network-rules).
+Handlers receive `(input, { fetch, signal })`. Pass the signal to requests.
+The Plugin uses its own rules independently of the calling Widget.
+Plugin Actions have no Workspace client, command binding or instance storage.

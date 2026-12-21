@@ -15,7 +15,7 @@ func TestSkillInstallationAndReplacement(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(source, "references", "examples"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	files := map[string]string{"SKILL.md": "Guide", "references/sdk.md": "SDK", "references/examples/demo.mjs": "export default {}"}
+	files := map[string]string{"SKILL.md": "Guide", "references/sdk.md": "SDK", "references/examples/demo.js": "export default {}"}
 	for path, contents := range files {
 		if err := os.WriteFile(filepath.Join(source, path), []byte(contents), 0o600); err != nil {
 			t.Fatal(err)

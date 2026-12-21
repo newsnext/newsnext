@@ -1,9 +1,8 @@
 import * as Type from "typebox"
 import { COLORS } from "@newsnext/shared/theme"
-import { identifier, nonBlank, schemaRef, strictObject } from "./common"
+import { identifier, nonBlank, strictObject } from "./common"
 import { execRules, feedSecret, networkRules } from "./feed"
-import { extractionDefs } from "./source-fields"
-import { loaderDefs, widgetFieldLoaders } from "./source-loaders"
+import { loaderDefs } from "./source-loaders"
 import { widgetParamsDefinition } from "./params"
 
 const widgetQuery = Type.Union([
@@ -73,15 +72,10 @@ export const widgetTriggersDefinition = strictObject({
 
 const queries = Type.Record(identifier(), widgetQuery, { additionalProperties: false, minProperties: 1 })
 
-const sharedLoaders = [
+const widgetLoader = Type.Union([
   strictObject({ type: Type.Literal("history"), queries }),
   strictObject({ ...loaderDefs.customLoader.properties, queries: Type.Optional(queries) }),
-  loaderDefs.rssLoader,
-]
-const liveCard = { required: ["view"], properties: { view: { required: ["preset"], properties: { preset: { const: "live-card" } } } } }
-const loaderOptions = (...names: string[]) => ({
-  properties: { loader: { anyOf: [schemaRef("sharedLoader"), ...names.map(schemaRef)] } },
-})
+])
 
 export const widgetManifestDefinition = Type.Object({
   title: nonBlank(),
@@ -94,24 +88,13 @@ export const widgetManifestDefinition = Type.Object({
   exec: execRules,
   network: Type.Optional(networkRules),
   secrets: Type.Optional(Type.Array(feedSecret)),
-  loader: Type.Optional(Type.Object({}, { additionalProperties: true })),
+  loader: Type.Optional(widgetLoader),
   view: Type.Optional(widgetView),
 }, {
-  $defs: {
-    ...extractionDefs,
-    sharedLoader: Type.Union(sharedLoaders),
-    widgetJson: widgetFieldLoaders[0],
-    widgetHtml: widgetFieldLoaders[1],
-    jsonLoader: loaderDefs.jsonLoader,
-    htmlLoader: loaderDefs.htmlLoader,
-  },
   allOf: [{
     if: { required: ["actions"] },
     then: { required: ["view"], properties: { view: { required: ["entry"] } } },
   }],
-  if: liveCard,
-  then: loaderOptions("jsonLoader", "htmlLoader"),
-  else: loaderOptions("widgetJson", "widgetHtml", "jsonLoader", "htmlLoader"),
   additionalProperties: false,
   anyOf: [{ required: ["loader"] }, { required: ["view"], not: { required: ["on"] } }],
 })

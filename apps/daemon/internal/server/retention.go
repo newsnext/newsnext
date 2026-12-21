@@ -77,7 +77,8 @@ func (d *Database) retainLocked(ctx context.Context, scope string, load Load, pr
 	version := int(number(load.Result.Feed["version"]))
 	params := canonical(load.Params)
 	var metadata sql.NullString
-	if load.Result.Metadata != nil {
+	// Cached Feed results omit empty metadata. The same observation must hash identically on replay.
+	if len(load.Result.Metadata) > 0 {
 		metadata = sql.NullString{String: string(raw(load.Result.Metadata)), Valid: true}
 	}
 	inputHash := observationInputHash(kind, metadata, load.Result.Items)

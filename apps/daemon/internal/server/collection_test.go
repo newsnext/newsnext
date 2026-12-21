@@ -92,12 +92,12 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	}
 	if err := writePrivate(filepath.Join(source, "source.json"), Object{
 		"title": "Local", "color": "slate", "feeds": []any{
-			Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./loaders.mjs#loadFeed"}},
+			Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./loaders.js#loadFeed"}},
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "loaders.mjs"), []byte(`export async function loadFeed() {
+	if err := os.WriteFile(filepath.Join(source, "loaders.js"), []byte(`export async function loadFeed() {
 		return {items: [{url: "https://example.test/post", title: "Example"}]};
 	}`), 0600); err != nil {
 		t.Fatal(err)

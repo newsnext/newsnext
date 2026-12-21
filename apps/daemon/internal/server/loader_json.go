@@ -162,10 +162,6 @@ func compileLoaderJSON(loader Object, columns, metadata []string) (loaderReader,
 		}
 		root := ojson.GetBytesNoCopy(body, "@this")
 		row := &loaderJSONRow{}
-		if visit == nil {
-			row.set(root, columns)
-			return row, false, nil
-		}
 		empty, err := row.rows(ctx, root, items, columns, 0, visit)
 		if err != nil {
 			return nil, false, err

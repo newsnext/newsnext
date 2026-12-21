@@ -18,14 +18,14 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 		"title": "Example", "color": "blue",
 		"snippets": Object{
 			"_":      Object{"metadata": Object{"title": []string{"Common"}, "icon": "/icon"}},
-			"custom": Object{"loader": Object{"type": "custom", "load": "./never.mjs#load"}},
+			"custom": Object{"loader": Object{"type": "custom", "load": "./never.js#load"}},
 		},
 		"feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "use": []string{"custom"}, "omit": []string{"metadata.icon"}, "metadata": Object{"title": []string{"Own"}}}},
 	}
 	if err := writePrivate(filepath.Join(directory, "source.json"), source); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "never.mjs"), []byte(`throw new Error("Inspection must not import this module")`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "never.js"), []byte(`throw new Error("Inspection must not import this module")`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := cat.Refresh(context.Background()); err != nil {

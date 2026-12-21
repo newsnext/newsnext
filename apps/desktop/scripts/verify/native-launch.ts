@@ -29,9 +29,9 @@ export async function verifyNative(app: string, production = false): Promise<voi
   await writeFile(join(source, "source.json"), JSON.stringify({
     title: "Startup",
     color: "slate",
-    feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.mjs#loadFeed" } }],
+    feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.js#loadFeed" } }],
   }))
-  await writeFile(join(source, "loaders.mjs"), `
+  await writeFile(join(source, "loaders.js"), `
 import { access, writeFile } from "node:fs/promises";
 export async function loadFeed(_, {signal}) {
   await writeFile(${JSON.stringify(loading)}, "loading");
@@ -48,9 +48,9 @@ export async function loadFeed(_, {signal}) {
     await writeFile(join(directory, "source.json"), JSON.stringify({
       title: "Unused",
       color: "slate",
-      feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.mjs#loadFeed" } }],
+      feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.js#loadFeed" } }],
     }))
-    await writeFile(join(directory, "loaders.mjs"), `
+    await writeFile(join(directory, "loaders.js"), `
 import { writeFile } from "node:fs/promises";
 export async function loadFeed() {
   await writeFile(${JSON.stringify(unused)}, "executed");

@@ -62,12 +62,13 @@ func (s *Server) feedDefinitions(ids []string) map[string]Object {
 }
 
 type feedExecution struct {
-	feed     Object
-	revision string
-	source   *Source
-	plan     *sourceLoader
-	key      string
-	rssRule  *feedNetworkRule
+	privateDependencies map[string]string
+	feed                Object
+	revision            string
+	source              *Source
+	plan                *sourceLoader
+	key                 string
+	rssRule             *feedNetworkRule
 }
 
 func (source *Source) execution(key string) *feedExecution {

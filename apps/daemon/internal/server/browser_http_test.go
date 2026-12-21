@@ -553,7 +553,7 @@ func TestBrowserDecodedContentEncoding(t *testing.T) {
 		response.Header.Set("Content-Length", "100")
 		return response, nil
 	})
-	result, err := runTestAction(t, app, `const value=await ctx.fetch('https://example.test/feed',{retry:0}).json();return value.value.length`)
+	result, err := runTestWidget(t, app, `const value=await ctx.fetch('https://example.test/feed',{retry:0}).json();return value.value.length`)
 	if err != nil || result != float64(40000) {
 		t.Fatalf("Browser body decoded twice or truncated: %s %v", raw(result), err)
 	}

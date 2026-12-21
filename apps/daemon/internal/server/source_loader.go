@@ -17,14 +17,13 @@ type sourceLoader struct {
 	descriptor                     Object
 	network, imageProxy            []feedNetworkRule
 	requiresBrowser, mayUseBrowser bool
-	widgetFields                   bool
 	baseURL                        string
 	module, exportName             string
 	open                           loaderInput
 	parse                          loaderFormat
 }
 
-func compileSourceLoader(feed Object, baseURL string, widgetFields bool) (*sourceLoader, error) {
+func compileSourceLoader(feed Object, baseURL string) (*sourceLoader, error) {
 	loader := object(feed["loader"])
 	params := object(feed["params"])
 	network, images, err := decodeSourceNetwork(feed)
@@ -33,12 +32,12 @@ func compileSourceLoader(feed Object, baseURL string, widgetFields bool) (*sourc
 	}
 	plan := &sourceLoader{
 		descriptor: feed, network: network, imageProxy: images,
-		baseURL: baseURL, widgetFields: widgetFields,
+		baseURL:         baseURL,
 		mayUseBrowser:   slices.ContainsFunc(network, feedNetworkRule.usesBrowser),
 		requiresBrowser: len(array(feed["secrets"])) > 0 || len(network) > 0 && !slices.ContainsFunc(network, func(rule feedNetworkRule) bool { return !rule.usesBrowser() }),
 	}
 	if loader["type"] != "custom" {
-		plan.parse, err = compileLoaderFormat(loader, baseURL, params, widgetFields)
+		plan.parse, err = compileLoaderFormat(loader, baseURL, params)
 		if err != nil {
 			return nil, err
 		}
@@ -97,17 +96,7 @@ func (plan *sourceLoader) run(ctx context.Context, engine *script.Engine, source
 	if err != nil {
 		return script.Result{}, err
 	}
-	if !plan.widgetFields {
-		if err := prepareLoaderHTML(ctx, out.Data, plan.baseURL); err != nil {
-			return script.Result{}, err
-		}
-	}
-	if widget != nil {
-		out.Value, err = marshal(out.Data)
-		if err == nil && len(out.Value) > 16<<20 {
-			err = fmt.Errorf("Widget result exceeds 16 MiB")
-		}
-	}
+	err = prepareLoaderHTML(ctx, out.Data, plan.baseURL)
 	return out, err
 }
 

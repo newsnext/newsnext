@@ -121,10 +121,10 @@ export async function verifyFeedShutdown(resources: string, root: string): Promi
       feeds: [{
         id: "feed",
         network: [{ scheme: "http", host: upstream.url.host }],
-        loader: { type: "custom", load: "./loaders.mjs#loadFeed" },
+        loader: { type: "custom", load: "./loaders.js#loadFeed" },
       }],
     }))
-    await writeFile(join(source, "loaders.mjs"), `
+    await writeFile(join(source, "loaders.js"), `
       export async function loadFeed(_, {fetch,signal}) {
         await fetch(${JSON.stringify(upstream.url.href)}, {signal, retry: 0, timeout: false});
         return {items: [{title: "Post", url: "https://example.com/post"}]};

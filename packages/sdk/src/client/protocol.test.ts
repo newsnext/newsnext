@@ -45,6 +45,9 @@ describe("sdk request limits", () => {
   })
 
   it("measures request size in UTF-8 bytes", () => {
-    expect(() => prepareRequest({ data: "界".repeat(3 * 1024 * 1024) })).toThrow("8 MiB")
+    const available = 8 * 1024 * 1024 - prepareRequest({ data: "" }).serialized.length
+    const data = "界".repeat(Math.floor(available / 3)) + "a".repeat(available % 3)
+    expect(() => prepareRequest({ data })).not.toThrow()
+    expect(() => prepareRequest({ data: `${data}a` })).toThrow("8 MiB")
   })
 })

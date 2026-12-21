@@ -23,14 +23,13 @@ type widgets struct {
 	mu              sync.RWMutex
 	refreshMu       sync.Mutex
 	entries         []Object
-	locations       map[string]string
 	dependencies    map[string]map[string]string
 	inputGraphs     map[string]map[string]map[string]string
 	inputOrder      map[string][]string
 	inputGeneration map[string]string
 	running         sharedWork[*widgetExecution]
 	definitions     map[string]Object
-	loaders         map[string]*Source
+	sources         map[string]*Source
 	scheduler       *widgetScheduler
 	revision        uint64
 	targetMu        sync.Mutex
@@ -41,21 +40,33 @@ type widgets struct {
 }
 
 func newWidgets(app *Server) *widgets {
-	return &widgets{app: app, entries: []Object{}, locations: map[string]string{}, dependencies: map[string]map[string]string{}, inputGraphs: map[string]map[string]map[string]string{}, inputOrder: map[string][]string{}, inputGeneration: map[string]string{}, loaders: map[string]*Source{}}
-}
-func (i *widgets) allLocations() map[string]string {
-	result := map[string]string{}
-	for _, plugin := range i.app.catalog.Plugins() {
-		for _, id := range directories(filepath.Join(plugin.Directory, "widgets")) {
-			result[id] = filepath.Join(plugin.Directory, "widgets", id)
-		}
+	return &widgets{
+		app:             app,
+		entries:         []Object{},
+		sources:         map[string]*Source{},
+		dependencies:    map[string]map[string]string{},
+		inputGraphs:     map[string]map[string]map[string]string{},
+		inputOrder:      map[string][]string{},
+		inputGeneration: map[string]string{},
 	}
-	for _, id := range directories(i.app.Config.Widgets) {
-		result[id] = filepath.Join(i.app.Config.Widgets, id)
-	}
-	return result
 }
+
+// Single-Widget operations must follow the same rules as directory discovery.
+func (i *widgets) directory(id string) string {
+	if !validPackageID(id) {
+		return ""
+	}
+	path := filepath.Join(i.app.Config.Widgets, id)
+	if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+		return ""
+	}
+	return path
+}
+
 func (i *widgets) manifest(directory string) (Object, error) {
+	if directory == "" {
+		return nil, invalid("Unknown Widget")
+	}
 	path, err := safeFile(directory, "widget.json")
 	if err != nil {
 		return nil, err
@@ -74,10 +85,6 @@ func (i *widgets) manifest(directory string) (Object, error) {
 		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
 	}
 	data := object(manifest["loader"])
-	// Pick the extraction format once from the loader, independent of the view.
-	if data["type"] == "json" || data["type"] == "html" {
-		manifest["feedExtraction"] = validate("feed", Object{"network": []any{}, "loader": data}) == nil
-	}
 	queries := object(data["queries"])
 	normalized := Object{}
 	for name, value := range queries {
@@ -141,11 +148,11 @@ func (i *widgets) manifest(directory string) (Object, error) {
 }
 func checkWidgetFiles(directory string, manifest Object) error {
 	for _, ref := range object(manifest["actions"]) {
-		if _, err := safeFile(directory, widgetModule(Object{"load": ref})); err != nil {
+		if _, err := safeFile(directory, widgetModule(ref)); err != nil {
 			return err
 		}
 	}
-	for _, file := range []string{widgetModule(object(manifest["loader"])), text(object(manifest["view"])["entry"])} {
+	for _, file := range []string{widgetModule(object(manifest["loader"])["load"]), text(object(manifest["view"])["entry"])} {
 		if file != "" {
 			if _, err := safeFile(directory, file); err != nil {
 				return err
@@ -154,79 +161,70 @@ func checkWidgetFiles(directory string, manifest Object) error {
 	}
 	return nil
 }
-func (i *widgets) inputs(directory string, manifest Object, previous map[string]string) (map[string]string, error) {
-	result := map[string]string{}
-	for path := range previous {
-		result[path] = fileHash(path)
+func widgetDataFiles(manifest Object) []string {
+	loader := object(manifest["loader"])
+	files := []string{}
+	if module := widgetModule(loader["load"]); module != "" {
+		files = append(files, module)
 	}
-	for _, value := range object(object(manifest["loader"])["queries"]) {
-		query := object(value)
-		if query["type"] == "file" {
-			path, err := safeFile(directory, text(query["path"]))
-			if err != nil {
-				return nil, err
-			}
-			result[path] = fileHash(path)
+	for _, value := range object(loader["queries"]) {
+		if query := object(value); query["type"] == "file" {
+			files = append(files, text(query["path"]))
 		}
 	}
-	if module := widgetModule(object(manifest["loader"])); module != "" {
-		path, err := safeFile(directory, module)
+	slices.Sort(files)
+	return slices.Compact(files)
+}
+
+func (i *widgets) inputs(ctx context.Context, directory string, files []string, previous map[string]string) (map[string]string, error) {
+	source, err := i.privateSource(ctx, directory)
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]string{}
+	if source != nil {
+		maps.Copy(result, source.Dependencies)
+	}
+	for _, name := range files {
+		path, err := safeFile(directory, name)
 		if err != nil {
 			return nil, err
 		}
 		result[path] = fileHash(path)
 	}
-	return result, nil
-}
-func unchanged(inputs map[string]string) bool {
-	for path, hash := range inputs {
-		if hash == "" || fileHash(path) != hash {
-			return false
+	for path := range previous {
+		if _, ok := result[path]; !ok {
+			result[path] = fileHash(path)
 		}
 	}
-	return true
+	return result, nil
 }
 func (i *widgets) Refresh(ctx context.Context) error {
 	i.refreshMu.Lock()
 	defer i.refreshMu.Unlock()
-	locations := i.allLocations()
 	entries := []Object{}
 	definitions := map[string]Object{}
-	ids := []string{}
-	for id := range locations {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
+	for _, id := range directories(i.app.Config.Widgets) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		directory := locations[id]
+		directory := filepath.Join(i.app.Config.Widgets, id)
 		manifest, err := i.manifest(directory)
 		if err != nil {
 			i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Skipping Widget %s: %v", id, err))
 			continue
 		}
-		definitions[id] = clone(manifest)
 		i.mu.RLock()
-		previous := clone(i.dependencies[directory])
+		// Published dependency maps are replaced as a unit.
+		previous := i.dependencies[directory]
 		i.mu.RUnlock()
-		inputs, err := i.inputs(directory, manifest, previous)
+		files := widgetDataFiles(manifest)
+		inputs, err := i.inputs(ctx, directory, files, previous)
 		if err != nil {
+			i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Skipping Widget %s: %v", id, err))
 			continue
 		}
-		files := []string{}
-		for _, value := range object(object(manifest["loader"])["queries"]) {
-			q := object(value)
-			if q["type"] == "file" {
-				files = append(files, text(q["path"]))
-			}
-		}
-		if module := widgetModule(object(manifest["loader"])); module != "" {
-			files = append(files, module)
-		}
-		slices.Sort(files)
-		files = slices.Compact(files)
+		definitions[id] = clone(manifest)
 		entry := Object{"hasView": len(object(manifest["view"])) > 0, "id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("widget-data", []any{widgetDataIdentity(manifest), inputs}), "dataFiles": files, "hasData": manifest["loader"] != nil}
 		if manifest["on"] != nil {
 			entry["on"] = manifest["on"]
@@ -255,18 +253,12 @@ func (i *widgets) Refresh(ctx context.Context) error {
 	if changed || canonical(i.definitions) != canonical(definitions) {
 		i.revision++
 	}
-	maps.DeleteFunc(i.loaders, func(id string, source *Source) bool {
-		return locations[id] != source.Directory || source.Revision != fingerprint("widget-data", widgetDataIdentity(definitions[id]))
+	maps.DeleteFunc(i.sources, func(id string, _ *Source) bool {
+		return definitions[id] == nil
 	})
-	i.entries, i.locations, i.definitions = entries, locations, definitions
+	i.entries, i.definitions = entries, definitions
 	for directory := range i.dependencies {
-		found := false
-		for _, active := range locations {
-			if directory == active {
-				found = true
-			}
-		}
-		if !found {
+		if definitions[filepath.Base(directory)] == nil {
 			delete(i.dependencies, directory)
 			delete(i.inputGraphs, directory)
 			delete(i.inputOrder, directory)
@@ -282,50 +274,65 @@ func (i *widgets) Refresh(ctx context.Context) error {
 func (i *widgets) Entries() []Object { i.mu.RLock(); defer i.mu.RUnlock(); return clone(i.entries) }
 func (i *widgets) ViewFile(id, name string) (string, error) {
 	i.mu.RLock()
-	directory := i.locations[id]
-	renderable := false
-	for _, entry := range i.entries {
-		if entry["id"] == id && (entry["url"] != nil || entry["icon"] == "/widgets/"+id+"/"+name) {
-			renderable = true
-		}
-	}
+	definition := i.definitions[id]
+	entry := text(object(definition["view"])["entry"])
+	icon := text(definition["icon"])
 	i.mu.RUnlock()
-	if !renderable {
+	if definition == nil || name == "" {
 		return "", os.ErrNotExist
 	}
-	return safeFile(directory, name)
-}
-func (i *widgets) List() []Object { return i.list("") }
-func (i *widgets) list(only string) []Object {
-	locations := i.allLocations()
-	ids := []string{}
-	for id := range locations {
-		ids = append(ids, id)
+	// The Widget directory also contains private manifests and backend code.
+	asset := entry != "" && strings.HasPrefix(name, "assets/")
+	if name != entry && name != icon && !asset {
+		return "", os.ErrNotExist
 	}
-	sort.Strings(ids)
+	directory := i.directory(id)
+	if directory == "" {
+		return "", os.ErrNotExist
+	}
+	path, err := safeFile(directory, name)
+	if err != nil {
+		return "", err
+	}
+	root, err := filepath.EvalSymlinks(directory)
+	if err != nil || path != filepath.Join(root, name) {
+		return "", os.ErrNotExist
+	}
+	return path, nil
+}
+func (i *widgets) inspect(id, directory string) Object {
+	manifest, err := i.manifest(directory)
+	if err == nil {
+		_, err = i.privateSource(i.app.ctx, directory)
+	}
+	if err == nil {
+		err = i.validateLoader(directory, manifest)
+	}
+	entry := Object{"id": id, "directory": directory, "valid": err == nil}
+	if err != nil {
+		entry["error"] = err.Error()
+	} else {
+		entry["title"] = manifest["title"]
+	}
+	return entry
+}
+func (i *widgets) List() []Object {
 	result := []Object{}
-	for _, id := range ids {
-		if only != "" && id != only {
-			continue
-		}
-		manifest, err := i.manifest(locations[id])
-		if err == nil && manifest["loader"] != nil && object(manifest["loader"])["type"] != "history" {
-			err = i.validateLoader(locations[id], manifest)
-		}
-		entry := Object{"id": id, "directory": locations[id], "valid": err == nil}
-		if err != nil {
-			entry["error"] = err.Error()
-		} else {
-			entry["title"] = manifest["title"]
-		}
-		result = append(result, entry)
+	for _, id := range directories(i.app.Config.Widgets) {
+		result = append(result, i.inspect(id, filepath.Join(i.app.Config.Widgets, id)))
 	}
 	return result
 }
-func (i *widgets) Validate(id string) (any, error) {
-	result := i.list(id)
-	if id != "" && len(result) == 0 {
-		return nil, invalid("Unknown Widget")
+func (i *widgets) Validate(id string) ([]Object, error) {
+	var result []Object
+	if id == "" {
+		result = i.List()
+	} else {
+		directory := i.directory(id)
+		if directory == "" {
+			return nil, invalid("Unknown Widget")
+		}
+		result = []Object{i.inspect(id, directory)}
 	}
 	for _, entry := range result {
 		delete(entry, "directory")
@@ -431,13 +438,7 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 	return key, scopes, nil
 }
 func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool, trigger string) (any, error) {
-	if !identifier.MatchString(id) {
-		return nil, invalid("Invalid Widget ID")
-	}
-	directory := i.allLocations()[id]
-	if directory == "" {
-		return nil, invalid("Unknown Widget")
-	}
+	directory := i.directory(id)
 	manifest, err := i.manifest(directory)
 	if err != nil {
 		return nil, err
@@ -473,7 +474,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	}
 	failed := string(cache[key+":failure"].Value) == "true"
 	if snapshot {
-		// A background error must not replace a good snapshot or expose plugin diagnostics.
+		// A background error must not replace a good snapshot or expose script diagnostics.
 		if !hasCache {
 			if failed {
 				return nil, fail("WIDGET_REFRESH_FAILED", "Background Widget refresh failed")
@@ -488,7 +489,8 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	}
 	previous := map[string]string{}
 	json.Unmarshal(cache[key+":inputs"].Value, &previous)
-	inputs, err := i.inputs(directory, manifest, previous)
+	files := widgetDataFiles(manifest)
+	inputs, err := i.inputs(ctx, directory, files, previous)
 	if err != nil {
 		return nil, err
 	}
@@ -500,22 +502,20 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		duration, _ := widgetInterval(value)
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
-	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && canonical(inputs) == canonical(previous) {
+	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
 		return readSnapshot([]any{})
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
 		// dynamic branch through params, secrets, network data or time.
-		inputs, err := i.inputs(directory, manifest, nil)
+		inputs, err := i.inputs(ctx, directory, files, nil)
 		if err != nil {
 			return nil, err
 		}
 		generation := fingerprint("widget-input-generation", []any{widgetDataIdentity(manifest), inputs})
 		keepBranches := unchanged(previous)
 		if keepBranches {
-			for path, hash := range previous {
-				inputs[path] = hash
-			}
+			maps.Copy(inputs, previous)
 		}
 		queries := Object{}
 		for name, value := range object(object(manifest["loader"])["queries"]) {
@@ -556,24 +556,18 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		var data any = queries
 		var encoded json.RawMessage
 		loader := object(manifest["loader"])
-		if loader["type"] != "history" {
+		if loader["type"] == "custom" {
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
 			defer cancel()
 			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}})
 			if err != nil {
 				return nil, err
 			}
-			for path, hash := range result.Dependencies {
-				inputs[path] = hash
-			}
+			maps.Copy(inputs, result.Dependencies)
 			encoded = result.Value
-			if result.Data != nil {
-				data = result.Data
-			} else {
-				data = nil
-				if err := json.Unmarshal(encoded, &data); err != nil {
-					return nil, err
-				}
+			data = nil
+			if err := json.Unmarshal(encoded, &data); err != nil {
+				return nil, err
 			}
 		}
 		refreshedAt := now()
@@ -717,7 +711,7 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	if preset == "" {
 		preset = "live-card"
 	}
-	if !identifier.MatchString(id) || !slices.Contains(protocol.WidgetCreatePresets(), preset) {
+	if !validPackageID(id) || !slices.Contains(protocol.WidgetCreatePresets(), preset) {
 		return nil, invalid("Invalid Widget ID or preset")
 	}
 	manifest := Object{"title": id, "color": "slate"}
@@ -736,7 +730,7 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	}
 	scaffolds := map[string]string{}
 	if preset == "word-cloud" {
-		scaffolds["data.mjs"] = "word-cloud-data.mjs"
+		scaffolds["data.js"] = "word-cloud-data.js"
 	}
 	if preset == "custom" || preset == "view-only" {
 		manifest["view"] = Object{"entry": "index.html"}
@@ -746,10 +740,10 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 		}
 	}
 	if preset == "custom" {
-		scaffolds["data.mjs"] = "custom-data.mjs"
+		scaffolds["data.js"] = "custom-data.js"
 	}
-	if scaffolds["data.mjs"] != "" {
-		manifest["loader"] = Object{"type": "custom", "load": "./data.mjs#load"}
+	if scaffolds["data.js"] != "" {
+		manifest["loader"] = Object{"type": "custom", "load": "./data.js#load"}
 	}
 	if manifest["loader"] != nil {
 		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}

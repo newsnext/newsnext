@@ -1,15 +1,55 @@
-import type { ActionDescriptor, ActionListOptions, ActionContext } from "@newsnext/sdk"
+import type { ActionDescriptor, ActionListOptions, PluginMethods } from "@newsnext/sdk"
 import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
-import type { FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
-import { createClient, NewsNextError } from "@newsnext/sdk"
+import type { WidgetActionContext, FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
+import { createClient, definePlugin, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { createActionsClient } from "@newsnext/sdk/actions/client"
 import { groupCount } from "@newsnext/sdk/analytics"
 import { createFetch, HTTPError } from "@newsnext/sdk/fetch"
+import { defineAction, Type } from "@newsnext/sdk/plugin"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { hash, htmlToMarkdown, nanoid, normalizeWhitespace, parseCompactNumber, parseDate, parseHtml, parseRelativeDate, parseRss, stripHtml, uuid } from "@newsnext/sdk/source"
 import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
+
+const echo = defineAction({
+  params: Type.Object({ text: Type.String(), upper: Type.Optional(Type.Boolean()) }),
+  result: Type.String(),
+  async run({ text, upper }, { signal }) {
+    signal.throwIfAborted()
+    return upper ? text.toUpperCase() : text
+  },
+})
+const methods = {
+  echo,
+  ping: () => "pong",
+  length: ({ value }: { value: string }) => value.length,
+}
+declare module "@newsnext/sdk" {
+  interface PluginActions {
+    myPlugin: PluginMethods<typeof methods>
+  }
+}
+definePlugin({
+  setup(ctx) {
+    ctx.registerActions(methods)
+    ctx.registerAction("alias", (input: { text: string }, context) => echo(input, context))
+  },
+})
+const { myPlugin } = createClient().actions
+const echoed: Promise<string> = myPlugin.echo({ text: "hello" }, { timeoutMs: 500 })
+const length: Promise<number> = myPlugin.length({ value: "hello" })
+const exists: Promise<boolean> = createClient().actions.has("myPlugin.echo")
+const ping: Promise<string> = myPlugin.ping()
+void [echoed, length, exists, ping]
+// @ts-expect-error The SDK infers parameters from the Action schema.
+void myPlugin.echo({ text: false })
+defineAction({
+  params: Type.Object({}),
+  result: Type.String(),
+  // @ts-expect-error The handler must match the result schema.
+  run: () => 42,
+})
 
 const params = { user: { type: "text", title: "User", default: "" } } as const
 const feed: FeedConfig<typeof params> = { network: [], params, metadata: { title: "{{ feed.params.user }}" }, loader: { type: "custom", load: async (params, context) => {
@@ -49,25 +89,25 @@ const hostClient = new RuntimeClient({}, async function* () {
   yield []
 })
 const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
-const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCards.data
-const actionFilter: ActionListOptions = { prefix: "board.", origin: "builtin", timeoutMs: 1000 }
+const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.actions.liveCard.load
+const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
 const boards: ReturnType<typeof client.actions.board.list> = client.actions.execute("board.list")
 void boards
+void client.actions.execute("myPlugin.echo", { text: "hello" })
+// @ts-expect-error Action names require a namespace.
 void client.actions.execute("echo")
-void client.actions.execute("sample.echo", { value: 42 }, { timeoutMs: 1000 })
 // @ts-expect-error Built-in calls still require the declared fields.
 void client.actions.execute("liveCard.load", { wrong: true })
 // @ts-expect-error A required built-in input cannot be omitted.
 void client.actions.execute("liveCard.load")
 const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
 const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
-declare const ctx: ActionContext
+declare const ctx: WidgetActionContext
 const commandResult: Promise<{ stdout: string, stderr: string, exitCode: number }> = ctx.exec("gh", ["api", "notifications"] as const)
 void commandResult
 // @ts-expect-error Commands take a literal argv of strings.
 void ctx.exec("gh", [42])
-// @ts-expect-error Script Actions receive data from the caller.
-void ctx.client
+void ctx.storage.get("key")
 const fetchJson: Promise<{ title: string }> = ctx.fetch("https://example.com/items", { searchParams: { page: 1 } }).json<{ title: string }>()
 const nativeFetch = ctx.fetch.extend({ fetch: globalThis.fetch })
 const postJson: Promise<{ ok: boolean }> = nativeFetch("https://example.com/items", { method: "POST", json: { title: "News" } }).json<{ ok: boolean }>()

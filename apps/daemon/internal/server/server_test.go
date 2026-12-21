@@ -178,11 +178,11 @@ func TestNativeServer(t *testing.T) {
 		"network":  []any{},
 		"params":   Object{"page": Object{"type": "number", "title": "Page", "default": 1}},
 		"metadata": Object{"title": []string{"Page {{ feed.params.page }}"}},
-		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
+		"loader":   Object{"type": "custom", "load": "./loaders.js#loadFeed"},
 	}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "loaders.mjs"), []byte(`export async function loadFeed(){return {items:[{url:"https://example.test/1",title:"Hello"}]}}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "loaders.js"), []byte(`export async function loadFeed(){return {items:[{url:"https://example.test/1",title:"Hello"}]}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	service, err := Start(Options{Root: root, Resources: resources, Create: true})

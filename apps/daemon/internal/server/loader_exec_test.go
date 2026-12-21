@@ -234,7 +234,7 @@ func TestExplicitEmptyFeed(t *testing.T) {
 	}
 }
 
-func TestWidgetJsonCommand(t *testing.T) {
+func TestWidgetScriptCommand(t *testing.T) {
 	command := loaderTestCommand(t)
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
 	resources, err := filepath.Abs("../../dist")
@@ -246,7 +246,13 @@ func TestWidgetJsonCommand(t *testing.T) {
 	manifest := Object{
 		"title":  "Command",
 		"exec":   []any{Object{"command": command, "args": []any{"-test.run=^TestLoaderCommandHelper$", "--", "json"}}},
-		"loader": Object{"type": "json", "exec": []any{command, "-test.run=^TestLoaderCommandHelper$", "--", "json"}, "items": "rows", "fields": Object{"label": "name", "value": "count"}},
+		"loader": Object{"type": "custom", "load": "./data.js#load"},
+	}
+	if err := writePrivateBytes(filepath.Join(dir, "data.js"), []byte(fmt.Sprintf(`export async function load(_,ctx) {
+  const {stdout} = await ctx.exec(%q, ["-test.run=^TestLoaderCommandHelper$", "--", "json"])
+  return {items:JSON.parse(stdout).rows.map(row => ({label:row.name,value:row.count}))}
+}`, command))); err != nil {
+		t.Fatal(err)
 	}
 	if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
 		t.Fatal(err)

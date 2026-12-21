@@ -180,12 +180,12 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	entry := filepath.Join(directory, "index.mjs")
-	dependency := filepath.Join(directory, "data.json")
-	os.WriteFile(entry, []byte(`import data from './data.json' with {type:'json'};export default()=>data`), 0600)
-	os.WriteFile(dependency, []byte(`{"value":1}`), 0600)
+	entry := filepath.Join(directory, "index.js")
+	dependency := filepath.Join(directory, "data.js")
+	os.WriteFile(entry, []byte(`import data from './data.js';export default()=>data`), 0600)
+	os.WriteFile(dependency, []byte(`export default {value:1}`), 0600)
 	run := func() script.Result {
-		result, err := engine.Run(context.Background(), "runAction", Object{"entry": entry}, directory, script.Host{})
+		result, err := engine.Run(context.Background(), "loadWidget", Object{"module": entry, "exportName": "default", "context": Object{}}, directory, script.Host{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestScriptCancellationAndDependencies(t *testing.T) {
 	if len(first.Dependencies) != 2 {
 		t.Fatalf("Dependency tracking: %v", first.Dependencies)
 	}
-	os.WriteFile(dependency, []byte(`{"value":2}`), 0600)
+	os.WriteFile(dependency, []byte(`export default {value:2}`), 0600)
 	second := run()
 	if string(second.Value) != `{"value":2}` || first.Dependencies[dependency] == second.Dependencies[dependency] {
 		t.Fatalf("Changed import reused: %s", second.Value)

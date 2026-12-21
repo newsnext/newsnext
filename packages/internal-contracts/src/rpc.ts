@@ -97,11 +97,8 @@ export const rpcInputSchemas = {
   "actions.list": object({
     name: Type.Optional(text),
     prefix: Type.Optional(text),
-    origin: Type.Optional(Type.Union([Type.Literal("builtin"), Type.Literal("local"), Type.Literal("plugin")])),
   }),
   "actions.execute": object({ name: id, input: record, timeoutMs: Type.Optional(timeout) }),
-  "actions.runDirectory": object({ directory: text, input: record, timeoutMs: Type.Optional(timeout) }),
-  "plugins.list": empty,
   "javascript.eval": object({ script: text, timeoutMs: Type.Optional(timeout), pretty: Type.Optional(Type.Boolean()) }),
   "widgets.list": empty,
   "widgets.data": object({ ...widgetInput, trigger: Type.Optional(Type.Union([Type.Literal("visible"), Type.Literal("manual")])) }),

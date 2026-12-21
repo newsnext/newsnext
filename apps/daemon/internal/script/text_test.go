@@ -75,7 +75,7 @@ func TestTextAndDateHelpersInSourceAndWidget(t *testing.T) {
 	engine := New(resources)
 	defer engine.Close()
 	directory := t.TempDir()
-	module := filepath.Join(directory, "data.mjs")
+	module := filepath.Join(directory, "data.js")
 	const code = `
 import * as sdk from "@newsnext/sdk/source"
 const {normalizeWhitespace, stripHtml, parseDate, parseRelativeDate, parseCompactNumber} = sdk

@@ -12,14 +12,13 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moejs"
-	"github.com/evanw/esbuild/pkg/api"
+	"github.com/MoeForge/moejs/node"
 )
 
 type compiled struct {
-	module       *moejs.Module
-	dependencies map[string]string
+	module *moejs.Module
+	digest string
 }
 type moduleLoad struct {
 	ctx    context.Context
@@ -46,7 +45,11 @@ func (l *Loader) Session(ctx context.Context) *Loader {
 }
 
 func (l *Loader) restrictImports(directory string) error {
-	for _, root := range []string{directory, l.Directory} {
+	return l.restrictRoots(directory, l.Directory)
+}
+
+func (l *Loader) restrictRoots(roots ...string) error {
+	for _, root := range roots {
 		absolute, err := filepath.Abs(root)
 		if err != nil {
 			return err
@@ -60,9 +63,27 @@ func (l *Loader) restrictImports(directory string) error {
 	return nil
 }
 
-func (l *Loader) allowImport(path string) error {
-	if len(l.readRoots) == 0 {
+// InNodeModules matches a complete path segment even on case-insensitive volumes.
+func InNodeModules(path string) bool {
+	for part := range strings.SplitSeq(filepath.ToSlash(path), "/") {
+		if strings.EqualFold(part, "node_modules") {
+			return true
+		}
+	}
+	return false
+}
+
+func checkModuleExtension(path string, bundled bool) error {
+	ext := filepath.Ext(path)
+	if ext == ".js" || !bundled && ext == ".ts" {
 		return nil
+	}
+	return fmt.Errorf("Cannot import %q: expected a .js or .ts module", filepath.Base(path))
+}
+
+func (l *Loader) allowImport(path string) error {
+	if err := checkModuleExtension(path, false); err != nil || len(l.readRoots) == 0 {
+		return err
 	}
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -71,13 +92,11 @@ func (l *Loader) allowImport(path string) error {
 	for i, root := range l.readRoots {
 		relative, err := filepath.Rel(root, resolved)
 		if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-			// The runtime directory also contains native binaries and assets.
-			// Only bundled JavaScript and the package's own modules are imports.
-			ext := strings.ToLower(filepath.Ext(resolved))
-			if ext == ".js" || i == 0 && slices.Contains([]string{".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", ".json"}, ext) {
-				return nil
+			if InNodeModules(relative) {
+				return fmt.Errorf("Cannot import %q from node_modules", relative)
 			}
-			return fmt.Errorf("Only script modules and package JSON can be imported")
+			// The runtime directory also contains native binaries and assets.
+			return checkModuleExtension(resolved, i != 0)
 		}
 	}
 	return fmt.Errorf("Script imports must stay in the package directory or bundled runtime")
@@ -85,16 +104,31 @@ func (l *Loader) allowImport(path string) error {
 
 var scriptEntrypoints = map[string]string{
 	"@newsnext/sdk":           "sdk-client.js",
+	"@newsnext/sdk/plugin":    "plugin-api.js",
 	"@newsnext/sdk/analytics": "analytics-api.js",
 	"@newsnext/sdk/fetch":     "fetch-api.js",
 	"@newsnext/sdk/source":    "source-api.js",
+}
+
+func hostModule(name string) bool {
+	_, sdk := scriptEntrypoints[name]
+	return sdk || name == "node:buffer"
+}
+
+// Static and dynamic imports share one resolver. The host supplies absolute entry paths.
+func checkFileImport(name string) error {
+	local := filepath.IsAbs(name) || strings.HasPrefix(name, "./") || strings.HasPrefix(name, "../")
+	if !local || InNodeModules(name) {
+		return fmt.Errorf("Module %q is unavailable. Use local files or host modules without node_modules", name)
+	}
+	return nil
 }
 
 // Eval can load public SDK modules and Buffer. Only shipped modules may
 // resolve their own statically linked chunks, never a path supplied by eval.
 func evalResolver(resolve moejs.Resolver) moejs.Resolver {
 	return func(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
-		if _, ok := scriptEntrypoints[specifier]; ok || specifier == "node:buffer" || specifier == "buffer" {
+		if hostModule(specifier) {
 			return resolve(referrer, specifier)
 		}
 		if module, ok := referrer.(*moejs.Module); ok && slices.Contains(module.Requests(), specifier) {
@@ -105,6 +139,9 @@ func evalResolver(resolve moejs.Resolver) moejs.Resolver {
 }
 
 func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Module, error) {
+	if specifier == "node:buffer" {
+		return node.Resolver(nil)(referrer, specifier)
+	}
 	if strings.HasPrefix(specifier, "node:") || strings.HasPrefix(specifier, "bun:") || specifier == "bun" {
 		return nil, fmt.Errorf("Script module %s is unavailable in moejs", specifier)
 	}
@@ -121,6 +158,9 @@ func (l *Loader) Resolve(referrer moejs.Referrer, specifier string) (*moejs.Modu
 			return nil, err
 		}
 		path = filepath.FromSlash(u.Path)
+	}
+	if err := checkFileImport(path); err != nil {
+		return nil, err
 	}
 	if !filepath.IsAbs(path) {
 		base := l.Directory
@@ -142,15 +182,8 @@ func (l *Loader) Meta(r *moejs.Realm, m *moejs.Module, meta *moejs.Object) error
 	return nil
 }
 
-func fileDigest(path string) string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return contentDigest(b)
-}
-
-func contentDigest(content []byte) string {
+// ContentDigest identifies the exact bytes used by compiled modules and manifest dependencies.
+func ContentDigest(content []byte) string {
 	sum := sha256.Sum256(content)
 	return hex.EncodeToString(sum[:])
 }
@@ -159,10 +192,6 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 	path = filepath.Clean(path)
 	if err := l.allowImport(path); err != nil {
 		return nil, err
-	}
-	cacheKey := path
-	if len(l.readRoots) > 0 {
-		cacheKey = strings.Join(l.readRoots, "\x00") + "\x00" + path
 	}
 	for {
 		if err := context.Cause(l.ctx); err != nil {
@@ -173,7 +202,7 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 			l.mu.Unlock()
 			return used.module, nil
 		}
-		if pending := l.loading[cacheKey]; pending != nil {
+		if pending := l.loading[path]; pending != nil {
 			l.mu.Unlock()
 			select {
 			case <-l.ctx.Done():
@@ -190,19 +219,14 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 			if pending.err != nil {
 				return nil, pending.err
 			}
-			for file := range pending.result.dependencies {
-				if err := l.allowImport(file); err != nil {
-					return nil, err
-				}
-			}
 			l.mu.Lock()
 			l.used[path] = pending.result
 			l.mu.Unlock()
 			return pending.result.module, nil
 		}
 		pending := &moduleLoad{ctx: l.ctx, done: make(chan struct{})}
-		l.loading[cacheKey] = pending
-		previous := l.modules[cacheKey]
+		l.loading[path] = pending
+		previous := l.modules[path]
 		l.mu.Unlock()
 
 		result, err := l.load(path, previous)
@@ -211,40 +235,26 @@ func (l *Loader) Module(path string) (*moejs.Module, error) {
 		}
 		l.mu.Lock()
 		if err == nil {
-			if _, exists := l.modules[cacheKey]; !exists && len(l.modules) >= 256 {
+			if _, exists := l.modules[path]; !exists && len(l.modules) >= 256 {
 				for key := range l.modules {
 					delete(l.modules, key)
 					break
 				}
 			}
-			l.modules[cacheKey] = result
+			l.modules[path] = result
 			l.used[path] = result
 		}
 		pending.result, pending.err = result, err
-		delete(l.loading, cacheKey)
+		delete(l.loading, path)
 		close(pending.done)
 		l.mu.Unlock()
 		return result.module, err
 	}
 }
 
-// Only cache bookkeeping holds the shared lock; file I/O and compilation are per module.
+// Cache unlinked modules by path and content. moejs resolves each import
+// through the current session, including imports of unchanged modules.
 func (l *Loader) load(path string, previous compiled) (compiled, error) {
-	if previous.module != nil {
-		valid := true
-		for file, hash := range previous.dependencies {
-			if err := context.Cause(l.ctx); err != nil {
-				return compiled{}, err
-			}
-			if err := l.allowImport(file); err != nil || fileDigest(file) != hash {
-				valid = false
-				break
-			}
-		}
-		if valid {
-			return previous, nil
-		}
-	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return compiled{}, err
@@ -252,80 +262,31 @@ func (l *Loader) load(path string, previous compiled) (compiled, error) {
 	if !info.Mode().IsRegular() || info.Size() > 16<<20 {
 		return compiled{}, fmt.Errorf("Script module is not a regular file within 16 MiB: %s", path)
 	}
-	dependencies := map[string]string{}
-	var content []byte
-	// Shipped modules have already been bundled; author modules resolve their
-	// own relative files and installed packages through esbuild's resolver.
-	rel, _ := filepath.Rel(l.Directory, path)
-	if strings.HasPrefix(rel, ".."+string(filepath.Separator)) || rel == ".." {
-		build, err := api.Context(api.BuildOptions{
-			EntryPoints: []string{path}, AbsWorkingDir: filepath.Dir(path),
-			Bundle: true, Write: false, Format: api.FormatESModule,
-			Platform: api.PlatformNeutral, Target: api.ES2024, Metafile: true,
-			External: []string{"node:*", "fs", "fs/promises", "buffer", "@newsnext/sdk", "@newsnext/sdk/*"},
-			LogLevel: api.LogLevelSilent,
-			Plugins: []api.Plugin{{Name: "execution-context", Setup: func(build api.PluginBuild) {
-				build.OnStart(func() (api.OnStartResult, error) { return api.OnStartResult{}, l.ctx.Err() })
-				if len(l.readRoots) > 0 {
-					build.OnLoad(api.OnLoadOptions{Filter: ".*", Namespace: "file"}, func(args api.OnLoadArgs) (api.OnLoadResult, error) {
-						return api.OnLoadResult{}, l.allowImport(args.Path)
-					})
-				}
-			}}},
-		})
-		if err != nil {
-			return compiled{}, err
-		}
-		defer build.Dispose()
-		stop := context.AfterFunc(l.ctx, build.Cancel)
-		defer stop()
-		result := build.Rebuild()
-		if err := context.Cause(l.ctx); err != nil {
-			return compiled{}, err
-		}
-		if len(result.Errors) > 0 {
-			return compiled{}, fmt.Errorf("%s: %s", path, result.Errors[0].Text)
-		}
-		content = result.OutputFiles[0].Contents
-		var metadata struct {
-			Inputs map[string]any `json:"inputs"`
-		}
-		if err := json.Unmarshal([]byte(result.Metafile), &metadata); err != nil {
-			return compiled{}, err
-		}
-		for file := range metadata.Inputs {
-			if err := context.Cause(l.ctx); err != nil {
-				return compiled{}, err
-			}
-			if !filepath.IsAbs(file) {
-				file = filepath.Join(filepath.Dir(path), file)
-			}
-			dependencies[file] = fileDigest(file)
-		}
-	} else {
-		content, err = os.ReadFile(path)
-		if err != nil {
-			return compiled{}, err
-		}
-		dependencies[path] = contentDigest(content)
-	}
-	mod, err := moejs.CompileWith(path, string(content), moejs.CompileOptions{Context: l.ctx})
+	content, err := os.ReadFile(path)
 	if err != nil {
 		return compiled{}, err
 	}
-	return compiled{mod, dependencies}, nil
+	digest := ContentDigest(content)
+	if previous.module != nil && previous.digest == digest {
+		return previous, nil
+	}
+	mod, err := moejs.CompileWith(path, string(content), moejs.CompileOptions{
+		Context: l.ctx, TypeScript: filepath.Ext(path) == ".ts",
+	})
+	if err != nil {
+		return compiled{}, err
+	}
+	return compiled{module: mod, digest: digest}, nil
 }
 
 func (l *Loader) Dependencies() map[string]string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	result := map[string]string{}
-	for _, used := range l.used {
-		for path, hash := range used.dependencies {
-			rel, _ := filepath.Rel(l.Directory, path)
-			if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-				result[path] = hash
-			}
+	for path, used := range l.used {
+		rel, err := filepath.Rel(l.Directory, path)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			result[path] = used.digest
 		}
 	}
 	return result

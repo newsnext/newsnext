@@ -2,18 +2,14 @@ import type { Static, TSchema } from "typebox"
 
 export type ActionKind = "mutation" | "query" | "command"
 
-export type ActionOrigin = "builtin" | "local" | "plugin"
-
-export type ActionDescriptor = {
+export interface ActionDescriptor {
+  pluginId?: string
   name: string
   description: string
   inputSchema: TSchema
   outputSchema: TSchema
-} & (
-  | { origin: "builtin", kind: ActionKind }
-  | { origin: "local", kind: "command" }
-  | { origin: "plugin", kind: "command", pluginId: string, pluginName: string }
-)
+  kind: ActionKind
+}
 
 export interface ActionContract<
   Name extends string = string,

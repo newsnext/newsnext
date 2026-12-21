@@ -14,13 +14,7 @@ import (
 var contractJSON []byte
 
 type ActionDescriptor struct {
-	Origin      string `json:"origin"`
 	PluginID    string `json:"pluginId,omitempty"`
-	PluginName  string `json:"pluginName,omitempty"`
-	directory   string
-	importRoot  string
-	network     []feedNetworkRule
-	execRules   []any
 	Name        string `json:"name"`
 	Kind        string `json:"kind"`
 	Description string `json:"description"`
@@ -54,23 +48,11 @@ func initializeContracts() error {
 		}
 		for i := range contracts.Actions {
 			action := &contracts.Actions[i]
-			action.Origin = "builtin"
 			definitions[action.Name+".input"] = action.Input
 			definitions[action.Name+".output"] = action.Output
 		}
 		for key, value := range definitions {
-			compiler := jsonschema.NewCompiler()
-			compiler.DefaultDraft(jsonschema.Draft2020)
-			b, _ := json.Marshal(modernSchema(value))
-			document, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-			if err == nil {
-				err = compiler.AddResource("urn:newsnext:"+key, document)
-			}
-			if err != nil {
-				schemaFailure = err
-				return
-			}
-			schema, err := compiler.Compile("urn:newsnext:" + key)
+			schema, err := compileContract(key, value)
 			if err != nil {
 				schemaFailure = fmt.Errorf("%s: %w", key, err)
 				return
@@ -80,6 +62,26 @@ func initializeContracts() error {
 	})
 	return schemaFailure
 }
+func compileContract(key string, value Object) (*jsonschema.Schema, error) {
+	compiler := jsonschema.NewCompiler()
+	compiler.DefaultDraft(jsonschema.Draft2020)
+	// Contracts are self-contained. Never follow external references from installed code.
+	compiler.UseLoader(jsonschema.SchemeURLLoader{})
+	b, err := json.Marshal(modernSchema(value))
+	if err != nil {
+		return nil, err
+	}
+	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	urn := "urn:newsnext:" + key
+	if err := compiler.AddResource(urn, document); err != nil {
+		return nil, err
+	}
+	return compiler.Compile(urn)
+}
+
 func validate(name string, value any) error {
 	if err := initializeContracts(); err != nil {
 		return err
@@ -92,17 +94,6 @@ func validate(name string, value any) error {
 		return invalid(err.Error())
 	}
 	return nil
-}
-func validateJSONSchema(definition Object, value any) error {
-	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("urn:newsnext:local", modernSchema(definition)); err != nil {
-		return err
-	}
-	schema, err := compiler.Compile("urn:newsnext:local")
-	if err != nil {
-		return err
-	}
-	return schema.Validate(value)
 }
 func modernSchema(value any) any {
 	switch value := value.(type) {

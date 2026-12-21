@@ -11,12 +11,12 @@ import (
 )
 
 func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T) {
-	app, _ := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
+	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
 	data := &app.workspace.state.Data
 	for _, id := range []string{"card", "removed"} {
 		data.LiveCards[id] = Card{FeedID: "example:feed", HistoryScopeID: id, Patch: Object{}}
 	}
-	manifest, err := app.widgets.manifest(app.widgets.locations["example"])
+	manifest, err := app.widgets.manifest(directory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 }
 
 func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
-	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{"manual": Object{}}, "loader": Object{"type": "custom", "load": "./data.mjs#load"}})
+	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{"manual": Object{}}, "loader": Object{"type": "custom", "load": "./data.js#load"}})
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
 		t.Fatal(err)
@@ -78,10 +78,10 @@ func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
 	app.Config.Resources = resources
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
-	module, helper := filepath.Join(directory, "data.mjs"), filepath.Join(directory, "helper.mjs")
+	module, helper := filepath.Join(directory, "data.js"), filepath.Join(directory, "helper.js")
 	for path, body := range map[string]string{
 		helper: `export const title="First"`,
-		module: `import {title} from "./helper.mjs"; export const load = ()=>({feed:{items:[{title}]}})`,
+		module: `import {title} from "./helper.js"; export const load = ()=>({feed:{items:[{title}]}})`,
 	} {
 		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
@@ -152,7 +152,7 @@ func TestCacheMaintenanceRetainsWidgetSnapshotWhileDefinitionIsInvalid(t *testin
 }
 
 func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
-	manifest := Object{"title": "Example", "on": Object{"manual": Object{}}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "loader": Object{"type": "custom", "load": "./data.mjs#load"}}
+	manifest := Object{"title": "Example", "on": Object{"manual": Object{}}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "loader": Object{"type": "custom", "load": "./data.js#load"}}
 	app, directory := widgetTestServer(t, manifest)
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
@@ -161,9 +161,9 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
 	for path, body := range map[string]string{
-		"data.mjs": `export const load = async (params)=>{const {title}=await import(params.mode==="a"?"./a.mjs":"./b.mjs");return {feed:{items:[{title}]}}}`,
-		"a.mjs":    `export const title="A"`,
-		"b.mjs":    `export const title="B"`,
+		"data.js": `export const load = async (params)=>{const {title}=await import(params.mode==="a"?"./a.js":"./b.js");return {feed:{items:[{title}]}}}`,
+		"a.js":    `export const title="A"`,
+		"b.js":    `export const title="B"`,
 	} {
 		if err := os.WriteFile(filepath.Join(directory, path), []byte(body), 0600); err != nil {
 			t.Fatal(err)
@@ -177,13 +177,13 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"a.mjs", "b.mjs"} {
+	for _, name := range []string{"a.js", "b.js"} {
 		path, _ := filepath.EvalSymlinks(filepath.Join(directory, name))
 		if app.widgets.dependencies[directory][path] == "" {
 			t.Fatalf("Conditional Widget input lost %s", name)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(directory, "a.mjs"), []byte(`export const title="Updated A"`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "a.js"), []byte(`export const title="Updated A"`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.widgets.Refresh(t.Context()); err != nil {

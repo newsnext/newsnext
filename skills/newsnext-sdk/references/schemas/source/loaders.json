@@ -11,7 +11,10 @@
       "properties": {
         "request": {
           "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+          "not": {
+            "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+          }
         },
         "fetchOptions": {
           "type": "object",
@@ -173,7 +176,10 @@
       "properties": {
         "request": {
           "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+          "not": {
+            "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+          }
         },
         "fetchOptions": {
           "type": "object",
@@ -321,7 +327,10 @@
       "properties": {
         "request": {
           "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+          "not": {
+            "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+          }
         },
         "fetchOptions": {
           "type": "object",
@@ -455,7 +464,10 @@
         },
         "load": {
           "type": "string",
-          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+          "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+          "not": {
+            "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+          }
         }
       },
       "additionalProperties": false

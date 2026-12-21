@@ -91,18 +91,17 @@ func (s *Server) storageCardTitles(ctx context.Context, tx *sql.Tx, datasets []h
 	return titles, ctx.Err()
 }
 
-// Catalog discovery includes plugin and single-file Sources even before
+// Catalog discovery includes directory and single-file Sources even before
 // their Feeds load. Never treat a load failure as proof of a missing file.
 func missingStorageSource(src *Source) bool {
 	if src == nil {
 		return true
 	}
-	for _, path := range src.Paths {
-		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-			return false
-		}
+	if src.manifestPath == "" {
+		return false
 	}
-	return len(src.Paths) > 0
+	_, err := os.Stat(src.manifestPath)
+	return errors.Is(err, os.ErrNotExist)
 }
 
 type storageLabels struct {
@@ -129,7 +128,7 @@ func (s *Server) storageLabels(ctx context.Context, streams map[string]string) (
 				src = s.catalog.Source(id)
 				if missingStorageSource(src) {
 					labels.missing[id] = true
-				} else if src.Feeds == nil && len(src.Paths) > 0 {
+				} else if src.Feeds == nil && src.manifestPath != "" {
 					if _, err := s.catalog.Resolve(ctx, id); err != nil {
 						return labels, err
 					}

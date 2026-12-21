@@ -48,7 +48,7 @@ it("installs its complete skill for agent loading after relocation", async () =>
   expect(installed.stdout).toContain(`Installed newsnext-sdk to ${join(await realpath(skills), "newsnext-sdk")}`)
   expect((await lstat(join(skills, "newsnext-sdk"))).isSymbolicLink()).toBe(true)
   expect(await realpath(join(skills, "newsnext-sdk"))).toBe(await realpath(join(dirname(binary), "skills/newsnext-sdk")))
-  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/plugins.md", "references/schemas/feed.json", "references/examples/custom-html-widget/index.html"]) {
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/widget-authoring.md", "references/schemas/feed.json", "references/examples/custom-html-widget/index.html"]) {
     expect(await readFile(join(skills, "newsnext-sdk", reference), "utf8")).toBe(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
   }
   const repeated = await run("install-skill", skills)
@@ -97,29 +97,33 @@ it("CLI operations connect to explicitly started isolated development daemons", 
   const one = join(temporary, "one")
   const two = join(temporary, "two")
   await mkdir(two)
-  await write(join(one, "actions/echo/action.json"), { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } })
-  await write(join(one, "actions/echo/index.mjs"), "export default async input => input")
-  await write(join(one, "sources/login/source.json"), { title: "Login", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }] })
-  await write(join(one, "sources/login/loaders.mjs"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export async function loadFeed() { throw new FeedLoginRequiredError('https://example.com/login'); }`)
+  await write(join(one, "plugins/greeting/index.ts"), `import { definePlugin } from "@newsnext/sdk"
+    export default definePlugin({setup(ctx){ctx.registerAction("hello", ({name}) => "Hello " + name)}})`)
+  await write(join(one, "sources/login/source.json"), { title: "Login", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "custom", load: "./loaders.js#loadFeed" } }] })
+  await write(join(one, "sources/login/loaders.js"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export async function loadFeed() { throw new FeedLoginRequiredError('https://example.com/login'); }`)
 
   try {
     await developmentDaemon(one)
     const status = await cli<{ paths: { config: string, sources: string } }>(one, ["status", "--json"])
-    expect(status.paths).toMatchObject({ config: one, sources: join(one, "sources") })
+    expect(status.paths).toMatchObject({ config: one, sources: join(one, "sources"), plugins: join(one, "plugins") })
+    expect(await cli(one, ["eval", "return await client.actions.has('greeting.hello')"])).toBe(true)
+    expect(await cli(one, ["eval", "return await client.actions.greeting.hello({name:'NewsNext'})"])).toBe("Hello NewsNext")
+    expect(await cli(one, ["eval", "return await client.actions.list({prefix:'greeting.'})"])).toMatchObject([{ name: "greeting.hello", pluginId: "greeting" }])
     expect(status).not.toHaveProperty("workspace")
     expect(status).not.toHaveProperty("localSources")
     expect(await cli(one, ["eval", "return (await client.status()).paths"])).toEqual(status.paths)
     const loginError = await cli(one, ["eval", "try { await client.actions.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
     expect(loginError).toMatchObject({ name: "NewsNextError", code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
     expect(await cli(one, ["eval", "try { await client.actions.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
-    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.actions.list({origin:'local'})"])).map((action: { name: string }) => action.name)).toStrictEqual(["echo"])
+    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.actions.list({name:'board.list'})"])).map((action: { name: string }) => action.name)).toStrictEqual(["board.list"])
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
     await developmentDaemon(two)
+    expect(await cli(two, ["eval", "return await client.actions.has('greeting.hello')"])).toBe(false)
+    expect(await cli(two, ["eval", "return await client.actions.list({prefix:'greeting.'})"])).toEqual([])
     await cli(two, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"two\"}]}); return true"])
     const read = "return (await client.cache.getMany({namespace:\"scope\",keys:[\"key\"]})).key.value"
     expect(await cli(one, ["eval", read])).toBe("one")
     expect(await cli(two, ["eval", read])).toBe("two")
-    expect(await cli(one, ["eval", "return await client.actions.execute('echo', {value:42})"])).toStrictEqual({ value: 42 })
     const alias = join(temporary, "alias")
     await symlink(one, alias, "junction")
     expect(await cli(alias, ["eval", read])).toBe("one")
@@ -130,34 +134,25 @@ it("CLI operations connect to explicitly started isolated development daemons", 
     await cli(two, ["stop"], { text: true }).catch(() => {})
   }
 }, 15_000)
-it("ignores synchronized registries while preserving local plugins, Actions and Widgets", async () => {
+it("ignores synchronized registries while preserving local Sources and Widgets", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext-registry-cli-"))
   const root = join(temporary, "config")
   await mkdir(root, { recursive: true })
   await write(join(root, "registries.json"), { registries: {}, sources: {} })
   await write(join(root, "runtime/registries/official/sources/shared.json"), { title: "Registry", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/feed" } }] })
-  await write(join(root, "plugins/demo/plugin.json"), { name: "Demo" })
-  await write(join(root, "plugins/demo/sources/plugin-only.json"), { title: "Plugin", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/plugin" } }] })
-  await write(join(root, "plugins/demo/lib/identity.mjs"), "export const identity = value => value")
-  await write(join(root, "plugins/demo/actions/echo/action.json"), { description: "Echo", inputSchema: {}, outputSchema: {} })
-  await write(join(root, "plugins/demo/actions/echo/index.mjs"), "import { identity } from '../../lib/identity.mjs'; export default async input => identity(input)")
-  await write(join(root, "plugins/demo/widgets/sample/widget.json"), { title: "Sample" })
+  await write(join(root, "widgets/sample/widget.json"), { title: "Sample", loader: { type: "custom", load: "./data.js#load" } })
+  await write(join(root, "widgets/sample/data.js"), "export function load(){return null}")
+  await write(join(root, "widgets/sample/source.json"), { title: "Private", color: "blue", feeds: [{ id: "local", network: [], loader: { type: "custom", load: "./data.js#load" } }] })
   try {
     await developmentDaemon(root)
     let sources = await cli<{ id: string, title: string }[]>(root, ["eval", "return await client.actions.source.list()"])
     expect(sources.find(source => source.id === "shared")).toBeUndefined()
     const endpoint = endpointPath(scopedIpcName(join(root, "data", "newsnext.history.db"), root))
-    await write(join(root, "plugins/demo/sources/shared.json"), { title: "Plugin override", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/override" } }] })
-    await rpcCall(endpoint, "catalog.reload")
-    sources = await cli(root, ["eval", "return await client.actions.source.list()"])
-    expect(sources.find(source => source.id === "shared")?.title).toBe("Plugin override")
     await write(join(root, "sources/shared.json"), { title: "Private", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/private" } }] })
     await rpcCall(endpoint, "catalog.reload")
     sources = await cli(root, ["eval", "return await client.actions.source.list()"])
     expect(sources.find(source => source.id === "shared")?.title).toBe("Private")
-    expect(sources.find(source => source.id === "plugin-only")?.title).toBe("Plugin")
-    expect(await cli(root, ["eval", "return await client.actions.execute('demo.echo', {value:42})"])).toEqual({ value: 42 })
-    expect(await cli(root, ["eval", "return await client.plugins.list()"])).toMatchObject([{ id: "demo" }])
+    expect(sources.find(source => source.id === "sample")).toBeUndefined()
     expect(await cli(root, ["widget", "list"])).toMatchObject([{ id: "sample" }])
   } finally {
     await cli(root, ["stop"], { text: true }).catch(() => {})
@@ -245,28 +240,28 @@ it("keeps public command results compact and preserves validation failures as da
     expect(status.code, status.stderr).toBe(0)
     expect(status.stdout).toContain("NewsNext Server is running")
     expect(Buffer.byteLength(status.stdout)).toBeLessThan(4096)
-    await write(join(root, "actions/inspect/action.json"), {
-      description: "Inspect",
-      inputSchema: {},
-      outputSchema: {},
+    await write(join(root, "widgets/inspect/widget.json"), {
+      title: "Inspect",
+      loader: { type: "custom", load: "./index.js#load" },
       exec: [{ command: "newsnext-test-missing-tool", args: ["private-arg"] }],
     })
-    await write(join(root, "actions/inspect/index.mjs"), "throw new Error(\"ACTION_MUST_NOT_RUN\")")
+    await write(join(root, "widgets/inspect/index.js"), "throw new Error(\"WIDGET_MUST_NOT_RUN\")")
     const report = await result(["doctor", "--json"])
     expect(report.code, report.stderr).toBe(0)
     expect(JSON.parse(report.stdout).commands).toEqual([{
       command: "newsnext-test-missing-tool",
       available: false,
       code: "EXEC_NOT_FOUND",
-      usedBy: ["action:inspect"],
+      usedBy: ["widget:inspect"],
     }])
     expect(report.stdout).not.toContain("private-arg")
     const doctor = await result(["doctor", "--json=false"])
     expect(doctor.code, doctor.stderr).toBe(0)
     expect(doctor.stdout).toContain("NewsNext diagnostics")
     expect(doctor.stdout).toMatch(/newsnext-test-missing-tool\s+Missing/)
-    expect(doctor.stdout).toContain("action:inspect")
+    expect(doctor.stdout).toContain("widget:inspect")
     expect(doctor.stdout).not.toContain("private-arg")
+    await rm(join(root, "widgets/inspect"), { recursive: true })
 
     expect(await cli(root, ["--ipc-name", basename(endpoint), "widget", "list", "--json"])).toEqual([])
     const created = await result(["widget", "create", "audit", "--preset", "custom"])
@@ -280,7 +275,7 @@ it("keeps public command results compact and preserves validation failures as da
       expect(response.stdout).toContain("Valid")
     }
     // Listing and static validation must never execute or print the data script.
-    await write(join(root, "widgets/audit/data.mjs"), `throw new Error("DATA_SCRIPT_MUST_NOT_RUN")`)
+    await write(join(root, "widgets/audit/data.js"), `throw new Error("DATA_SCRIPT_MUST_NOT_RUN")`)
     for (const args of [["widget", "list", "--json"], ["widget", "validate", "audit", "--pretty"]]) {
       const response = await result(args)
       expect(response.code, response.stderr).toBe(0)

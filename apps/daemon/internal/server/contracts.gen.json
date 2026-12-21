@@ -789,6 +789,17 @@
                             "metadata": {
                               "type": "object",
                               "properties": {
+                                "icon": {
+                                  "type": "string"
+                                },
+                                "presentation": {
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "list",
+                                    "ranking"
+                                  ]
+                                },
                                 "badge": {
                                   "type": "string"
                                 },
@@ -1298,6 +1309,17 @@
                             "metadata": {
                               "type": "object",
                               "properties": {
+                                "icon": {
+                                  "type": "string"
+                                },
+                                "presentation": {
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "list",
+                                    "ranking"
+                                  ]
+                                },
                                 "badge": {
                                   "type": "string"
                                 },
@@ -1847,6 +1869,17 @@
                         "metadata": {
                           "type": "object",
                           "properties": {
+                            "icon": {
+                              "type": "string"
+                            },
+                            "presentation": {
+                              "type": "string",
+                              "enum": [
+                                "auto",
+                                "list",
+                                "ranking"
+                              ]
+                            },
                             "badge": {
                               "type": "string"
                             },
@@ -2085,6 +2118,17 @@
                 "metadata": {
                   "type": "object",
                   "properties": {
+                    "icon": {
+                      "type": "string"
+                    },
+                    "presentation": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "list",
+                        "ranking"
+                      ]
+                    },
                     "badge": {
                       "type": "string"
                     },
@@ -2304,6 +2348,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -2449,6 +2504,17 @@
                   "metadata": {
                     "type": "object",
                     "properties": {
+                      "icon": {
+                        "type": "string"
+                      },
+                      "presentation": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "list",
+                          "ranking"
+                        ]
+                      },
                       "badge": {
                         "type": "string"
                       },
@@ -2572,6 +2638,17 @@
                 "metadata": {
                   "type": "object",
                   "properties": {
+                    "icon": {
+                      "type": "string"
+                    },
+                    "presentation": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "list",
+                        "ranking"
+                      ]
+                    },
                     "badge": {
                       "type": "string"
                     },
@@ -2714,6 +2791,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -2862,6 +2950,17 @@
                 "metadata": {
                   "type": "object",
                   "properties": {
+                    "icon": {
+                      "type": "string"
+                    },
+                    "presentation": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "list",
+                        "ranking"
+                      ]
+                    },
                     "badge": {
                       "type": "string"
                     },
@@ -2956,16 +3055,18 @@
                   {
                     "type": "object",
                     "properties": {
-                      "title": {
+                      "icon": {
                         "type": "string"
+                      },
+                      "presentation": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "list",
+                          "ranking"
+                        ]
                       },
                       "badge": {
-                        "type": "string"
-                      },
-                      "desc": {
-                        "type": "string"
-                      },
-                      "home": {
                         "type": "string"
                       },
                       "color": {
@@ -2984,6 +3085,15 @@
                           "orange",
                           "slate"
                         ]
+                      },
+                      "desc": {
+                        "type": "string"
+                      },
+                      "home": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
                       }
                     },
                     "additionalProperties": false
@@ -3040,6 +3150,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -3155,6 +3276,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -3270,6 +3402,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -3385,6 +3528,17 @@
               "metadata": {
                 "type": "object",
                 "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "presentation": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "list",
+                      "ranking"
+                    ]
+                  },
                   "badge": {
                     "type": "string"
                   },
@@ -5848,6 +6002,17 @@
                           "metadata": {
                             "type": "object",
                             "properties": {
+                              "icon": {
+                                "type": "string"
+                              },
+                              "presentation": {
+                                "type": "string",
+                                "enum": [
+                                  "auto",
+                                  "list",
+                                  "ranking"
+                                ]
+                              },
                               "badge": {
                                 "type": "string"
                               },
@@ -6345,6 +6510,17 @@
                         "metadata": {
                           "type": "object",
                           "properties": {
+                            "icon": {
+                              "type": "string"
+                            },
+                            "presentation": {
+                              "type": "string",
+                              "enum": [
+                                "auto",
+                                "list",
+                                "ranking"
+                              ]
+                            },
                             "badge": {
                               "type": "string"
                             },
@@ -7392,6 +7568,17 @@
                 "metadata": {
                   "type": "object",
                   "properties": {
+                    "icon": {
+                      "type": "string"
+                    },
+                    "presentation": {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "list",
+                        "ranking"
+                      ]
+                    },
                     "badge": {
                       "type": "string"
                     },
@@ -8503,244 +8690,6 @@
     }
   ],
   "schemas": {
-    "action": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
-      "type": "object",
-      "required": [
-        "description",
-        "inputSchema",
-        "outputSchema"
-      ],
-      "properties": {
-        "description": {
-          "type": "string",
-          "pattern": "\\S"
-        },
-        "network": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "object",
-                "required": [
-                  "host",
-                  "transport"
-                ],
-                "properties": {
-                  "host": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "scheme": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "http"
-                      },
-                      {
-                        "type": "string",
-                        "const": "https"
-                      }
-                    ]
-                  },
-                  "path": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "pathPrefix": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "transport": {
-                    "type": "string",
-                    "const": "extension.render"
-                  },
-                  "waitFor": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 1024
-                  },
-                  "methods": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "const": "GET"
-                        },
-                        {
-                          "type": "string",
-                          "const": "HEAD"
-                        },
-                        {
-                          "type": "string",
-                          "const": "POST"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PUT"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PATCH"
-                        },
-                        {
-                          "type": "string",
-                          "const": "DELETE"
-                        },
-                        {
-                          "type": "string",
-                          "const": "OPTIONS"
-                        }
-                      ]
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "default": [
-                      "GET"
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "required": [
-                  "host"
-                ],
-                "properties": {
-                  "host": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "scheme": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "http"
-                      },
-                      {
-                        "type": "string",
-                        "const": "https"
-                      }
-                    ]
-                  },
-                  "path": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "pathPrefix": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "transport": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "direct"
-                      },
-                      {
-                        "type": "string",
-                        "const": "extension.fetch"
-                      }
-                    ],
-                    "default": "direct"
-                  },
-                  "context": {
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "credentials": {
-                    "type": "string",
-                    "const": "include"
-                  },
-                  "methods": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "const": "GET"
-                        },
-                        {
-                          "type": "string",
-                          "const": "HEAD"
-                        },
-                        {
-                          "type": "string",
-                          "const": "POST"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PUT"
-                        },
-                        {
-                          "type": "string",
-                          "const": "PATCH"
-                        },
-                        {
-                          "type": "string",
-                          "const": "DELETE"
-                        },
-                        {
-                          "type": "string",
-                          "const": "OPTIONS"
-                        }
-                      ]
-                    },
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "default": [
-                      "GET"
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            ]
-          },
-          "maxItems": 32
-        },
-        "exec": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "command"
-            ],
-            "properties": {
-              "command": {
-                "type": "string",
-                "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$",
-                "maxLength": 128
-              },
-              "args": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "maxLength": 4096
-                },
-                "maxItems": 128
-              }
-            },
-            "additionalProperties": false
-          },
-          "maxItems": 32
-        },
-        "inputSchema": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
-        "outputSchema": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        }
-      },
-      "additionalProperties": false
-    },
     "params": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
@@ -9160,21 +9109,6 @@
               "additionalProperties": false
             }
           ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "plugin": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$comment": "Generated from @newsnext/sdk TypeBox definitions; do not edit directly.",
-      "type": "object",
-      "required": [
-        "name"
-      ],
-      "properties": {
-        "name": {
-          "type": "string",
-          "pattern": "\\S"
         }
       },
       "additionalProperties": false
@@ -11272,7 +11206,10 @@
           "properties": {
             "request": {
               "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+              "not": {
+                "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+              }
             },
             "fetchOptions": {
               "type": "object",
@@ -11434,7 +11371,10 @@
           "properties": {
             "request": {
               "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+              "not": {
+                "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+              }
             },
             "fetchOptions": {
               "type": "object",
@@ -11582,7 +11522,10 @@
           "properties": {
             "request": {
               "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+              "not": {
+                "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+              }
             },
             "fetchOptions": {
               "type": "object",
@@ -11716,7 +11659,10 @@
             },
             "load": {
               "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+              "not": {
+                "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+              }
             }
           },
           "additionalProperties": false
@@ -12770,7 +12716,10 @@
           "patternProperties": {
             "^[A-Za-z0-9_-]+$": {
               "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+              "not": {
+                "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+              }
             }
           },
           "additionalProperties": false,
@@ -13620,1631 +13569,6 @@
           }
         },
         "loader": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
-        "view": {
-          "anyOf": [
-            {
-              "type": "object",
-              "required": [
-                "entry"
-              ],
-              "properties": {
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                },
-                "height": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 100
-                },
-                "entry": {
-                  "type": "string",
-                  "minLength": 1,
-                  "pattern": "\\.html$"
-                }
-              },
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "required": [
-                "preset"
-              ],
-              "properties": {
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                },
-                "height": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 100
-                },
-                "preset": {
-                  "type": "string",
-                  "const": "live-card"
-                },
-                "query": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9_-]+$"
-                },
-                "presentation": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "ranking"
-                    },
-                    {
-                      "type": "string",
-                      "const": "list"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "required": [
-                "preset"
-              ],
-              "properties": {
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                },
-                "height": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 100
-                },
-                "preset": {
-                  "type": "string",
-                  "const": "word-cloud"
-                },
-                "query": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9_-]+$"
-                },
-                "label": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100,
-                  "pattern": "\\S"
-                },
-                "value": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100,
-                  "pattern": "\\S"
-                },
-                "limit": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 500
-                },
-                "sort": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "none"
-                    },
-                    {
-                      "type": "string",
-                      "const": "asc"
-                    },
-                    {
-                      "type": "string",
-                      "const": "desc"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        }
-      },
-      "$defs": {
-        "fieldTransforms": {
-          "anyOf": [
-            {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "strip_html"
-                },
-                {
-                  "type": "string",
-                  "const": "normalize_whitespace"
-                },
-                {
-                  "type": "string",
-                  "const": "first_line"
-                },
-                {
-                  "type": "string",
-                  "const": "date_to_ms"
-                },
-                {
-                  "type": "string",
-                  "const": "seconds_to_ms"
-                },
-                {
-                  "type": "string",
-                  "const": "parse_compact_number"
-                },
-                {
-                  "type": "string",
-                  "const": "css_url"
-                },
-                {
-                  "type": "string",
-                  "const": "favicon_url"
-                },
-                {
-                  "type": "string",
-                  "const": "absolute_url"
-                },
-                {
-                  "type": "string",
-                  "const": "lowercase"
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "date_to_ms"
-                    },
-                    "format": {
-                      "type": "string"
-                    },
-                    "timezone": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "milliseconds"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "timestamp_precision"
-                    },
-                    "milliseconds": {
-                      "type": "integer",
-                      "minimum": 1
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "normalize_lines"
-                    },
-                    "spacing": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 4
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "length"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "truncate"
-                    },
-                    "length": {
-                      "type": "integer",
-                      "minimum": 0
-                    },
-                    "suffix": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "search",
-                    "replacement"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "replace"
-                    },
-                    "search": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "replacement": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "value"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "append"
-                    },
-                    "value": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "number_format"
-                    },
-                    "style": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "const": "decimal"
-                        },
-                        {
-                          "type": "string",
-                          "const": "percent"
-                        }
-                      ]
-                    },
-                    "maximumFractionDigits": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 20
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "pattern"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "regex_extract"
-                    },
-                    "pattern": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "group": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 99
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op",
-                    "pattern"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "regex_replace"
-                    },
-                    "pattern": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "replacement": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                {
-                  "type": "object",
-                  "required": [
-                    "op"
-                  ],
-                  "properties": {
-                    "op": {
-                      "type": "string",
-                      "const": "relative_date_to_ms"
-                    },
-                    "timezone": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              ]
-            },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "strip_html"
-                  },
-                  {
-                    "type": "string",
-                    "const": "normalize_whitespace"
-                  },
-                  {
-                    "type": "string",
-                    "const": "first_line"
-                  },
-                  {
-                    "type": "string",
-                    "const": "date_to_ms"
-                  },
-                  {
-                    "type": "string",
-                    "const": "seconds_to_ms"
-                  },
-                  {
-                    "type": "string",
-                    "const": "parse_compact_number"
-                  },
-                  {
-                    "type": "string",
-                    "const": "css_url"
-                  },
-                  {
-                    "type": "string",
-                    "const": "favicon_url"
-                  },
-                  {
-                    "type": "string",
-                    "const": "absolute_url"
-                  },
-                  {
-                    "type": "string",
-                    "const": "lowercase"
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "date_to_ms"
-                      },
-                      "format": {
-                        "type": "string"
-                      },
-                      "timezone": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "milliseconds"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "timestamp_precision"
-                      },
-                      "milliseconds": {
-                        "type": "integer",
-                        "minimum": 1
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "normalize_lines"
-                      },
-                      "spacing": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "length"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "truncate"
-                      },
-                      "length": {
-                        "type": "integer",
-                        "minimum": 0
-                      },
-                      "suffix": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "search",
-                      "replacement"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "replace"
-                      },
-                      "search": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "replacement": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "value"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "append"
-                      },
-                      "value": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "number_format"
-                      },
-                      "style": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "const": "decimal"
-                          },
-                          {
-                            "type": "string",
-                            "const": "percent"
-                          }
-                        ]
-                      },
-                      "maximumFractionDigits": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 20
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "pattern"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "regex_extract"
-                      },
-                      "pattern": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
-                      },
-                      "group": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 99
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op",
-                      "pattern"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "regex_replace"
-                      },
-                      "pattern": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
-                      },
-                      "replacement": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "required": [
-                      "op"
-                    ],
-                    "properties": {
-                      "op": {
-                        "type": "string",
-                        "const": "relative_date_to_ms"
-                      },
-                      "timezone": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "minItems": 1,
-              "maxItems": 16
-            }
-          ]
-        },
-        "jsonField": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "select": {
-                  "type": "string"
-                },
-                "template": {
-                  "type": "string"
-                },
-                "transform": {
-                  "$ref": "#/$defs/fieldTransforms"
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        },
-        "htmlField": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "select": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  ]
-                },
-                "template": {
-                  "type": "string"
-                },
-                "transform": {
-                  "$ref": "#/$defs/fieldTransforms"
-                },
-                "attr": {
-                  "type": "string"
-                },
-                "scope": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "document"
-                    },
-                    {
-                      "type": "string",
-                      "const": "item"
-                    }
-                  ]
-                },
-                "all": {
-                  "type": "boolean"
-                },
-                "separator": {
-                  "type": "string"
-                },
-                "brSeparator": {
-                  "type": "string"
-                },
-                "content": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "text"
-                    },
-                    {
-                      "type": "string",
-                      "const": "html"
-                    },
-                    {
-                      "type": "string",
-                      "const": "outerHtml"
-                    }
-                  ]
-                },
-                "traverse": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "type",
-                            "selector"
-                          ],
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "closest"
-                            },
-                            "selector": {
-                              "type": "string",
-                              "pattern": "\\S"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "type"
-                          ],
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "next"
-                            },
-                            "selector": {
-                              "type": "string"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "type"
-                          ],
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "previous"
-                            },
-                            "selector": {
-                              "type": "string"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "type"
-                          ],
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "siblings"
-                            },
-                            "selector": {
-                              "type": "string"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "type"
-                          ],
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "parent"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      ]
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "required": [
-                              "type",
-                              "selector"
-                            ],
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "closest"
-                              },
-                              "selector": {
-                                "type": "string",
-                                "pattern": "\\S"
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "required": [
-                              "type"
-                            ],
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "next"
-                              },
-                              "selector": {
-                                "type": "string"
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "required": [
-                              "type"
-                            ],
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "previous"
-                              },
-                              "selector": {
-                                "type": "string"
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "required": [
-                              "type"
-                            ],
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "siblings"
-                              },
-                              "selector": {
-                                "type": "string"
-                              }
-                            },
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "required": [
-                              "type"
-                            ],
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "const": "parent"
-                              }
-                            },
-                            "additionalProperties": false
-                          }
-                        ]
-                      },
-                      "minItems": 1
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        },
-        "jsonFields": {
-          "type": "object",
-          "required": [
-            "title",
-            "url"
-          ],
-          "properties": {
-            "id": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "title": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/jsonField"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/$defs/jsonField"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "name"
-                        ],
-                        "properties": {
-                          "id": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "name": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "icon": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "url": {
-                            "$ref": "#/$defs/jsonField"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "minItems": 1
-                }
-              ]
-            },
-            "url": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "publishedAt": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "info": {
-              "type": "object",
-              "patternProperties": {
-                "^[A-Za-z0-9_-]+$": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/jsonField"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "value"
-                          ],
-                          "properties": {
-                            "value": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "text": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "hidden": {
-                              "type": "boolean"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "$ref": "#/$defs/jsonField"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "items",
-                        "fields"
-                      ],
-                      "properties": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "fields": {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/jsonField"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            },
-            "stats": {
-              "type": "object",
-              "properties": {
-                "likes": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "comments": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "reposts": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "views": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "stars": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "score": {
-                  "$ref": "#/$defs/jsonField"
-                }
-              },
-              "additionalProperties": false
-            },
-            "mark": {
-              "type": "object",
-              "required": [
-                "src"
-              ],
-              "properties": {
-                "src": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "label": {
-                  "$ref": "#/$defs/jsonField"
-                }
-              },
-              "additionalProperties": false
-            },
-            "content": {
-              "type": "object",
-              "properties": {
-                "text": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "html": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "markdown": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "pictures": {
-                  "$ref": "#/$defs/jsonField"
-                },
-                "thumbnail": {
-                  "$ref": "#/$defs/jsonField"
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "htmlFields": {
-          "type": "object",
-          "required": [
-            "title",
-            "url"
-          ],
-          "properties": {
-            "id": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "title": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/htmlField"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/$defs/htmlField"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "name"
-                        ],
-                        "properties": {
-                          "id": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "name": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "icon": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "url": {
-                            "$ref": "#/$defs/htmlField"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "minItems": 1
-                }
-              ]
-            },
-            "url": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "publishedAt": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "info": {
-              "type": "object",
-              "patternProperties": {
-                "^[A-Za-z0-9_-]+$": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/htmlField"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "value"
-                          ],
-                          "properties": {
-                            "value": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "text": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "hidden": {
-                              "type": "boolean"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "$ref": "#/$defs/htmlField"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "items",
-                        "fields"
-                      ],
-                      "properties": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "fields": {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/htmlField"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            },
-            "stats": {
-              "type": "object",
-              "properties": {
-                "likes": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "comments": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "reposts": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "views": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "stars": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "score": {
-                  "$ref": "#/$defs/htmlField"
-                }
-              },
-              "additionalProperties": false
-            },
-            "mark": {
-              "type": "object",
-              "required": [
-                "src"
-              ],
-              "properties": {
-                "src": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "label": {
-                  "$ref": "#/$defs/htmlField"
-                }
-              },
-              "additionalProperties": false
-            },
-            "content": {
-              "type": "object",
-              "properties": {
-                "text": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "html": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "markdown": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "pictures": {
-                  "$ref": "#/$defs/htmlField"
-                },
-                "thumbnail": {
-                  "$ref": "#/$defs/htmlField"
-                }
-              },
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "jsonMetadataFields": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/jsonField"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/$defs/jsonField"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "name"
-                        ],
-                        "properties": {
-                          "id": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "name": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "icon": {
-                            "$ref": "#/$defs/jsonField"
-                          },
-                          "url": {
-                            "$ref": "#/$defs/jsonField"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "minItems": 1
-                }
-              ]
-            },
-            "id": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "icon": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "url": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "description": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "type": {
-              "$ref": "#/$defs/jsonField"
-            },
-            "info": {
-              "type": "object",
-              "patternProperties": {
-                "^[A-Za-z0-9_-]+$": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/jsonField"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "value"
-                          ],
-                          "properties": {
-                            "value": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "text": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "hidden": {
-                              "type": "boolean"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "$ref": "#/$defs/jsonField"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "items",
-                        "fields"
-                      ],
-                      "properties": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "fields": {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/jsonField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/jsonField"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "htmlMetadataFields": {
-          "type": "object",
-          "properties": {
-            "title": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/htmlField"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/$defs/htmlField"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "name"
-                        ],
-                        "properties": {
-                          "id": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "name": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "icon": {
-                            "$ref": "#/$defs/htmlField"
-                          },
-                          "url": {
-                            "$ref": "#/$defs/htmlField"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "minItems": 1
-                }
-              ]
-            },
-            "id": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "icon": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "url": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "description": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "type": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "info": {
-              "type": "object",
-              "patternProperties": {
-                "^[A-Za-z0-9_-]+$": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/htmlField"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "required": [
-                            "value"
-                          ],
-                          "properties": {
-                            "value": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "text": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "hidden": {
-                              "type": "boolean"
-                            }
-                          },
-                          "additionalProperties": false
-                        },
-                        {
-                          "$ref": "#/$defs/htmlField"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "items",
-                        "fields"
-                      ],
-                      "properties": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "fields": {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "name": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "icon": {
-                              "$ref": "#/$defs/htmlField"
-                            },
-                            "url": {
-                              "$ref": "#/$defs/htmlField"
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      },
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "sharedLoader": {
           "anyOf": [
             {
               "type": "object",
@@ -15423,7 +13747,10 @@
                 },
                 "load": {
                   "type": "string",
-                  "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
+                  "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+                  "not": {
+                    "pattern": "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/"
+                  }
                 },
                 "queries": {
                   "type": "object",
@@ -15577,753 +13904,135 @@
                 }
               },
               "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "required": [
-                "type"
-              ],
-              "properties": {
-                "request": {
-                  "type": "string",
-                  "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
-                },
-                "fetchOptions": {
-                  "type": "object",
-                  "properties": {
-                    "method": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "headers": {
-                      "type": "object",
-                      "patternProperties": {
-                        "\\S": {
-                          "type": "string"
-                        }
-                      }
-                    },
-                    "timeout": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 60000
-                    },
-                    "retry": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 63
-                    },
-                    "body": {
-                      "type": "string"
-                    },
-                    "json": {}
-                  },
-                  "additionalProperties": false,
-                  "not": {
-                    "required": [
-                      "body",
-                      "json"
-                    ]
-                  }
-                },
-                "url": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "exec": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  "minItems": 1,
-                  "maxItems": 129
-                },
-                "query": {
-                  "type": "object",
-                  "patternProperties": {
-                    "^.*$": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "boolean"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  }
-                },
-                "type": {
-                  "type": "string",
-                  "const": "rss"
-                }
-              },
-              "additionalProperties": false,
-              "oneOf": [
-                {
-                  "required": [
-                    "url"
-                  ]
-                },
-                {
-                  "required": [
-                    "exec"
-                  ]
-                },
-                {
-                  "required": [
-                    "request"
-                  ]
-                }
-              ],
-              "if": {
-                "not": {
-                  "required": [
-                    "url"
-                  ]
-                }
-              },
-              "then": {
-                "not": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "query"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "fetchOptions"
-                      ]
-                    }
-                  ]
-                }
-              }
             }
           ]
         },
-        "widgetJson": {
-          "type": "object",
-          "required": [
-            "type",
-            "fields"
-          ],
-          "properties": {
-            "request": {
-              "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
-            },
-            "fetchOptions": {
-              "type": "object",
-              "properties": {
-                "method": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "headers": {
-                  "type": "object",
-                  "patternProperties": {
-                    "\\S": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "timeout": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 60000
-                },
-                "retry": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 63
-                },
-                "body": {
-                  "type": "string"
-                },
-                "json": {}
-              },
-              "additionalProperties": false,
-              "not": {
-                "required": [
-                  "body",
-                  "json"
-                ]
-              }
-            },
-            "url": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "exec": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "maxLength": 4096
-              },
-              "minItems": 1,
-              "maxItems": 129
-            },
-            "query": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            },
-            "items": {
-              "type": "string"
-            },
-            "type": {
-              "type": "string",
-              "const": "json"
-            },
-            "embeddedJson": {
+        "view": {
+          "anyOf": [
+            {
               "type": "object",
               "required": [
-                "select"
+                "entry"
               ],
               "properties": {
-                "select": {
-                  "type": "string",
-                  "pattern": "\\S"
+                "width": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 12
                 },
-                "attr": {
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "entry": {
                   "type": "string",
-                  "pattern": "\\S"
+                  "minLength": 1,
+                  "pattern": "\\.html$"
                 }
               },
               "additionalProperties": false
             },
-            "fields": {
-              "type": "object",
-              "patternProperties": {
-                "\\S": {
-                  "$ref": "#/$defs/jsonField"
-                }
-              },
-              "minProperties": 1
-            }
-          },
-          "additionalProperties": false,
-          "oneOf": [
             {
-              "required": [
-                "url"
-              ]
-            },
-            {
-              "required": [
-                "exec"
-              ]
-            },
-            {
-              "required": [
-                "request"
-              ]
-            }
-          ],
-          "if": {
-            "not": {
-              "required": [
-                "url"
-              ]
-            }
-          },
-          "then": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "query"
-                  ]
-                },
-                {
-                  "required": [
-                    "fetchOptions"
-                  ]
-                }
-              ]
-            }
-          }
-        },
-        "widgetHtml": {
-          "type": "object",
-          "required": [
-            "type",
-            "fields"
-          ],
-          "properties": {
-            "request": {
-              "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
-            },
-            "fetchOptions": {
-              "type": "object",
-              "properties": {
-                "method": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "headers": {
-                  "type": "object",
-                  "patternProperties": {
-                    "\\S": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "timeout": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 60000
-                },
-                "retry": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 63
-                },
-                "body": {
-                  "type": "string"
-                },
-                "json": {}
-              },
-              "additionalProperties": false,
-              "not": {
-                "required": [
-                  "body",
-                  "json"
-                ]
-              }
-            },
-            "url": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "exec": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "maxLength": 4096
-              },
-              "minItems": 1,
-              "maxItems": 129
-            },
-            "query": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            },
-            "items": {
-              "type": "string"
-            },
-            "type": {
-              "type": "string",
-              "const": "html"
-            },
-            "decoding": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "fields": {
-              "type": "object",
-              "patternProperties": {
-                "\\S": {
-                  "$ref": "#/$defs/htmlField"
-                }
-              },
-              "minProperties": 1
-            }
-          },
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "required": [
-                "url"
-              ]
-            },
-            {
-              "required": [
-                "exec"
-              ]
-            },
-            {
-              "required": [
-                "request"
-              ]
-            }
-          ],
-          "if": {
-            "not": {
-              "required": [
-                "url"
-              ]
-            }
-          },
-          "then": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "query"
-                  ]
-                },
-                {
-                  "required": [
-                    "fetchOptions"
-                  ]
-                }
-              ]
-            }
-          }
-        },
-        "jsonLoader": {
-          "type": "object",
-          "required": [
-            "type",
-            "fields"
-          ],
-          "properties": {
-            "request": {
-              "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
-            },
-            "fetchOptions": {
-              "type": "object",
-              "properties": {
-                "method": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "headers": {
-                  "type": "object",
-                  "patternProperties": {
-                    "\\S": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "timeout": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 60000
-                },
-                "retry": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 63
-                },
-                "body": {
-                  "type": "string"
-                },
-                "json": {}
-              },
-              "additionalProperties": false,
-              "not": {
-                "required": [
-                  "body",
-                  "json"
-                ]
-              }
-            },
-            "url": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "exec": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "maxLength": 4096
-              },
-              "minItems": 1,
-              "maxItems": 129
-            },
-            "query": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            },
-            "items": {
-              "type": "string"
-            },
-            "sortByTimestamp": {
-              "type": "boolean"
-            },
-            "allowEmpty": {
-              "type": "boolean"
-            },
-            "type": {
-              "type": "string",
-              "const": "json"
-            },
-            "fields": {
-              "$ref": "#/$defs/jsonFields"
-            },
-            "metadata": {
-              "$ref": "#/$defs/jsonMetadataFields"
-            },
-            "embeddedJson": {
               "type": "object",
               "required": [
-                "select"
+                "preset"
               ],
               "properties": {
-                "select": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 12
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "preset": {
                   "type": "string",
+                  "const": "live-card"
+                },
+                "query": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "presentation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "ranking"
+                    },
+                    {
+                      "type": "string",
+                      "const": "list"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "preset"
+              ],
+              "properties": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 12
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "preset": {
+                  "type": "string",
+                  "const": "word-cloud"
+                },
+                "query": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]+$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
                   "pattern": "\\S"
                 },
-                "attr": {
+                "value": {
                   "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
                   "pattern": "\\S"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 500
+                },
+                "sort": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "none"
+                    },
+                    {
+                      "type": "string",
+                      "const": "asc"
+                    },
+                    {
+                      "type": "string",
+                      "const": "desc"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
             }
-          },
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "required": [
-                "url"
-              ]
-            },
-            {
-              "required": [
-                "exec"
-              ]
-            },
-            {
-              "required": [
-                "request"
-              ]
-            }
-          ],
-          "if": {
-            "not": {
-              "required": [
-                "url"
-              ]
-            }
-          },
-          "then": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "query"
-                  ]
-                },
-                {
-                  "required": [
-                    "fetchOptions"
-                  ]
-                }
-              ]
-            }
-          }
-        },
-        "htmlLoader": {
-          "type": "object",
-          "required": [
-            "type",
-            "fields"
-          ],
-          "properties": {
-            "request": {
-              "type": "string",
-              "pattern": "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$"
-            },
-            "fetchOptions": {
-              "type": "object",
-              "properties": {
-                "method": {
-                  "type": "string",
-                  "pattern": "\\S"
-                },
-                "headers": {
-                  "type": "object",
-                  "patternProperties": {
-                    "\\S": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "timeout": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 60000
-                },
-                "retry": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 63
-                },
-                "body": {
-                  "type": "string"
-                },
-                "json": {}
-              },
-              "additionalProperties": false,
-              "not": {
-                "required": [
-                  "body",
-                  "json"
-                ]
-              }
-            },
-            "url": {
-              "type": "string",
-              "pattern": "\\S"
-            },
-            "exec": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "maxLength": 4096
-              },
-              "minItems": 1,
-              "maxItems": 129
-            },
-            "query": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            },
-            "items": {
-              "type": "string"
-            },
-            "sortByTimestamp": {
-              "type": "boolean"
-            },
-            "allowEmpty": {
-              "type": "boolean"
-            },
-            "type": {
-              "type": "string",
-              "const": "html"
-            },
-            "fields": {
-              "$ref": "#/$defs/htmlFields"
-            },
-            "metadata": {
-              "$ref": "#/$defs/htmlMetadataFields"
-            },
-            "decoding": {
-              "type": "string",
-              "pattern": "\\S"
-            }
-          },
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "required": [
-                "url"
-              ]
-            },
-            {
-              "required": [
-                "exec"
-              ]
-            },
-            {
-              "required": [
-                "request"
-              ]
-            }
-          ],
-          "if": {
-            "not": {
-              "required": [
-                "url"
-              ]
-            }
-          },
-          "then": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "query"
-                  ]
-                },
-                {
-                  "required": [
-                    "fetchOptions"
-                  ]
-                }
-              ]
-            }
-          }
+          ]
         }
       },
       "allOf": [
@@ -16347,63 +14056,6 @@
           }
         }
       ],
-      "if": {
-        "required": [
-          "view"
-        ],
-        "properties": {
-          "view": {
-            "required": [
-              "preset"
-            ],
-            "properties": {
-              "preset": {
-                "const": "live-card"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "loader": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/sharedLoader"
-              },
-              {
-                "$ref": "#/$defs/jsonLoader"
-              },
-              {
-                "$ref": "#/$defs/htmlLoader"
-              }
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "loader": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/sharedLoader"
-              },
-              {
-                "$ref": "#/$defs/widgetJson"
-              },
-              {
-                "$ref": "#/$defs/widgetHtml"
-              },
-              {
-                "$ref": "#/$defs/jsonLoader"
-              },
-              {
-                "$ref": "#/$defs/htmlLoader"
-              }
-            ]
-          }
-        }
-      },
       "additionalProperties": false,
       "anyOf": [
         {
@@ -16526,6 +14178,191 @@
         }
       },
       "additionalProperties": false
+    },
+    "plugin.network": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "host",
+              "transport"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "scheme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "type": "string",
+                "const": "extension.render"
+              },
+              "waitFor": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 1024
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "GET"
+                    },
+                    {
+                      "type": "string",
+                      "const": "HEAD"
+                    },
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "default": [
+                  "GET"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "host"
+            ],
+            "properties": {
+              "host": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "scheme": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "http"
+                  },
+                  {
+                    "type": "string",
+                    "const": "https"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "transport": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "direct"
+                  },
+                  {
+                    "type": "string",
+                    "const": "extension.fetch"
+                  }
+                ],
+                "default": "direct"
+              },
+              "context": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "credentials": {
+                "type": "string",
+                "const": "include"
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "GET"
+                    },
+                    {
+                      "type": "string",
+                      "const": "HEAD"
+                    },
+                    {
+                      "type": "string",
+                      "const": "POST"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PUT"
+                    },
+                    {
+                      "type": "string",
+                      "const": "PATCH"
+                    },
+                    {
+                      "type": "string",
+                      "const": "DELETE"
+                    },
+                    {
+                      "type": "string",
+                      "const": "OPTIONS"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "default": [
+                  "GET"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 32
     },
     "settings.appearancePatch": {
       "type": "object",
@@ -17363,22 +15200,6 @@
         },
         "prefix": {
           "type": "string"
-        },
-        "origin": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "builtin"
-            },
-            {
-              "type": "string",
-              "const": "local"
-            },
-            {
-              "type": "string",
-              "const": "plugin"
-            }
-          ]
         }
       },
       "additionalProperties": false
@@ -17406,35 +15227,6 @@
           "maximum": 600000
         }
       },
-      "additionalProperties": false
-    },
-    "rpc.actions.runDirectory": {
-      "type": "object",
-      "required": [
-        "directory",
-        "input"
-      ],
-      "properties": {
-        "directory": {
-          "type": "string"
-        },
-        "input": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        },
-        "timeoutMs": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 600000
-        }
-      },
-      "additionalProperties": false
-    },
-    "rpc.plugins.list": {
-      "type": "object",
-      "properties": {},
       "additionalProperties": false
     },
     "rpc.javascript.eval": {

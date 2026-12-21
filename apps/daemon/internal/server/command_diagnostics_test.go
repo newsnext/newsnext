@@ -15,17 +15,12 @@ func TestCommandDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := []any{Object{"command": command, "args": []any{"private-arg"}}, Object{"command": command, "args": []any{}}}
-	plugin := filepath.Join(app.Config.Plugins, "demo")
 	for path, manifest := range map[string]Object{
-		filepath.Join(plugin, "plugin.json"): {"name": "Demo"},
-		filepath.Join(plugin, "actions", "inspect", "action.json"): {
-			"description": "Inspect", "exec": rules, "inputSchema": Object{}, "outputSchema": Object{},
-		},
-		filepath.Join(app.Config.Actions, "local", "action.json"): {
-			"description": "Local", "exec": []any{Object{"command": "absent-newsnext-tool"}}, "inputSchema": Object{}, "outputSchema": Object{},
+		filepath.Join(app.Config.Widgets, "sample", "source.json"): {
+			"title": "Local", "color": "blue", "feeds": []any{Object{"id": "local", "network": []any{}, "exec": []any{Object{"command": "absent-newsnext-tool"}}, "loader": Object{"type": "rss", "exec": []any{"absent-newsnext-tool"}}}},
 		},
 		filepath.Join(app.Config.Widgets, "sample", "widget.json"): {
-			"title": "Sample", "exec": rules, "loader": Object{"type": "rss", "exec": []any{command}},
+			"title": "Sample", "exec": rules, "loader": Object{"type": "history", "queries": Object{"items": Object{"type": "latest"}}},
 		},
 		filepath.Join(app.Config.Sources, "sample.json"): {
 			"title": "Sample", "color": "blue", "snippets": Object{"local": Object{"exec": rules}},
@@ -41,8 +36,8 @@ func TestCommandDiagnostics(t *testing.T) {
 	}
 	got, err := app.Call(ctx, "doctor.commands", Object{})
 	want := []Object{
-		{"command": "absent-newsnext-tool", "available": false, "code": "EXEC_NOT_FOUND", "usedBy": []string{"action:local"}},
-		{"command": command, "available": true, "path": program, "usedBy": []string{"action:demo.inspect", "feed:sample:news", "widget:sample"}},
+		{"command": "absent-newsnext-tool", "available": false, "code": "EXEC_NOT_FOUND", "usedBy": []string{"feed:widget.sample:local"}},
+		{"command": command, "available": true, "path": program, "usedBy": []string{"feed:sample:news", "widget:sample"}},
 	}
 	if err != nil || canonical(got) != canonical(want) {
 		t.Fatalf("Got %v, %v, expected %v", got, err, want)

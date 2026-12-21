@@ -282,7 +282,7 @@ func (source *Source) compileManifest(ctx context.Context, definition []byte, ch
 		if keys := order.keys(index, feed, object(loader["query"])); len(keys) > 0 {
 			loader["queryKeys"] = keys
 		}
-		plan, err := compileSourceLoader(config, baseURL, false)
+		plan, err := compileSourceLoader(config, baseURL)
 		if err != nil {
 			return fmt.Errorf("Invalid Feed '%s': %w", id, err)
 		}

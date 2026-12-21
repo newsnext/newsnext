@@ -14,7 +14,7 @@ func BenchmarkLoaderJSON(b *testing.B) {
 	for _, name := range []string{"slim", "wide", "nested", "fallback", "36kr", "flatten", "missing", "grouped", "entities"} {
 		b.Run(name, func(b *testing.B) {
 			loader, body, want := loaderJSONFixture(name)
-			parse, err := compileLoaderFormat(loader, "https://example.test/", nil, false)
+			parse, err := compileLoaderFormat(loader, "https://example.test/", nil)
 			if err != nil {
 				b.Fatal(err)
 			}

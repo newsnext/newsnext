@@ -14,9 +14,9 @@ newsnext widget create keyword-watch --preset data-only
 | --------------------- | --------------------------------------------------------- |
 | `live-card` (default) | Manifest with a built-in LiveCard view and `latest` query |
 | `data-only`           | Manifest without a view                                   |
-| `word-cloud`          | Manifest and sample `data.mjs`                            |
+| `word-cloud`          | Manifest and sample `data.js`                             |
 | `view-only`           | Manifest and `index.html`, no data pipeline               |
-| `custom`              | Manifest, sample `data.mjs`, and `index.html`             |
+| `custom`              | Manifest, sample `data.js`, and `index.html`              |
 
 The command prints the directory, whose name is the `widgetId`. Replacing files
 requires `--force`. Declare scripts with `loader.load` and custom views with `view.entry`. Files alone do not enable capabilities.
@@ -55,34 +55,46 @@ Local animations and clocks do not require daemon execution or refresh triggers.
 
 ## Loaders
 
-Use one [loader](source-authoring.md#choose-a-loader) per Widget. Declare
-`baseUrl`, `secrets`, `params`, [network rules](source-authoring.md#network-rules)
-and [command permissions](source-authoring.md#local-commands) at the manifest root.
-Omit `network` for local computation. Scheduled refreshes and instance Actions
-use the same permissions. Views cannot run commands directly.
-Put the default grid size in `view.width` and `view.height`.
+Choose `history` for declarative queries or `custom` for a named JS/TS
+callback. Use `view.width` and `view.height` for the default grid size.
+Widget loaders and instance Actions share the Widget's `baseUrl`, `secrets`,
+[network rules](source-authoring.md#network-rules) and
+[command grants](source-authoring.md#local-commands). Omit `network`
+for local computation. Put reusable logic in ordinary modules.
+Widget backends can also call [Plugin Actions](plugins.md) through the injected
+`client.actions`. The Plugin owns its network permissions. Custom HTML calls
+its own instance Actions to invoke backend code.
 
-This loader exposes `frame.data.price` to a custom view without a loader script.
+### Loading Feeds
 
-```json
-{
-  "title": "Quote",
-  "baseUrl": "https://example.com",
-  "network": [{ "host": "example.com" }],
-  "loader": { "type": "json", "url": "/quote", "fields": { "price": "data.last" } },
-  "view": { "entry": "./index.html", "width": 2, "height": 1 }
+Use `client.actions.feed.load` in the backend with a public `source:feed`
+ID or a bare local Feed ID. This loads the Feed without a LiveCard or a
+history write. Pass `params` to configure the Feed. The result includes
+`result.items`, `result.metadata` and cache timing.
+
+```js
+export async function load(params, { client, signal }) {
+  const { result } = await client.actions.feed.load({
+    feedId: "recent",
+    params: { topic: params.topic },
+  }, { signal })
+  return { items: result.items }
 }
 ```
 
-Widgets share [JSON selectors](source-authoring.md#json-selectors),
-[HTML selectors](source-authoring.md#html-selectors) and
-[transforms and templates](source-authoring.md#transforms-and-templates)
-with Sources. Omit `items` to project the whole document, or supply it to
-produce `data.items`.
-For a LiveCard preset, use the standard Feed fields including title and URL.
-Omit `view.query` to render the whole loader result. With a History loader,
-presets select a single query automatically. For multiple queries, set
-`view.query` to one of their names.
+For a private Feed, place a [Source manifest](source-authoring.md#source-files)
+named `source.json` next to `widget.json`. Its Feed IDs (such as `recent`)
+are local to this Widget. Use JSON, HTML or RSS extraction there. Each Feed
+uses its own permissions. Private Feeds stay outside public discovery, Radar
+and subscriptions. A qualified ID always selects a public Feed. For example,
+`rss:feed` accepts `params: { url }`. Widget callbacks cannot submit
+inline manifests or use `client.run()`.
+
+Use `client.actions.liveCard.load({ cardId })` to refresh a saved subscription
+or `client.actions.liveCard.readSnapshot({ cardId })` to read it without a refresh.
+For a live-card preset, omit `view.query` to render the whole result. A single
+history query is selected automatically. For multiple history queries, set
+`view.query` to the desired name.
 
 ### History
 
@@ -111,13 +123,13 @@ read retained history without executing Feeds. See [history semantics](history.m
 Use `window` (`Nh` or `Nd`) for a relative publication window. For `search`,
 use either `window` or explicit millisecond `from` / `to` bounds. `direction`,
 `deduplicateBy` and `limit` control ordering and result size. Queries are literal;
-choose parameter-dependent query arguments in `data.mjs`. `file` queries read local
+choose parameter-dependent query arguments in `data.js`. `file` queries read local
 `{ items: [...] }` JSON, up to 16 MiB / 500 items.
 
 ### Custom callbacks
 
 Set `loader.type` to `"custom"`, keep any `loader.queries`, and declare
-`"load": "./data.mjs#load"`. Export a named function in JS, MJS or TS.
+`"load": "./data.js#load"`. Export a named function in JavaScript or TypeScript.
 The second argument adds `client`, `queries`, `widgetId` and
 `event.name` to the Source helpers `fetch`, `resolveUrl`,
 `secrets` and `signal`. Use `ctx.fetch(ctx.resolveUrl("/quote")).json()`
@@ -140,8 +152,8 @@ Preserve original millisecond `publishedAt`; collection time is a separate fact.
 The injected `client` and `signal` inherit the current daemon environment.
 Scripts run in moejs with declared network access; no SDK installation
 is needed for client calls. Entry paths and symlinks stay inside the Widget
-directory. Plugin Widgets may import shared helpers within their plugin. Use explicit relative imports and keep per-request state in the
-function. Data scripts have a 55-second execution budget and a 16 MiB JSON result
+directory. Loaders and instance Actions share the [script import rules](sdk.md#script-imports).
+Keep per-request state in the function. Data scripts have a 55-second execution budget and a 16 MiB JSON result
 limit. Return results from the function and keep console diagnostics bounded.
 
 Run data without a view or Board placement:
@@ -192,25 +204,25 @@ Declare business settings in top-level `params` using the shared
 }
 ```
 
-Resolved values reach `data.mjs` as `params` and custom HTML in data messages.
+Resolved values reach `data.js` as `params` and custom HTML in data messages.
 Use the script to choose SDK query arguments or transform manifest results.
 `select` values are strings. The daemon validates types, bounds, and options.
 
 Placements store sparse overrides. Use `liveWidget.configure` with
 `patch: { params }` for business settings or `patch: { metadata }` for display
-identity. Use `null` to restore the definition defaults for a section.
-Display metadata supports `title`, `color`, `badge`, `desc`, and `home`; defaults
+identity. Set a parameter or an entire section to `null` to restore its default.
+Display metadata supports `title`, `color`, `icon`, `badge`, `desc`, and `home`. Defaults
 come from `widget.json.title` / `color`. Metadata edits do not rerun data.
-View settings belong to the definition and are not per-placement overrides.
+For the live-card preset, override `metadata.presentation` with `auto`, `list` or `ranking`. Reset metadata to restore the manifest defaults.
 
 ## Word cloud
 
-Use the built-in view with named rows from `data.mjs`:
+Use the built-in view with named rows from `data.js`:
 
 ```json
 {
   "title": "Topic cloud",
-  "loader": { "type": "custom", "load": "./data.mjs#load" },
+  "loader": { "type": "custom", "load": "./data.js#load" },
   "color": "teal",
   "view": { "preset": "word-cloud", "query": "observations" }
 }
@@ -230,7 +242,7 @@ numeric `value`. View `label` / `value` options are literal field names.
 Sorting precedes the row limit; input may contain up to 10,000 rows. See the
 manifest schema for view options and bounds.
 The [working example](examples/word-cloud-widget/widget.json)
-uses scoped history and a matching [data script](examples/word-cloud-widget/data.mjs).
+uses scoped history and a matching [data script](examples/word-cloud-widget/data.js).
 
 ## Validate and install
 
@@ -340,15 +352,16 @@ Read the latest state before retrying. External side effects cannot roll back.
 Widget instance Actions are scoped to one placement. Call them with
 `widget.actions.execute()` from the view. They stay outside the shared catalog.
 
-In a loader or instance Action, `ctx.client.actions.list()` exposes permitted
-built-in queries and installed plugin Actions. Use
-`ctx.client.actions.execute("example.summarize", { items })` to pass selected
-items to a trusted plugin. The plugin Action uses its own network and command rules.
-It receives no NewsNext client, so query the data it needs in the Widget.
-Standalone local Actions and workspace mutations are unavailable.
-The view's SDK client can only discover and execute permitted built-in queries.
+Widget backend code can use permitted built-in queries, `feed.load`,
+history and a cache shared by instances of the same Widget. Workspace
+mutations are unavailable. The view's SDK client can only discover and
+execute permitted built-in queries. Keep helper modules inside the Widget.
 
 ## Custom HTML views
+
+Put view dependencies such as JavaScript, styles and images under `assets/`.
+The host serves only that directory, the declared entry document and the
+declared icon. Keep backend files outside `assets/`.
 
 Start from the [HTML example](examples/custom-html-widget/index.html) and its
 [manifest](examples/custom-html-widget/widget.json). Render only the content.

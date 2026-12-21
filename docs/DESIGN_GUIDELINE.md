@@ -712,7 +712,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   applicable group in that order. Only a successfully loaded Source can
   establish that a Feed was removed. Preserve active card links and use
   the last collected title or Feed name for unlinked history.
-  Built-in RSS, plugin Sources and flat JSON definitions remain valid.
+  Built-in RSS and flat JSON definitions remain valid.
   Keep source and card selections separate. Confirm only the visible level
   using explicit stream keys.
   Include both dates in a custom range using local time. Keep the selection

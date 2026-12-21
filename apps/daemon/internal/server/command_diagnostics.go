@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"slices"
 )
 
@@ -25,16 +26,19 @@ func (s *Server) commandDiagnostics(ctx context.Context) ([]Object, error) {
 	for id, feed := range s.catalog.Feeds() {
 		add("feed:"+id, array(feed["exec"]))
 	}
-	for id, directory := range s.widgets.allLocations() {
+	for _, id := range directories(s.Config.Widgets) {
+		directory := filepath.Join(s.Config.Widgets, id)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		if manifest, err := s.widgets.manifest(directory); err == nil {
 			add("widget:"+id, array(manifest["exec"]))
+			if source, err := s.widgets.privateSource(ctx, directory); err == nil && source != nil {
+				for feedID, plan := range source.Feeds {
+					add("feed:"+feedID, array(plan.descriptor["exec"]))
+				}
+			}
 		}
-	}
-	for _, action := range s.registeredActions(ctx).installed("", "", "") {
-		add("action:"+action.Name, action.execRules)
 	}
 	items := make([]Object, 0, len(usage))
 	if len(usage) == 0 {

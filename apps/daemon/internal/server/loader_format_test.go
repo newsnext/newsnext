@@ -33,7 +33,7 @@ func TestLoaderJSONProjection(t *testing.T) {
 		},
 	}
 	params := Object{"topic": Object{"type": "select", "values": []any{Object{"label": "New", "value": "latest"}}}}
-	parse, err := compileLoaderFormat(loader, "https://example.test", params, false)
+	parse, err := compileLoaderFormat(loader, "https://example.test", params)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestLoaderHTMLProjection(t *testing.T) {
 		},
 		"metadata": Object{"title": "title", "url": Object{"select": "link", "attr": "href"}},
 	}
-	parse, err := compileLoaderFormat(loader, "https://base.test", nil, false)
+	parse, err := compileLoaderFormat(loader, "https://base.test", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestLoaderEmptySelection(t *testing.T) {
 		{"html", `<rows><title>No URL</title></rows>`, false},
 	} {
 		t.Run(test.format+test.input, func(t *testing.T) {
-			parse, err := compileLoaderFormat(Object{"type": test.format, "allowEmpty": true, "items": "rows", "fields": Object{"title": "title", "url": "url"}}, "", nil, false)
+			parse, err := compileLoaderFormat(Object{"type": test.format, "allowEmpty": true, "items": "rows", "fields": Object{"title": "title", "url": "url"}}, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +141,7 @@ func TestLoaderFieldPolicy(t *testing.T) {
 		{"type": "html", "fields": Object{"title": Object{"template": "{{ item.name }}"}}},
 		{"type": "json", "fields": Object{"info": Object{"prototype": "x"}}},
 	} {
-		if _, err := compileLoaderFormat(loader, "", nil, false); err == nil {
+		if _, err := compileLoaderFormat(loader, "", nil); err == nil {
 			t.Fatalf("accepted invalid loader: %s", raw(loader))
 		}
 	}
@@ -204,9 +204,9 @@ func TestLoaderEmbeddedJSON(t *testing.T) {
 			if test.attr != "" {
 				config["attr"] = test.attr
 			}
-			parse, err := compileLoaderFormat(Object{
+			parse, err := compileTestProjection(Object{
 				"type": "json", "embeddedJson": config, "fields": Object{"value": "@this"},
-			}, "", nil, true)
+			})
 			var got Object
 			if err == nil {
 				got, err = parse(t.Context(), []byte(test.html), "", nil)
@@ -225,11 +225,11 @@ func TestLoaderEmbeddedJSON(t *testing.T) {
 	}
 }
 
-func TestLoaderWidgetEmbeddedJSON(t *testing.T) {
-	parse, err := compileLoaderFormat(Object{
+func TestLoaderEmbeddedJSONProjection(t *testing.T) {
+	parse, err := compileTestProjection(Object{
 		"type": "json", "embeddedJson": Object{"select": "script"},
 		"fields": Object{"info": "1.name", "title": "0.name", "url": "0.url", "missing": "absent"},
-	}, "https://base.test", nil, true)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestLoaderWidgetEmbeddedJSON(t *testing.T) {
 func TestLoaderNestedProjectionBudget(t *testing.T) {
 	// Two fields selecting the same subtree count twice toward serialized size.
 	expression := "data"
-	parse, err := compileLoaderFormat(Object{"type": "json", "fields": Object{"a": expression, "b": expression}}, "", nil, true)
+	parse, err := compileTestProjection(Object{"type": "json", "fields": Object{"a": expression, "b": expression}})
 	if err != nil {
 		t.Fatal(err)
 	}

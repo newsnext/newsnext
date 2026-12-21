@@ -51,7 +51,7 @@ Read the relevant guide before changing its area:
 | Installed CLI/SDK and custom content                  | [SDK skill](skills/newsnext-sdk/SKILL.md)                                |
 
 The SDK skill guides agents using an installed NewsNext instance. Maintain
-instructions and examples for custom Sources, Widgets, Actions and plugins
+instructions and examples for custom Sources, Widgets and Plugins
 only in the skill. Keep app internals and checkout commands here.
 
 ## Commands and validation
@@ -268,7 +268,7 @@ of specific Bun releases and canary revisions.
   application's source/scripts/tests. SDK modules own their host contracts and must not import application implementations.
 - Generate entity and request IDs through `@newsnext/application/id`, preserving
   the 16-character alphanumeric contract. Widget IDs remain manifest-authored.
-- Load authored Sources/Feeds from runtime configuration's `sources/` and local plugins.
+- Load authored Sources/Feeds from runtime configuration's `sources/`.
   The reserved `rss:feed` is built into the daemon for LiveCard creation, subscriptions and OPML.
   Include it in `app.feedCatalog` for the LiveCard picker, but
   omit it from ordinary discovery catalogs and never load a configured `rss` Source.
@@ -411,36 +411,43 @@ of specific Bun releases and canary revisions.
   concurrent commits. Write related cache entries in one explicit transaction.
   Current versions are storage 1, application data 15, SQLite 26
   and Native Messaging 50.
-- Each script execution gets a fresh cancellable moejs VM with 256 MiB and four
+- Each Source, Widget and eval execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends
   one temporary slot until it finishes, capped at eight running VMs total. Queue
-  at most 64 executions in arrival order. Reentrant calls fail with
-  overload rather than deadlock. Share immutable compiled code, invalidate changed
+  at most 64 executions in arrival order. Reentrant calls fail immediately when
+  capacity is exhausted. Share immutable compiled code, invalidate changed
   imports, and isolate mutable VM state. Coalesce module loads per path, keep file
   I/O and compilation outside the shared cache lock, and pin imports per execution.
   Trusted local scripts are not an OS sandbox.
 - Eval and the native Console share a restricted Go host. Inject only `client`.
   Allow public SDK modules and Buffer. Exclude local imports, filesystem access,
-  HTTP transports, raw RPC and Action directory execution. Test website requests
+  HTTP transports and raw RPC. Test website requests
   with `client.run()`. Check both SDK call paths against the same allowlist.
   Eval retains business reads and writes. Registered Feeds retain their
   manifest grants. Check inline Feed previews after snippet expansion
   to prevent scripts granting themselves commands, secrets or direct HTTP.
-- Keep Action discovery and execution together in the daemon registry. Use
-  `client.actions.list()` and `client.actions.execute()` for built-in, standalone
-  and plugin Actions. Built-ins win exact name collisions. Plugins package
-  resources and `client.plugins.list()` describes their contents. Source callbacks
-  have no business SDK. Widget loaders can call permitted built-in queries and
-  plugin Actions. Widget views only get the permitted queries. Keep instance
-  Actions scoped to their LiveWidget and `app.action` scoped to built-ins.
-- Standalone, plugin and development-directory Action scripts receive input
-  from their caller. Never install the application transport or pass a client
-  to them, including for built-in queries. Keep data selection and composition
-  in Widgets or eval. Share implementation through ordinary package modules.
-  Confine imports to the plugin root for plugin Actions and the Action
-  directory for standalone and development runs. Allow bundled SDK helpers.
-  Keep Action and eval entry points separate.
-- Source, Widget and Action scripts share `ctx.exec` and the same manifest
+- Plugins register namespaced Actions through synchronous `setup` in their
+  entry module under `plugins/<id>/`. Use the [SDK workflow](skills/newsnext-sdk/references/plugins.md).
+  Publish a complete registry snapshot on reload. Keep built-in namespaces
+  reserved and keep native application calls bound to their built-in contracts.
+  Retain descriptors, compiled code and policy across executions. Resolve
+  Plugin handlers lazily in the calling Widget or eval VM, once per Plugin per
+  execution. Keep Plugin imports local, hide host bindings, and use the Plugin's
+  own network rules, per-call browser lease and request budget. Validate JSON
+  input and output against the registered contracts. Preserve Widget dependency
+  tracking. Discovery and direct daemon requests use a transient VM when there
+  is no script caller. A shared JS realm requires trusted local extensions.
+- Widget frames can run permitted queries. Widget loaders and instance Actions
+  can also run `feed.load` and registered Plugin Actions.
+  Source callbacks have no application transport. Never allow Widget code
+  to submit a manifest, mutate the Workspace or cancel unrelated requests.
+- Resolve qualified Feed IDs through the public registry. A bare ID in
+  Widget backend code resolves only against that Widget's optional sibling
+  `source.json`. Use the same compiler, grants, import confinement and cache
+  checks. Keep private definitions out of discovery, Radar and subscriptions.
+  Serve only declared view entries, icons and files under `assets/`.
+  Keep Widget instance Actions in `widget.json`, scoped to the placement.
+- Source and Widget scripts share `ctx.exec` and the same manifest
   rules, argv checks, concurrency limits and per-execution command budget.
   Install the command binding only for an execution with declared `exec`
   rules. Keep it separate from the application transport and unavailable to
@@ -521,7 +528,7 @@ of specific Bun releases and canary revisions.
   date helpers. Unconfigured `parseDate` uses the same Go parser via one
   synchronous host call. Cache only the last configured layout and timezone
   within each execution. Read the reference instant on every relative date call.
-- Compile Feed and Widget [JSON selectors](skills/newsnext-sdk/references/source-authoring.md#json-selectors)
+- Compile Feed [JSON selectors](skills/newsnext-sdk/references/source-authoring.md#json-selectors)
   with `ojson.Compile`. Keep response views local to each run and preserve strict
   validation, protected-property checks, cancellation and projection budgets.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
@@ -530,9 +537,9 @@ of specific Bun releases and canary revisions.
   and form feedback use the portable TypeScript helpers.
 - Use [`ctx.fetch`](skills/newsnext-sdk/references/sdk.md#http-requests) for
   website requests in loaders and Actions. Do not expose global `fetch`.
-  Go selects the transport from the executing Feed, Widget or Action's own
-  `network` rules. Omitted or empty Action rules deny all HTTP. Validate
-  routes on discovery and execution, including directory runs. The SDK
+  Go selects the transport from the executing Feed or Widget’s own
+  `network` rules. Omitted or empty Widget rules deny all HTTP. Validate
+  routes on discovery and execution. The SDK
   builds requests and exposes response readers.
   Go owns timeouts and retries for script requests, declarative
   URL inputs and built-in RSS. Resolve omitted retry counts after routing. Allow
@@ -573,8 +580,16 @@ of specific Bun releases and canary revisions.
   Limit images to 16 MiB and 30 seconds overall, with five seconds for native
   requests. Rule updates wait until active browser requests receive response
   headers.
-- Source module imports stay within the Source and bundled runtime.
-  Keep filesystem APIs out of script VMs. Bundle static JSON through imports.
+- Keep Source, Widget and Plugin imports, including Action handlers, inside
+  their own directory or the public host modules. Reject package resolution
+  and `node_modules` paths for manifest entries, static imports and dynamic
+  imports. Check symlink targets as well. Build and test tooling is separate.
+  Require explicit `.js` or `.ts` extensions for script entries and local imports.
+  The host reads JSON manifests and declarative data files. Compile each script
+  as a native moejs module.
+  Cache unlinked code by path and content hash, then link through the execution's
+  resolver. Track each imported file as a dependency. Keep filesystem APIs out
+  of script VMs.
   Use the SDK `hash` helper. Preserve structured errors,
   cancellation, response counts, iterator cleanup and pull-based history export.
   SDK requests use canonical methods and flat fields; embedded clients do not spawn CLI.

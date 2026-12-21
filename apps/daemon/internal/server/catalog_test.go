@@ -52,42 +52,35 @@ func testSourceEngine(t *testing.T, cat *catalog) *script.Engine {
 
 const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`
 
-func TestCatalogPreservesSourcePrecedenceAndInvalidatesLazyDefinitions(t *testing.T) {
+func TestCatalogDuplicateSourceDoesNotShadowOrRemoveHistory(t *testing.T) {
 	cat := testCatalog(t)
-	plugin := filepath.Join(cat.config.Plugins, "example")
-	if err := os.MkdirAll(filepath.Join(plugin, "sources"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	pluginSource := filepath.Join(plugin, "sources/shared.json")
-	standalone := filepath.Join(cat.config.Sources, "shared.json")
-	for path, body := range map[string]string{filepath.Join(plugin, "plugin.json"): `{"name":"Example"}`, pluginSource: catalogDefinition, standalone: `{}`} {
-		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+	flat := filepath.Join(cat.config.Sources, "example.json")
+	nested := filepath.Join(cat.config.Sources, "example", "source.json")
+	refresh := func(available bool) {
+		t.Helper()
+		if err := cat.Refresh(t.Context()); err != nil {
 			t.Fatal(err)
 		}
+		feed, err := cat.ResolveFeed(t.Context(), "example:feed")
+		if err != nil || (feed != nil) != available || missingStorageSource(cat.Source("example")) {
+			t.Fatalf("Expected available=%t and preserved history, got %v, %v", available, feed, err)
+		}
 	}
-	if err := cat.Refresh(context.Background()); err != nil {
+	if err := writePrivateBytes(flat, []byte(catalogDefinition)); err != nil {
 		t.Fatal(err)
 	}
-	source, err := cat.Resolve(context.Background(), "shared")
-	if err != nil || source == nil || source.Directory != filepath.Dir(pluginSource) {
-		t.Fatal("invalid standalone Source did not fall back to the plugin", err)
-	}
-	if err := os.WriteFile(standalone, []byte(`{"title":"Standalone","color":"blue","feeds":[{"id":"other","network":[],"loader":{"type":"rss","url":"https://example.test/other"}}]}`), 0600); err != nil {
+	refresh(true)
+	if err := writePrivateBytes(nested, []byte(catalogDefinition)); err != nil {
 		t.Fatal(err)
 	}
-	source, err = cat.Resolve(context.Background(), "shared")
-	if err != nil || source == nil || source.Directory != cat.config.Sources || cat.Feeds()["shared:other"] == nil || cat.Feeds()["shared:feed"] != nil {
-		t.Fatal("standalone Source did not replace the plugin as a whole", err)
+	refresh(false)
+	if _, _, err := ValidateSources(t.Context(), cat.config.Sources); err == nil {
+		t.Fatal("Validator accepted duplicate Source ID")
 	}
-	if err := os.Remove(standalone); err != nil {
+	if err := os.Remove(flat); err != nil {
 		t.Fatal(err)
 	}
-	if err := cat.Refresh(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if feed, err := cat.ResolveFeed(context.Background(), "shared:feed"); err != nil || feed == nil || cat.Feeds()["shared:other"] != nil {
-		t.Fatal("removing override did not restore plugin", err)
-	}
+	refresh(true)
 }
 
 func TestCatalogCanceledRefreshKeepsPublishedSources(t *testing.T) {
@@ -124,12 +117,12 @@ func TestCatalogDiscoversManifestsWithoutExecutingScripts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"old.js", "old.mjs", "old.ts"} {
+	for _, name := range []string{"old.js", "old.ts"} {
 		if err := os.WriteFile(filepath.Join(cat.config.Sources, name), []byte(`throw Error("Script Sources are unsupported")`), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"index.js", "index.mjs", "index.ts"} {
+	for _, name := range []string{"index.js", "index.ts"} {
 		directory := filepath.Join(cat.config.Sources, "old-"+filepath.Ext(name)[1:])
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			t.Fatal(err)

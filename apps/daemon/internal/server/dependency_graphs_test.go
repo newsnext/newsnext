@@ -22,3 +22,12 @@ func TestDependencyGraphsRetainBranchesAndBoundInputs(t *testing.T) {
 		t.Fatal("Dependency inputs were not bounded")
 	}
 }
+
+func TestWidgetDependenciesRejectMixedVersions(t *testing.T) {
+	inputs := map[string]string{"shared.js": "first"}
+	mergeDependencies(inputs, map[string]string{"shared.js": "second", "helper.js": "same"})
+	mergeDependencies(inputs, map[string]string{"shared.js": "second", "helper.js": "same"})
+	if inputs["helper.js"] != "same" || dependenciesMatch(inputs, map[string]string{"shared.js": "second", "helper.js": "same"}) {
+		t.Fatal("Mixed module versions were accepted for snapshot reuse", inputs)
+	}
+}

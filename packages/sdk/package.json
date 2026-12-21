@@ -16,6 +16,7 @@
     "./schemas": "./src/schemas/index.ts",
     "./actions": "./src/actions/index.ts",
     "./actions/client": "./src/actions/client.ts",
+    "./plugin": "./src/plugin-api.ts",
     "./widget": "./src/widget.ts",
     "./analytics": "./src/analytics.ts",
     "./source": "./src/source/index.ts"

@@ -22,7 +22,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 		kind, loader, body string
 		fetches            int
 	}{
-		{"custom", `{"type":"custom","load":"./loaders.mjs#loadFeed"}`, "", 0},
+		{"custom", `{"type":"custom","load":"./loaders.js#loadFeed"}`, "", 0},
 		{"json", `{"type":"json","url":"/feed","items":"rows","fields":{"title":"title","url":"url"}}`, `{"rows":[{"title":"Post","url":"/post"}]}`, 1},
 		{"embedded-json", `{"type":"json","url":"/feed","embeddedJson":{"select":"script#data"},"items":"rows","fields":{"title":"title","url":"url"}}`, `<svg><path/></svg><script id='data'>{"rows":[{"title":"Post","url":"/post"}]}</script><script id='data'>invalid</script>`, 1},
 		{"embedded-json-attribute", `{"type":"json","url":"/feed","embeddedJson":{"select":".data","attr":"data-json"},"items":"rows","fields":{"title":"title","url":"url"}}`, `<div class='data' data-json='{&quot;rows&quot;:[{&quot;title&quot;:&quot;Post&quot;,&quot;url&quot;:&quot;/post&quot;}]}'></div>`, 1},
@@ -36,7 +36,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 		for _, count := range []int{1, 16, 64} {
 			t.Run(fmt.Sprintf("%s/feeds=%d", test.kind, count), func(t *testing.T) {
 				directory := t.TempDir()
-				entry := filepath.Join(directory, "loaders.mjs")
+				entry := filepath.Join(directory, "loaders.js")
 				if err := os.WriteFile(entry, []byte(`export async function loadFeed(){return {items:[{title:'Post',url:'/post'}]}}`), 0600); err != nil {
 					t.Fatal(err)
 				}
@@ -109,12 +109,12 @@ func TestCollectedFeedGetterError(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	directory := t.TempDir()
-	entry := filepath.Join(directory, "source.mjs")
+	entry := filepath.Join(directory, "source.js")
 	code := `export async function loadFeed(){return {items:[{title:'Post',url:'/post',stats:{get likes(){throw Object.assign(new Error('Login required'),{code:'SOURCE_LOGIN_REQUIRED',loginUrl:'https://example.test/login'})}}}]}}`
 	if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
+	_, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": []any{}, "loader": Object{"type": "custom", "load": "./source.js#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
 	failure, ok := err.(*script.Error)
 	if !ok || failure.Code != "SOURCE_LOGIN_REQUIRED" || failure.Message != "Login required" || failure.LoginURL != "https://example.test/login" {
 		t.Fatalf("Structured capture error lost: %#v", err)

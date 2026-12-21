@@ -88,7 +88,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	if len(array(summaries)) != 2 || canonical(object(array(summaries)[0])["metadata"]) != canonical(Object{"title": []any{"Loaded"}, "description": "Initial"}) {
 		t.Fatalf("Unexpected card summaries: %s", raw(summaries))
 	}
-	service.catalog.sources["example"] = &Source{ID: "example", Paths: []string{"unresolved"}, loading: make(chan struct{}, 1)}
+	service.catalog.sources["example"] = &Source{ID: "example", manifestPath: "unresolved", loading: make(chan struct{}, 1)}
 	delete(service.catalog.feeds, card.FeedID)
 	read, err = service.readCard(ctx, "card")
 	if err != nil || read["definitionStatus"] != "pending" || read["content"] == nil {
@@ -149,7 +149,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 	engine := script.New(resources)
 	defer engine.Close()
 	directory := t.TempDir()
-	entry := filepath.Join(directory, "loaders.mjs")
+	entry := filepath.Join(directory, "loaders.js")
 	if err := os.WriteFile(entry, []byte(`export async function loadFeed(params) {
   const title = typeof params.count + ":" + params.count + ":" + params.owner
   params.owner = "modified"
@@ -161,7 +161,7 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 		"network":  testNetwork("https://example.test", networkExtensionFetch),
 		"params":   Object{"count": Object{"type": "number", "title": "Count", "default": 2, "min": 1}, "owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": "{{ feed.params.owner }} {{ feed.params.count }}"},
-		"loader":   Object{"type": "custom", "load": "./loaders.mjs#loadFeed"},
+		"loader":   Object{"type": "custom", "load": "./loaders.js#loadFeed"},
 	}}}
 	ctx := context.Background()
 	source := &Source{ID: "example", Definition: raw(definition), Directory: directory, Revision: "fixed", Dependencies: map[string]string{entry: fileHash(entry)}}
@@ -212,12 +212,12 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := t.TempDir()
-			entry := filepath.Join(directory, "source.mjs")
+			entry := filepath.Join(directory, "source.js")
 			code := `export async function loadFeed(){return (` + test.value + `)}`
 			if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 				t.Fatal(err)
 			}
-			output, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./source.mjs#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
+			output, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./source.js#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
 			var load Load
 			if err == nil {
 				load, err = finalizeFeedCollection(context.Background(), Object{}, output.Data)
@@ -424,22 +424,22 @@ func TestSourceNativeTransport(t *testing.T) {
 }
 
 func TestFeedCacheChecksConditionalImports(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "conditional.mjs")
+	path := filepath.Join(t.TempDir(), "conditional.js")
 	if err := os.WriteFile(path, []byte("export default 1"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	cached := map[string]string{"verified": "hash", path: fileHash(path)}
 	verified := map[string]string{"verified": "hash"}
-	if !cacheDependenciesMatch(cached, verified) {
+	if !dependenciesMatch(cached, verified) {
 		t.Fatal("Lost the current resolution's verified hashes")
 	}
 	if err := os.WriteFile(path, []byte("export default 2"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if cacheDependenciesMatch(cached, verified) {
+	if dependenciesMatch(cached, verified) {
 		t.Fatal("Missed a changed import outside the current graph")
 	}
-	if cacheDependenciesMatch(map[string]string{"verified": "old"}, verified) {
+	if dependenciesMatch(map[string]string{"verified": "old"}, verified) {
 		t.Fatal("Accepted a stale verified hash")
 	}
 }

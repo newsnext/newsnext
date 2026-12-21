@@ -530,6 +530,20 @@ func TestMaintenanceRechecksRestoredCardAfterWaitingForHistory(t *testing.T) {
 	}
 }
 
+func TestEmptyFeedMetadataSurvivesCacheReplay(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	load := Load{Params: Object{}, FetchedAt: 42, LoadedAt: 42, Result: FeedResult{
+		Feed: Object{"id": "example:feed", "version": 1}, Metadata: Object{},
+		Items: []json.RawMessage{raw(Object{"url": "https://example.test/item", "title": []string{"Item"}})},
+	}}
+	for n, observation := range []Load{load, clone(load)} {
+		retained, err := app.database.Retain("scope", observation)
+		if err != nil || retained != (n == 0) {
+			t.Fatalf("replay %d: retained=%t, err=%v", n, retained, err)
+		}
+	}
+}
+
 func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	db := app.database

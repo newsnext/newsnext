@@ -15,7 +15,7 @@ func (s *Server) watch() error {
 	if err != nil {
 		return err
 	}
-	roots := []string{s.Config.Sources, s.Config.Plugins, s.Config.Widgets, s.Config.Actions}
+	roots := []string{s.Config.Sources, s.Config.Widgets, s.Config.Plugins}
 	add := func(root string) {
 		filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 			if err != nil {
@@ -24,7 +24,7 @@ func (s *Server) watch() error {
 			if !entry.IsDir() {
 				return nil
 			}
-			if entry.Name() == "node_modules" || entry.Name() == ".git" {
+			if strings.EqualFold(entry.Name(), "node_modules") || entry.Name() == ".git" {
 				return filepath.SkipDir
 			}
 			watcher.Add(path)
@@ -125,6 +125,9 @@ func (s *Server) watch() error {
 				pending = nil
 				if err := s.catalog.Refresh(s.ctx); err != nil && s.ctx.Err() == nil {
 					s.logs.write("warn", "newsnext::sources", err.Error())
+				}
+				if err := s.refreshPlugins(s.ctx); err != nil && s.ctx.Err() == nil {
+					s.logs.write("warn", "newsnext::plugins", err.Error())
 				}
 				if err := s.widgets.Refresh(s.ctx); err != nil && s.ctx.Err() == nil {
 					s.logs.write("warn", "newsnext::widgets", err.Error())

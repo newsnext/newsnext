@@ -415,7 +415,7 @@ describe("solid presentation contracts", () => {
     const [error, setError] = createSignal<string>()
     const root = mount(() => (
       <Context>
-        <WidgetDataStatus hasData loading={false} files={["data.mjs"]} cardCount={4} refreshedAt={1700000000000} error={error()} />
+        <WidgetDataStatus hasData loading={false} files={["data.js"]} cardCount={4} refreshedAt={1700000000000} error={error()} />
       </Context>
     ))
     await settle()
@@ -423,7 +423,7 @@ describe("solid presentation contracts", () => {
     expect(summary.textContent).toContain("Snapshot available")
     const updated = root.querySelector("dd")!.textContent
     expect(updated).toBeTruthy()
-    expect(root.querySelector("dl")?.textContent).toContain("data.mjs")
+    expect(root.querySelector("dl")?.textContent).toContain("data.js")
     expect(root.querySelector("dl")?.textContent).toContain("4 liveCards")
     setError("Offline")
     await settle()

@@ -94,7 +94,7 @@ if (task === "dev") setInterval(() => {}, 1000)
     await change("packages/ui/src/assets/brand/icon.svg", [...web, "@newsnext/desktop#build:assets", "@newsnext/desktop#assets"])
     await change("apps/web/README.md", [])
     await change("apps/web/src/view.test.ts", [])
-    await change("apps/daemon/dist/action-executor.js", [])
+    await change("apps/daemon/dist/source-executor.js", [])
     await change("apps/daemon/dist/eval-executor.js", [])
     const cli = ["@newsnext/tooling#build:cli", "@newsnext/desktop#cli"]
     const daemon = ["@newsnext/tooling#build:daemon", "@newsnext/desktop#daemon"]

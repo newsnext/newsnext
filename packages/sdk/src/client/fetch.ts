@@ -16,8 +16,8 @@ export interface FetchInstance {
   extend: (defaults: FetchOptions) => FetchInstance
 }
 
-async function execute({ request, send, timeout, retry, throwHttpErrors }: ReturnType<typeof prepareFetch>) {
-  const response = await sendFetch(send, request, timeout, retry)
+async function execute({ request, send, timeout, retry, throwHttpErrors }: ReturnType<typeof prepareFetch>, invocation?: string) {
+  const response = await sendFetch(send, request, timeout, retry, invocation)
   if (request.signal.aborted) {
     void response.body?.cancel().catch(() => {})
     request.signal.throwIfAborted()
@@ -26,14 +26,14 @@ async function execute({ request, send, timeout, retry, throwHttpErrors }: Retur
   return response
 }
 
-function instance(defaults: FetchDefaults): FetchInstance {
+function instance(defaults: FetchDefaults, invocation?: string): FetchInstance {
   function fetch(input: RequestInfo | URL, options: FetchOptions = {}) {
     let request: Request
     // Normalize synchronously, but report invalid options through the same promise as transport errors.
     async function run() {
       const prepared = prepareFetch(input, defaults, options)
       request = prepared.request
-      return execute(prepared)
+      return execute(prepared, invocation)
     }
     const pending = run()
     // Keep the original Response and its single-use body for callers that await fetch.
@@ -53,8 +53,13 @@ function instance(defaults: FetchDefaults): FetchInstance {
       arrayBuffer: () => read(response => response.arrayBuffer()),
     })
   }
-  fetch.extend = (options: FetchOptions) => instance(mergeOptions(defaults, options))
+  fetch.extend = (options: FetchOptions) => instance(mergeOptions(defaults, options), invocation)
   return fetch
+}
+
+/** Keep the host routing token out of user-supplied headers and error objects. */
+export function pluginFetch(fetch: typeof globalThis.fetch, signal: AbortSignal, invocation: string): FetchInstance {
+  return instance({ fetch, signal }, invocation)
 }
 
 export function createFetch(defaults: FetchOptions = {}): FetchInstance {

@@ -1,7 +1,7 @@
 # SDK
 
 The SDK is built into NewsNext. Run scripts with `newsnext eval` or use it in
-Sources, Actions and Widgets; no standalone Node or Cloudflare Worker SDK is provided.
+Sources, Widgets and [Plugins](plugins.md). The host supplies the SDK.
 
 History has its own [reference](history.md); Feed requests belong to the
 [Feed workflow](source-authoring.md#test-requests).
@@ -19,18 +19,14 @@ newsnext eval < /absolute/path/script.js
 ```
 
 Only run trusted scripts. Eval and the desktop Console inject `client`.
-They can modify NewsNext data and invoke installed Actions by name.
-Installed Actions use their own [command](plugins.md#local-commands) and
-[network and import rules](plugins.md#network-and-imports). Eval cannot run commands directly.
-Their scripts have no NewsNext client. Query data and compose calls in eval or a Widget, then
-[pass the selected data as input](plugins.md#run-installed-actions).
+They can modify NewsNext data and run installed Feeds and Widgets. Each
+Feed and Widget uses its own network and command grants.
 
-Eval can import `@newsnext/sdk`, its `/analytics`, `/fetch` and `/source`
+Eval can import `@newsnext/sdk`, its `/analytics`, `/fetch`, `/plugin` and `/source`
 entry points, and `node:buffer`. It has no `ctx`, global `fetch` or HTTP
 transport. Importing `createFetch` does not grant network access. To test
 website requests, [run a Feed](source-authoring.md#test-requests) with
-`client.run()`. Filesystem access, local module imports, arbitrary daemon RPC
-and `client.actions.runDirectory` are unavailable.
+`client.run()`. Filesystem access, local module imports, and arbitrary daemon RPC are unavailable.
 
 The client inherits the current daemon connection. Batch independent
 requests in one script and return only the required fields. `status()` reports
@@ -48,9 +44,30 @@ observation is excluded. Use an AbortSignal for a total export deadline.
 Clients need no close call. Abort or early iterator return cancels the request,
 but does not undo an Action already executed.
 
+## Script imports
+
+Sources, Widgets, Plugins and their Action handlers can import the host modules
+listed above and files inside their own directory. Use ESM with explicit file
+extensions. The same rule applies to dynamic imports and symlinks. The daemon
+rejects third-party package names and paths through `node_modules`.
+
+```ts
+import { format } from "./helpers.ts"
+import labels from "./labels.js"
+```
+
+The daemon loads each file directly. Use `.js` for JavaScript and `.ts` for
+erasable TypeScript. These are the only extensions accepted for entrypoints
+and local imports. Type annotations, interfaces and
+`import type` work. Avoid enums, parameter properties, JSX and CommonJS.
+For static data, export a value from a script such as `labels.js` with
+`export default { en: "English" }`. JSON imports are unsupported. The host
+reads `source.json` and `widget.json` directly. Module state is shared within
+one execution and starts fresh on the next run.
+
 ## HTTP requests
 
-In Source and Widget loaders and standalone or plugin Actions, use `ctx.fetch`
+In Feed loaders, Widget backends and Plugin Action handlers, use `ctx.fetch`
 with the executing manifest's [network rules](source-authoring.md#network-rules).
 The host selects the transport for each URL and method. Global `fetch` is unavailable.
 
@@ -148,8 +165,10 @@ Call `client.actions.<domain>.<method>(input, options)`. Common reads:
 | Read a LiveCard's configuration | `client.actions.liveCard.get({ cardId })`         |
 | Find available Feeds            | `client.actions.feed.list()`                      |
 
-Known Actions can be called directly. For other operations, filter discovery by
-Action name prefix before returning schemas:
+Call known Actions directly. To check an optional dependency, use
+`await client.actions.has("words.count")`. The client builds method proxies
+on demand, so checking for a property cannot tell you whether it is installed.
+Filter discovery by Action name prefix before returning schemas:
 
 ```js
 return (await client.actions.list({ prefix: "liveCard." })).map(({ name, description, kind }) => ({ name, description, kind }))
@@ -161,16 +180,13 @@ Then inspect only the selected Action's `inputSchema` and `outputSchema`:
 return (await client.actions.list({ name: "liveCard.configure" }))[0]
 ```
 
-Discovery returns only Actions available to the caller. Combine `name`, `prefix`
-and `origin` to narrow the list. Each descriptor has an `origin` of `builtin`,
-`local` or `plugin`. Plugin descriptors also include `pluginId` and `pluginName`.
-Unmatched filters return an empty list.
-
-Use `client.actions.execute(name, input, options)` for all three origins.
-An omitted input defaults to an empty object. Built-in shortcuts such as
-`client.actions.board.list()` call the same operation as
-`client.actions.execute("board.list")`. See [installed Actions](plugins.md#run-installed-actions)
-for naming and plugin discovery.
+Discovery returns built-in and [Plugin Actions](plugins.md) available to the caller.
+Plugin descriptors include `pluginId`. Filter by
+`name` or `prefix`. Unmatched filters return an empty list.
+`client.actions.board.list()` calls the same operation as
+`client.actions.execute("board.list")`. Custom Widget views can also call
+[instance Actions](widget-authoring.md#livewidget-state-and-actions) through
+`widget.actions.execute()`.
 
 For example, update one Board field and verify the returned entity:
 
@@ -196,7 +212,7 @@ Choose a read that matches the task:
 | Need                                              | Call                                                         |
 | ------------------------------------------------- | ------------------------------------------------------------ |
 | Saved LiveCard data without a refresh             | `client.actions.liveCard.readSnapshot({ cardId })`           |
-| Refresh a LiveCard                                | `client.liveCards.data({ cardId })`                          |
+| Refresh a LiveCard                                | `client.actions.liveCard.load({ cardId })`                   |
 | Run a Widget without installing it                | `client.widgets.data({ widgetId, cardIds, params })`         |
 | Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
 
@@ -237,7 +253,7 @@ return values["content-hash"]
 
 Use `getMany` and `putMany` for explicit reads and writes. Include content and
 processing version in a key when either should invalidate the result.
-`getOrComputeMany` reads, computes missing keys, then writes them; separate
+`getOrComputeMany` reads, computes missing keys, then writes them. Separate
 concurrent callers can compute the same cold key.
 
 ## OPML import

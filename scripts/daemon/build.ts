@@ -12,7 +12,7 @@ export async function buildDaemon(outdir = daemonBuildDirectory) {
       if (await generated.exited !== 0) throw new Error("Go contracts are stale; run bun run generate")
     }
     const result = await Bun.build({
-      entrypoints: ["action-executor", "eval-executor", "source-executor", "sdk-client", "fetch-api", "source-api", "analytics-api"].map(name => join(root, `src/runtime/${name}.ts`)),
+      entrypoints: ["eval-executor", "source-executor", "plugin-executor", "plugin-api", "plugin-sdk", "sdk-client", "fetch-api", "source-api", "analytics-api"].map(name => join(root, `src/runtime/${name}.ts`)),
       target: "browser",
       outdir: directory,
       naming: { entry: "[name].js", chunk: "chunk-[hash].js" },

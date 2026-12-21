@@ -36,14 +36,14 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 			}}}}
 			input := Object{"sourceId": "example", "feedKey": "feed", "params": Object{"id": "a/b 中"}}
 			if customRequest {
-				entry := filepath.Join(directory, "source.mjs")
+				entry := filepath.Join(directory, "source.js")
 				code := "export function requestFeed(params,ctx) {if(params.id !== 'a/b 中' || 'url' in ctx) throw Error('request context changed'); return new Response(" + string(raw(body)) + ",{headers:{'content-type':'application/json'}})}"
 				if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 					t.Fatal(err)
 				}
 				loader := object(object(object(definition["snippets"])["common"])["loader"])
 				object(array(definition["feeds"])[0])["omit"] = []string{"loader.url", "loader.query", "loader.fetchOptions"}
-				loader["request"] = "./source.mjs#requestFeed"
+				loader["request"] = "./source.js#requestFeed"
 			}
 			input["source"] = definition
 			fetches := 0

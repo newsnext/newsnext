@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -329,9 +330,12 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 					if value == nil {
 						delete(widget.Patch, key)
 					} else {
-						widget.Patch[key] = merge(object(widget.Patch[key]), object(value))
-						if key == "metadata" {
-							metadata := object(widget.Patch[key])
+						fields := merge(object(widget.Patch[key]), object(value))
+						widget.Patch[key] = fields
+						if key == "params" {
+							maps.DeleteFunc(fields, func(_ string, setting any) bool { return setting == nil })
+						} else {
+							metadata := fields
 							if title, ok := metadata["title"].(string); ok {
 								title = strings.TrimSpace(title)
 								if title == "" {

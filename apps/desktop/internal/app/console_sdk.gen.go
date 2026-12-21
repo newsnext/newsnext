@@ -3,6 +3,7 @@ package app
 
 var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.list", "options?"},
+	{"actions.has", "name, options?"},
 	{"actions.execute", "name, input?, options?"},
 	{"cache.getMany", "query, options?"},
 	{"cache.putMany", "query, options?"},
@@ -15,8 +16,6 @@ var consoleMethods = [...]struct{ path, hint string }{
 	{"history.get", "datasetId, observedAt, options?"},
 	{"history.compare", "query, options?"},
 	{"history.export", "query, options?"},
-	{"liveCards.data", "query, options?"},
-	{"plugins.list", "options?"},
 	{"run", "input, options?"},
 	{"status", "options?"},
 	{"widgets.data", "query, options?"},

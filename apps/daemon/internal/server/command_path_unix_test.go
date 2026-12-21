@@ -50,7 +50,7 @@ func TestCommandPathLoginShell(t *testing.T) {
 	}
 }
 
-func TestCommandPathDoctorAndAction(t *testing.T) {
+func TestCommandPathDoctorAndWidget(t *testing.T) {
 	app := browserTestApp(t)
 	ctx := t.Context()
 	home := shellHome(t, "")
@@ -76,13 +76,13 @@ printf '%s|%s|%s' "$PATH" "$PROFILE_SECRET" "$1"
 		t.Fatal(items, err)
 	}
 	rules := []any{Object{"command": "inspect-tool", "args": []any{"$(echo literal)"}}}
-	dir := filepath.Join(app.Config.Actions, "inspect")
-	if err := writePrivate(filepath.Join(dir, "action.json"), Object{
-		"description": "Inspect", "inputSchema": Object{}, "outputSchema": Object{}, "exec": rules,
+	dir := filepath.Join(app.Config.Widgets, "inspect")
+	if err := writePrivate(filepath.Join(dir, "widget.json"), Object{
+		"title": "Inspect", "loader": Object{"type": "custom", "load": "./index.js#load"}, "exec": rules,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	writeShellFixture(t, filepath.Join(dir, "index.mjs"), `export default (_,ctx) => ctx.exec("inspect-tool", ["$(echo literal)"])`)
+	writeShellFixture(t, filepath.Join(dir, "index.js"), `export const load = (_,ctx) => ctx.exec("inspect-tool", ["$(echo literal)"])`)
 	denied := loaderCommands{rules: rules, paths: &app.commandPaths}
 	if _, err := denied.execute(ctx, "inspect-tool", []any{}); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal(err)
@@ -95,8 +95,8 @@ printf '%s|%s|%s' "$PATH" "$PROFILE_SECRET" "$1"
 	if err != nil || len(items) != 1 || items[0]["path"] != tool {
 		t.Fatal(items, err)
 	}
-	got, err := app.Call(ctx, "actions.execute", Object{"name": "inspect", "input": Object{}})
-	if err != nil || object(got)["stdout"] != bin+":/bin||$(echo literal)" {
+	got, err := app.Call(ctx, "widgets.data", Object{"widgetId": "inspect"})
+	if err != nil || object(object(got)["data"])["stdout"] != bin+":/bin||$(echo literal)" {
 		t.Fatal(got, err)
 	}
 	if runs, err := os.ReadFile(starts); err != nil || string(runs) != "run\n" || os.Getenv("PATH") != "/usr/bin:/bin" {

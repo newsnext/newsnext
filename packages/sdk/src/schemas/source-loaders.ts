@@ -2,7 +2,9 @@ import * as Type from "typebox"
 import { nonBlank, schemaRef, strictObject } from "./common"
 
 const sourceFunctionReference = Type.String({
-  pattern: "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|mjs|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+  pattern: "^\\./(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\\.(?:js|ts)#[A-Za-z_$][A-Za-z0-9_$]*$",
+  // JSON Schema patterns lack flags. Match node_modules on case-insensitive volumes too.
+  not: { pattern: "/[nN][oO][dD][eE]_[mM][oO][dD][uU][lL][eE][sS]/" },
 })
 
 const input = {
@@ -26,12 +28,9 @@ const inputPolicy = {
   if: { not: { required: ["url"] } },
   then: { not: { anyOf: ["query", "fetchOptions"].map(key => ({ required: [key] })) } },
 }
-const projection = {
+const feedExtraction = {
   ...input,
   items: Type.Optional(Type.String()),
-}
-const feedExtraction = {
-  ...projection,
   sortByTimestamp: Type.Optional(Type.Boolean()),
   allowEmpty: Type.Optional(Type.Boolean()),
 }
@@ -56,19 +55,3 @@ export const loaderDefs = {
 
 /** Complete static loader, including explicit callback module references. */
 export const feedLoader = Type.Union(Object.keys(loaderDefs).map(schemaRef))
-
-// Without a LiveCard, JSON and HTML extraction can project arbitrary named fields.
-export const widgetFieldLoaders = [
-  Type.Object({
-    ...projection,
-    type: Type.Literal("json"),
-    embeddedJson: loaderDefs.jsonLoader.properties.embeddedJson,
-    fields: Type.Record(nonBlank(), schemaRef("jsonField"), { minProperties: 1 }),
-  }, inputPolicy),
-  Type.Object({
-    ...projection,
-    type: Type.Literal("html"),
-    decoding: loaderDefs.htmlLoader.properties.decoding,
-    fields: Type.Record(nonBlank(), schemaRef("htmlField"), { minProperties: 1 }),
-  }, inputPolicy),
-]

@@ -216,7 +216,7 @@ func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
 			}
 			app.engine = script.New(resources)
 			t.Cleanup(app.engine.Close)
-			if err := writePrivateBytes(filepath.Join(directory, "data.mjs"), []byte(`export const load = async (_, { queries, event, fetch }) => {
+			if err := writePrivateBytes(filepath.Join(directory, "data.js"), []byte(`export const load = async (_, { queries, event, fetch }) => {
 				const response = await fetch("https://widget.test/" + event.name,{retry:0});
 				if (!response.ok) throw new Error("failed foreground run");
 				return queries;
@@ -224,7 +224,7 @@ func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			manifest["network"] = []any{Object{"host": "widget.test"}}
-			manifest["loader"] = Object{"type": "custom", "queries": Object{"feed": Object{"type": "latest"}}, "load": "./data.mjs#load"}
+			manifest["loader"] = Object{"type": "custom", "queries": Object{"feed": Object{"type": "latest"}}, "load": "./data.js#load"}
 			if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 				t.Fatal(err)
 			}

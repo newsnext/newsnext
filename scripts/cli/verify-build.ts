@@ -29,8 +29,8 @@ async function cli(command: string[], parseJSON = true) {
 let connection: Awaited<ReturnType<typeof browser>> | undefined
 try {
   await mkdir(join(root, "sources/demo"), { recursive: true })
-  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", snippets: { common: { network: [{ host: "example.com", transport: "extension.fetch" }] } }, feeds: [{ use: ["common"], id: "feed", loader: { type: "custom", load: "./loaders.mjs#loadFeed" } }] }))
-  await writeFile(join(root, "sources/demo/loaders.mjs"), "export async function loadFeed(_, ctx) { const data = await ctx.fetch('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; }")
+  await writeFile(join(root, "sources/demo/source.json"), JSON.stringify({ title: "Demo", color: "slate", snippets: { common: { network: [{ host: "example.com", transport: "extension.fetch" }] } }, feeds: [{ use: ["common"], id: "feed", loader: { type: "custom", load: "./loaders.js#loadFeed" } }] }))
+  await writeFile(join(root, "sources/demo/loaders.js"), "export async function loadFeed(_, ctx) { const data = await ctx.fetch('https://example.com/feed').json(); return { items: [{ url: 'https://example.com/item', title: data.title }] }; }")
   const xml = "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>"
   const config = configFor(database, endpoint, { root, create: true })
   await ensureDaemon(config)
@@ -41,25 +41,17 @@ try {
   assert.equal(imported.board.name, "Imported reading")
   assert.equal(imported.board.nowLayer.liveCards.length, 1)
   assert.deepEqual(imported.board.nowLayer.liveCards[0].patch.params, { url: "https://example.com/rss" })
-  const action = { description: "Echo", inputSchema: { type: "object" }, outputSchema: { type: "object" } }
-  for (const directory of [join(root, "actions", "echo"), join(root, "plugins", "sample", "actions", "echo")]) {
-    await mkdir(directory, { recursive: true })
-    await writeFile(join(directory, "action.json"), JSON.stringify(action))
-    await writeFile(join(directory, "index.mjs"), "export default async input => input")
-  }
-  await writeFile(join(root, "plugins", "sample", "plugin.json"), JSON.stringify({ name: "Sample" }))
-  await rpcCall(endpoint, "catalog.reload")
-  assert.deepEqual(await cli(["eval", "return (await client.actions.list()).filter(a => a.origin !== 'builtin').map(a => [a.name, a.origin, a.pluginId])"]), [
-    ["echo", "local", null], ["sample.echo", "plugin", "sample"],
-  ])
-  assert.deepEqual(await cli(["eval", "return await client.actions.execute('echo', {value:42})"]), { value: 42 })
-  assert.deepEqual(await cli(["eval", "return await client.actions.execute('sample.echo', {value:42})"]), { value: 42 })
   assert.deepEqual(await cli(["eval", "return await client.actions.execute('board.list')"]), await cli(["eval", "return await client.actions.board.list()"]))
-  assert.equal(await cli(["eval", `try { await client.actions.runDirectory(${JSON.stringify(join(root, "actions", "echo"))}) } catch (error) { return error.code }`]), "FORBIDDEN")
 
   for (const preset of widgetCreatePresets) {
     await cli(["widget", "create", preset, "--preset", preset], false)
     assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
+    if (preset === "custom" || preset === "word-cloud") {
+      const directory = join(root, "widgets", preset)
+      const definition = await Bun.file(join(directory, "widget.json")).json()
+      assert.equal(definition.loader.load, "./data.js#load")
+      assert(await Bun.file(join(directory, "data.js")).exists())
+    }
     if (preset === "view-only") {
       const definition = await Bun.file(join(root, "widgets", preset, "widget.json")).json()
       assert.equal("loader" in definition, false)
@@ -70,8 +62,8 @@ try {
   }
   const eventWidget = join(root, "widgets", "event-check")
   await mkdir(eventWidget, { recursive: true })
-  await writeFile(join(eventWidget, "widget.json"), JSON.stringify({ title: "Event check", on: { schedule: [{ cron: "0 * * * *", timezone: "Asia/Shanghai" }] }, loader: { type: "custom", load: "./data.mjs#load" } }))
-  await writeFile(join(eventWidget, "data.mjs"), "export const load = (_, { widgetId, event }) => ({ event: { widgetId, name: event.name } })")
+  await writeFile(join(eventWidget, "widget.json"), JSON.stringify({ title: "Event check", on: { schedule: [{ cron: "0 * * * *", timezone: "Asia/Shanghai" }] }, loader: { type: "custom", load: "./data.js#load" } }))
+  await writeFile(join(eventWidget, "data.js"), "export const load = (_, { widgetId, event }) => ({ event: { widgetId, name: event.name } })")
   await rpcCall(endpoint, "catalog.reload")
   assert.deepEqual((await cli(["eval", "return await client.widgets.data({widgetId:'event-check'})"])).data, { event: { widgetId: "event-check", name: "manual" } })
   assert.equal((await cli(["widget", "validate", "event-check"]))[0].valid, true)
@@ -96,7 +88,7 @@ try {
   assert.deepEqual(await cli(["eval", "return (await client.run({feedId: 'demo:feed'})).data[0].title"]), ["Compiled browser fetch"])
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
   const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
-  const source = await cli(["eval", `return await client.liveCards.data({ cardId: ${JSON.stringify(card.cardId)} })`]) as { content: { items: { title: string[] }[] }, definitionStatus: string }
+  const source = await cli(["eval", `return await client.actions.liveCard.load({ cardId: ${JSON.stringify(card.cardId)} })`]) as { content: { items: { title: string[] }[] }, definitionStatus: string }
   assert.deepEqual(source.content.items[0]!.title, ["Compiled browser fetch"])
   assert.equal(source.definitionStatus, "available")
   assert.equal("snapshot" in source, false)

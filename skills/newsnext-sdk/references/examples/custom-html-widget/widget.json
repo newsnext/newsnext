@@ -9,7 +9,7 @@
   },
   "loader": {
     "type": "custom",
-    "load": "./data.mjs#load"
+    "load": "./data.js#load"
   },
   "view": {
     "entry": "index.html",

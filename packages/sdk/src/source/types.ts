@@ -1,4 +1,4 @@
-import type { ScriptExec } from "../client/types.js"
+import type { JsonValue, ScriptExec } from "../client/types.js"
 import type { FetchInstance } from "../fetch.js"
 import type { FeedLoaderOutput, FeedParamSchemaMap, FeedSecrets, InferFeedParams } from "../models/index.js"
 
@@ -30,7 +30,19 @@ export type FeedLoaderDefinition<TParams extends FeedParamSchemaMap = FeedParamS
 /** Widget loaders share the Feed callback signature and can also query local data. */
 export interface WidgetLoaderContext extends FeedLoaderContext {
   client: import("../index").NewsNextClient
-  queries: Record<string, import("../client/types").JsonValue>
+  queries: Record<string, JsonValue>
   widgetId: string
   event: { name: "visible" | "manual" | "schedule" | "data_changed" }
+}
+
+export interface WidgetActionContext extends FeedLoaderContext {
+  client: import("../index").NewsNextClient
+  widgetId: string
+  liveWidgetId: string
+  params: Record<string, JsonValue>
+  storage: {
+    get: (key: string) => Promise<JsonValue>
+    set: (key: string, value: JsonValue) => Promise<void>
+    delete: (key: string) => Promise<void>
+  }
 }

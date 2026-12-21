@@ -36,13 +36,17 @@ func combineDependencyGraphs(base map[string]string, graphs map[string]map[strin
 		result = map[string]string{}
 	}
 	for _, dependencies := range graphs {
-		for path, hash := range dependencies {
-			if previous, ok := result[path]; ok && previous != hash {
-				// A conflict invalidates the generation regardless of map order.
-				hash = "changed"
-			}
-			result[path] = hash
-		}
+		mergeDependencies(result, dependencies)
 	}
 	return result
+}
+
+// If two calls observed different versions, no single snapshot can represent both.
+func mergeDependencies(dst, observed map[string]string) {
+	for path, hash := range observed {
+		if previous, ok := dst[path]; ok && previous != hash {
+			hash = "changed"
+		}
+		dst[path] = hash
+	}
 }

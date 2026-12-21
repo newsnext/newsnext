@@ -17,7 +17,7 @@
   },
   "loader": {
     "type": "custom",
-    "load": "./data.mjs#load",
+    "load": "./data.js#load",
     "queries": {
       "recent": {
         "type": "latest",

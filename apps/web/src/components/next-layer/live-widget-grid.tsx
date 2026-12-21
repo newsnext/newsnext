@@ -73,6 +73,11 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const i18n = useI18n()
   const [previewMetadata, setPreviewMetadata] = createSignal<WidgetMetadata | null>(null)
   const title = createMemo(() => frame.metadata?.title || frame.title)
+  const presentation = createMemo(() => frame.metadata?.presentation ?? (frame.ui?.preset === "live-card" ? frame.ui.presentation : undefined))
+  const displayMode = createMemo(() => {
+    const mode = presentation()
+    return mode === "auto" ? undefined : mode
+  })
   const previewTitle = createMemo(() => previewMetadata()?.title ?? title())
   const color = createMemo(() => frame.metadata?.color ?? frame.color)
   const previewColor = createMemo(() => previewMetadata()?.color ?? color())
@@ -163,7 +168,9 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
   })
   const statusMessage = createMemo(() => isContentLoading() ? undefined : errorMessage() ?? contentStatus())
   async function saveParams(params: Record<string, unknown>): Promise<void> {
-    await actions.liveWidget.configure({ liveWidgetId: frame.liveWidgetId, patch: { params: Object.keys(params).length ? params : null } })
+    // Card selections are edited separately and survive a reset of the ordinary fields.
+    const patch = Object.fromEntries(Object.keys(frame.params ?? {}).map(key => [key, params[key] ?? null]))
+    await actions.liveWidget.configure({ liveWidgetId: frame.liveWidgetId, patch: { params: patch } })
     parameterState.commitParams(params)
   }
   const dataPayload = createMemo(() => {
@@ -259,7 +266,7 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
             {wordCloudView()
               ? (<WidgetWordCloudContent rows={wordCloudData()?.rows ?? []} layout={frame.layout} />)
               : frame.ui?.preset === "live-card"
-                ? (<FeedImageProvider active={active()}><WidgetItemListContent color={color()} ui={frame.ui} title={title()} items={liveCardData()?.items ?? []} failed={Boolean(liveCardData()?.error)} onRefresh={dataQuery.refetch} /></FeedImageProvider>)
+                ? (<FeedImageProvider active={active()}><WidgetItemListContent color={color()} ui={{ ...frame.ui, presentation: displayMode() }} title={title()} items={liveCardData()?.items ?? []} failed={Boolean(liveCardData()?.error)} onRefresh={dataQuery.refetch} /></FeedImageProvider>)
                 : (
                     <>
                       <div class="size-full overflow-y-auto p-4">
@@ -355,8 +362,10 @@ function LiveWidgetCard(frame: LiveWidgetCardProps) {
             </For>
             <ParameterSettings params={frame.params} draftFeedParams={parameterState.draftParams} hasFeedParams={parameterState.hasParams} hasFeedParamChanges={parameterState.isDirty} feedParamValidation={parameterState.validation} onFeedParamChange={parameterState.updateDraftParam} onSaveFeedParams={() => saveParams(parameterState.getDraftParams())} onResetFeedParams={() => saveParams({})} onDiscardFeedParams={parameterState.discardDraftParams} />
             <CardMetadataSettings
+              widget
+              liveCardPreset={frame.ui?.preset === "live-card"}
               displayTitle={i18n.t("widgetDisplay")}
-              metadata={{ ...frame.metadata, title: title(), color: color() }}
+              metadata={{ ...frame.metadata, title: title(), color: color(), presentation: presentation() }}
               onPreviewMetadataChange={setPreviewMetadata}
               onReset={async () => {
                 await actions.liveWidget.configure({ liveWidgetId: frame.liveWidgetId, patch: { metadata: null } })
@@ -393,7 +402,7 @@ interface WidgetFaceProps {
 }
 function WidgetFace(props: WidgetFaceProps): JSX.Element {
   return (
-    <CardShell header={<CardHeader icon={props.icon} appOwnedIcon heading={props.back && <WidgetBoardSelect boardId={props.back.boardId} liveWidgetId={props.back.liveWidgetId} />} avatarSeed={props.avatarSeed} title={props.title} sourceTitle={props.title} badge={props.metadata?.badge} desc={props.metadata?.desc} home={props.metadata?.home} dragHandleRef={props.headerRef} actions={props.actions} />}>
+    <CardShell header={<CardHeader icon={props.metadata?.icon || props.icon} appOwnedIcon={!props.metadata?.icon} heading={props.back && <WidgetBoardSelect boardId={props.back.boardId} liveWidgetId={props.back.liveWidgetId} />} avatarSeed={props.avatarSeed} title={props.title} sourceTitle={props.title} badge={props.metadata?.badge} desc={props.metadata?.desc} home={props.metadata?.home} dragHandleRef={props.headerRef} actions={props.actions} />}>
       {props.back
         ? <CardBackContent footer={<CardId widget id={formatCardId(props.back.widgetId, props.back.liveWidgetId)} />}>{props.children}</CardBackContent>
         : (

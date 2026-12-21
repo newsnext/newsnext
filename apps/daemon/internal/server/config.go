@@ -15,7 +15,7 @@ type Options struct {
 }
 type Config struct {
 	Options
-	Sources, Plugins, Widgets, Actions, Logs string
+	Sources, Widgets, Plugins, Logs string
 }
 
 func ResolveConfig(options Options) (Config, error) {
@@ -87,7 +87,7 @@ func ResolveConfig(options Options) (Config, error) {
 	if logs == "" {
 		logs = filepath.Join(options.Root, "logs")
 	}
-	return Config{Options: options, Sources: path("sources"), Plugins: path("plugins"), Widgets: path("widgets"), Actions: path("actions"), Logs: logs}, nil
+	return Config{Options: options, Sources: path("sources"), Widgets: path("widgets"), Plugins: path("plugins"), Logs: logs}, nil
 }
 func upper(value string) string {
 	b := []byte(value)

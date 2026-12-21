@@ -107,3 +107,16 @@ func TestWidgetCardParameters(t *testing.T) {
 		t.Fatal(params, err)
 	}
 }
+
+func TestWidgetParamResetPreservesCardSelection(t *testing.T) {
+	data := ApplicationData{LiveWidgets: map[string]Widget{"placement": {WidgetID: "example"}}}
+	selection := Object{"type": "cards", "cardIds": []any{"one"}}
+	for _, patch := range []Object{{"cards": selection, "language": "en", "limit": 5}, {"language": nil, "limit": nil}} {
+		if _, err := mutateData(&data, "liveWidget.configure", Object{"liveWidgetId": "placement", "patch": Object{"params": patch}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := data.LiveWidgets["placement"].Patch["params"]; canonical(got) != canonical(Object{"cards": selection}) {
+		t.Fatal(got)
+	}
+}

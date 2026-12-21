@@ -8,19 +8,17 @@ type Members = {
   [K in keyof NewsNextClient]: NewsNextClient[K] extends (...args: never[]) => unknown ? string : Methods<NewsNextClient[K]>
 }
 const members = {
-  actions: { list: "options?", execute: "name, input?, options?" },
+  actions: { list: "options?", has: "name, options?", execute: "name, input?, options?" },
   cache: { getMany: "query, options?", putMany: "query, options?", getOrComputeMany: "query, compute, options?" },
   history: {
     latest: "query?, options?", search: "query, options?", datasetPage: "query?, options?",
     datasets: "query?, options?", observations: "query, options?", get: "datasetId, observedAt, options?",
     compare: "query, options?", export: "query, options?",
   },
-  liveCards: { data: "query, options?" },
-  plugins: { list: "options?" },
   run: "input, options?",
   status: "options?",
   widgets: { data: "query, options?", readSnapshot: "query, options?" },
-} satisfies Omit<Members, "actions"> & { actions: Omit<Members["actions"], "runDirectory"> }
+} satisfies Members
 
 function argumentsHint(schema: object): string {
   if ("anyOf" in schema && Array.isArray(schema.anyOf))

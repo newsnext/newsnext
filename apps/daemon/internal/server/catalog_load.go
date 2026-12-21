@@ -116,36 +116,31 @@ func (c *catalog) ResolveAll(ctx context.Context) error {
 }
 
 func (c *catalog) loadSource(ctx context.Context, previous *Source) (*Source, error) {
-	source := &Source{ID: previous.ID, Paths: previous.Paths, loading: previous.loading, Dependencies: map[string]string{}}
-	for _, path := range source.Paths {
-		source.Dependencies[path] = fileHash(path)
+	path := previous.manifestPath
+	source := &Source{ID: previous.ID, manifestPath: path, Directory: filepath.Dir(path), loading: previous.loading}
+	definition, err := readSourceManifest(path)
+	if err == nil {
+		execution, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err = source.compile(execution, definition)
+		cancel()
 	}
-	for _, path := range source.Paths {
-		definition, err := readBounded(path, 16*1024*1024)
-		source.Directory = filepath.Dir(path)
-		if err == nil {
-			execution, cancel := context.WithTimeout(ctx, 15*time.Second)
-			err = source.compile(execution, definition)
-			cancel()
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if err != nil {
-			c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
-			continue
-		}
-		for _, module := range source.Modules {
-			source.Dependencies[module] = fileHash(module)
-		}
-		break
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
+	if err != nil {
+		c.logs.write("warn", "newsnext::sources", fmt.Sprintf("Skipping Source %s (%s): %v", source.ID, path, err))
+	}
+	source.recordManifestDependencies(definition)
 	if source.Feeds == nil {
 		source.Feeds = map[string]*sourceLoader{}
 	}
 	observed := map[string]string{}
 	for path := range previous.Dependencies {
-		observed[path] = fileHash(path)
+		hash, ok := source.Dependencies[path]
+		if !ok {
+			hash = fileHash(path)
+		}
+		observed[path] = hash
 	}
 	if len(source.Feeds) == 0 {
 		// Failed edits must keep their previous watch paths so restoring a

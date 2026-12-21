@@ -157,20 +157,21 @@ try {
 			t.Fatal(err)
 		}
 	})
-	t.Run("action", func(t *testing.T) {
+	t.Run("source-isolation", func(t *testing.T) {
 		dir := t.TempDir()
-		entry := filepath.Join(dir, "index.mjs")
-		code := `export default async function(_, ctx) {
-  if ("client" in ctx || "client" in globalThis || "__newsnextTransport" in globalThis) throw new Error("Unexpected Action client")
+		entry := filepath.Join(dir, "index.js")
+		code := `export async function load(_, ctx) {
+  if ("client" in ctx || "client" in globalThis || "__newsnextTransport" in globalThis) throw new Error("Unexpected Feed client")
   if (!(ctx.signal instanceof AbortSignal) || ctx.signal.aborted) throw new Error("Invalid execution signal")
   const url = "https://example.test/feed"
   if (await ctx.fetch(url).text() !== "browser") throw new Error("Expected host transport")
   if (typeof globalThis.fetch !== "undefined") throw new Error("Unexpected global fetch")
+  return { items: [] }
 }`
 		if err := os.WriteFile(entry, []byte(code), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := engine.Run(t.Context(), "runAction", Object{"entry": entry}, dir, host); err != nil {
+		if _, err := engine.Run(t.Context(), "load", Object{"module": entry, "exportName": "load"}, dir, host); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -187,7 +188,7 @@ func TestScriptFetchPolicy(t *testing.T) {
 	resources, _ := filepath.Abs("../../dist")
 	engine := New(resources)
 	defer engine.Close()
-	for _, mode := range []string{"source", "action"} {
+	for _, mode := range []string{"source", "widget"} {
 		t.Run(mode, func(t *testing.T) {
 			dir := t.TempDir()
 			code := `const { isHTTPError, isTimeoutError } = await import("@newsnext/sdk/fetch")
@@ -216,9 +217,9 @@ func TestScriptFetchPolicy(t *testing.T) {
  try { await api(url+"aborted", {signal:controller.signal}); throw new Error("Sent an aborted request") }
  catch (e) { if (e !== reason) throw e }
  return { items: [] }`
-			entry := filepath.Join(dir, "index.mjs")
-			method, prefix := "runAction", "export default async function(_, ctx){"
-			input := Object{"entry": entry}
+			entry := filepath.Join(dir, "index.js")
+			method, prefix := "loadWidget", "export default async function(_, ctx){"
+			input := Object{"module": entry, "exportName": "default", "context": Object{}}
 			if mode == "source" {
 				method, prefix = "load", "export async function run(_, ctx){"
 				input = Object{"module": entry, "exportName": "run", "params": Object{}}
