@@ -1,8 +1,8 @@
 import { subscribeDaemonEvent } from "@/lib/daemon-events"
 import { daemonWidget } from "@/lib/daemon"
 import { isWidgetSdkControl, isWidgetSdkRequest, sdkErrorFrame } from "@/lib/widget/widget-host"
-/** The installed, sandboxed iframe owns a pull stream; it never receives the parent's session. */
-export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: string, liveWidgetId: string, refresh: () => Promise<unknown> }): () => void {
+/** A sandboxed frame owns a pull stream. Picker previews have no placement identity. */
+export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: string, liveWidgetId?: string, refresh: () => Promise<unknown> }): () => void {
   const connections = new Set<() => void>()
   const receive = (event: MessageEvent<unknown>): void => {
     if (!iframe.contentWindow || event.source !== iframe.contentWindow || !isWidgetSdkRequest(event.data) || event.ports.length !== 1)
@@ -23,10 +23,25 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: 
     let frames: Promise<unknown[]> | undefined
     let index = 0
     let pulling = false
-    const { method, key, value, name, input } = event.data.request
-    const request = typeof method === "string" && method.startsWith("instance.")
-      ? { method, key, value, name, input, widgetId: placement.widgetId, liveWidgetId: placement.liveWidgetId }
-      : method === "widgets.data" || method === "widgets.readSnapshot" ? { ...event.data.request, widgetId: placement.widgetId } : event.data.request
+    const { request } = event.data
+    async function loadFrames() {
+      const { method, key, value, name, input } = request
+      const { widgetId, liveWidgetId } = placement
+      if (method === "instance.refresh") {
+        await placement.refresh()
+        return [null]
+      }
+      if (typeof method === "string" && method.startsWith("instance.")) {
+        // Only the host can supply a placement. A preview starts with empty storage.
+        if (!liveWidgetId) {
+          if (method === "instance.get") return [null]
+          throw new Error("Add this widget to a board to use instance actions or save changes.")
+        }
+        return daemonWidget({ method, key, value, name, input, widgetId, liveWidgetId }, controller.signal)
+      }
+      const scoped = method === "widgets.data" || method === "widgets.readSnapshot"
+      return daemonWidget(scoped ? { ...request, widgetId } : request, controller.signal)
+    }
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (!isWidgetSdkControl(event.data) || event.data.type === "cancel") {
         close()
@@ -38,7 +53,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: 
         return
       }
       pulling = true
-      frames ??= method === "instance.refresh" ? placement.refresh().then(() => [null]) : daemonWidget(request, controller.signal)
+      frames ??= loadFrames()
       void frames.then((values) => {
         if (controller.signal.aborted)
           return
@@ -59,13 +74,13 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: 
     }
     channel.onmessageerror = close
   }
-  const unsubscribe = subscribeDaemonEvent("widget.storageChanged", ({ liveWidgetId, keys }) => {
+  const unsubscribe = placement.liveWidgetId && subscribeDaemonEvent("widget.storageChanged", ({ liveWidgetId, keys }) => {
     if (liveWidgetId === placement.liveWidgetId)
       iframe.contentWindow?.postMessage({ type: "newsnext.widget.storage", version: 1, keys }, "*")
   })
   window.addEventListener("message", receive)
   return () => {
-    unsubscribe()
+    if (unsubscribe) unsubscribe()
     window.removeEventListener("message", receive)
     for (const close of connections)
       close()

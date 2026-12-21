@@ -34,6 +34,32 @@ it("binds frame operations and storage notifications to the mounted placement", 
   }
 })
 
+it("keeps preview frames isolated from saved placement actions and storage", async () => {
+  const child = { postMessage: vi.fn() } as unknown as Window
+  const iframe = { contentWindow: child } as HTMLIFrameElement
+  const refresh = vi.fn(async () => {})
+  const unbind = bindWidgetSdk(iframe, { widgetId: "clock", refresh })
+  vi.mocked(daemonWidget).mockClear()
+  try {
+    for (const method of ["instance.get", "instance.set", "instance.delete", "instance.execute", "instance.refresh"]) {
+      const port = { close: vi.fn(), postMessage: vi.fn(), onmessage: null as null | ((e: { data: unknown }) => void) }
+      const request = { method, key: "note", value: "draft", name: "edit", liveWidgetId: "existing" }
+      window.dispatchEvent(new MessageEvent("message", { source: child, ports: [port as unknown as MessagePort], data: { type: "newsnext.widget.sdk", version: 1, request } }))
+      port.onmessage?.({ data: { type: "next" } })
+      const allowed = method === "instance.get" || method === "instance.refresh"
+      await vi.waitFor(() => expect(port.postMessage).toHaveBeenCalledWith(expect.objectContaining(allowed ? { type: "data", data: null } : { type: "error" })))
+      if (allowed) port.onmessage?.({ data: { type: "cancel" } })
+      expect(port.close).toHaveBeenCalledOnce()
+    }
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(daemonWidget).not.toHaveBeenCalled()
+    daemonEvents.dispatchEvent(new CustomEvent("widget.storageChanged", { detail: { liveWidgetId: "existing", keys: ["note"] } }))
+    expect(child.postMessage).not.toHaveBeenCalled()
+  } finally {
+    unbind()
+  }
+})
+
 it("publishes raw data only from the parent and supports unsubscribe", async () => {
   const { widget } = await import(resolve("apps/web/public/widgets/newsnext.js"))
   const change = vi.fn()

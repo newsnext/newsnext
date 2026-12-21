@@ -16,13 +16,12 @@ export interface LocalWidgetManifest {
   params?: FeedParamSchemaMap
   icon?: string
   cardParams?: Record<string, { title: string, default: LiveCardsSelection }>
-  /** Named palette color; `slate` when omitted. */
   color: Color
   /** False when there is no loader; the shell hides refresh. */
   hasData: boolean
   usesBoard?: boolean
   on?: WidgetTriggers
-  /** Footprint in half-LiveCard grid units (width 2–4, defaults 2). */
+  /** Manifest dimensions in half-LiveCard units. */
   height: number
   id: string
   minHeight: number
@@ -37,15 +36,8 @@ export interface LocalWidgetManifest {
   dataFiles: string[]
   width: number
 }
-/** The catalog the daemon publishes, or the reason its definitions cannot be rendered. */
-export interface WidgetCatalog {
-  error?: string
-  widgets: LocalWidgetManifest[]
-}
 /** Validates the catalog returned by the daemon HTTP API. */
-export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefined): LocalWidgetManifest[] {
-  if (!serverOrigin)
-    return []
+export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalWidgetManifest[] {
   if (!Array.isArray(value))
     throw new TypeError("The daemon returned an invalid Widget catalog")
   const expectedOrigin = new URL(serverOrigin).origin
@@ -55,13 +47,13 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
       throw new TypeError("Invalid Widget view flag")
     if (!candidate.hasView)
       return []
-    if ((candidate.color !== undefined && !isThemeColor(candidate.color))
+    if (!isThemeColor(candidate.color)
       || !isIdentifier(candidate.id)
       || !isNonEmptyString(candidate.title)
-      || !isGridSize(candidate.width, 12)
-      || !isGridSize(candidate.minWidth, candidate.width)
-      || !isGridSize(candidate.height, 100)
-      || !isGridSize(candidate.minHeight, candidate.height)) {
+      || !isGridSize(candidate.width, MIN_WIDGET_WIDTH, 12)
+      || !isGridSize(candidate.minWidth, MIN_WIDGET_WIDTH, candidate.width)
+      || !isGridSize(candidate.height, 1, 100)
+      || !isGridSize(candidate.minHeight, 1, candidate.height)) {
       throw new Error("The daemon returned an invalid Widget manifest")
     }
     if (ids.has(candidate.id))
@@ -114,15 +106,15 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string | undefi
       hasData,
       ...(candidate.usesBoard === true ? { usesBoard: true } : {}),
       on: candidate.on as WidgetTriggers | undefined,
-      color: candidate.color ?? "slate",
+      color: candidate.color,
       height: candidate.height,
       id: candidate.id,
       minHeight: candidate.minHeight,
-      minWidth: Math.max(MIN_WIDGET_WIDTH, candidate.minWidth),
+      minWidth: candidate.minWidth,
       title: candidate.title,
       url: url?.href,
       view: ui,
-      width: Math.max(MIN_WIDGET_WIDTH, candidate.width),
+      width: candidate.width,
     }]
   })
 }
@@ -135,10 +127,10 @@ function isIdentifier(value: unknown): value is string {
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0
 }
-function isGridSize(value: unknown, maximum: number): value is number {
-  return Number.isInteger(value) && Number(value) > 0 && Number(value) <= maximum
+function isGridSize(value: unknown, minimum: number, maximum: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
 }
-export function parseWidgetView(value: unknown): WidgetView | undefined {
+function parseWidgetView(value: unknown): WidgetView | undefined {
   if (value === undefined)
     return undefined
   if (isRecord(value) && value.preset === "word-cloud")

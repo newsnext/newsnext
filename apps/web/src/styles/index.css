@@ -240,6 +240,36 @@
   @apply max-sm:-mx-2 xs:max-sm:-mx-6 max-sm:min-h-screen max-sm:-mt-35 max-sm:pt-35 max-sm:-mb-18 max-sm:pb-18 max-sm:overflow-x-auto max-sm:overscroll-x-contain;
 }
 
+/* Move only the preview above the dismissing creator, without its add control. */
+[data-board-placement="from"],
+[data-board-placement="to"] {
+  view-transition-name: board-placement;
+}
+[data-board-placement="from"] + button,
+[data-board-placement="pending"] {
+  visibility: hidden;
+}
+:root:active-view-transition-type(board-placement)::view-transition-group(root) {
+  animation-duration: 130ms;
+}
+::view-transition-group(board-placement) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 0.55, 0.22, 1);
+  border-radius: 24px;
+  background: var(--background);
+}
+/* A responsive draft can wrap text differently. Switch images during travel
+   so both sets of lines never show through each other. */
+[data-live-card-id][data-board-placement="to"] {
+  view-transition-class: live-card;
+}
+::view-transition-old(.live-card),
+::view-transition-new(.live-card) {
+  height: 100%;
+  animation-duration: 80ms;
+  animation-timing-function: step-end;
+}
+
 /* Widget positions share one ordered layout for dragging and responsive reflow. */
 .widget-scroll-container[data-overflow] {
   overflow-x: auto;

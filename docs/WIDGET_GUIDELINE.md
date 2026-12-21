@@ -17,6 +17,9 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   Feeds. Instance metadata overrides (including icon and live-card
   presentation) have no effect on data identity or scheduled runs.
   Instance storage is keyed by `liveWidgetId`.
+- Gallery previews have no `liveWidgetId`. Use the normal visibility and
+  snapshot rules, return empty instance reads and reject storage changes and
+  instance Actions until the placement exists.
 
 ## Scheduling and snapshots
 

@@ -1,4 +1,5 @@
 import type { FeedDescriptor, LiveCardPatch } from "@newsnext/sdk/models"
+import type { BoardPlacement } from "./board-placement"
 import type { Board } from "@/lib/board"
 import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
@@ -21,7 +22,11 @@ function feedKeywords(feed: FeedDescriptor) {
   return [feed.id, feed.metadata.description ?? "", `${source} ${title}`, `${title} ${source}`]
 }
 
-export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClose: () => void }) {
+export function AddCardDialog(props: {
+  board: Pick<Board, "id" | "name">
+  onClose: () => void
+  onCreated: (placement: BoardPlacement) => Promise<void>
+}) {
   const i18n = useI18n()
   const catalog = displayQuery(() => ({
     queryKey: ["feed-catalog"],
@@ -31,6 +36,7 @@ export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClos
   const selected = createMemo(() => catalog.data?.find(feed => feed.id === selection.value()))
   const [drafts, setDrafts] = createSignal(new Map<string, LiveCardPatch>())
   const create = useAsyncAction(() => i18n.t("createLiveCardFailed"))
+  let previewNode: HTMLElement | null = null
   const label = () => i18n.t("addCardToBoard", { board: props.board.name })
 
   function updateDraft(id: string, patch: LiveCardPatch) {
@@ -47,10 +53,13 @@ export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClos
   async function add() {
     const feedId = selected()?.id
     if (!feedId) return
+    const boardId = props.board.id
+    const preview = previewNode
     const patch = drafts().get(feedId) ?? {}
-    if (await create.run(async () => {
-      await createLiveCard({ boardId: props.board.id, feedId, patch })
-    })) props.onClose()
+    await create.run(async () => {
+      const { cardId } = await createLiveCard({ boardId, feedId, patch })
+      await props.onCreated({ boardId, layer: "now", id: cardId, preview })
+    })
   }
   return (
     <Dialog open onOpenChange={open => !open && !create.isPending && props.onClose()}>
@@ -69,6 +78,9 @@ export function AddCardDialog(props: { board: Pick<Board, "id" | "name">, onClos
             return (
               <LiveCard
                 eager
+                nodeRef={(node) => {
+                  previewNode = node
+                }}
                 feed={draft()}
                 target={{ kind: "draft", onPatchChange: patch => updateDraft(feed().id, patch) }}
                 class="size-full"

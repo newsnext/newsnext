@@ -320,6 +320,7 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
                       visibilityRef.current = element
                     }}
                     role="listitem"
+                    data-live-widget-id={original().id}
                     aria-posinset={layout().indexOf(node()) + 1}
                     aria-setsize={props.nodes.length}
                     class="widget-slot"

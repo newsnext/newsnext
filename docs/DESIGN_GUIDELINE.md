@@ -345,6 +345,14 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Next Layer surfaces
 
+- The Board's create menu switches to Now for LiveCards and Next for
+  LiveWidgets before opening the creator. Dismissing it keeps that layer.
+- Render the searchable Widget gallery using the target Board's cards and
+  default parameters. Scale the half-card grid to fit and use one column on
+  phones. Hover or keyboard focus reveals a green plus at the top right.
+  Activating the preview adds it immediately at its default size. On success,
+  close the gallery and animate the preview into the new placement as the
+  Board returns to the first slot. Keep the gallery open on failure.
 - Use shared Pragmatic Drag and Drop and one ordered packing function for layout,
   drag/resize previews and reflow. Persist order and dimensions, not coordinates.
   Keep Widget and LiveCard drag identities distinct; trash requires the originating
@@ -421,8 +429,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - Page load and revisits use the same scatter timing. Initial entrance and empty
   placeholders omit the navigation offset. Interrupted entrances exit from their
   current animated styles without added stagger.
-- Blank space never switches layers on click. Layers switch only via shared
-  control/shortcut; Escape never leaves Next Layer.
+- Blank space never switches layers on click. Use the shared control,
+  shortcut or create menu to change layers. Escape never leaves Next Layer.
 
 ### Keyboard shortcut settings
 
@@ -749,7 +757,10 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - Create LiveCard in the Board + menu shares the Search layout, input and result
   rows. Search default Feed metadata and preview only the selected Feed as an
   editable draft. Keep saved edits per Feed while open. Only the explicit Add
-  button creates a card on the target Board. Closing discards drafts.
+  button creates a card on the target Board. On success, close the dialog
+  and animate the draft preview into the new first slot in Now using the
+  same transition as LiveWidgets. Keep the draft open on failure.
+  Dismissing the dialog discards drafts.
 
 - Two-pane locator: search + results left, selected card right. No visible
   title/header. Use a 4px shell inset and a 28px squircle around both panes.

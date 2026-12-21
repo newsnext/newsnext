@@ -45,7 +45,7 @@ vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { no
 vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown, ui: { presentation?: string } }) => <output data-mode={props.ui.presentation}>{JSON.stringify(props.items)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
-const manifest = { id: "clock", title: "Clock", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
+const manifest = { id: "clock", title: "Clock", color: "slate", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
 const saved = { data: { items: { items: [{ value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
@@ -120,14 +120,22 @@ it("retains mounted Widget views after a catalog refresh fails", async () => {
   expect(root.textContent).toContain("loadWidgetsFailed")
 })
 
-it("retains mounted Widget views after the daemon disconnects", async () => {
+it("retains mounted Widget views while reconnecting and revalidating the catalog", async () => {
   const { root } = mountGrid()
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
   const content = root.querySelector("output")
   daemonEvents.dispatchEvent(new Event("disconnected"))
-  await vi.waitFor(() => expect(root.textContent).toContain("connectCliForWidgets"))
+  await vi.waitFor(() => expect(root.textContent).toContain("serviceNotRunning"))
   expect(root.querySelector("output")).toBe(content)
   expect(root.textContent).toContain("Saved content")
+  mocks.catalog.mockResolvedValueOnce([{ ...manifest, minWidth: 1 }])
+  daemonEvents.dispatchEvent(new Event("daemon.statusChanged"))
+  await vi.waitFor(() => expect(root.textContent).toContain("loadWidgetsFailed"))
+  expect(root.querySelector("output")).toBe(content)
+  daemonEvents.dispatchEvent(new Event("daemon.statusChanged"))
+  await vi.waitFor(() => expect(root.textContent).not.toContain("loadWidgetsFailed"))
+  expect(root.textContent).not.toContain("serviceNotRunning")
+  expect(root.querySelector("output")).toBe(content)
 })
 
 it("removes a view when a successful catalog refresh confirms its definition was deleted", async () => {

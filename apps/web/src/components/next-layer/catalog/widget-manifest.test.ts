@@ -2,111 +2,63 @@ import { describe, expect, it } from "bun:test"
 import { parseWidgetCatalog } from "./widget-manifest"
 
 const SERVER_URL = "http://127.0.0.1:43121"
+const manifest = {
+  id: "feed",
+  title: "Feed",
+  color: "slate",
+  width: 6,
+  minWidth: 2,
+  height: 4,
+  minHeight: 1,
+  dataFiles: [],
+  dataRevision: "rev",
+  hasData: true,
+  hasView: true,
+  viewRevision: "rev",
+}
+const custom = { ...manifest, url: `${SERVER_URL}/widgets/feed/index.html` }
+
 describe("parseWidgetCatalog", () => {
   it("accepts shared parameter definitions and rejects invalid defaults", () => {
     const widget = {
-      id: "feed",
-      title: "Feed",
-      height: 4,
-      minHeight: 1,
-      width: 6,
-      minWidth: 1,
+      ...manifest,
       view: { preset: "live-card", query: "feed" },
       params: { limit: { type: "number" as const, title: "Limit", default: 10, min: 1, max: 20 } },
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
     }
     expect(() => parseWidgetCatalog([{
       ...widget,
       params: { limit: { ...widget.params.limit, required: "yes" } },
     }], SERVER_URL)).toThrow("Widget feed.params")
     expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.params).toEqual(widget.params)
-    expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.minWidth).toBe(2)
-    expect(parseWidgetCatalog([{ ...widget, width: 1 }], SERVER_URL)[0]?.width).toBe(2)
     expect(() => parseWidgetCatalog([{
       ...widget,
       params: { limit: { ...widget.params.limit, default: 30 } },
     }], SERVER_URL)).toThrow("default is invalid")
   })
 
-  it("accepts widgets served by the declared Web origin", () => {
-    const widget = {
-      height: 4,
-      id: "headlines",
-      minHeight: 2,
-      minWidth: 2,
-      title: "Headlines",
-      url: `${SERVER_URL}/widgets/headlines/index.html`,
-      width: 6,
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
-    }
-    const [manifest] = parseWidgetCatalog([widget], SERVER_URL)
-    expect(manifest?.view).toBeUndefined()
-    for (const path of ["/widgets/other/index.html", "/widgets/headlines/view.js", "/index.html"]) {
-      expect(() => parseWidgetCatalog([{ ...widget, url: `${SERVER_URL}${path}` }], SERVER_URL)).toThrow("invalid entry URL")
+  it("requires the daemon's resolved color and supported dimensions", () => {
+    expect(parseWidgetCatalog([custom], SERVER_URL)[0]?.color).toBe("slate")
+    for (const patch of [{ color: undefined }, { color: "invalid" }, { width: 1 }, { minWidth: 1 }, { minWidth: 7 }, { width: 13 }]) {
+      expect(() => parseWidgetCatalog([{ ...custom, ...patch }], SERVER_URL)).toThrow("invalid Widget manifest")
     }
   })
 
-  it("resolves an omitted palette and rejects unsupported colors", () => {
-    const widget = {
-      height: 4,
-      id: "headlines",
-      minHeight: 2,
-      minWidth: 2,
-      title: "Headlines",
-      url: `${SERVER_URL}/widgets/headlines/index.html`,
-      width: 6,
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
+  it("accepts only entry documents served under the Widget's own path", () => {
+    const [parsed] = parseWidgetCatalog([custom], SERVER_URL)
+    expect(parsed?.url).toBe(custom.url)
+    expect(parsed?.view).toBeUndefined()
+    for (const url of [
+      "https://example.com/widgets/feed/index.html",
+      `${SERVER_URL}/widgets/other/index.html`,
+      `${SERVER_URL}/widgets/feed/view.js`,
+      `${SERVER_URL}/index.html`,
+    ]) {
+      expect(() => parseWidgetCatalog([{ ...custom, url }], SERVER_URL)).toThrow("invalid entry URL")
     }
-    expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.color).toBe("slate")
-    expect(parseWidgetCatalog([{ ...widget, color: "teal" }], SERVER_URL)[0]?.color).toBe("teal")
-    expect(() => parseWidgetCatalog([{ ...widget, color: "invalid" }], SERVER_URL)).toThrow("invalid Widget manifest")
-  })
-
-  it("rejects entry URLs from another origin", () => {
-    expect(() => parseWidgetCatalog([{
-      height: 4,
-      id: "headlines",
-      minHeight: 2,
-      minWidth: 2,
-      title: "Headlines",
-      url: "https://example.com/widgets/headlines/index.html",
-      width: 6,
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
-    }], SERVER_URL)).toThrow("invalid entry URL")
   })
 
   it("rejects duplicate widget IDs", () => {
-    const widget = {
-      height: 4,
-      id: "headlines",
-      minHeight: 2,
-      minWidth: 2,
-      title: "Headlines",
-      url: `${SERVER_URL}/widgets/headlines/index.html`,
-      width: 6,
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
-    }
-    expect(() => parseWidgetCatalog([widget, widget], SERVER_URL)).toThrow("Duplicate widget ID")
+    expect(() => parseWidgetCatalog([custom, custom], SERVER_URL)).toThrow("Duplicate widget ID")
   })
 
   it("requires the view flag and excludes data-only definitions", () => {
@@ -116,36 +68,20 @@ describe("parseWidgetCatalog", () => {
   })
 
   it("parses the data flag and rejects invalid or missing data fields", () => {
-    const widget = {
-      height: 2,
-      id: "plain",
-      minHeight: 1,
-      minWidth: 1,
-      title: "Plain",
-      url: `${SERVER_URL}/widgets/plain/index.html`,
-      width: 2,
-      dataFiles: [],
-      dataRevision: "rev",
-      hasData: true,
-      hasView: true,
-      viewRevision: "rev",
-    }
-    expect(parseWidgetCatalog([widget], SERVER_URL)[0]?.hasData).toBe(true)
-    expect(parseWidgetCatalog([{ ...widget, hasData: false }], SERVER_URL)[0]?.hasData).toBe(false)
-    expect(() => parseWidgetCatalog([{ ...widget, hasData: "yes" }], SERVER_URL)).toThrow("Invalid Widget data flag")
-    const { hasData: _hasData, ...missingFlag } = widget
-    expect(() => parseWidgetCatalog([missingFlag], SERVER_URL)).toThrow("Invalid Widget data flag")
-    const { viewRevision: _viewRevision, ...missingRevision } = widget
-    expect(() => parseWidgetCatalog([missingRevision], SERVER_URL)).toThrow("Invalid Widget view revision")
+    expect(parseWidgetCatalog([custom], SERVER_URL)[0]?.hasData).toBe(true)
+    expect(parseWidgetCatalog([{ ...custom, hasData: false }], SERVER_URL)[0]?.hasData).toBe(false)
+    for (const hasData of ["yes", undefined])
+      expect(() => parseWidgetCatalog([{ ...custom, hasData }], SERVER_URL)).toThrow("Invalid Widget data flag")
+    expect(() => parseWidgetCatalog([{ ...custom, viewRevision: undefined }], SERVER_URL)).toThrow("Invalid Widget view revision")
   })
 })
 
 describe("built-in Widget UI", () => {
-  const widget = { id: "feed", title: "Feed", height: 4, minHeight: 2, width: 4, minWidth: 2, view: { preset: "live-card", query: "items" }, dataFiles: [], dataRevision: "rev", hasData: true, hasView: true, viewRevision: "rev" }
+  const widget = { ...manifest, view: { preset: "live-card", query: "items" } } as const
   it("accepts a built-in Widget without an HTML entry", () => {
-    const [manifest] = parseWidgetCatalog([widget], SERVER_URL)
-    expect(manifest?.view).toEqual({ preset: "live-card", query: "items" })
-    expect(manifest?.url).toBeUndefined()
+    const [parsed] = parseWidgetCatalog([widget], SERVER_URL)
+    expect(parsed?.view).toEqual(widget.view)
+    expect(parsed?.url).toBeUndefined()
   })
   it("rejects mixed renderers, unknown UIs and invalid presentation options", () => {
     expect(() => parseWidgetCatalog([{ ...widget, url: `${SERVER_URL}/widgets/feed/index.html` }], SERVER_URL)).toThrow("must not declare")
@@ -155,12 +91,11 @@ describe("built-in Widget UI", () => {
 })
 
 describe("chart Widget manifests", () => {
-  const base = { id: "chart", title: "Chart", height: 2, minHeight: 1, width: 2, minWidth: 1, dataFiles: [], dataRevision: "rev", hasData: true, hasView: true, viewRevision: "rev" }
   it("parses chart mappings and rejects unknown or out-of-range configuration", () => {
     const view = { preset: "word-cloud", query: "stats", label: "day", value: "count", limit: 30 } as const
-    expect(parseWidgetCatalog([{ ...base, view }], SERVER_URL)[0]?.view).toEqual(view)
+    expect(parseWidgetCatalog([{ ...manifest, view }], SERVER_URL)[0]?.view).toEqual(view)
     for (const patch of [{ preset: "unknown" }, { limit: 0 }, { value: "" }, { unknown: true }]) {
-      expect(() => parseWidgetCatalog([{ ...base, view: { ...view, ...patch } }], SERVER_URL)).toThrow()
+      expect(() => parseWidgetCatalog([{ ...manifest, view: { ...view, ...patch } }], SERVER_URL)).toThrow()
     }
   })
 })

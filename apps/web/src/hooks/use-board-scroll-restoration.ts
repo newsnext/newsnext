@@ -4,6 +4,7 @@ import { createEffect, createMemo, createSignal } from "solid-js"
 import { persistedSettings } from "@/store/settings"
 
 const positionPrefix = "newsnext:board-scroll:"
+const positionKey = (boardId: string, layer: BoardLayer) => `${positionPrefix}${JSON.stringify([boardId, layer])}`
 
 interface BoardScrollRestorationOptions {
   boardId: string
@@ -14,6 +15,19 @@ interface BoardScrollRestorationOptions {
 }
 function layerViewport(root: HTMLElement) {
   return root.querySelector<HTMLElement>("[data-active-layer] .board-scroll-row")
+}
+function applyPosition(root: HTMLElement, left: number, top: number) {
+  const row = layerViewport(root)
+  root.scrollTo({ behavior: "instant", left: row ? 0 : left, top })
+  row?.scrollTo({ behavior: "instant", left })
+}
+export function resetBoardScrollPosition(boardId: string, layer: BoardLayer, activeRoot: HTMLElement | null) {
+  try {
+    sessionStorage.removeItem(positionKey(boardId, layer))
+  } catch {
+    // Storage may be unavailable.
+  }
+  if (activeRoot) applyPosition(activeRoot, 0, 0)
 }
 function readPosition(key: string): [
   number,
@@ -47,7 +61,7 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
   const scroll = useScrollProgressContext()
   const [readyViewKey, setReadyViewKey] = createSignal<string>()
   const ready = createMemo(() => readyViewKey() === options.viewKey)
-  const storageKey = createMemo(() => `${positionPrefix}${JSON.stringify([options.boardId, options.layer])}`)
+  const storageKey = createMemo(() => positionKey(options.boardId, options.layer))
   const remember = () => persistedSettings().appearance.rememberBoardScrollPosition
 
   // Restore once after the outgoing view is pinned. Toggling memory must not move this view.
@@ -55,9 +69,7 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
     if (!contentReady || !root) return
     const frame = window.requestAnimationFrame(() => {
       const [left, top] = remember() ? readPosition(key) : [0, 0]
-      const row = layerViewport(root)
-      root.scrollTo({ behavior: "instant", left: row ? 0 : left, top })
-      row?.scrollTo({ behavior: "instant", left })
+      applyPosition(root, left, top)
       setReadyViewKey(viewKey)
       onReady?.(viewKey)
     })

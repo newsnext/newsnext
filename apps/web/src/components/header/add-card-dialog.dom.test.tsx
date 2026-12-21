@@ -1,4 +1,5 @@
 /** @jest-environment happy-dom */
+import type { BoardPlacement } from "./board-placement"
 import type { LiveCardProps } from "@/components/live-card"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
@@ -8,7 +9,7 @@ const fetchCatalog = vi.fn(async () => [
   { id: "demo:all", name: "All items", source: { title: "Demo" }, metadata: { title: ["All"] } },
   { id: "demo:local", source: { title: "Demo" }, metadata: { title: ["Local"], description: "Neighborhood" } },
 ])
-const createLiveCard = vi.fn(async () => {})
+const createLiveCard = vi.fn(async () => ({ cardId: "new-card" }))
 vi.mock("@/hooks/use-feed-icon", () => ({ useFeedIcon: () => () => undefined }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/lib/daemon", () => ({ daemonCall: fetchCatalog }))
@@ -16,6 +17,7 @@ vi.mock("@/store/board", () => ({ createLiveCard }))
 vi.mock("@/components/live-card", () => ({
   LiveCard: (props: LiveCardProps) => (
     <button
+      ref={props.nodeRef}
       data-preview={props.feed.feedId}
       onClick={() => {
         if (props.target.kind !== "draft") throw new Error("Expected a draft")
@@ -34,12 +36,14 @@ const { AddCardDialog } = await import("./add-card-dialog")
 
 function mountDialog() {
   const client = new QueryClient()
+  createLiveCard.mockClear()
   const close = vi.fn()
+  const onCreated = vi.fn(async (_placement: BoardPlacement) => {})
   const root = document.createElement("div")
   document.body.append(root)
   const dispose = render(() => (
     <QueryClientProvider client={client}>
-      <AddCardDialog board={{ id: "main", name: "Main" }} onClose={close} />
+      <AddCardDialog board={{ id: "main", name: "Main" }} onClose={close} onCreated={onCreated} />
     </QueryClientProvider>
   ), root)
   onTestFinished(() => {
@@ -47,7 +51,7 @@ function mountDialog() {
     client.clear()
     root.remove()
   })
-  return close
+  return { close, onCreated }
 }
 
 it("keeps mobile feed selection out of the search field", async () => {
@@ -68,7 +72,7 @@ it("keeps mobile feed selection out of the search field", async () => {
 })
 
 it("previews a feed and keeps edits per feed until explicit creation", async () => {
-  const close = mountDialog()
+  const { onCreated } = mountDialog()
   const options = () => document.querySelectorAll<HTMLElement>("[role=option]")
   await vi.waitFor(() => expect(options()).toHaveLength(2))
   expect(fetchCatalog).toHaveBeenCalledWith("app.feedCatalog", {}, expect.anything())
@@ -99,8 +103,29 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
   search("demo:local")
   await vi.waitFor(() => expect(add.disabled).toBe(false))
   add.click()
-  await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1))
+  await vi.waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
+  expect(onCreated.mock.calls[0]![0]).toEqual({ boardId: "main", layer: "now", id: "new-card", preview: preview() })
   expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "main", feedId: "demo:local", patch: { metadata: { title: ["Edited"], desc: "Custom" }, params: { limit: 5 } } })
+})
+
+it("keeps the edited preview on failure and starts one placement on retry", async () => {
+  const { close, onCreated } = mountDialog()
+  await vi.waitFor(() => expect(document.querySelector("[data-preview]")).toBeTruthy())
+  const preview = document.querySelector<HTMLButtonElement>("[data-preview]")!
+  preview.click()
+  await vi.waitFor(() => expect(preview.textContent).toBe("Edited"))
+  const add = [...document.querySelectorAll("button")].find(button => button.textContent?.includes("addCardToBoard"))!
+  createLiveCard.mockRejectedValueOnce(new Error("Save failed"))
+  add.click()
+  await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toBe("Save failed"))
+  expect(onCreated).not.toHaveBeenCalled()
+  expect(close).not.toHaveBeenCalled()
+  expect(preview.textContent).toBe("Edited")
+  add.click()
+  add.click()
+  await vi.waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
+  expect(onCreated.mock.calls[0]![0].preview).toBe(preview)
+  expect(createLiveCard).toHaveBeenCalledTimes(2)
 })
 
 it("finds a feed by source and definition name in either order", async () => {

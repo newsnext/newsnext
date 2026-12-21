@@ -13,7 +13,7 @@ import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 
-function isMobileSearch() {
+export function isMobileSearch() {
   return window.matchMedia("(width < 40rem), (pointer: coarse)").matches
 }
 
