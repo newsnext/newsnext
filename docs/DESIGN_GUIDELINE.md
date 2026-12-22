@@ -24,6 +24,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   to assistive technology.
 - System appearance follows OS changes immediately; explicit Light/Dark stays
   fixed. All motion honors reduced motion through shared helpers and CSS rules.
+- Do not use `backdrop-filter` or Tailwind `backdrop-*` filters in the Web UI.
+  Use opaque fills for controls and menus over moving content. Preserve
+  highlights, shadows and motion on the elements themselves.
 - Prefer CSS or WAAPI for independent motion, Motion Mini for imperative DOM
   animation, and JS for gestures or layout coordination. Preserve interruption
   behavior; declarative Motion uses complete `transform` strings.
@@ -147,11 +150,12 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   semantic color, never near-black on pastel. Focus borders/rings use active
   `theme-400`, never neutral.
 - Header Dynamic Island is the raised focal point; nav/search/refresh/time/user
-  recede. `island-pill`: light `bg-background/50` with top 1%-black-over-9px
-  and bottom 18%-white-over-12px shading; dark `bg-black/10`, no gradient.
-  Rest `shadow-sm` + `shadow-theme-400/15` (light) / `/5` (dark); hover adds
-  blur + `shadow-theme-400/30` both modes, 200ms ease, disabled on reduced
-  motion. Buttons: `background-clip` + `background-origin` = `border-box`.
+  recede. The Board header uses opaque fills tinted with 8% of the Board
+  theme, with a plain background on the expanded picker. Keep the highlights,
+  gradients and shadows.
+  Header pills use `shadow-sm` with `shadow-theme-400/15` in light mode and
+  `/5` in dark mode. Hover strengthens the shadow to `/30` over 200ms unless
+  reduced motion is enabled. Use border-box background clipping and origin.
 - Search and settings flank the Header Dynamic Island, with search on the left
   and settings on the right before the clock. Both use a ghost Button with
   `island-pill`, a 40px control and a 20px icon. While the daemon reconnects, show
@@ -240,6 +244,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Desktop card height
   `h-125` (500px); Radar-type surfaces may define their own.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
+- When the feed scroller fills the panel, inherit the panel radius on the
+  scroller itself. Keep its edge straight where it meets an inline status row.
 - `FeedIcon` is circular, sized for context, and receives both icon and badge.
   Missing/failed icons use the shared geometric `bauhaus` SVG avatar, inheriting
   the card palette. Stable seeds preserve geometry across edits; LiveWidgets use
@@ -257,11 +263,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - A missing selected browser opens Browser integration for a loopback daemon
   and directs remote users to Settings on the host. Browser selection is
   application-wide.
-- Header island expands to 270×110 board-color panel; only control is the
-  six-column theme palette, 232×72 grid centered (19px clearance/side).
-  Collapsed: active board SVG icon via `currentColor`.
-  `ThemeSelector` stays six columns through animation; mode lives in
-  Appearance settings. Edits the same persisted board preference as its editor.
+- The collapsed island shows the Board icon in `currentColor`. Use the
+  six-column `ThemeSelector` in the Board dialog to edit its color.
 - Widgets: separate inline `CardColorSelector` (swatch at rest, compact
   six-column menu when editing, shared Select surface, circular hover/rings;
   never the board icon palette). LiveCards: no color editing (palette always
@@ -426,9 +429,20 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   gets centered 1200px perspective; each face translates away by half its
   extent × |sin(angle)| so nearest edge stays at/behind plane (container-
   relative, resize-safe). Reduced motion: instant.
-- Page load and revisits use the same scatter timing. Initial entrance and empty
-  placeholders omit the navigation offset. Interrupted entrances exit from their
-  current animated styles without added stagger.
+- Page load and revisits use the same scatter timing. On first load, limit how
+  far a slow frame advances the opening third of the LiveCard entrance so the
+  cards can still move into view after GPU startup. Restore native feed scrolling
+  during that opening third. If a severe stall or repeated slow frames follow,
+  briefly hold the cards near the edge while rendering catches up. Bound this
+  wait on slow displays. Resume from the last sampled position when handing
+  playback to the browser. Keep the panel corners visible and restore the
+  list's rounded clip on arrival. On Board switches keep each list in its moving
+  card until arrival, preserving the scroll offset on departure.
+  Initial entrance and empty placeholders omit the navigation
+  offset. Interrupted entrances exit from their current animated styles without
+  added stagger. If a switch interrupts a stalled opening before handoff,
+  advance both views on the same limited clock through the first third of the
+  new entrance. Return to normal playback together.
 - Blank space never switches layers on click. Use the shared control,
   shortcut or create menu to change layers. Escape never leaves Next Layer.
 
@@ -461,9 +475,10 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   in-bounds pointer; internal gaps may retain the last valid placement.
 - Dragged card stays in layout at reduced opacity (original position readable).
 - Use a compact Board-style thumbnail for the home drag preview. Keep the
-  active header icon, theme and approximate proportions without a title. Track the
-  viewport pointer during scrolling and leave card bodies, frames and canvases
-  mounted only in the original slot.
+  active header icon, theme and approximate proportions without a title. Use
+  the Board's shadow treatment and a native squircle with a 32px radius where
+  supported. Fall back to 16px rounded corners. Track the viewport pointer during
+  scrolling and leave card bodies, frames and canvases mounted only in the original slot.
 
 ## Dialog Patterns
 
@@ -490,8 +505,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   completion stalls. Reopening cancels stale exit and focus-restoration work.
   Submenus own their exits and close with their parent; unopened siblings stay
   unmounted. Explicit close-focus prevention is respected.
-- Dropdowns/selects: compact translucent + blur, faint neutral outline,
-  restrained shadow. 6px trigger gap, 32px rows, regular labels, uncontained
+- Dropdowns and selects use an opaque semantic background, a faint neutral
+  outline and a restrained shadow. Use native squircle corners where supported
+  and regular rounded corners elsewhere. 6px trigger gap, 32px rows, regular labels, uncontained
   theme checkmark for selection, subtle neutral wash for focus. Size to content.
 - Destructive actions use shared inline two-step confirmation: neutral idle;
   armed destructive text, restrained fill, concise label and confirmation icon.
@@ -889,41 +905,48 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   dragging and settling. Layer the strip above adjacent header controls
   through collapse. Keep those controls in place and visible wherever the
   strip does not cover them.
+- Keep the compact pill shadow as the strip widens. Use a thin contact
+  shadow for the column. Avoid animating the strip shadow or interpolating
+  shadow colors on other header pills during a Board switch.
 
 - Clicking the collapsed Title Island at the top switches Now / Next Layer through
   Board navigation. The scrolled state keeps its scroll-to-top action. Board theme
   color is edited in the Board dialog.
 - Expanded Title Island states use `TitleIslandFeature` for content, size,
-  dismissal, blocking and priority. The shell owns progress and shape transitions.
+  dismissal and priority. The shell owns progress and shape transitions.
   Direct manipulation takes priority over notifications.
-- Compact centered controls expand in place with one shared glass material:
-  light 82% semantic background + 4% theme wash, dark 78% + 5%; 32px backdrop blur,
-  short vertical highlight and inset top light (65% white light / 24% dark).
+- Compact centered controls expand in place. Use an opaque background with a
+  4% theme wash in light mode and 5% in dark mode. Keep the short vertical
+  highlight and inset top light (65% white light / 24% dark).
   Avoid surrounding rims, uniform borders, noise, refraction and animated specular.
-- Collapsed contact shadow gains a wider ambient shadow when expanded; hover
-  strengthens only contact shading. CSS owns shadow (200ms ease-out), Motion owns
+- The compact island gains a wider ambient shadow when expanded. Hover strengthens
+  contact shading only when fully collapsed. CSS owns shadow (200ms ease-out), Motion owns
   size/radius. Keep shadow on the unclipped shell and surface clipping inside.
 - Collapsed shape is a pill; expanded is a progressive squircle:
   `corner-shape` → `clip-path: shape()` → `border-radius`. Static surfaces share
   `SquircleBox`. Callers provide layout/content, not extra washes, `island-pill`,
   competing radii or independent size transitions.
-- Use `fallback="border-radius"` only when fallback browsers must skip clipping
-  for outset shadows, filters or compositing.
-- Search dialog shell uses `nativeCorners={false}` to retain the `clip-path`
-  squircle without native corner clipping dropping preview content during mount.
+- During card drag, clip the moving targets inside the panel with regular
+  rounded corners. Where CSS can divide lengths, paint the native squircle at
+  its expanded pixel size and scale only the backdrop with the shell. Keep
+  text, icons and drop targets at their normal size. The scaled backdrop uses
+  the vertical gradient alone for its top light. Where CSS cannot divide
+  lengths, let the surface follow the shell directly.
+- Apply the search dialog's 28px squircle to the background only. Leave the
+  preview outside the clip so the card can flip freely.
 - Native integration states (attempts / unavailable / startup failure) stay
   distinct. Concrete connection errors inline with alert semantics, wrapping
   for long paths. Latest error retained through retries; cleared on success or
   disable.
 - Header notifications expand automatically without blocking or taking focus,
-  using alert semantics. Outside click/scroll or 8s timeout dismisses them,
-  collapsing afterward; no separate toast/dismiss button.
-- Scroll progress: completed outline tinted active theme + restrained matching
-  outer glow on unclipped shell (beyond edge), tied to path visibility — never
-  whole-island illumination at rest.
-- Surface animates as one shape; remounted content enters with brief
-  scale/opacity/blur inside clipped surface.
-- Keep shell opacity out of expand/collapse animations: even a constant `1 → 1`
-  animation creates a backdrop root and interrupts the inner surface blur.
-  Shell fading is reserved for the optional initial entrance.
-- Expanded content serves one task; outside click/scroll closes it.
+  using alert semantics for errors. Dismiss success messages after 3s and
+  other notifications after 8s. Collapse afterward without a separate toast.
+- Tint the completed scroll outline with the active theme. Draw its outer
+  glow with translucent strokes on the unclipped shell. Keep all strokes on
+  the same progress path so the glow follows the outline and disappears at rest.
+- Remounted content normally enters with brief scale, opacity and blur
+  inside the clipped surface. For card and Widget drags, animate only the
+  shell geometry. Swap panels directly and use a thin contact shadow until
+  the shell finishes collapsing. Keep the title wordmark on its own layer.
+- Keep the shell opaque during expansion and collapse. Listen for outside
+  clicks and scrolls only while a dismissible panel is open.

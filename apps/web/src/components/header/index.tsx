@@ -28,7 +28,7 @@ export function Header() {
         </div>
 
         <div class="col-start-2 row-start-1">
-          <TitleIsland width={150} notification={notification() ?? (cardDragFeature() ? null : update?.notification() ?? null)} onDismissNotification={dismissNotification} additionalFeatures={cardDragFeature() ? [cardDragFeature()!] : []} />
+          <TitleIsland notification={notification() ?? (cardDragFeature() ? null : update?.notification() ?? null)} onDismissNotification={dismissNotification} additionalFeatures={cardDragFeature() ? [cardDragFeature()!] : []} />
         </div>
 
         <div class="col-start-3 row-start-1 flex min-w-0 items-center justify-start gap-2">

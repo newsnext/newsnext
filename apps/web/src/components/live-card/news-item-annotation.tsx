@@ -16,9 +16,10 @@ interface SemanticImageProps {
 }
 export function SemanticImage(props: SemanticImageProps): JSX.Element {
   // Low priority can queue even disk-cached icons behind slow Feed refreshes.
+  // An inset clip keeps the rounded corners without a separate rounded image draw on Metal.
   return (
     <span role={props.picture.label ? "img" : undefined} aria-label={props.picture.label} title={props.picture.label} class={cn("inline-block shrink-0 align-middle", props.size === "large" ? "size-5" : "size-4", props.class)}>
-      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority={props.picture.kind === "entity" ? "high" : "low"} class="block size-full rounded-[inherit] object-contain" />
+      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority={props.picture.kind === "entity" ? "high" : "low"} class="block size-full object-contain [clip-path:inset(0_round_0.25rem)]" />
     </span>
   )
 }
@@ -37,8 +38,9 @@ export function NewsItemAnnotation(props: NewsItemAnnotationProps): JSX.Element 
       {!props.icon && !props.mark && !annotationText() && !props.annotationSuffix && !props.stats
         ? null
         : (
-            <span class={cn("inline-flex max-w-full items-center gap-1 align-middle leading-none text-neutral-400/80", props.class)}>
-              {props.icon && <SemanticImage picture={props.icon} class="rounded" size={props.size} />}
+            // Mix against the background so emoji in metadata don't need a separate translucent glyph pass.
+            <span class={cn("inline-flex max-w-full items-center gap-1 align-middle leading-none text-[color:color-mix(in_srgb,var(--color-neutral-400)_80%,var(--background))]", props.class)}>
+              {props.icon && <SemanticImage picture={props.icon} size={props.size} />}
               {props.mark && <NewsItemMark picture={props.mark} size={props.size} />}
               {(annotationText() || props.annotationSuffix) && (
                 <span class={cn("min-w-0", props.size === "large" ? "text-sm leading-5" : "text-xs leading-3.5", props.truncate !== false ? "max-w-80 truncate" : "whitespace-normal wrap-anywhere")}>

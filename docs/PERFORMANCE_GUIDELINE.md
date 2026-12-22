@@ -5,11 +5,16 @@ preserving visible behavior.
 
 ## Measurement
 
+For animation jank, use the [Web animation guide](WEB_ANIMATION_GUIDELINE.md)
+to isolate the first interaction, compare cold and warm runs, and check
+the visible motion alongside frame timings. Record cold runs before warming up.
+
 Use the same build mode, browser, board data, viewport, loaded card count and
-interaction sequence for comparisons. Warm up each case, repeat it, and report
-medians and tail latency with raw samples. Development diagnostics and production
-timings are separate evidence. Bundle size and component mount counts alone do
-not prove interaction performance.
+interaction sequence for comparisons. For warm runs, exercise each case once
+before recording. Repeat each comparison and report medians and tail latency
+with raw samples. Development diagnostics and production timings are separate
+evidence. Bundle size and component mount counts alone do not prove interaction
+performance.
 
 Use existing services and the authorization/diagnostic settings in
 [AGENTS.md](../AGENTS.md). Separate diagnostic recording overhead from UI timings.

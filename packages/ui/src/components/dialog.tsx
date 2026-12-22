@@ -15,7 +15,6 @@ export function DialogContent(props: Omit<ComponentProps<typeof PrimitiveContent
   class?: string
   children?: ComponentProps<"div">["children"]
   radius?: SquircleRadius | number
-  nativeCorners?: boolean
   overlayClassName?: string
   surfaceClassName?: string
   variant?: "bare" | "default"
@@ -25,7 +24,7 @@ export function DialogContent(props: Omit<ComponentProps<typeof PrimitiveContent
       {/* A direct click listener keeps Chromium from retargeting edge taps into the dialog.
           The primitive still owns dismissal, including guarded dialogs. */}
       <DialogBackdrop ref={element => element.addEventListener("click", backdropClick)} class={cn("pointer-events-auto fixed inset-0 isolate z-50 m-0 size-full bg-black/75 p-0 transition-opacity duration-150", dialogFade, props.overlayClassName)} />
-      <PrimitiveContent {...omit(props, "class", "children", "radius", "nativeCorners", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.class)}><SquircleBox nativeCorners={props.nativeCorners} radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></PrimitiveContent>
+      <PrimitiveContent {...omit(props, "class", "children", "radius", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.class)}><SquircleBox radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></PrimitiveContent>
     </>
   )
 }

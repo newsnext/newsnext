@@ -2,7 +2,6 @@ import type { JSX } from "@solidjs/web"
 import { getCssShape } from "@newsnext/ui/lib/figma-squircle"
 
 type SquircleRendering = "corner-shape" | "shape" | "round"
-type SquircleFallback = "border-radius"
 interface SquircleStyle extends JSX.CSSProperties {
   "corner-shape"?: "squircle"
 }
@@ -11,16 +10,11 @@ function getSquircleRendering(): SquircleRendering {
     return "round"
   if (CSS.supports("corner-shape", "squircle"))
     return "corner-shape"
-  return getClippedSquircleRendering()
-}
-function getClippedSquircleRendering(): SquircleRendering {
-  if (typeof CSS === "undefined")
-    return "round"
   if (CSS.supports("clip-path", getCssShape(1)))
     return "shape"
   return "round"
 }
-function resolveSquircleStyle(radius: number, rendering: SquircleRendering): SquircleStyle {
+function resolveSquircleStyle(radius: number, rendering = getSquircleRendering()): SquircleStyle {
   if (radius === 0)
     return { "border-radius": "0px" }
   if (rendering === "corner-shape") {
@@ -39,10 +33,5 @@ function resolveSquircleStyle(radius: number, rendering: SquircleRendering): Squ
     "border-radius": `${radius}px`,
   }
 }
-function resolveSquircleRendering(rendering: SquircleRendering, fallback?: SquircleFallback): SquircleRendering {
-  if (rendering === "shape" && fallback === "border-radius")
-    return "round"
-  return rendering
-}
-export { getClippedSquircleRendering, getSquircleRendering, resolveSquircleRendering, resolveSquircleStyle }
-export type { SquircleFallback, SquircleRendering, SquircleStyle }
+export { resolveSquircleStyle }
+export type { SquircleStyle }

@@ -1,44 +1,35 @@
 import type { JSX } from "@solidjs/web"
 import type { AnimationPlaybackControls } from "motion"
-import type { SquircleFallback, SquircleRendering, SquircleStyle } from "../lib/squircle"
+import type { SquircleStyle } from "../lib/squircle"
 import { spring } from "motion"
 import { animate } from "motion/mini"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { useClickAway } from "../hooks/use-click-away"
 import { animateElement, finishOnReducedMotion, prefersReducedMotion } from "../lib/animate"
-import { getSquircleRendering, resolveSquircleRendering, resolveSquircleStyle } from "../lib/squircle"
+import { resolveSquircleStyle } from "../lib/squircle"
 import { cn } from "../lib/utils"
 import "./dynamic-island.css"
 
-const unit = (value: number | string) => typeof value === "number" ? `${value}px` : value
-export interface DynamicIslandProps {
-  class?: string
-  top?: number | string
-  expanded?: boolean
-  blockOutsideInteraction?: boolean
-  smallClassName?: string
-  smallWidth?: number | string
-  smallHeight?: number | string
-  largeClassName?: string
-  largeWidth?: number | string
-  largeHeight?: number | string
-  largeRadius?: number | string
-  fallback?: SquircleFallback
-  cornerRendering?: SquircleRendering
-  wrapperClassName?: string
-  initialAnimation?: boolean
-  onChange?: (isSmall: boolean) => void
-  outerDecoration?: (isSmall: boolean) => JSX.Element
-  children?: (isSmall: boolean, helpers: {
-    close: () => void
-  }) => JSX.Element
+export interface DynamicIslandPanel {
+  content: JSX.Element
+  width: number
+  height: number
+  shapeOnly?: boolean
+  onDismiss?: () => void
+}
+interface DynamicIslandProps {
+  top: number
+  expanded: DynamicIslandPanel | null
+  onActivate?: () => void
+  outerDecoration?: JSX.Element
+  children?: JSX.Element
 }
 
+const compact = { width: 150, height: 40 }
 const expandedRadius = 32
 
 // Static material for surfaces that own their own positioning and gestures.
 export function DynamicIslandBackdrop() {
-  const shape = resolveSquircleStyle(expandedRadius, getSquircleRendering())
+  const shape = resolveSquircleStyle(expandedRadius)
   return (
     <div
       aria-hidden="true"
@@ -52,8 +43,8 @@ export function DynamicIslandBackdrop() {
 }
 
 const shapeSpring = { type: spring, stiffness: 420, damping: 34, mass: 0.82 } as const
-interface IslandPanelState { small: boolean, animate: boolean }
-function IslandPanel(props: { active: boolean, animate: boolean, panelRef: (node: HTMLDivElement) => void, onExit: () => void, children?: JSX.Element }) {
+interface IslandPanelState { panel: DynamicIslandPanel | null, animate: boolean }
+function IslandPanel(props: { active: boolean, animate: boolean, clip: boolean, onExit: () => void, children?: JSX.Element }) {
   let element: HTMLDivElement | undefined
   let animation: Animation | undefined
   createEffect(() => [props.active, props.animate] as const, ([active, enter], previous) => {
@@ -70,85 +61,87 @@ function IslandPanel(props: { active: boolean, animate: boolean, panelRef: (node
   onSettled(() => () => animation?.cancel())
   return (
     <div
-      ref={[(node) => {
+      ref={(node) => {
         element = node
-      }, node => props.panelRef(node)]}
+      }}
       aria-hidden={props.active ? undefined : "true"}
       inert={!props.active}
       class="absolute inset-0 z-1"
+      style={props.clip ? { "overflow": "hidden", "border-radius": `${expandedRadius}px` } : undefined}
     >
       {props.children}
     </div>
   )
 }
 export function DynamicIsland(props: DynamicIslandProps) {
-  const [localExpanded, setLocalExpanded] = createSignal(false)
-  const expanded = createMemo(() => props.expanded ?? localExpanded())
-  let wrapper: HTMLDivElement | undefined, element: HTMLDivElement | undefined, panel: HTMLDivElement | undefined
-  let focusPanel = false
-  let restoreFocus = false
+  const expanded = createMemo(() => props.expanded !== null)
+  const shape = resolveSquircleStyle(expandedRadius)
+  let element: HTMLDivElement | undefined
   let shapeAnimation: AnimationPlaybackControls | undefined
   let pressAnimation: AnimationPlaybackControls | undefined
   const [panels, setPanels] = createSignal<IslandPanelState[]>((previous) => {
-    const small = !expanded()
-    return previous?.at(-1)?.small === small ? previous : [...(previous?.slice(-1) ?? []), { small, animate: Boolean(previous) }]
+    const panel = props.expanded
+    const last = previous?.at(-1)
+    if (previous && last?.panel === panel) return previous
+    // Retain content only for a crossfade. Drag targets leave with the gesture.
+    if (!last || panel?.shapeOnly || last.panel?.shapeOnly || (last.panel && panel))
+      return [{ panel, animate: false }]
+    return [last, { panel, animate: true }]
   })
-  const close = () => {
-    if (!expanded())
+  // Removing an exited panel must not restart the active panel's animation.
+  const activePanel = createMemo(() => panels().at(-1))
+  const activate = () => {
+    if (props.expanded) {
+      props.expanded.onDismiss?.()
       return
-    if (props.blockOutsideInteraction !== false && element?.contains(document.activeElement))
-      restoreFocus = true
-    focusPanel = false
-    if (props.expanded === undefined)
-      setLocalExpanded(false)
-    props.onChange?.(true)
-  }
-  const open = () => {
-    if (expanded())
-      return
+    }
     navigator.vibrate?.(30)
-    if (props.expanded === undefined)
-      setLocalExpanded(true)
-    props.onChange?.(false)
+    props.onActivate?.()
   }
-  const shape = createMemo(() => {
-    const radius = props.largeRadius ?? expandedRadius
-    if (typeof radius !== "number")
-      return { "border-radius": radius }
-    const rendering = resolveSquircleRendering(props.cornerRendering ?? getSquircleRendering(), props.fallback)
-    return resolveSquircleStyle(radius, rendering)
+  // Clip only the targets so their scroller needs no native squircle mask.
+  const dragBackdrop = createMemo(() => {
+    const panel = props.expanded
+    if (!panel?.shapeOnly || !shape["corner-shape"] || panel.width <= 0 || panel.height <= 0)
+      return
+    return {
+      "--island-width": `${panel.width}px`,
+      "--island-height": `${panel.height}px`,
+      "--island-radius": shape["border-radius"],
+    }
   })
-  createEffect(() => ({
-    width: unit(expanded() ? props.largeWidth ?? 400 : props.smallWidth ?? 96),
-    height: unit(expanded() ? props.largeHeight ?? 180 : props.smallHeight ?? 30),
-    borderRadius: expanded() ? shape()["border-radius"] : typeof (props.smallHeight ?? 30) === "number" ? `${Number(props.smallHeight ?? 30) / 2}px` : `calc(${props.smallHeight} / 2)`,
-    initial: props.initialAnimation,
-  }), (target, previous) => {
+  createEffect(() => {
+    const panel = props.expanded
+    const { width, height } = panel ?? compact
+    return {
+      isCompact: !panel,
+      shapeOnly: !!panel?.shapeOnly,
+      values: {
+        width: `${width}px`,
+        height: `${height}px`,
+        borderRadius: panel ? shape["border-radius"] : `${compact.height / 2}px`,
+        transform: "scale(1)",
+      },
+    }
+  }, ({ values, isCompact }, previous) => {
     if (!element)
       return
     shapeAnimation?.stop()
-    if (!previous && target.initial) {
-      element.style.opacity = "0"
-      element.style.transform = "scale(0.88)"
-    } else {
-      element.style.opacity = "1"
-    }
-    // Even a 1-to-1 opacity animation isolates the surface from its backdrop.
-    // Reserve the shell fade for its optional initial entrance.
-    const values = {
-      width: target.width,
-      height: target.height,
-      borderRadius: target.borderRadius,
-      transform: "scale(1)",
-      ...(!previous && target.initial ? { opacity: 1 } : {}),
-    }
-    if ((!previous && !target.initial) || prefersReducedMotion()) {
-      // A finished native animation can still fill over a new inline value.
+    if (!previous || prefersReducedMotion()) {
       shapeAnimation?.cancel()
+      element.removeAttribute("data-collapsing")
       Object.assign(element.style, values)
       return
     }
-    shapeAnimation = animate(element, values, shapeSpring)
+    const animation = animate(element, values, shapeSpring)
+    shapeAnimation = animation
+    // Restore the resting shadow only after the shell reaches its compact size.
+    const collapsing = isCompact && previous.shapeOnly
+    element.toggleAttribute("data-collapsing", collapsing)
+    if (collapsing) {
+      void animation.finished.then(() => {
+        if (shapeAnimation === animation) element?.removeAttribute("data-collapsing")
+      })
+    }
   })
   const press = (pressed: boolean) => {
     if (!element || expanded())
@@ -173,87 +166,62 @@ export function DynamicIsland(props: DynamicIslandProps) {
       pressAnimation?.stop()
     }
   })
-  useClickAway(close, () => wrapper, "pointerdown")
-  onSettled(() => {
-    window.addEventListener("scroll", close, true)
-    return () => window.removeEventListener("scroll", close, true)
-  })
-  createEffect(() => ({ expanded: expanded(), blockOutside: props.blockOutsideInteraction }), ({ expanded: value, blockOutside }) => {
-    if (!value) {
-      if (restoreFocus && (document.activeElement === document.body || element?.contains(document.activeElement)))
-        element?.focus({ preventScroll: true })
-      restoreFocus = false
+  createEffect(() => props.expanded?.onDismiss, (dismiss) => {
+    if (!dismiss)
       return
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !element?.contains(event.target))
+        dismiss()
     }
-    if (blockOutside === false)
-      return
-    if (focusPanel) {
-      const initialFocus = panel?.querySelector<HTMLElement>("[role=\"radio\"][aria-checked=\"true\"],input[type=radio]:checked") ?? panel?.querySelector<HTMLElement>("button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])")
-      initialFocus?.focus({ preventScroll: true })
-      focusPanel = false
+    document.addEventListener("pointerdown", outside)
+    window.addEventListener("scroll", dismiss, true)
+    return () => {
+      document.removeEventListener("pointerdown", outside)
+      window.removeEventListener("scroll", dismiss, true)
     }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229)
-        return
-      event.preventDefault()
-      restoreFocus = true
-      close()
-    }
-    window.addEventListener("keydown", escape)
-    return () => window.removeEventListener("keydown", escape)
   })
   return (
-    <div
-      ref={(node) => {
-        wrapper = node
-      }}
-      class={cn("pointer-events-none fixed inset-x-0 top-(--top) z-9999", props.wrapperClassName)}
-      style={{ "--top": unit(props.top ?? 10) }}
-    >
-      {expanded() && props.blockOutsideInteraction !== false && <div class="pointer-events-auto fixed inset-0" onClick={close} />}
+    <div class="pointer-events-none absolute inset-x-0 z-9999" style={{ top: `${props.top}px` }}>
       <div class="pointer-events-auto absolute left-1/2 top-0 -translate-x-1/2">
         <div
           ref={(node) => {
             element = node
           }}
           data-state={expanded() ? "large" : "small"}
+          data-shape-only={props.expanded?.shapeOnly ? "" : undefined}
+          data-scale-backdrop={dragBackdrop() ? "" : undefined}
           role={expanded() ? undefined : "button"}
           tabindex={expanded() ? undefined : 0}
           aria-expanded={expanded() ? undefined : "false"}
           class="dynamic-island-shell relative transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          style={{ "corner-shape": expanded() ? shape()["corner-shape"] : undefined } as SquircleStyle}
+          style={{ "corner-shape": expanded() ? shape["corner-shape"] : undefined, ...dragBackdrop() } as SquircleStyle}
           onPointerDown={() => press(true)}
           onPointerUp={() => press(false)}
           onPointerCancel={() => press(false)}
           onPointerLeave={() => press(false)}
-          onClick={() => expanded() ? close() : open()}
+          onClick={activate}
           onKeyDown={(event) => {
             if (expanded() || !["Enter", " "].includes(event.key) || event.repeat || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
               return
             event.preventDefault()
             event.stopPropagation()
-            focusPanel = true
-            restoreFocus = true
-            open()
+            activate()
           }}
         >
-          {props.outerDecoration?.(!expanded())}
+          {!expanded() && props.outerDecoration}
           <div
-            data-state={expanded() ? "large" : "small"}
-            style={expanded() ? { "clip-path": shape()["clip-path"], "corner-shape": shape()["corner-shape"] } as SquircleStyle : undefined}
-            class={cn("dynamic-island-surface absolute inset-0 overflow-hidden rounded-[inherit] text-foreground", props.class, expanded() ? props.largeClassName : ["select-none", props.smallClassName])}
+            style={expanded() ? { "clip-path": shape["clip-path"], "corner-shape": shape["corner-shape"] } as SquircleStyle : undefined}
+            class={cn("dynamic-island-surface absolute inset-0 rounded-[inherit] text-foreground", !dragBackdrop() && "overflow-hidden", !expanded() && "select-none")}
           >
             <For each={panels()}>
               {entry => (
                 <IslandPanel
-                  active={entry === panels().at(-1)}
+                  active={entry === activePanel()}
                   animate={entry.animate}
-                  panelRef={(node) => {
-                    panel = node
-                  }}
+                  clip={!!dragBackdrop()}
                   onExit={() => setPanels(previous => previous.filter(value => value !== entry))}
                 >
-                  {props.children?.(entry.small, { close })}
+                  {entry.panel ? entry.panel.content : props.children}
                 </IslandPanel>
               )}
             </For>

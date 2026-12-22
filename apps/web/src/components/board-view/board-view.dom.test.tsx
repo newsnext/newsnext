@@ -33,7 +33,8 @@ vi.mock("@/components/next-layer/index", () => ({
     return <iframe title={props.boardId} srcdoc="<p>Widget</p>" />
   },
 }))
-vi.mock("./scatter-card-layer", () => ({
+vi.mock("./scatter-card-layer", async importOriginal => ({
+  ...await importOriginal<typeof import("./scatter-card-layer")>(),
   ScatterCardLayer: (props: { state: string, children: import("@solidjs/web").JSX.Element, onEnterComplete: () => void, onExitComplete: () => void }) => (
     <section data-state={props.state}>
       <button data-enter onClick={() => props.onEnterComplete()}>Enter</button>

@@ -72,6 +72,26 @@
   }
 }
 
+/* Opaque fills keep the sticky controls legible over scrolling cards. */
+header {
+  --dynamic-island-base: color-mix(in srgb, var(--background) 92%, var(--color-theme-400));
+}
+
+header .island-pill {
+  background-color: var(--dynamic-island-base);
+}
+
+/* Keep the wordmarks and ring on separate layers. A zero-radius SVG filter
+   avoids a cold partial raster stall on Chromium/Metal without softening the
+   artwork. */
+.island-progress-svg {
+  will-change: transform;
+}
+
+.island-progress-svg > g {
+  filter: blur(0);
+}
+
 /* Keep the strip above the title island until collapse finishes. */
 [data-board-nav] {
   --strip-duration: 0ms;
@@ -119,14 +139,13 @@
   pointer-events: none;
 }
 
-[data-board-nav="expanded"] > .board-nav-surface {
-  background-color: color-mix(in srgb, var(--background) 68%, transparent);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 14%, transparent);
+/* Reuse the pill shadow for rows. A tall blurred shadow can stall the first drag. */
+[data-board-column] > .board-nav-surface {
+  @apply shadow-[0_1px_0];
+}
 
-  @variant dark {
-    background-color: rgb(0 0 0 / 36%);
-    box-shadow: 0 3px 12px color-mix(in srgb, var(--color-theme-400) 8%, transparent);
-  }
+[data-board-nav="expanded"] > .board-nav-surface {
+  background-color: var(--background);
 }
 
 [data-board-nav="expanded"] .board-nav-indicator {
@@ -152,6 +171,32 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Tint the pills once instead of repainting their fill and shadow over moving cards. */
+  header:has(+ main [data-card-transition-state="exiting"]) .island-pill:not(.board-nav-surface) {
+    transition-property: color, opacity, scale;
+  }
+
+  /* Keep incoming cards from widening the page and repainting the sticky header. */
+  [data-card-transition-state="entering"]:has([data-live-card-transition]) {
+    @apply sm:overflow-x-clip;
+  }
+
+  /* Hidden preserves scrollTop on exit. */
+  [data-card-scroll-locked] [data-slot="card-feed-scroll"] {
+    overflow-y: hidden;
+  }
+
+  /* Native scrolling resumes before the opening finishes. Keep the padded list's
+     clip rectangular throughout motion so Metal can reuse its text and image pipelines. */
+  [data-card-transition-state]:not([data-card-transition-state="entered"]) [data-slot="card-feed-scroll"] {
+    border-radius: 0;
+  }
+
+  /* An arriving icon can pass under a stationary pointer. Defer its hover zoom. */
+  [data-card-transition-state="entering"] [data-card-icon]:hover:not(:active) {
+    scale: none;
+  }
+
   [data-board-nav="expanded"] {
     --strip-duration: 200ms;
     --indicator-duration: 90ms;
@@ -187,7 +232,6 @@
       bottom var(--travel),
       left var(--travel),
       right var(--travel),
-      box-shadow var(--travel),
       background-color var(--travel);
   }
 
@@ -216,6 +260,11 @@
 
   [data-board-column][data-board-nav="expanded"] .board-nav-track {
     transition-property: translate;
+  }
+
+  /* Keep the active label separate when its short entrance ends mid-scatter. */
+  [data-board-tab][aria-current="page"] > span:first-child {
+    will-change: transform;
   }
 
   [data-board-tab][data-keyboard-target] > span:first-child {

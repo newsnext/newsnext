@@ -64,16 +64,21 @@ function CardDragIslandSample(props: { widgets?: boolean, destination?: CardDrop
   return (
     <>
       <div ref={setContainer} class="relative w-full" style={{ height: `${height()}px` }}>
-        <DynamicIsland expanded blockOutsideInteraction={false} wrapperClassName="absolute" top={0} largeWidth={width()} largeHeight={height()} initialAnimation={false}>
-          {() => (
-            <CardDragTargets
-              boards={sampleBoards}
-              incoming={props.widgets ? { color: "blue", layout: { width: 3, height: 1 } } : "blue"}
-              onRowHeight={setRowHeight}
-              destination={over() ?? props.destination}
-            />
-          )}
-        </DynamicIsland>
+        <DynamicIsland
+          top={0}
+          expanded={{
+            shapeOnly: true,
+            get width() {
+              return width()
+            },
+            get height() {
+              return height()
+            },
+            get content() {
+              return <CardDragTargets boards={sampleBoards} incoming={props.widgets ? { color: "blue", layout: { width: 3, height: 1 } } : "blue"} onRowHeight={setRowHeight} destination={over() ?? props.destination} />
+            },
+          }}
+        />
       </div>
       {props.interactive && (
         <div class="flex flex-col items-center gap-2 p-3">

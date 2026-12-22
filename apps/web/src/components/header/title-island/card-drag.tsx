@@ -127,7 +127,7 @@ export function CardDragTargets(props: {
         data-card-trash
         data-over={isOverTrash() ? "" : undefined}
         class={cn(
-          "h-full border-0 transition-colors",
+          "h-full border-0 transition-none",
           hasBoards() ? "red w-[108px] px-1 py-1.5" : "w-full gap-3 bg-red-500/10 px-2 data-over:bg-red-600",
           isOverTrash() ? "text-primary-foreground" : "text-red-700 dark:text-red-400",
         )}
@@ -244,7 +244,6 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
     const currentDrag = drag()
     return currentDrag
       ? {
-          blockOutsideInteraction: false,
           get content() {
             return <CardDragTargets boards={currentDrag.folders} incoming={currentDrag.incoming} onRowHeight={setRowHeight} destination={destination()} />
           },
@@ -252,6 +251,7 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
             return Math.min(viewport().height - 58, getCardDragMenuHeight(currentDrag.folders.length, rowHeight()))
           },
           priority: TITLE_ISLAND_FEATURE_PRIORITY.interaction,
+          shapeOnly: true,
           get width() {
             return Math.min(getCardDragMenuWidth(currentDrag.folders.length), viewport().width - 32)
           },

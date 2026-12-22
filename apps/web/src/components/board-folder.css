@@ -19,7 +19,8 @@
   transition: background-color 160ms ease-out;
 }
 
-/* Continue the tab into the shoulder of the Board. */
+/* A rounded corner casts the inverse curve inside this 14px square.
+   Keep the tab on the same raster path as its rounded body as it scales. */
 [data-folder-name]::after {
   content: "";
   position: absolute;
@@ -27,8 +28,10 @@
   bottom: 0;
   width: 14px;
   height: 14px;
-  background: inherit;
-  mask-image: radial-gradient(circle at top right, transparent 12.5px, black 13.5px);
+  border-bottom-left-radius: 100%;
+  box-shadow: -7px 7px 0 7px var(--folder);
+  clip-path: inset(0);
+  transition: box-shadow 160ms ease-out;
 }
 
 [data-folder-canvas] {
@@ -48,6 +51,10 @@
 [data-card-trash] > [data-folder-preview] {
   width: 100%;
   height: 100%;
+}
+
+[data-card-trash] svg {
+  will-change: transform;
 }
 
 [data-card-trash] [data-folder-name] {
@@ -75,11 +82,7 @@
 [data-folder-slot],
 [data-card-drag-preview] {
   color: var(--foreground);
-  background: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--color-theme-400) 45%, var(--background)),
-    color-mix(in srgb, var(--color-theme-400) 24%, var(--background))
-  );
+  background: color-mix(in srgb, var(--color-theme-400) 35%, var(--background));
   box-shadow: inset 0 1px var(--control-highlight);
 }
 
@@ -96,7 +99,16 @@
   border-radius: 16px;
   box-shadow:
     inset 0 1px var(--control-highlight),
-    var(--shadow-lg);
+    0 1px 3px -1px rgb(0 0 0 / 9%),
+    0 8px 16px -6px rgb(0 0 0 / 12%);
+}
+
+/* Match the Board's native corner and shadow rendering on first pickup. */
+@supports (corner-shape: squircle) {
+  [data-card-drag-preview] {
+    border-radius: 32px;
+    corner-shape: squircle;
+  }
 }
 
 body:has([data-card-trash][data-over]) > [data-card-drag-preview],
@@ -167,6 +179,8 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview],
 }
 
 :where([data-board-folder][data-over]) [data-folder-slot] {
+  /* Keep the translucent slot composited between its entrance and landing. */
+  will-change: opacity;
   opacity: 0.52;
   transition: opacity 160ms ease-out 35ms;
 }
@@ -180,6 +194,7 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview],
   [data-board-folder],
   [data-folder-preview],
   [data-folder-name],
+  [data-folder-name]::after,
   [data-folder-canvas],
   [data-folder-thumbnail],
   [data-folder-slot] {

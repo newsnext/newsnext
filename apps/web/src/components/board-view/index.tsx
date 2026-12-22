@@ -11,7 +11,7 @@ import { isSortableData } from "@/lib/board"
 import { moveLiveCard as storeMoveLiveCard } from "@/store/board"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
 import { createLayerShortcutHandlers } from "./layer-shortcut"
-import { ScatterCardLayer } from "./scatter-card-layer"
+import { createBoardTransitionTimeline, ScatterCardLayer } from "./scatter-card-layer"
 
 const NextLayer = lazy(() => import("@/components/next-layer/index"), { export: "NextLayer" })
 
@@ -67,7 +67,9 @@ export function BoardView(props: {
       loadedViewKey: null,
       enteredViewKey: null,
       // An interrupted, not-ready arrival leaves the existing departure running.
-      timeline: outgoing && outgoing === previous?.outgoing ? previous.timeline : { startTime: null, entranceDelay: 0 },
+      timeline: outgoing && outgoing === previous?.outgoing
+        ? previous.timeline
+        : createBoardTransitionTimeline(layer === "now", previous?.timeline),
     }
   })
   const renderedView = createMemo(() => transition().active)
@@ -77,9 +79,6 @@ export function BoardView(props: {
   const timeline = createMemo(() => transition().timeline)
   const [isSearchTransferOver, setIsSearchTransferOver] = createSignal(false)
   const boardDropTargetRef = { current: null as HTMLDivElement | null }
-  const transitionTimelineRef = { get current() {
-    return timeline()
-  } }
   const renderedViewKey = createMemo(() => keyForView(renderedView()))
   const contentReady = createMemo(() => renderedView().layer === "now" || loadedViewKey() === renderedViewKey())
   const viewReady = useBoardScrollRestoration({
@@ -173,7 +172,7 @@ export function BoardView(props: {
           <ScatterCardLayer
             state={keyForView(view()) === renderedViewKey() ? "active" : "outgoing"}
             ready={viewReady()}
-            transitionTimelineRef={transitionTimelineRef}
+            timeline={timeline()}
             onEnterComplete={() => {
               if (untrack(() => keyForView(view()) === renderedViewKey()))
                 handleEnterComplete()

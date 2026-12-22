@@ -9,6 +9,7 @@ import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@newsnext/ui/components/tabs"
 import { Textarea } from "@newsnext/ui/components/textarea"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
+import { resolveSquircleStyle } from "@newsnext/ui/lib/squircle"
 import { createSignal, For } from "solid-js"
 import { InputGroups, Lists, SelectionControls, Selects } from "./controls"
 import { IslandPills, TitleIslandSample } from "./island-pills"
@@ -185,8 +186,8 @@ function Shapes() {
       <Section title="Rendering paths">
         <div class="flex flex-wrap gap-5">
           <State title="Automatic"><SquircleBox radius="3xl" class="grid size-28 place-items-center bg-theme-400/30 text-sm">Automatic</SquircleBox></State>
-          <State title="Clip path"><SquircleBox radius="3xl" nativeCorners={false} class="grid size-28 place-items-center bg-theme-400/30 text-sm">Clip path</SquircleBox></State>
-          <State title="Border radius"><SquircleBox radius="3xl" nativeCorners={false} fallback="border-radius" class="grid size-28 place-items-center bg-theme-400/30 text-sm">Border radius</SquircleBox></State>
+          <State title="Clip path"><div style={resolveSquircleStyle(24, "shape")} class="grid size-28 place-items-center bg-theme-400/30 text-sm">Clip path</div></State>
+          <State title="Border radius"><div style={resolveSquircleStyle(24, "round")} class="grid size-28 place-items-center bg-theme-400/30 text-sm">Border radius</div></State>
         </div>
       </Section>
     </div>

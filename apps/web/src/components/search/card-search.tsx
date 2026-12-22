@@ -61,16 +61,18 @@ export function CardSearchPanel<T extends { id: string }>(props: {
   return (
     <div class="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,25rem)] grid-rows-1 max-sm:grid-cols-1 max-sm:grid-rows-[minmax(0,1fr)_minmax(0,60%)]">
       <div class="flex min-h-0 min-w-0 flex-col">
-        <Command class="min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={false}>
+        <Command class="relative min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={false}>
           <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
-          <CommandList class="min-h-0 max-h-none flex-1 p-2 mask-y-from-[calc(100%-0.5rem)]">
+          <CommandList class="min-h-0 max-h-none flex-1 p-2">
             {props.children}
             {props.empty && <CommandEmpty class="flex h-full min-h-32 flex-col items-center justify-center gap-1 px-6 text-center font-medium text-foreground">{props.empty}</CommandEmpty>}
           </CommandList>
+          {/* Paint the edge fade over the results without masking the whole scrolling layer. */}
+          <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-12 bottom-0 bg-[linear-gradient(color-mix(in_srgb,var(--color-theme-400)_3.5%,var(--background)),transparent_0.5rem,transparent_calc(100%_-_0.5rem),var(--background))]" />
         </Command>
         {props.footer}
       </div>
-      <aside aria-label={i18n.t("liveCard")} class="min-h-0 min-w-0 overflow-hidden **:data-[slot=card-feed-scroll]:mask-b-from-[calc(100%-0.5rem)]">
+      <aside aria-label={i18n.t("liveCard")} class="min-h-0 min-w-0 overflow-hidden">
         <For each={props.selected ? [props.selected] : []} keyed={item => item.id}>
           {props.preview}
         </For>

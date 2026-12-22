@@ -4,8 +4,13 @@ import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, onSettled } from "solid-js"
 
+const TRANSITION_DURATION_MS = 480
+const OPENING_PHASE_MS = TRANSITION_DURATION_MS / 3
+const SCROLL_UNLOCK_MS = OPENING_PHASE_MS / 2
+const LONG_FRAME_MS = 50
+const FRAME_MS = 1000 / 60
 const TRANSITION_OPTIONS: KeyframeAnimationOptions = {
-  duration: 480,
+  duration: TRANSITION_DURATION_MS,
   easing: "cubic-bezier(0.4, 0, 0.2, 1)",
   fill: "both",
 }
@@ -16,6 +21,17 @@ const SHORT_DISTANCE_RATIO = 0.3
 export interface BoardTransitionTimeline {
   startTime: number | null
   entranceDelay: number
+  opening?: { stalled: boolean, departing: Animation[] }
+}
+export function createBoardTransitionTimeline(liveCards: boolean, previous?: BoardTransitionTimeline): BoardTransitionTimeline {
+  // A switch can arrive while the first cards are still waiting for raster.
+  // Carry the slow-frame guard across that interruption, never the old clock.
+  const stalled = previous?.opening?.stalled ?? false
+  return {
+    startTime: null,
+    entranceDelay: 0,
+    opening: liveCards && (!previous || stalled) ? { stalled, departing: [] } : undefined,
+  }
 }
 interface ScatterCardLayerProps {
   class?: string
@@ -24,9 +40,7 @@ interface ScatterCardLayerProps {
   onExitComplete: () => void
   ready: boolean
   state: "active" | "outgoing"
-  transitionTimelineRef: {
-    current: BoardTransitionTimeline | null
-  }
+  timeline: BoardTransitionTimeline
 }
 interface Bounds {
   bottom: number
@@ -61,6 +75,65 @@ interface LayerMotion {
   state: ScatterCardLayerProps["state"]
   animations: Animation[]
 }
+function playAnimations(animations: Animation[], startTime?: number) {
+  for (const animation of animations) {
+    if (animation.playState !== "paused")
+      continue
+    animation.play()
+    if (startTime !== undefined)
+      animation.startTime = startTime
+  }
+}
+function playLayer(root: HTMLDivElement, motion: LayerMotion, timeline: BoardTransitionTimeline) {
+  const timelineTime = document.timeline.currentTime
+  timeline.startTime ??= typeof timelineTime === "number" ? timelineTime : performance.now()
+  const opening = timeline.opening
+  if (!opening)
+    return playAnimations(motion.animations, timeline.startTime)
+  // The arriving layer advances both groups from one frame callback.
+  if (motion.state === "outgoing")
+    return
+
+  const initial = !opening.departing.length
+  const group = initial ? motion.animations : [...opening.departing, ...motion.animations]
+  const handoffAt = timeline.entranceDelay + OPENING_PHASE_MS
+  let frame: number
+  let previous = timeline.startTime
+  let elapsed = 0
+  let recoveryDeadline: number | undefined
+  let resumeAt = 0
+  const advance = (now: number) => {
+    const delta = now - previous
+    previous = now
+    if (delta >= LONG_FRAME_MS) {
+      // Cold raster work comes in bursts. Only wait at the leading edge,
+      // after a severe or repeated stall, and bound the wait on slow displays.
+      if (initial && elapsed >= SCROLL_UNLOCK_MS && (opening.stalled || delta >= OPENING_PHASE_MS)) {
+        recoveryDeadline ??= now + 2 * TRANSITION_DURATION_MS
+        resumeAt = Math.min(recoveryDeadline, now + TRANSITION_DURATION_MS / 2)
+      }
+      opening.stalled = true
+    }
+    if (now >= resumeAt) {
+      const preparing = initial && elapsed < SCROLL_UNLOCK_MS
+      elapsed += preparing || opening.stalled ? Math.min(delta, FRAME_MS) : delta
+      if (preparing && elapsed >= SCROLL_UNLOCK_MS)
+        root.removeAttribute("data-card-scroll-locked")
+      for (const animation of group)
+        animation.currentTime = elapsed
+    }
+    if (elapsed >= handoffAt || prefersReducedMotion()) {
+      timeline.opening = undefined
+      // Resume from the sampled position. Backdating startTime skips a frame
+      // when Chromium moves the animation to the compositor.
+      playAnimations(group)
+      return
+    }
+    frame = requestAnimationFrame(advance)
+  }
+  frame = requestAnimationFrame(advance)
+  return () => cancelAnimationFrame(frame)
+}
 function prepareLayerAnimations(root: HTMLDivElement, scrollContainer: HTMLElement | null, itemSelector: string, outgoing: boolean, previousAnimations: Animation[], timeline: BoardTransitionTimeline): Animation[] {
   // Capture the entrance before cancelling it so an interrupting exit
   // continues from the visible position instead of snapping back to the slot.
@@ -89,9 +162,7 @@ function prepareLayerAnimations(root: HTMLDivElement, scrollContainer: HTMLEleme
   if (outgoing) {
     // Incoming follows the same row order, one phase behind departure on the shared timeline.
     timeline.entranceDelay = items.length === 0 ? 0 : ENTRANCE_PHASE_OFFSET_MS
-  }
-  // Pin the departing view before the incoming view restores shared scroll.
-  if (outgoing) {
+    // Pin the departing view before the incoming view restores shared scroll.
     const top = Math.max(0, bounds.top - rootRect.top)
     const right = Math.max(0, rootRect.right - bounds.right)
     const bottom = Math.max(0, rootRect.bottom - bounds.bottom)
@@ -134,43 +205,51 @@ function prepareLayerAnimations(root: HTMLDivElement, scrollContainer: HTMLEleme
 }
 export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
   const scrollProgress = useScrollProgressContext()
-  const motionRef = { current: null as (LayerMotion | null) | null }
-  const rootRef = { current: null as HTMLDivElement | null }
+  let motion: LayerMotion | undefined
+  let root: HTMLDivElement | undefined
   const completeTransition = (outgoing: boolean) => {
-    const root = rootRef.current
     if (!root)
       return
     root.style.visibility = outgoing ? "hidden" : "visible"
     root.dataset.cardTransitionState = outgoing ? "exited" : "entered"
-    if (outgoing)
+    if (outgoing) {
       props.onExitComplete()
-    else
+    } else {
+      root.removeAttribute("data-card-scroll-locked")
       props.onEnterComplete()
+    }
   }
-  createEffect(() => [props.itemSelector, props.ready, scrollProgress.rootScrollContainerRef, props.state, props.transitionTimelineRef.current] as const, ([currentItemSelector, currentReady, currentRootScrollContainerRef, currentState, currentTimeline]) => {
-    const root = rootRef.current
-    if (!root)
-      return
-    const outgoing = currentState === "outgoing"
-    if (!outgoing && !currentReady)
+  createEffect(() => ({
+    itemSelector: props.itemSelector,
+    ready: props.ready,
+    scrollContainer: scrollProgress.rootScrollContainerRef.current,
+    state: props.state,
+    timeline: props.timeline,
+  }), ({ itemSelector, ready, scrollContainer, state, timeline }) => {
+    const outgoing = state === "outgoing"
+    if (!root || (!outgoing && !ready))
       return
     if (prefersReducedMotion()) {
-      if (!currentReady)
+      if (!ready)
         return
-      motionRef.current?.animations.forEach(animation => animation.cancel())
-      motionRef.current = { state: currentState, animations: [] }
+      timeline.opening = undefined
+      motion?.animations.forEach(animation => animation.cancel())
+      motion = { state, animations: [] }
       completeTransition(outgoing)
       return
     }
-    let motion = motionRef.current
-    if (motion?.state !== currentState) {
+    if (motion?.state !== state) {
       root.dataset.cardTransitionState = outgoing ? "exiting" : "entering"
-      const animations = prepareLayerAnimations(root, currentRootScrollContainerRef.current, currentItemSelector, outgoing, motion?.animations ?? [], currentTimeline!)
-      const nextMotion = { state: currentState, animations }
-      motionRef.current = motion = nextMotion
+      if (outgoing)
+        root.setAttribute("data-card-scroll-locked", "")
+      const animations = prepareLayerAnimations(root, scrollContainer, itemSelector, outgoing, motion?.animations ?? [], timeline)
+      if (outgoing && timeline.opening)
+        timeline.opening.departing = animations
+      const nextMotion = { state, animations }
+      motion = nextMotion
       root.style.visibility = "visible"
       void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
-        if (motionRef.current !== nextMotion)
+        if (motion !== nextMotion)
           return
         if (!outgoing) {
           nextMotion.animations = []
@@ -179,32 +258,23 @@ export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
         completeTransition(outgoing)
       })
     }
-    if (!currentReady || !motion.animations.length)
-      return
-    const timeline = currentTimeline
-    const timelineTime = document.timeline.currentTime
-    timeline!.startTime ??= typeof timelineTime === "number" ? timelineTime : performance.now()
-    motion.animations.forEach((animation) => {
-      if (animation.playState !== "paused")
-        return
-      animation.play()
-      animation.startTime = timeline!.startTime
-    })
+    if (ready && motion.animations.length)
+      return playLayer(root, motion, timeline)
   })
   onSettled(() => () => {
-    const motion = motionRef.current
-    motionRef.current = null
     motion?.animations.forEach(animation => animation.cancel())
+    motion = undefined
   })
   const inactive = createMemo(() => props.state === "outgoing" || !props.ready)
   return (
     // Starts hidden until resting geometry is measured; preparation reveals the view before playback.
     <div
       ref={(element) => {
-        rootRef.current = element
+        root = element
       }}
       data-active-layer={props.state === "active" ? "" : undefined}
       data-card-transition-state="pending"
+      data-card-scroll-locked=""
       style={{ visibility: "hidden" }}
       inert={inactive()}
       aria-hidden={inactive() ? "true" : "false"}

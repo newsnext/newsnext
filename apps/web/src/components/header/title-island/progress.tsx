@@ -10,19 +10,25 @@ type RingProps = Pick<HeaderProgressState, "opacity" | "scrollYProgress"> & {
   reconnecting?: boolean
 }
 
+// Approximate the glow with concentric strokes. A live blur compiles a new
+// filter pipeline the first time the progress ring becomes visible on Metal.
+const glowStrokes = [[20, 0.025], [15, 0.055], [11, 0.085], [7, 0.1], [3, 0.065]] as const
+const outlineStroke = [[1, 1]] as const
+
 function ProgressRing(props: RingProps & { glow?: boolean }) {
-  let rect: SVGRectElement | undefined
+  let ring: SVGGElement | undefined
   createEffect(() => [props.opacity, props.scrollYProgress, props.reconnecting] as const, ([opacity, progress, reconnecting]) => {
-    if (reconnecting && rect) {
-      rect.style.opacity = props.glow ? "0.35" : "0.8"
-      rect.setAttribute("stroke-dashoffset", "0")
+    const group = ring
+    if (!group) return
+    if (reconnecting) {
+      group.style.opacity = props.glow ? "0.35" : "0.8"
+      group.setAttribute("stroke-dashoffset", "0")
       return
     }
     const updateOpacity = (value: number) => {
-      if (rect)
-        rect.style.opacity = String(value)
+      group.style.opacity = String(value)
     }
-    const updateProgress = (value: number) => rect?.setAttribute("stroke-dashoffset", String(1 - value))
+    const updateProgress = (value: number) => group.setAttribute("stroke-dashoffset", String(1 - value))
     updateOpacity(opacity.get())
     updateProgress(progress.get())
     const stopOpacity = opacity.on("change", updateOpacity)
@@ -33,26 +39,32 @@ function ProgressRing(props: RingProps & { glow?: boolean }) {
     }
   })
   return (
-    <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
-      <rect
+    <svg class="island-progress-svg pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+      <g
         ref={(node) => {
-          rect = node
+          ring = node
         }}
-        x="0.5"
-        y="0.5"
-        style={{ width: "calc(100% - 1px)", height: "calc(100% - 1px)", filter: props.glow ? "blur(4px)" : undefined }}
-        pathLength="1"
         stroke-dasharray={props.reconnecting ? "0.2 0.8" : "1"}
         stroke-dashoffset="1"
-        rx="20"
-        ry="20"
         fill="none"
         stroke="currentColor"
-        stroke-width={props.glow ? "3" : "1"}
         stroke-linecap="round"
         stroke-linejoin="round"
         class={props.reconnecting ? "text-theme-400 island-reconnecting" : "text-theme-400"}
-      />
+      >
+        {(props.glow ? glowStrokes : outlineStroke).map(([width, opacity]) => (
+          <rect
+            x="0.5"
+            y="0.5"
+            style={{ width: "calc(100% - 1px)", height: "calc(100% - 1px)" }}
+            rx="20"
+            ry="20"
+            pathLength="1"
+            stroke-width={width}
+            stroke-opacity={opacity}
+          />
+        ))}
+      </g>
     </svg>
   )
 }
@@ -99,11 +111,11 @@ export function TitleIslandProgress(props: HeaderProgressState & {
       <ProgressRing reconnecting={!!props.reconnecting} opacity={props.opacity} scrollYProgress={props.scrollYProgress} />
       <TitleLabel visible={props.isAtTop && !props.reconnecting}>
         <ThemeIcon class="size-5" color={props.themeColor} />
-        {props.isNextLayer ? <WordmarkLogo class="h-auto w-[4.5em] shrink-0 text-xl" /> : <NewsNowWordmarkLogo class="h-auto w-[4.5em] shrink-0 text-xl" />}
+        {props.isNextLayer ? <WordmarkLogo class="island-progress-svg h-auto w-[4.5em] shrink-0 text-xl" /> : <NewsNowWordmarkLogo class="island-progress-svg h-auto w-[4.5em] shrink-0 text-xl" />}
       </TitleLabel>
       <TitleLabel visible={!props.isAtTop && !props.reconnecting}>
         <PhArrowFatUp class="size-5 text-theme-400" />
-        <GoToTopWordmark class="h-auto w-[4.5em] shrink-0 translate-y-[0.08em] text-xl" />
+        <GoToTopWordmark class="island-progress-svg h-auto w-[4.5em] shrink-0 translate-y-[0.08em] text-xl" />
       </TitleLabel>
       <TitleLabel visible={!!props.reconnecting}>
         <ThemeIcon class="size-5 shrink-0" color={props.themeColor} />

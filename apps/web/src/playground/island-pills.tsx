@@ -109,24 +109,30 @@ export function TitleIslandSample(props: { expanded?: boolean, header?: boolean,
   })
   return (
     <div class={[props.header ? "h-11 w-37.5 shrink-0" : "relative h-40", theme.color]}>
-      <DynamicIsland expanded={props.expanded ?? false} onChange={small => !small && setIsNextLayer(previous => !previous)} blockOutsideInteraction={false} wrapperClassName="absolute" top={props.header ? 26 : 20} smallWidth={150} smallHeight={40} largeWidth={340} largeHeight={80} initialAnimation={false}>
-        {small => small
-          ? (
-              <TitleIslandProgress
-                isAtTop={atTop()}
-                isNextLayer={isNextLayer()}
-                themeColor={theme.color}
-                opacity={opacity}
-                scrollYProgress={progress}
-                handleScrollToTop={(event) => {
-                  event.stopPropagation()
-                  setAtTop(true)
-                  opacity.set(0)
-                  progress.set(0)
-                }}
-              />
-            )
-          : <IslandNotification notification={{ title: "Connection unavailable", description: "Check the connection and try again.", tone: "error" }} />}
+      <DynamicIsland
+        top={props.header ? 26 : 20}
+        onActivate={() => setIsNextLayer(previous => !previous)}
+        expanded={props.expanded
+          ? {
+              width: 340,
+              height: 80,
+              content: <IslandNotification notification={{ title: "Connection unavailable", description: "Check the connection and try again.", tone: "error" }} />,
+            }
+          : null}
+      >
+        <TitleIslandProgress
+          isAtTop={atTop()}
+          isNextLayer={isNextLayer()}
+          themeColor={theme.color}
+          opacity={opacity}
+          scrollYProgress={progress}
+          handleScrollToTop={(event) => {
+            event.stopPropagation()
+            setAtTop(true)
+            opacity.set(0)
+            progress.set(0)
+          }}
+        />
       </DynamicIsland>
     </div>
   )

@@ -47,6 +47,7 @@ Read the relevant guide before changing its area:
 | Lifecycle, browser selection, authentication and CLI  | [Desktop, browser and CLI contracts](#desktop-browser-and-cli-contracts) |
 | UI, settings, motion and accessibility                | [Design guideline](docs/DESIGN_GUIDELINE.md)                             |
 | Solid rendering, queries and performance verification | [Performance guideline](docs/PERFORMANCE_GUIDELINE.md)                   |
+| Web animation profiling and regression checks         | [Web animation guide](docs/WEB_ANIMATION_GUIDELINE.md)                   |
 | Widget scheduling, storage and sandbox protocol       | [Widget host](docs/WIDGET_GUIDELINE.md)                                  |
 | Installed CLI/SDK and custom content                  | [SDK skill](skills/newsnext-sdk/SKILL.md)                                |
 

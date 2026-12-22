@@ -8,6 +8,7 @@ import { getSortableData } from "@/lib/board/sortable-data"
 
 const moveLiveCard = vi.fn()
 const deleteLiveCard = vi.fn()
+const moveWidget = vi.fn()
 const deleteWidget = vi.fn()
 const boards = [
   { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ cardId: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "widget", widgetId: "prices", patch: { metadata: { color: "green" } }, layout: { width: 3, height: 1 } }] } },
@@ -21,7 +22,7 @@ let monitor: {
 let enterTrash: (event: { source: { data: object } }) => void
 vi.mock("@/components/next-layer/catalog/widget-appearance", () => ({ readWidgetAppearanceSnapshots: () => ({ prices: { color: "amber" } }) }))
 vi.mock("@/store/board", () => ({ boards: () => boards, moveLiveCard, deleteLiveCard }))
-vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { delete: deleteWidget } } }))
+vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { move: moveWidget, delete: deleteWidget } } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }))
 vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({
@@ -112,7 +113,8 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
     flush()
     expect(deleteLiveCard).toHaveBeenCalledWith("one")
-    monitor.onDragStart({ source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } })
+    const widget = { source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } }
+    monitor.onDragStart(widget)
     flush()
     const widgetFolder = root.querySelector("[data-board-folder]")!
     const thumbnails = () => Array.from(widgetFolder.querySelectorAll<HTMLElement>("[data-folder-thumbnail]"))
@@ -129,6 +131,13 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(slot.style.cssText).toBe(initialSlot)
     expect([slot.style.width, slot.style.height]).toEqual(["48.96px", "19.04px"])
     expect(sizes()).toEqual([["65.92px", "40px"], ["32px", "19.04px"]])
+    monitor.onDrop(over(widgetFolder, { kind: "board", boardId: "to" }))
+    flush()
+    expect(moveWidget).toHaveBeenCalledWith({ liveWidgetId: "widget", boardId: "to" })
+    expect(deleteWidget).not.toHaveBeenCalled()
+    expect(root.contains(widgetFolder)).toBe(false)
+    monitor.onDragStart(widget)
+    flush()
     monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
     expect(deleteWidget).toHaveBeenCalledWith({ liveWidgetId: "widget" })
     expect(deleteLiveCard).toHaveBeenCalledTimes(1)
