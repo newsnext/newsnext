@@ -30,6 +30,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - Prefer CSS or WAAPI for independent motion, Motion Mini for imperative DOM
   animation, and JS for gestures or layout coordination. Preserve interruption
   behavior; declarative Motion uses complete `transform` strings.
+- List the properties each CSS transition owns. Avoid `transition-all` so changes
+  to layout, clipping or shadows only animate when explicitly requested.
 
 ### Images and inline content
 
@@ -169,7 +171,6 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   scrolls horizontally without snapping, including empty space behind the Header
   and below the cards. Keep LiveCards 400px wide with 12px gaps and at least 20px at each end.
   Wider layouts wrap and follow the Layout gap setting.
-  Name 1–2 animated properties; `transition-all` only for 3+.
 
 ### Scrollbars
 

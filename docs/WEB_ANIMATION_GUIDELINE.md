@@ -128,6 +128,10 @@ handoff, avoid per-frame logging and remove the probe before acceptance runs.
       Animations API (WAAPI) for independent movement and fades. Use JavaScript
       to coordinate gestures and layers. Keep per-frame updates local to the
       moving elements.
+- [ ] **Check which CSS properties transition.** Inspect the computed
+      `transition-property` after combining shared and local styles. Name the
+      intended properties explicitly. Test hover, press, focus and selection
+      while the container resizes or changes theme.
 - [ ] **Limit layout work.** Prepare animations only for visible cards. Measure
       resting slots. Keep cards and Widget iframes mounted and preserve unsaved
       drafts. Check for repeated geometry reads and writes during scroll and zoom.

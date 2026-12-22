@@ -34,7 +34,7 @@
 }
 
 @utility island-pill {
-  @apply h-10 rounded-full shadow-sm shadow-theme-400/15 transition-all duration-200 ease-out pointer-events-auto dark:shadow-theme-400/5 motion-reduce:transition-none;
+  @apply h-10 rounded-full shadow-sm shadow-theme-400/15 transition-[background-color,box-shadow] duration-200 ease-out pointer-events-auto dark:shadow-theme-400/5 motion-reduce:transition-none;
 
   /* Preserve the pill fill when composed with a ghost Button. */
   && {
