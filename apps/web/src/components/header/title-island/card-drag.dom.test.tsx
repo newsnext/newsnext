@@ -35,12 +35,25 @@ vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({
     return () => {}
   },
 }))
-const { useCardDragFeature } = await import("./card-drag")
+const { CardDragTargets, useCardDragFeature } = await import("./card-drag")
 
 function over(element: Element, target: CardDropDestination) {
   element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100)
   return { location: { current: { input: { clientX: 50, clientY: 50 }, dropTargets: [{ element, data: getCardDropTargetData(target) }] } } }
 }
+
+it("keeps the trash icon as the only target when there is no other Board", () => {
+  const root = document.createElement("div")
+  const dispose = render(() => <CardDragTargets boards={[]} incoming="blue" onRowHeight={() => {}} />, root)
+  try {
+    flush()
+    expect(root.querySelector("[data-board-folder]")).toBeNull()
+    expect(root.querySelector("[data-card-trash] > svg")).not.toBeNull()
+    expect(root.textContent).toBe("")
+  } finally {
+    dispose()
+  }
+})
 
 it("shows other Boards, keeps trash outside the scroller and routes move and delete separately", async () => {
   const root = document.createElement("div")
@@ -60,19 +73,29 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     const folder = root.querySelector("[data-board-folder=\"to\"]")!
     expect(folder.querySelector("[data-folder-thumbnail]")?.classList.contains("teal")).toBe(true)
     expect(folder.querySelector("[data-folder-slot]")?.classList.contains("orange")).toBe(true)
-    expect(folder.parentElement!.parentElement!.contains(root.querySelector("button"))).toBe(false)
-    expect(root.querySelector("[data-card-trash] [data-folder-name]")?.textContent).toBeTruthy()
-    expect(root.querySelector("[data-card-trash] [data-folder-count]")).toBeNull()
+    const trash = root.querySelector<HTMLElement>("[data-card-trash]")!
+    expect(folder.parentElement!.parentElement!.contains(trash)).toBe(false)
+    expect(trash.classList.contains("curve-shell")).toBe(true)
+    expect(trash.style.width).toBe("96px")
+    expect(trash.textContent).toBe("")
+    expect(trash.getAttribute("aria-label")).toBe("dropToDelete")
     const shake = vi.fn(() => new EventTarget())
-    Object.defineProperty(root.querySelector("[data-card-trash] svg")!, "animate", { value: shake })
+    Object.defineProperty(trash.querySelector("svg")!, "animate", { value: shake })
     enterTrash(card)
     enterTrash(card)
     expect(shake).toHaveBeenCalledTimes(1)
     enterTrash({ source: { data: { ...card.source.data } } })
     expect(shake).toHaveBeenCalledTimes(2)
+    monitor.onDrag(over(trash, { kind: "trash" }))
+    flush()
+    expect(trash.hasAttribute("data-over")).toBe(true)
+    expect(trash.getAttribute("aria-label")).toBe("releaseToDelete")
+    expect(trash.textContent).toBe("")
     const move = over(folder, { kind: "board", boardId: "to" })
     monitor.onDrag(move)
     flush()
+    expect(trash.hasAttribute("data-over")).toBe(false)
+    expect(trash.getAttribute("aria-label")).toBe("dropToDelete")
     expect(folder.hasAttribute("data-over")).toBe(true)
     expect(folder.querySelector("[data-folder-count]")?.textContent).toBe("1")
     const preview = document.createElement("div")
@@ -110,7 +133,7 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(notify).toHaveBeenCalledWith({ title: "moveCardFailed", description: "offline", tone: "error" })
     monitor.onDragStart(card)
     flush()
-    monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
+    monitor.onDrop(over(root.querySelector("[data-card-trash]")!, { kind: "trash" }))
     flush()
     expect(deleteLiveCard).toHaveBeenCalledWith("one")
     const widget = { source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } }
@@ -138,7 +161,7 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(root.contains(widgetFolder)).toBe(false)
     monitor.onDragStart(widget)
     flush()
-    monitor.onDrop(over(root.querySelector("button")!, { kind: "trash" }))
+    monitor.onDrop(over(root.querySelector("[data-card-trash]")!, { kind: "trash" }))
     expect(deleteWidget).toHaveBeenCalledWith({ liveWidgetId: "widget" })
     expect(deleteLiveCard).toHaveBeenCalledTimes(1)
   } finally {

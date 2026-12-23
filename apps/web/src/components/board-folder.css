@@ -4,12 +4,8 @@
 }
 
 [data-folder-preview] {
-  --folder-bottom: var(--background);
   --folder: color-mix(in srgb, var(--color-theme-400) 16%, var(--background));
   --folder-radius: calc(var(--radius-shell) * var(--corner-scale));
-  width: 100%;
-  transform: scale(0.94);
-  transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
 }
 
 [data-folder-name] {
@@ -39,7 +35,7 @@
 
 [data-folder-canvas] {
   padding: var(--inset-reading);
-  background: linear-gradient(transparent, var(--folder-bottom)) var(--folder);
+  background: linear-gradient(transparent, var(--background)) var(--folder);
   transition: background-color 160ms ease-out;
   border-radius: 0 var(--folder-radius) var(--folder-radius) var(--folder-radius);
   corner-shape: squircle;
@@ -48,24 +44,6 @@
 
 [data-over] > [data-folder-preview] {
   --folder: color-mix(in srgb, var(--color-theme-400) 36%, var(--background));
-  transform: scale(1);
-}
-
-[data-card-trash] > [data-folder-preview] {
-  height: 100%;
-}
-
-[data-card-trash] svg {
-  will-change: transform;
-}
-
-[data-card-trash] [data-folder-name] {
-  max-width: calc(100% - 16px);
-}
-
-[data-card-trash][data-over] > [data-folder-preview] {
-  --folder: var(--color-red-600);
-  --folder-bottom: var(--color-red-800);
 }
 
 [data-folder-thumbnail],
@@ -107,7 +85,6 @@
     0 8px 16px -6px rgb(0 0 0 / 12%);
 }
 
-body:has([data-card-trash][data-over]) > [data-card-drag-preview],
 [data-card-drag-preview][data-placing] {
   z-index: 10000;
 }
@@ -188,7 +165,6 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview],
 
 @media (prefers-reduced-motion: reduce) {
   [data-board-folder],
-  [data-folder-preview],
   [data-folder-name],
   [data-folder-name]::after,
   [data-folder-canvas],

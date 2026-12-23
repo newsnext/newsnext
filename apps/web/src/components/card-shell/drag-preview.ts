@@ -27,18 +27,9 @@ export function animateCardPlacement(event: Pick<ElementEventBasePayload, "locat
   const to = slot.getBoundingClientRect()
   if (!from.width || !from.height || !to.width || !to.height) return
 
-  // On fast releases the folder is still scaling around its center. Project
-  // the slot into its final position without interrupting that transition.
-  const frame = slot.closest<HTMLElement>("[data-folder-preview]")
-  const bounds = frame?.getBoundingClientRect()
-  const zoom = frame && bounds?.width && frame.offsetWidth ? frame.offsetWidth / bounds.width : 1
-  const slotX = to.left + to.width / 2
-  const slotY = to.top + to.height / 2
-  const dx = bounds ? slotX - (bounds.left + bounds.width / 2) : 0
-  const dy = bounds ? slotY - (bounds.top + bounds.height / 2) : 0
-  const scale = Math.min(to.width / from.width, to.height / from.height) * zoom
-  const x = slotX + dx * (zoom - 1) - from.width / 2
-  const y = slotY + dy * (zoom - 1) - from.height / 2
+  const scale = Math.min(to.width / from.width, to.height / from.height)
+  const x = to.left + (to.width - from.width) / 2
+  const y = to.top + (to.height - from.height) / 2
   const at = (left: number, top: number, size: number) => `translate3d(${left}px, ${top}px, 0) scale(${size})`
   preview.setAttribute("data-placing", "")
   slot.setAttribute("data-landing", "")

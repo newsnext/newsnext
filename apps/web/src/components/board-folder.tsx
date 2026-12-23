@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web"
 import type { Board } from "@/lib/board"
 import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
 import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
@@ -20,10 +19,10 @@ export function liveCardFolder({ id, name, color, nowLayer }: Board): BoardFolde
 
 // Four 32 × 40 thumbnails per row, with the same gutter on both axes.
 const canvasWidth = 4 * 32 + 3 * SPACING
-export const folderCanvasHeight = 2 * 40 + SPACING
+const canvasHeight = 2 * 40 + SPACING
 const canvasInset = INSET_STEPS.reading * SPACING
 export const folderWidth = canvasWidth + 2 * canvasInset
-export const folderRowHeight = folderCanvasHeight + 2 * canvasInset + 20 + 4 * SPACING
+export const folderRowHeight = canvasHeight + 2 * canvasInset + 20 + 4 * SPACING
 
 // Mirror the centered rows of the Now layer in a four-column viewport.
 function previewPosition(index: number, count: number) {
@@ -51,23 +50,11 @@ function widgetFrames(items: BoardFolderItem[]) {
   }))
   const visible = frames.filter(frame => frame.visible)
   const left = (canvasWidth - Math.max(0, ...visible.map(frame => frame.left + frame.width)) * thumbnailScale) / 2
-  const top = (folderCanvasHeight - Math.max(0, ...visible.map(frame => frame.top + frame.height)) * thumbnailScale) / 2
+  const top = (canvasHeight - Math.max(0, ...visible.map(frame => frame.top + frame.height)) * thumbnailScale) / 2
   return frames.map(frame => ({
     ...thumbnailSize(frame),
-    transform: `translate(${left + frame.left * thumbnailScale}px, ${frame.visible ? top + frame.top * thumbnailScale : folderCanvasHeight + SPACING}px)`,
+    transform: `translate(${left + frame.left * thumbnailScale}px, ${frame.visible ? top + frame.top * thumbnailScale : canvasHeight + SPACING}px)`,
   }))
-}
-
-export function FolderPreview(props: { name: string, total?: number, children: JSX.Element }) {
-  return (
-    <span data-folder-preview class="flex flex-col">
-      <span class="flex flex-1 justify-between gap-2">
-        <span data-folder-name class="relative flex items-center px-(--inset-reading) py-2 text-[15px] leading-5 font-medium text-balance wrap-anywhere">{props.name}</span>
-        {props.total !== undefined && <span data-folder-count class="shrink-0 self-center pr-3 text-[13px] font-medium text-foreground/75 tabular-nums">{String(props.total)}</span>}
-      </span>
-      <span data-folder-canvas aria-hidden="true">{props.children}</span>
-    </span>
-  )
 }
 
 export function BoardFolder(props: {
@@ -94,26 +81,32 @@ export function BoardFolder(props: {
       class={cn("flex shrink-0", props.board.color)}
       style={{ width: `${folderWidth}px` }}
     >
-      <FolderPreview name={props.board.name} total={props.board.total}>
-        <span class="relative block overflow-hidden" style={{ height: `${folderCanvasHeight}px` }}>
-          <span
-            data-folder-slot
-            data-short={typeof props.incoming !== "string" && props.incoming.layout.height === 1 ? "" : undefined}
-            class={itemColor(props.incoming)}
-            style={position(0, true)}
-          />
-          <For each={props.board.preview}>
-            {(item, index) => (
-              <span
-                data-folder-thumbnail
-                data-short={typeof item !== "string" && item.layout.height === 1 ? "" : undefined}
-                class={itemColor(item)}
-                style={position(index() + Number(props.over), props.over)}
-              />
-            )}
-          </For>
-        </span>
-      </FolderPreview>
+      <div data-folder-preview class="flex w-full flex-col">
+        <div class="flex flex-1 justify-between gap-2">
+          <span data-folder-name class="relative flex items-center px-(--inset-reading) py-2 text-[15px] leading-5 font-medium text-balance wrap-anywhere">{props.board.name}</span>
+          <span data-folder-count class="shrink-0 self-center pr-3 text-[13px] font-medium text-foreground/75 tabular-nums">{String(props.board.total)}</span>
+        </div>
+        <div data-folder-canvas aria-hidden="true">
+          <div class="relative overflow-hidden" style={{ height: `${canvasHeight}px` }}>
+            <span
+              data-folder-slot
+              data-short={typeof props.incoming !== "string" && props.incoming.layout.height === 1 ? "" : undefined}
+              class={itemColor(props.incoming)}
+              style={position(0, true)}
+            />
+            <For each={props.board.preview}>
+              {(item, index) => (
+                <span
+                  data-folder-thumbnail
+                  data-short={typeof item !== "string" && item.layout.height === 1 ? "" : undefined}
+                  class={itemColor(item)}
+                  style={position(index() + Number(props.over), props.over)}
+                />
+              )}
+            </For>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

@@ -66,7 +66,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 | Card or dialog shell |   8px | Panel          | 24 → 16px     |
 | Panel                |   8px | Row or field   | 16 → 8px      |
 | Menu or select popup |   4px | Option         | 12 → 8px      |
-| Expanded island      |   8px | Board folder   | 32 → 24px     |
+| Radar island         |   8px | Board folder   | 32 → 24px     |
+| Card drag island     |  12px | Folder / trash | 32 → 20px     |
 | Search dialog        |   4px | Preview shell  | 28 → 24px     |
 
 - Compose `CardShell`, `CardPanel` and `CardBackContent` from
@@ -327,7 +328,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   the top right, excluding the incoming item. Pack Widget thumbnails
   and the incoming slot using their saved spans on an eight-column, four-row
   miniature grid. Cap tall Widgets at the preview height. Omit the source Board.
-  Show up to four folders with edge scrolling. Keep the full-height trash
+  Show up to four folders with edge scrolling. Keep folders at full size
+  with 12px gaps matching the outer inset. Keep the full-height trash icon
   target fixed on the right and highlight it in red on drag-enter. Keep
   normal Board Nav visible and highlight only valid destinations.
   A Board drop moves the item to its matching layer without changing the current
