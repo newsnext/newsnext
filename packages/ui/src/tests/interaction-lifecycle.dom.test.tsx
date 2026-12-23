@@ -5,6 +5,7 @@ import { createSignal, flush, resolve, Show } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "bun:test"
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar"
 import { Checkbox } from "../components/checkbox"
+import { CommandDialogContent, CommandGroup, CommandItem, CommandPanel, CommandPreview, createCommandSelection } from "../components/command"
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "../components/dropdown-menu"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "../components/hover-card"
@@ -38,6 +39,56 @@ function mount(view: Parameters<typeof render>[0], owner = document) {
   return root
 }
 describe("shared interaction lifecycle", () => {
+  it("runs a command without a preview or footer", async () => {
+    const run = vi.fn()
+    mount(() => (
+      <Dialog open>
+        <CommandDialogContent title="Actions">
+          <CommandPanel label="Find an action">
+            <CommandItem value="print" onSelect={run}>Print</CommandItem>
+          </CommandPanel>
+        </CommandDialogContent>
+      </Dialog>
+    ))
+    await settle()
+    expect(document.querySelector("[data-slot=command-preview]")).toBeNull()
+    expect(run).not.toHaveBeenCalled()
+    document.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+    await settle()
+    expect(run).toHaveBeenCalledOnce()
+  })
+
+  it("keeps command preview and footer in sync through navigation and filtering", async () => {
+    const { selected, track } = createCommandSelection<string>()
+    mount(() => (
+      <Dialog open>
+        <CommandDialogContent title="Files">
+          <CommandPanel label="Find a file" empty="No files" footer={<button disabled={!selected()}>Open</button>}>
+            <CommandGroup heading="Recent">
+              <CommandItem value="notes" onHighlightChange={track("Notes")}>Notes</CommandItem>
+              <CommandItem value="report" onHighlightChange={track("Report")}>Report</CommandItem>
+            </CommandGroup>
+          </CommandPanel>
+          <CommandPreview label="File">{selected()}</CommandPreview>
+        </CommandDialogContent>
+      </Dialog>
+    ))
+    await settle()
+    const preview = document.querySelector("[data-slot=command-preview]")!
+    const input = document.querySelector("input")!
+    const open = document.querySelector<HTMLButtonElement>("[role=dialog] button")!
+    expect(preview.textContent).toBe("Notes")
+    expect(open.disabled).toBe(false)
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))
+    await settle()
+    expect(preview.textContent).toBe("Report")
+    input.value = "Missing"
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+    await settle()
+    expect(preview.textContent).toBe("")
+    expect(open.disabled).toBe(true)
+  })
+
   it("cancels pending hover opens when their trigger becomes disabled", async () => {
     vi.useFakeTimers()
     const [disabled, setDisabled] = createSignal(false)

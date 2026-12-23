@@ -1,12 +1,14 @@
 import type { ComponentProps, JSX } from "@solidjs/web"
+import { ContentDialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
 import { PhMagnifyingGlassIcon as MagnifyingGlassIcon } from "@newsnext/ui/components/icons"
 import { InputGroup, InputGroupAddon } from "@newsnext/ui/components/input-group"
+import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { Command as CommandRoot, CommandEmpty as CommandEmptyPrimitive, CommandGroup as CommandGroupPrimitive, CommandGroupLabel, CommandInput as CommandInputPrimitive, CommandItem as CommandItemPrimitive, CommandList as CommandListPrimitive, createCommandController } from "@ui-sdk/solid/command"
-import { createEffect, omit } from "solid-js"
+import { createEffect, createSignal, omit } from "solid-js"
 
-function Command(props: Omit<ComponentProps<typeof CommandRoot>, "class" | "controller" | "onAction" | "onValueChange"> & {
+export function Command(props: Omit<ComponentProps<typeof CommandRoot>, "class" | "controller" | "onAction" | "onValueChange"> & {
   class?: string
   highlightOnHover?: boolean
   onValueChange?: (value: string | null) => void
@@ -27,12 +29,14 @@ function Command(props: Omit<ComponentProps<typeof CommandRoot>, "class" | "cont
     />
   )
 }
+
 interface CommandInputProps extends Omit<ComponentProps<typeof CommandInputPrimitive>, "class"> {
   class?: string
   inputGroupClassName?: string
   wrapperClassName?: string
 }
-function CommandInput(props: CommandInputProps) {
+
+export function CommandInput(props: CommandInputProps) {
   const rest = omit(props, "class", "inputGroupClassName", "wrapperClassName")
   return (
     <div data-slot="command-input-wrapper" class={cn("p-1 pb-0", props.wrapperClassName)}>
@@ -45,16 +49,19 @@ function CommandInput(props: CommandInputProps) {
     </div>
   )
 }
-function CommandList(props: Omit<ComponentProps<typeof CommandListPrimitive>, "class"> & { class?: string }) {
+
+export function CommandList(props: Omit<ComponentProps<typeof CommandListPrimitive>, "class"> & { class?: string }) {
   const rest = omit(props, "class", "ref")
   const scrollRef = useOverlayScrollbars()
   return (<CommandListPrimitive ref={[scrollRef, props.ref]} class={cn("max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none", props.class)} {...rest} />)
 }
-function CommandEmpty(props: Omit<ComponentProps<typeof CommandEmptyPrimitive>, "class"> & { class?: string }) {
+
+export function CommandEmpty(props: Omit<ComponentProps<typeof CommandEmptyPrimitive>, "class"> & { class?: string }) {
   const rest = omit(props, "class")
   return (<CommandEmptyPrimitive class={cn("py-6 text-center text-sm not-data-empty:sr-only not-data-empty:min-h-0", props.class)} {...rest} />)
 }
-function CommandGroup(props: Omit<ComponentProps<typeof CommandGroupPrimitive>, "class" | "children"> & { class?: string, heading?: string, children?: ComponentProps<"div">["children"] }) {
+
+export function CommandGroup(props: Omit<ComponentProps<typeof CommandGroupPrimitive>, "class" | "children"> & { class?: string, heading?: string, children?: ComponentProps<"div">["children"] }) {
   const rest = omit(props, "class", "heading", "children")
   return (
     <CommandGroupPrimitive class={cn("overflow-hidden p-1 text-foreground **:data-[slot=command-group-label]:px-3 **:data-[slot=command-group-label]:py-2 **:data-[slot=command-group-label]:text-xs **:data-[slot=command-group-label]:font-medium **:data-[slot=command-group-label]:text-muted-foreground", props.class)} {...rest}>
@@ -63,29 +70,110 @@ function CommandGroup(props: Omit<ComponentProps<typeof CommandGroupPrimitive>, 
     </CommandGroupPrimitive>
   )
 }
-function CommandHighlight(props: { value: string, highlighted: boolean, onChange: (value: string, highlighted: boolean) => void, children?: JSX.Element }) {
-  createEffect(() => [props.value, props.highlighted] as const, ([value, highlighted]) => {
-    if (!highlighted) return
-    props.onChange(value, true)
-    return () => props.onChange(value, false)
-  })
-  return props.children
+
+// Follow the mounted highlight, including the initial match and removal during filtering.
+export function createCommandSelection<T>() {
+  const [selected, setSelected] = createSignal<T>()
+  function track(item: T) {
+    return (highlighted: boolean) => {
+      if (highlighted) setSelected(() => item)
+      else setSelected(current => current === item ? undefined : current)
+    }
+  }
+  return { selected, track }
 }
-function CommandItem(props: Omit<ComponentProps<typeof CommandItemPrimitive>, "class" | "children" | "value"> & {
+
+export function CommandItem(props: Omit<ComponentProps<typeof CommandItemPrimitive>, "class" | "children" | "value"> & {
   class?: string
   children?: JSX.Element
   value: string
-  onHighlightChange?: (value: string, highlighted: boolean) => void
+  onHighlightChange?: (highlighted: boolean) => void
 }) {
   return (
     <CommandItemPrimitive
       {...omit(props, "class", "children", "onHighlightChange")}
       class={cn("group/command-item relative flex cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm outline-hidden select-none in-data-[slot=dialog-content]:rounded-2xl data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-highlighted:*:[svg]:text-foreground", props.class)}
     >
-      {state => props.onHighlightChange
-        ? <CommandHighlight value={props.value} highlighted={state.highlighted} onChange={props.onHighlightChange}>{props.children}</CommandHighlight>
-        : props.children}
+      {(state) => {
+        const onChange = props.onHighlightChange
+        if (onChange) {
+          createEffect(() => state.highlighted, (highlighted) => {
+            if (!highlighted) return
+            onChange(true)
+            return () => onChange(false)
+          })
+        }
+        return props.children
+      }}
     </CommandItemPrimitive>
   )
 }
-export { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList }
+
+export function isMobileSearch() {
+  return window.matchMedia("(width < 40rem), (pointer: coarse)").matches
+}
+
+export function CommandDialogContent(props: {
+  title: string
+  description?: string
+  hidden?: boolean
+  children: JSX.Element
+}) {
+  const hidden = () => props.hidden ? "pointer-events-none opacity-0 transition-none" : undefined
+  return (
+    <ContentDialogContent
+      initialFocus={isMobileSearch() ? "content" : "auto"}
+      radius={0}
+      class={cn("h-[min(31.75rem,calc(100dvh-2rem))] max-sm:h-[calc(100dvh-2rem)] sm:max-w-lg sm:has-[[data-slot=command-preview]]:max-w-[50.5rem]", hidden())}
+      overlayClassName={hidden()}
+      variant="bare"
+      surfaceClassName="isolate p-1"
+    >
+      {/* Round the background without clipping interactive previews. */}
+      <SquircleBox aria-hidden="true" radius={28} class="pointer-events-none absolute inset-0 -z-10 bg-background dialog-surface zenith-theme-400/30" />
+      <DialogTitle class="sr-only">{props.title}</DialogTitle>
+      {props.description && <DialogDescription class="sr-only">{props.description}</DialogDescription>}
+      <div class="grid min-h-0 min-w-0 grid-flow-col auto-cols-[minmax(0,25rem)] grid-cols-1 grid-rows-1 max-sm:grid-flow-row max-sm:auto-rows-[minmax(0,60%)]">
+        {props.children}
+      </div>
+    </ContentDialogContent>
+  )
+}
+
+export function CommandPanel(props: {
+  label: string
+  placeholder?: string
+  highlightOnHover?: boolean
+  empty?: JSX.Element
+  children: JSX.Element
+  footer?: JSX.Element
+}) {
+  return (
+    <div class="flex min-h-0 min-w-0 flex-col">
+      <Command class="relative min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={props.highlightOnHover}>
+        <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+        <CommandList
+          class="min-h-0 max-h-none flex-1 p-2"
+          onClick={(event) => {
+            if (!(event.target instanceof Element) || !event.target.closest("[role=option]:not([data-disabled])") || !isMobileSearch()) return
+            event.currentTarget.closest<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true })
+          }}
+        >
+          {props.children}
+          {props.empty && <CommandEmpty class="flex h-full min-h-32 flex-col items-center justify-center gap-1 px-6 text-center font-medium text-foreground">{props.empty}</CommandEmpty>}
+        </CommandList>
+        {/* Paint the edge fade over the results without masking the scrolling layer. */}
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-12 bottom-0 bg-[linear-gradient(color-mix(in_srgb,var(--color-theme-400)_3.5%,var(--background)),transparent_0.5rem,transparent_calc(100%_-_0.5rem),var(--background))]" />
+      </Command>
+      {props.footer}
+    </div>
+  )
+}
+
+export function CommandPreview(props: { label: string, children: JSX.Element }) {
+  return (
+    <aside data-slot="command-preview" aria-label={props.label} class="min-h-0 min-w-0 overflow-hidden">
+      {props.children}
+    </aside>
+  )
+}

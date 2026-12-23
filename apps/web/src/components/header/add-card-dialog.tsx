@@ -1,13 +1,13 @@
 import type { FeedDescriptor, LiveCardPatch } from "@newsnext/sdk/models"
 import type { BoardPlacement } from "./board-placement"
 import type { Board } from "@/lib/board"
-import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
+import { CommandDialogContent } from "@newsnext/ui/components/command"
 import { Dialog } from "@newsnext/ui/components/dialog"
 import { pickBy } from "es-toolkit"
-import { createMemo, createSignal, For } from "solid-js"
+import { createMemo, createSignal } from "solid-js"
 import { LiveCard } from "@/components/live-card"
-import { CardSearchContent, CardSearchItem, CardSearchPanel, createSearchSelection } from "@/components/search/card-search"
+import { CardSearch } from "@/components/search/card-search"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { daemonCall } from "@/lib/daemon"
@@ -15,12 +15,6 @@ import { displayQuery } from "@/lib/display-query"
 import { applyLiveCardPatch } from "@/lib/feed/live-cards"
 import { createLiveCard } from "@/store/board"
 import { PhCircleDashed, PhPlus } from "../icons/ph"
-
-function feedKeywords(feed: FeedDescriptor) {
-  const source = feed.source.title
-  const title = feed.name ?? feedText(feed.metadata.title)
-  return [feed.id, feed.metadata.description ?? "", `${source} ${title}`, `${title} ${source}`]
-}
 
 export function AddCardDialog(props: {
   board: Pick<Board, "id" | "name">
@@ -32,8 +26,10 @@ export function AddCardDialog(props: {
     queryKey: ["feed-catalog"],
     queryFn: ({ signal }) => daemonCall<FeedDescriptor[]>("app.feedCatalog", {}, { signal }),
   }))
-  const selection = createSearchSelection()
-  const selected = createMemo(() => catalog.data?.find(feed => feed.id === selection.value()))
+  const groups = createMemo(() => {
+    const bySource = Map.groupBy(catalog.data ?? [], feed => feed.id.split(":", 1)[0]!)
+    return Array.from(bySource, ([id, items]) => ({ id, name: items[0]!.source.title, items }))
+  })
   const [drafts, setDrafts] = createSignal(new Map<string, LiveCardPatch>())
   const create = useAsyncAction(() => i18n.t("createLiveCardFailed"))
   let previewNode: HTMLElement | null = null
@@ -50,8 +46,7 @@ export function AddCardDialog(props: {
     })
   }
 
-  async function add() {
-    const feedId = selected()?.id
+  async function add(feedId: string | undefined) {
     if (!feedId) return
     const boardId = props.board.id
     const preview = previewNode
@@ -63,12 +58,11 @@ export function AddCardDialog(props: {
   }
   return (
     <Dialog open onOpenChange={open => !open && !create.isPending && props.onClose()}>
-      <CardSearchContent label={label()} description={i18n.t("searchFeeds")}>
-        <CardSearchPanel
+      <CommandDialogContent title={label()} description={i18n.t("searchFeeds")}>
+        <CardSearch
           label={i18n.t("searchFeeds")}
-          placeholder={i18n.t("searchFeeds")}
           empty={catalog.isSuccess ? i18n.t("noFeedsFound") : undefined}
-          selected={selected()}
+          groups={groups()}
           preview={(feed) => {
             const draft = createMemo(() => {
               const descriptor = feed()
@@ -87,10 +81,10 @@ export function AddCardDialog(props: {
               />
             )
           }}
-          footer={(
+          footer={selected => (
             <div class="shrink-0 p-3">
               {create.error && <p role="alert" class="mb-2 text-sm text-destructive">{create.error}</p>}
-              <Button class="w-full" disabled={!selected() || create.isPending} onClick={() => void add()}>
+              <Button class="w-full" disabled={!selected() || create.isPending} onClick={() => void add(selected()?.id)}>
                 {create.isPending ? <PhCircleDashed class="animate-spin" /> : <PhPlus />}
                 <span class="truncate">{label()}</span>
               </Button>
@@ -105,19 +99,8 @@ export function AddCardDialog(props: {
               <Button size="sm" onClick={() => void catalog.refetch()}>{i18n.t("retry")}</Button>
             </div>
           )}
-          <For each={catalog.data ?? []} keyed={feed => feed.id}>
-            {feed => (
-              <CardSearchItem
-                value={feed().id}
-                item={feed()}
-                keywords={feedKeywords(feed())}
-                tooltip={[feed().metadata.description, feed().id].filter(Boolean).join("\n")}
-                onHighlightChange={selection.track}
-              />
-            )}
-          </For>
-        </CardSearchPanel>
-      </CardSearchContent>
+        </CardSearch>
+      </CommandDialogContent>
     </Dialog>
   )
 }

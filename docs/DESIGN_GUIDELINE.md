@@ -771,8 +771,15 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Search dialog
 
+- Compose command palettes with `CommandDialogContent` and `CommandPanel`.
+  Supply `CommandGroup` and `CommandItem` children, an optional footer and a
+  sibling `CommandPreview` for two-pane layouts. Keep result data and rendering
+  in the caller. Highlighting controls the preview, while activation runs an action.
+
 - Create LiveCard in the Board + menu shares the Search layout, input and result
-  rows. Search default Feed metadata and preview only the selected Feed as an
+  rows. Group Feeds by Source in catalog order. Show the Source title in the
+  group heading and omit it from the row suffix. Hide groups with no matches.
+  Search default Feed metadata and preview only the selected Feed as an
   editable draft. Keep saved edits per Feed while open. Only the explicit Add
   button creates a card on the target Board. On success, close the dialog
   and animate the draft preview into the new first slot in Now using the

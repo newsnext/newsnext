@@ -5,10 +5,9 @@ import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { expect, it, onTestFinished, vi } from "bun:test"
 
-const fetchCatalog = vi.fn(async () => [
-  { id: "demo:all", name: "All items", source: { title: "Demo" }, metadata: { title: ["All"] } },
-  { id: "demo:local", source: { title: "Demo" }, metadata: { title: ["Local"], description: "Neighborhood" } },
-])
+const allFeed = { id: "demo:all", name: "All items", source: { title: "Demo" }, metadata: { title: ["All"] } }
+const localFeed = { id: "demo:local", source: { title: "Demo" }, metadata: { title: ["Local"], description: "Neighborhood" } }
+const fetchCatalog = vi.fn(async () => [allFeed, localFeed])
 const createLiveCard = vi.fn(async () => ({ cardId: "new-card" }))
 vi.mock("@/hooks/use-feed-icon", () => ({ useFeedIcon: () => () => undefined }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -34,7 +33,7 @@ vi.mock("@/components/live-card", () => ({
 }))
 const { AddCardDialog } = await import("./add-card-dialog")
 
-function mountDialog() {
+async function mountDialog() {
   const client = new QueryClient()
   createLiveCard.mockClear()
   const close = vi.fn()
@@ -51,7 +50,17 @@ function mountDialog() {
     client.clear()
     root.remove()
   })
-  return { close, onCreated }
+  await vi.waitFor(() => expect(document.querySelector("[data-preview]")).toBeTruthy())
+  const dialog = document.querySelector<HTMLElement>("[role=dialog]")!
+  const input = dialog.querySelector("input")!
+  const add = [...dialog.querySelectorAll("button")].find(button => button.textContent?.includes("addCardToBoard"))!
+  const options = dialog.querySelectorAll<HTMLElement>("[role=option]")
+  const preview = () => dialog.querySelector<HTMLButtonElement>("[data-preview]")
+  function search(query: string) {
+    input.value = query
+    input.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  return { client, close, onCreated, dialog, input, add, options, preview, search }
 }
 
 it("keeps mobile feed selection out of the search field", async () => {
@@ -59,44 +68,32 @@ it("keeps mobile feed selection out of the search field", async () => {
   Object.defineProperty(media, "matches", { value: true })
   const matchMedia = vi.spyOn(window, "matchMedia").mockReturnValue(media)
   onTestFinished(() => matchMedia.mockRestore())
-  mountDialog()
-  await vi.waitFor(() => expect(document.querySelectorAll("[role=option]")).toHaveLength(2))
-  const dialog = document.querySelector<HTMLElement>("[role=dialog]")!
-  const input = dialog.querySelector("input")!
+  const { dialog, input, options, preview } = await mountDialog()
   expect(input.autofocus).toBe(false)
   input.focus()
   expect(document.activeElement).toBe(input)
-  dialog.querySelectorAll<HTMLElement>("[role=option]")[1]!.click()
-  await vi.waitFor(() => expect(dialog.querySelector("[data-preview='demo:local']")).not.toBeNull())
+  options[1]!.click()
+  await vi.waitFor(() => expect(preview()?.dataset.preview).toBe("demo:local"))
   expect(document.activeElement).toBe(dialog)
 })
 
 it("previews a feed and keeps edits per feed until explicit creation", async () => {
-  const { onCreated } = mountDialog()
-  const options = () => document.querySelectorAll<HTMLElement>("[role=option]")
-  await vi.waitFor(() => expect(options()).toHaveLength(2))
+  const { onCreated, dialog, options, preview, add, search } = await mountDialog()
+  expect(options).toHaveLength(2)
   expect(fetchCatalog).toHaveBeenCalledWith("app.feedCatalog", {}, expect.anything())
-  const input = document.querySelector("input")!
-  function search(query: string) {
-    input.value = query
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-  }
-  const preview = () => document.querySelector<HTMLButtonElement>("[data-preview]")!
-  await vi.waitFor(() => expect(preview()?.dataset.preview).toBe("demo:all"))
-  options()[1]!.click()
+  expect(preview()?.dataset.preview).toBe("demo:all")
+  options[1]!.click()
   await vi.waitFor(() => expect(preview()?.dataset.preview).toBe("demo:local"))
-  preview().click()
+  preview()!.click()
   await vi.waitFor(() => expect(preview()?.textContent).toBe("Edited"))
-  options()[0]!.click()
+  options[0]!.click()
   await vi.waitFor(() => expect(preview()?.textContent).toBe("All"))
   search("neighborhood")
-  await vi.waitFor(() => expect(document.querySelector("[role=option][data-highlighted]")?.textContent).toContain("Local"))
-  const selected = document.querySelector<HTMLElement>("[role=option][data-highlighted]")!
-  expect(selected.title).toContain("demo:local")
-  expect(selected.textContent).not.toContain("demo:local")
-  expect(createLiveCard).not.toHaveBeenCalled()
   await vi.waitFor(() => expect(preview()?.textContent).toBe("Edited"))
-  const add = [...document.querySelectorAll("button")].find(button => button.textContent?.includes("addCardToBoard"))!
+  const selected = dialog.querySelector<HTMLElement>("[role=option][data-highlighted]")!
+  expect(selected.textContent).toBe("Local")
+  expect(selected.title).toContain("demo:local")
+  expect(createLiveCard).not.toHaveBeenCalled()
   search("no-match")
   await vi.waitFor(() => expect(add.disabled).toBe(true))
   expect(preview()).toBeNull()
@@ -109,39 +106,67 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
 })
 
 it("keeps the edited preview on failure and starts one placement on retry", async () => {
-  const { close, onCreated } = mountDialog()
-  await vi.waitFor(() => expect(document.querySelector("[data-preview]")).toBeTruthy())
-  const preview = document.querySelector<HTMLButtonElement>("[data-preview]")!
-  preview.click()
-  await vi.waitFor(() => expect(preview.textContent).toBe("Edited"))
-  const add = [...document.querySelectorAll("button")].find(button => button.textContent?.includes("addCardToBoard"))!
+  const { close, onCreated, dialog, preview, add } = await mountDialog()
+  const draft = preview()!
+  draft.click()
+  await vi.waitFor(() => expect(draft.textContent).toBe("Edited"))
   createLiveCard.mockRejectedValueOnce(new Error("Save failed"))
   add.click()
-  await vi.waitFor(() => expect(document.querySelector("[role=alert]")?.textContent).toBe("Save failed"))
+  await vi.waitFor(() => expect(dialog.querySelector("[role=alert]")?.textContent).toBe("Save failed"))
   expect(onCreated).not.toHaveBeenCalled()
   expect(close).not.toHaveBeenCalled()
-  expect(preview.textContent).toBe("Edited")
+  expect(draft.textContent).toBe("Edited")
   add.click()
   add.click()
   await vi.waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
-  expect(onCreated.mock.calls[0]![0].preview).toBe(preview)
+  expect(onCreated.mock.calls[0]![0].preview).toBe(draft)
   expect(createLiveCard).toHaveBeenCalledTimes(2)
 })
 
-it("finds a feed by source and definition name in either order", async () => {
+it("groups feeds by source ID in catalog order and navigates across groups", async () => {
+  fetchCatalog.mockResolvedValueOnce([
+    allFeed,
+    { id: "other:top", name: "Top", source: { title: "Demo" }, metadata: { title: ["Top"] } },
+    localFeed,
+  ])
+  const { dialog, input, preview } = await mountDialog()
+  const groups = dialog.querySelectorAll("[role=listbox] [role=group]")
+  const rows = Array.from(groups, group => Array.from(group.querySelectorAll("[role=option]"), item => item.textContent))
+  expect(rows).toEqual([["All items", "Local"], ["Top"]])
+  expect(preview()?.dataset.preview).toBe("demo:all")
+  for (const id of ["demo:local", "other:top"]) {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))
+    await vi.waitFor(() => expect(preview()?.dataset.preview).toBe(id))
+  }
+})
+
+it("updates the highlighted preview in place and clears it when its group disappears", async () => {
+  const { client, preview, add } = await mountDialog()
+  const initial = preview()
+  client.setQueryData(["feed-catalog"], [{ ...allFeed, metadata: { title: ["Latest"] } }])
+  await vi.waitFor(() => expect(preview()?.textContent).toBe("Latest"))
+  expect(preview()).toBe(initial)
+  client.setQueryData(["feed-catalog"], [])
+  await vi.waitFor(() => expect(preview()).toBeNull())
+  expect(add.disabled).toBe(true)
+})
+
+it("finds a feed by source and definition name in either order and hides empty groups", async () => {
   fetchCatalog.mockResolvedValueOnce([
     { id: "jike:search", name: "动态搜索", source: { title: "即刻" }, metadata: { title: ["OpenAI"] } },
     { id: "xiaohongshu:search", name: "笔记搜索", source: { title: "小红书" }, metadata: { title: ["咖啡"] } },
   ])
-  mountDialog()
-  await vi.waitFor(() => expect(document.querySelectorAll("[role=option]")).toHaveLength(2))
-  const input = document.querySelector("input")!
-  const options = Array.from(document.querySelectorAll("[role=option]"), option => option.textContent)
-  expect(options).toEqual(["动态搜索即刻", "笔记搜索小红书"])
-  expect(document.querySelector("[data-preview]")?.textContent).toBe("OpenAI")
-  for (const [query, id] of [["小红书 搜索", "xiaohongshu:search"], ["搜索 即刻", "jike:search"]] as const) {
-    input.value = query
-    input.dispatchEvent(new Event("input", { bubbles: true }))
-    await vi.waitFor(() => expect(document.querySelector<HTMLElement>("[data-preview]")?.dataset.preview).toBe(id))
+  const { dialog, options, preview, search } = await mountDialog()
+  expect(Array.from(options, option => option.textContent)).toEqual(["动态搜索", "笔记搜索"])
+  const headings = () => Array.from(
+    dialog.querySelectorAll("[role=listbox] [role=group]:not([hidden])"),
+    group => document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent,
+  )
+  expect(headings()).toEqual(["即刻", "小红书"])
+  expect(preview()?.textContent).toBe("OpenAI")
+  for (const [query, id, title] of [["小红书 搜索", "xiaohongshu:search", "小红书"], ["搜索 即刻", "jike:search", "即刻"]] as const) {
+    search(query)
+    await vi.waitFor(() => expect(preview()?.dataset.preview).toBe(id))
+    expect(headings()).toEqual([title])
   }
 })

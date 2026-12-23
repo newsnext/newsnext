@@ -1,5 +1,6 @@
-import { Button } from "@newsnext/ui/components/button"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@newsnext/ui/components/command"
+import { Button, buttonClassName } from "@newsnext/ui/components/button"
+import { Command, CommandDialogContent, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPanel, CommandPreview, createCommandSelection } from "@newsnext/ui/components/command"
+import { Dialog, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
 import { Input } from "@newsnext/ui/components/input"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
@@ -39,11 +40,26 @@ function CommandSample(props: { query: string }) {
   )
 }
 export function Commands() {
+  const { selected, track } = createCommandSelection<string>()
   return (
     <StateGrid>
       <State title="Default · grouped and disabled items"><CommandSample query="" /></State>
       <State title="Filtered result"><CommandSample query="Design" /></State>
       <State title="No results"><CommandSample query="No matching command" /></State>
+      <State title="Command dialog with preview">
+        <Dialog>
+          <DialogTrigger class={buttonClassName({ variant: "secondary" })}>Find a note</DialogTrigger>
+          <CommandDialogContent title="Notes">
+            <CommandPanel label="Find a note" empty="No matching notes" highlightOnHover={false}>
+              <CommandGroup heading="Recent">
+                <CommandItem value="groceries" onHighlightChange={track("Apples, oats, milk and coffee.")}>Groceries</CommandItem>
+                <CommandItem value="travel" onHighlightChange={track("Train to Kyoto at 9:30 on Friday.")}>Travel plans</CommandItem>
+              </CommandGroup>
+            </CommandPanel>
+            <CommandPreview label="Note"><p class="p-4">{selected()}</p></CommandPreview>
+          </CommandDialogContent>
+        </Dialog>
+      </State>
     </StateGrid>
   )
 }

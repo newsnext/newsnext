@@ -753,7 +753,7 @@ describe("solid presentation contracts", () => {
           <CommandInput />
           <CommandList>
             <CommandEmpty class="min-h-32">No matching commands</CommandEmpty>
-            <CommandItem value="Alpha" onHighlightChange={(_, highlighted) => setActive(highlighted)}><span data-preview-active={active() ? "" : undefined}>Alpha</span></CommandItem>
+            <CommandItem value="Alpha" onHighlightChange={setActive}><span data-preview-active={active() ? "" : undefined}>Alpha</span></CommandItem>
             <CommandItem value="Beta">Beta</CommandItem>
             <CommandItem value="Disabled" disabled>Disabled</CommandItem>
           </CommandList>
