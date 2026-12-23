@@ -76,7 +76,7 @@ interface ItemPreviewIdentityProps {
 function ItemPreviewIdentity(props: ItemPreviewIdentityProps): JSX.Element {
   const identity = useLiveCardIdentity()
   return (
-    <div class={cn("flex min-w-0 w-full items-center gap-2.5", props.centered && "mx-auto max-w-3xl")}>
+    <div class={cn("flex min-w-0 w-full items-center gap-2", props.centered && "mx-auto max-w-3xl")}>
       <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} appOwnedIcon={identity.appOwnedIcon && props.presentation.icon === identity.icon} size="default" title={props.presentation.name} />
       <span class="min-w-0 truncate text-base font-medium">
         {props.presentation.name}
@@ -104,7 +104,7 @@ export function ItemPreview(props: ItemPreviewProps): JSX.Element {
               role="button"
               tabindex={0}
               aria-label={i18n.t("newsItemPreviewTitle")}
-              class="cursor-zoom-in rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-theme-400"
+              class="cursor-zoom-in curve-row text-left outline-none focus-visible:ring-2 focus-visible:ring-theme-400"
               onKeyDown={(event) => {
                 if ((event.key !== "Enter" && event.key !== " ") || event.isComposing || event.keyCode === 229
                   || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -123,12 +123,12 @@ export function ItemPreview(props: ItemPreviewProps): JSX.Element {
             </div>
           )
         : item().content?.text && (
-          <button type="button" class="cursor-zoom-in whitespace-pre-wrap wrap-break-word rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-theme-400">
+          <button type="button" class="cursor-zoom-in whitespace-pre-wrap wrap-break-word curve-row text-left outline-none focus-visible:ring-2 focus-visible:ring-theme-400">
             {item().content!.text}
           </button>
         )}
       {!hasOpenTarget() && (
-        <button type="button" class="cursor-zoom-in wrap-break-word rounded-lg text-left text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-theme-400">
+        <button type="button" class="cursor-zoom-in wrap-break-word curve-row text-left text-base font-medium outline-none focus-visible:ring-2 focus-visible:ring-theme-400">
           {feedText(props.item.title)}
         </button>
       )}
@@ -191,7 +191,7 @@ function ItemPictureCarousel(props: ItemPictureCarouselProps): JSX.Element {
           <>
             <PictureNavigationButton direction="previous" label={i18n.t("previousImage")} onClick={previous} />
             <PictureNavigationButton direction="next" label={i18n.t("nextImage")} onClick={next} />
-            <span class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2 py-0.5 text-xs tabular-nums text-white">
+            <span class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-2 py-1 text-xs tabular-nums text-white">
               {index() + 1}
               /
               {props.pictures.length}
@@ -286,7 +286,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
         if (!open) props.onClose()
       }}
     >
-      <DialogContent ref={setDialogElement} variant="bare" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0 overflow-hidden bg-background dialog-surface">
+      <DialogContent ref={setDialogElement} variant="flush" class={`h-[calc(100dvh-2rem)] w-[calc(100dvw-2rem)] [text-autospace:normal] sm:h-[calc(100dvh-3rem)] sm:w-[calc(100dvw-3rem)] sm:max-w-6xl lg:w-[calc(100dvw-11rem)] ${identity.color}`} surfaceClassName="min-h-0 min-w-0">
         <div class={cn("grid size-full min-h-0 min-w-0 grid-cols-1", hasMedia() && "grid-rows-[42dvh_minmax(0,1fr)] lg:grid-cols-[minmax(0,3fr)_minmax(22rem,2fr)] lg:grid-rows-1")}>
           {hasMedia() && (
             <div class="min-h-0 min-w-0 bg-neutral-200/50 lg:h-full dark:bg-neutral-800/25">
@@ -294,10 +294,10 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
             </div>
           )}
           <section class={cn("flex min-h-0 min-w-0 flex-col select-text", hasMedia() && "border-t border-border/60 lg:border-t-0 lg:border-l")}>
-            <header class="flex h-16 shrink-0 items-center px-4 sm:h-18 sm:px-6">
+            <header class="flex h-16 shrink-0 items-center px-(--inset-reading) sm:h-18 sm:px-(--inset-page)">
               <ItemPreviewIdentity centered={!hasMedia()} presentation={presentation().header} />
             </header>
-            <article ref={overlayScrollbarsRef()} class="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-10">
+            <article ref={overlayScrollbarsRef()} class="min-h-0 min-w-0 flex-1 overflow-y-auto px-(--inset-reading) pb-(--inset-reading) sm:px-(--inset-page) sm:pb-(--inset-page)">
               <div class={cn("min-w-0", !hasMedia() && "mx-auto w-full max-w-3xl")}>
                 <DialogTitle class="wrap-anywhere text-lg leading-snug text-justify">
                   {presentation().title}
@@ -312,7 +312,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
                 )}
               </div>
             </article>
-            <footer class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-border/60 py-3 pr-3 pl-4 sm:min-h-16 sm:gap-4 sm:py-4 sm:pr-4 sm:pl-6">
+            <footer class="flex min-h-14 shrink-0 items-center justify-between gap-2 border-t border-border/60 px-(--inset-reading) py-3 sm:min-h-16 sm:gap-4 sm:px-(--inset-page) sm:py-4">
               <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} icon={presentation().icon} annotationSuffix={props.annotationSuffix} truncate={false} size="large" class="min-w-0 flex-1 flex-wrap gap-2 wrap-anywhere text-foreground" />
               <div class="ml-auto flex shrink-0 items-center gap-1">
                 {(props.onPreviousItem || props.onNextItem) && (

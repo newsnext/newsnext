@@ -48,7 +48,7 @@ function CardDragIslandSample(props: { widgets?: boolean, destination?: CardDrop
   const menuWidth = getCardDragMenuWidth(sampleBoards.length)
   const [container, setContainer] = createSignal<HTMLDivElement | null>(null)
   const [width, setWidth] = createSignal(menuWidth)
-  const [rowHeight, setRowHeight] = createSignal(158)
+  const [rowHeight, setRowHeight] = createSignal<number>()
   const height = () => getCardDragMenuHeight(sampleBoards.length, rowHeight())
   const [over, setOver] = createSignal<CardDropDestination>()
   const [result, setResult] = createSignal("")

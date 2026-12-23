@@ -114,7 +114,8 @@ it("switches open previews immediately without replaying presence or retaining t
   await waitForHover(first.url)
   const surface = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
   expect(visibleHover()?.dataset.position).toBe("1")
-  surface.scrollTop = 80
+  const viewport = surface.querySelector<HTMLElement>("[data-slot=popup-viewport]")!
+  viewport.scrollTop = 80
   document.querySelector<HTMLButtonElement>("[data-cycle]")!.click()
   flush()
   expect(visibleHover()?.dataset.picture).toBe("1")
@@ -125,7 +126,8 @@ it("switches open previews immediately without replaying presence or retaining t
   expect(visibleHover()?.dataset.url).toBe(second.url)
   expect(visibleHover()?.dataset.position).toBeUndefined()
   expect(visibleHover()?.dataset.picture).toBe("0")
-  expect(surface.scrollTop).toBe(0)
+  expect(viewport.scrollTop).toBe(0)
+  expect(surface.querySelector("[data-slot=popup-viewport]")).toBe(viewport)
   expect(document.querySelector("[data-slot=hover-card-content]")).toBe(surface)
   send(iframe)
   expect(visibleHover()?.dataset.url).toBe(widgetItem.url)

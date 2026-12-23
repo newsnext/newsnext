@@ -58,12 +58,12 @@ export function FeedNetworkDetails(props: {
           )
         : (
             <CardDetails title={i18n.t("permissions")} summary={groups().map(group => group.label).join(" · ")} initiallyOpen={props.initiallyOpen}>
-              <dl class="space-y-1.5 pb-2">
+              <dl class="space-y-2 pb-2">
                 {groups().map(group => (
                   <div class="space-y-1">
                     <dt class="text-xs font-medium text-muted-foreground">{group.label}</dt>
                     <dd>
-                      <ul class="divide-y divide-foreground/5 rounded-lg bg-foreground/5 px-3">
+                      <ul class="divide-y divide-foreground/5 curve-row clip-squircle bg-foreground/5 px-2">
                         {group.rows.map(({ origin, route }) => (
                           <li class="flex items-start justify-between gap-3 py-1 text-[0.8125rem] leading-5">
                             <span class="min-w-0 select-text wrap-anywhere">

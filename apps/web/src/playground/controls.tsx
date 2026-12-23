@@ -220,7 +220,7 @@ function ListSample(props: { query?: string, selected?: number, reversed?: boole
         <Input aria-label="Filter articles" placeholder="Filter 500 articles…" value={query()} onInput={event => setQuery(event.currentTarget.value)} />
         <Button variant="secondary" size="sm" onClick={() => setReversed(value => !value)}>Reverse order</Button>
       </div>
-      <div ref={setScroller} tabindex={0} aria-label="Saved articles" class="h-64 overflow-y-auto rounded-xl border border-border/50 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+      <div ref={setScroller} tabindex={0} aria-label="Saved articles" class="h-64 overflow-y-auto curve-popup border border-border/50 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
         <VirtualList
           items={items()}
           scrollElement={scroller()}

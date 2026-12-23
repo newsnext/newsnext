@@ -180,12 +180,12 @@ export function IslandPills() {
           <For each={["Neutral", "Theme wash", "Over content"]}>
             {backdrop => (
               <State title={backdrop}>
-                <div class={["relative grid h-28 place-items-center overflow-hidden rounded-2xl", backdrop === "Neutral" ? "bg-foreground/5" : backdrop === "Theme wash" ? "bg-theme-400/25" : "bg-[linear-gradient(135deg,var(--color-theme-400),var(--background)_55%,var(--color-theme-600))]"]}>
+                <div class={["relative grid h-28 place-items-center overflow-hidden curve-panel", backdrop === "Neutral" ? "bg-foreground/5" : backdrop === "Theme wash" ? "bg-theme-400/25" : "bg-[linear-gradient(135deg,var(--color-theme-400),var(--background)_55%,var(--color-theme-600))]"]}>
                   {backdrop === "Over content" && (
-                    <div aria-hidden="true" class="absolute inset-3 grid grid-cols-3 gap-3 text-xs text-foreground/60">
-                      <div class="rounded-xl bg-background/30 p-2">Design</div>
-                      <div class="rounded-xl bg-background/30 p-2">Science</div>
-                      <div class="rounded-xl bg-background/30 p-2">Reading</div>
+                    <div aria-hidden="true" class="absolute inset-(--inset-panel) grid grid-cols-3 gap-(--inset-panel) text-xs text-foreground/60">
+                      <div class="curve-row bg-background/30 p-2">Design</div>
+                      <div class="curve-row bg-background/30 p-2">Science</div>
+                      <div class="curve-row bg-background/30 p-2">Reading</div>
                     </div>
                   )}
                   <button type="button" class="island-pill relative px-4 text-sm font-medium">Morning reading</button>

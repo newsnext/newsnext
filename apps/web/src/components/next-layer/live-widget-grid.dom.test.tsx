@@ -1,6 +1,5 @@
 /** @jest-environment happy-dom */
 import type { JSX } from "@solidjs/web"
-import type { ParentProps } from "solid-js"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush, For } from "solid-js"
@@ -16,12 +15,6 @@ vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }
 vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
 vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } }] } }] }))
 vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
-vi.mock("@/components/card-shell", () => ({ CardShell: (props: ParentProps<{ header: JSX.Element }>) => (
-  <section>
-    {props.header}
-    {props.children}
-  </section>
-) }))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
 vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { nodes: Array<{ id: string }>, renderItem: (node: () => { id: string }, slot: { current: HTMLElement | null }) => JSX.Element }) => (
   <div>

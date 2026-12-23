@@ -84,7 +84,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
         event.stopPropagation()
         if (!event.repeat) openDialog()
       }}
-      class={cn("relative select-none data-[read=true]:text-neutral-500 dark:data-[read=true]:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", props.class)}
+      class={cn("relative flex min-w-0 select-none curve-row clip-highlight transition-[background-color] outline-none hover:bg-muted focus-visible:bg-muted data-[read=true]:text-neutral-500 dark:data-[read=true]:text-neutral-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-theme-400", props.class)}
     >
       {props.children}
       <span

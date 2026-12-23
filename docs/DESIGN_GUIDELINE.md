@@ -33,6 +33,54 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - List the properties each CSS transition owns. Avoid `transition-all` so changes
   to layout, clipping or shadows only animate when explicitly requested.
 
+### Design tokens and nested surfaces
+
+- Define palette names, the 4px unit, insets, Board gaps and base radii in
+  `packages/shared/src/theme.ts`. Run `bun run assets:generate` to update
+  `spacing.css`, Widget `themes.css` and native `spacing.gen.go`. The same command
+  generates `squircle-path.css` from `packages/ui/src/lib/squircle-path.ts`.
+  Check generated files with `bun run assets:check`.
+- Under `packages/ui/src/styles`, `foundations.css` supplies the shared page
+  palette and grid. `tokens.css` maps light and dark roles, text and materials.
+  `geometry.css` derives control heights and nested corners. Widget documents
+  receive the same geometry without Tailwind. Native settings use the generated
+  constants in `settings_layout.go` for both layout and painting.
+- Use integer spacing steps for padding, margin and gaps. Keep the grid fixed
+  when type scales. Use the same inset on every edge of a nested surface.
+  One wrapper owns each inset, including at scroll boundaries. Use
+  `p-(--inset-shell)` or `p-(--inset-panel)` for a matching four-sided inset.
+  A flush scroller uses `curve-inherit`. Strokes, icon artwork, responsive
+  centering and minimum hit targets have independent dimensions.
+- Derive logical inner radii with `max(0px, outer radius - inset)`. Apply the
+  same conversion to all levels after subtraction. Native CSS and the path
+  fallback share `--squircle-scale` and the fourth-power curve defined by
+  [CSS squircle](https://drafts.csswg.org/css-borders-4/#corner-shape).
+  Use the two mirrored cubic segments from
+  [Blink's path builder](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/geometry/path_builder.cc#L31-L57)
+  for each fallback corner. `SquircleBox` caps the extent at half the shorter
+  side. Only the path fallback needs a shared resize observer. Circles and
+  capsules keep round ends.
+
+| Outer surface        | Inset | Nested surface | Logical radii |
+| -------------------- | ----: | -------------- | ------------- |
+| Card or dialog shell |   8px | Panel          | 24 → 16px     |
+| Panel                |   8px | Row or field   | 16 → 8px      |
+| Menu or select popup |   4px | Option         | 12 → 8px      |
+| Expanded island      |   8px | Board folder   | 32 → 24px     |
+| Search dialog        |   4px | Preview shell  | 28 → 24px     |
+
+- Compose `CardShell`, `CardPanel` and `CardBackContent` from
+  `@newsnext/ui/components/card-shell` for both LiveCards and Widgets. Keep
+  input, popup and row treatments in shared controls. Use `SquircleBox` for a
+  clipped surface. It prefers native continuous corners, then a CSS shape path,
+  then a regular radius. Use `curve-*` on an unclipped parent for elevation.
+  Inspect the spacing scale and nested examples in Playground under Basics.
+- Pair `curve-*` with `clip-squircle` on flat fills, `clip-highlight` on
+  interactive rows or `clip-control` on fields. These use the shared CSS path
+  without observing every row. Set `--curve-limit` to half the short side on
+  compact controls. Focused and invalid fields keep a regular radius in the
+  fallback so the full ring remains visible.
+
 ### Images and inline content
 
 - Icons, badges, fields, previews and Markdown share `ProxiedImage`. Reuse a fresh
@@ -174,9 +222,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Scrollbars
 
-- Native when both axes overlay; else shared `overlayScrollbarsRef` (or
-  `useOverlayScrollbars` over an existing ref). Never touch native scrollbar
-  CSS. See `PERFORMANCE_GUIDELINE.md` for init rules.
+- Use native scrollbars when both axes overlay. Otherwise use
+  `overlayScrollbarsRef()` and combine it with existing refs in a ref array.
+  Keep native scrollbar CSS intact. See `PERFORMANCE_GUIDELINE.md` for init rules.
 - Custom: overlay (no layout), 8px track / 6px thumb / 1px inset, transparent
   track, rounded `foreground` thumbs 24% rest / 40% hover / 56% pressed.
   Reveal on scroll/pointer, hide after 800ms idle; stay visible during
@@ -187,7 +235,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   keyboard scroll, scroll refs, virtual lists. Widget docs never scroll; host
   panel owns scrolling.
 - Tracks sit on the surface's outer edge. Board dialogs: move shell's
-  10px right padding into the scroller so text keeps inset, scrollbar reaches
+  8px inset into the scroller so text keeps inset, scrollbar reaches
   edge.
 
 ### App background
@@ -218,7 +266,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ## LiveCard Surface Language
 
-- Outer `3xl` squircle `bg-theme-400/45` with a nested `2xl` content panel.
+- Use a `shell` squircle with `bg-theme-400/45` and a nested `panel` squircle.
   Use `zenith-base-background/82 zenith-theme-400/70` in light mode and
   `zenith-base-background/70 zenith-theme-400` in dark mode. Scope source color class
   at card boundary; consume inherited `--color-theme-*` via static `theme-*`
@@ -227,9 +275,12 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   and a shallow inset content panel on each rotating face. Keep the space
   behind the card clear during flips. Add a close shadow on the home Board
   only. Radar shadows each deck item and embedded previews stay flush.
-- Use `dialog-surface` for dialog shells and `popup-surface` for menus and
-  hover previews. Keep the lighter top edge and shadow on the outer shell,
-  leaving fields, rows and reading areas flat.
+- Keep `dialog-elevation` and `popup-elevation` on the unclipped outer shell.
+  Put `dialog-surface` on the inner dialog. Use `flush` for edge-to-edge
+  previews and `bare` when the content paints its own shell.
+  Menus, selects and hover previews
+  share `PopupViewport` for the highlight, padding, clipping and scrolling.
+  Use `popup-surface` for capsules that can paint both effects directly.
 - `primary` = app accent (never raw `theme-500`); explicit `theme-*` only for
   local palettes (source cards, theme choices, tonal gradients).
 - `Card`/`Alert` stay on semantic background/foreground — no LiveCard color
@@ -284,8 +335,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   before closing the island. Skip the animation for reduced motion.
   Report only failures through the island. Only trash deletes. Entering
   the island cancels list ordering preview; drag end restores the title.
-- Reference: `CardSurface` in
-  `apps/web/src/components/card-shell/card-surface.tsx`.
+- The shared material lives in `packages/ui/src/components/card-shell.css`.
 - Markers: shared column width stable across presentations. Timelines: shared
   rail + grouped relative labels. Rankings: numbered circular markers, brief
   post-refresh movement allowed. Unordered: quiet dot, item times as muted
@@ -489,9 +539,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   board dialogs 520px, Search 808px. 16px horizontal viewport
   margins below `sm`. Inner content scrolls; shell + header fixed.
   Confirmations fit content.
-- Compose `ModalOverlay/Popup/Title/Description` from `@newsnext/ui/components/modal`.
-  Overlay: `bg-black/75`, no blur, 150ms fade. Centered shell: `3xl` squircle,
-  opaque `bg-background`, 10px inset and one `zenith-theme-400/60` wash. Content
+- Compose `DialogContent`, `DialogTitle` and `DialogDescription` from `@newsnext/ui/components/dialog`.
+  Overlay: `bg-black/75`, no blur, 150ms fade. The centered shell uses a `shell` squircle,
+  opaque `bg-background`, 8px inset and one `zenith-theme-400/60` wash. Content
   containers/scrollers stay transparent; stronger accents belong to controls.
   Escape/backdrop dismisses the modal; consequential tasks may provide Cancel.
   Anchored popovers have no modal overlay.
@@ -499,7 +549,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   never in nested content); descriptions/fields/content below. Board create/edit:
   submit upper-right, title centered; destructive edit actions in content.
   `DialogContent` = shell; callers compose `DialogHeader` + transparent
-  `SquircleBox` scroller; sections use shared subtle Card. Command dialogs
+  inset scroller; sections use shared subtle Card. Command dialogs
   (Search) may skip visible header (hidden accessible title/description kept).
 - Closing floating surfaces release pointer interception immediately, including
   backdrops. Exits retain animation DOM only, with bounded cleanup if playback
@@ -507,9 +557,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Submenus own their exits and close with their parent; unopened siblings stay
   unmounted. Explicit close-focus prevention is respected.
 - Dropdowns and selects use an opaque semantic background, a faint neutral
-  outline and a restrained shadow. Use native squircle corners where supported
-  and regular rounded corners elsewhere. 6px trigger gap, 32px rows, regular labels, uncontained
-  theme checkmark for selection, subtle neutral wash for focus. Size to content.
+  outline and a restrained shadow. Use the shared popup and option corners,
+  an 8px trigger gap, 32px rows, regular labels, an uncontained theme checkmark
+  for selection and a subtle neutral wash for focus. Size to content.
 - Destructive actions use shared inline two-step confirmation: neutral idle;
   armed destructive text, restrained fill, concise label and confirmation icon.
   Second activation executes; focus-away cancels. Header variant expands from
@@ -517,9 +567,10 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Single-column dialogs
 
-- Shared modal shell + transparent `2xl` scroller; subtle section Cards on it:
-  `p-6`; 24px between sections, 8px title/label-to-control (via `ConfigSection`,
-  never per-call-site spacing); theme grid centered, equal 8px gaps, never
+- Use a transparent scroller in the shared modal shell with an 8px inset.
+  Subtle Cards own 8px of padding. Keep 24px between sections and use
+  `ConfigSection` for the 8px title-to-control gap. Keep the theme grid
+  centered with equal 8px gaps, never
   stretched; theme edits draft until save (selection never pre-applies);
   async actions disable controls, close/commit only on success, inline
   `role="alert"` on failure; no generic copy between title and first field
@@ -552,7 +603,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   the shared font size relative to 16px. Keep the existing text hierarchy; the
   dimensions below describe the default scale.
 - Sidebar is 200px plus a 1px divider, without a visible title. Its titlebar is
-  at least 48px. Navigation uses 34px rows, 14px icons, 10px corners and 3px gaps.
+  at least 48px. Navigation uses 34px rows, 14px icons, 12px corners and 4px gaps.
   Sidebar and main row labels share `settingsLabel`: 13px/400 and body ink,
   following the restrained typography of System Settings.
   Selected rows and segmented options share an accent fill with a soft
@@ -571,9 +622,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   is unavailable or Reduce Transparency is enabled. Use faint ink surfaces and
   capsule controls. The accent follows the selected App
   icon color immediately, including navigation, switches and focus highlights.
-  Groups use a 2.5% ink fill and 14px corners, with no top rule or highlight.
+  Groups use a 2.5% ink fill and 16px corners, with no top rule or highlight.
   Keep headings outside the group, aligned with the row labels at 12px.
-  Rows have a 52px minimum and 10px/12px insets. Titles are
+  Rows have a 52px minimum and 12px insets. Titles are
   13px/400 and stay on one line with their controls. Optional descriptions use a
   quiet 14px information icon in a 24px slot before the control. Keep that slot
   empty for rows without descriptions so controls align. Hover shows a wrapping,
@@ -582,8 +633,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Expand right when space allows, or left with the icon at the right edge near
   the window boundary. The tooltip uses an opaque neutral fill, the shared glass
   surface's soft upper reflection, a faint close shadow and no outline. Use 12px
-  corners and 8px/10px insets. Inside, a muted 14px information icon sits beside
-  wrapping 12px regular text at 80% ink with a 6px gap.
+  corners and 8px insets. Inside, a muted 14px information icon sits beside
+  wrapping 12px regular text at 80% ink with an 8px gap.
   Descriptions, buttons and section headings are 12px. Fields, picker
   options and shortcut labels are 13px. Segmented options are
   24px high, with a shared accent pill. The pill's position and width use the
@@ -607,7 +658,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Theme color appears only for keyboard focus. Share 14px chevrons and check slots
   with the font picker.
 - The font picker keeps its 180px search field and opens the shared 188px
-  panel 5px away on the roomier side. Keep that side while filtering, including
+  panel 4px away on the roomier side. Keep that side while filtering, including
   empty results. Align option text with the input and limit the list to 208px.
   Typing filters without saving. Enter or clicking commits, Escape restores
   the saved font, and empty searches show localized feedback. Keyboard highlights scroll into view.
@@ -794,7 +845,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   displaying shortcut hints.
   Results grouped by board in saved order, empty groups omitted. Rows: card
   title + source (board context from group heading); `12px` horizontal /
-  `10px` vertical padding; title + source one row, title truncates first,
+  `8px` vertical padding; title + source one row, title truncates first,
   source omitted when duplicating card title.
 - The 48px search row aligns with the preview header. Keep the input transparent
   and borderless with a visible search icon. Autofocus on desktop. Below
@@ -868,7 +919,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Radar reuses the application deck with 1–12 local sample cards, count presets,
   navigation, editing and creation feedback; count/reset starts a fresh deck.
 - Shared Button variants = `default`, `secondary`, `ghost`; sizes = `xs`, `sm`,
-  `default`, `icon`. Contextual treatments compose (`CardHeaderActionButton`,
+  `default`, `icon`. The default shape is a pill. Use `shape="row"` for a
+  control inset in a panel. Contextual treatments compose (`CardHeaderActionButton`,
   `island-pill` on ghost Button). Link appearance, destructive confirmation and
   special icon dimensions stay with their owning components. Never re-add
   business-context variant names or aliases. Disabled keeps
@@ -883,7 +935,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   color; secondary stays neutral.
   Fields keep a neutral 5% foreground wash without inner shadows or gloss.
   Select triggers and input groups share that field treatment; inline editors
-  remain transparent. Buttons use 2px focus/validation rings; fields retain 3px.
+  retain the same wash and use the inline height. Buttons use 2px focus/validation rings; fields retain 3px.
 - Checkbox and Switch hit-area expansion belongs to the interactive Control;
   root decorations must not intercept pointer input.
 - Segmented radio groups speak board-nav-pill language: 4px gaps in shared

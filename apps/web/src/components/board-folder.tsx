@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { Board } from "@/lib/board"
 import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
+import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, For } from "solid-js"
 import { thumbnailRows, thumbnailScale, thumbnailSize } from "./card-thumbnail"
@@ -17,12 +18,19 @@ export function liveCardFolder({ id, name, color, nowLayer }: Board): BoardFolde
   return { id, name, color, total: nowLayer.liveCards.length, preview: nowLayer.liveCards.slice(0, 8).map(card => card.source.color) }
 }
 
+// Four 32 × 40 thumbnails per row, with the same gutter on both axes.
+const canvasWidth = 4 * 32 + 3 * SPACING
+export const folderCanvasHeight = 2 * 40 + SPACING
+const canvasInset = INSET_STEPS.reading * SPACING
+export const folderWidth = canvasWidth + 2 * canvasInset
+export const folderRowHeight = folderCanvasHeight + 2 * canvasInset + 20 + 4 * SPACING
+
 // Mirror the centered rows of the Now layer in a four-column viewport.
 function previewPosition(index: number, count: number) {
   const row = Math.floor(index / 4)
   const columns = Math.min(4, count - row * 4)
-  const x = (index % 4 + (4 - columns) / 2) * 36
-  const y = count <= 4 ? 22 : row * 44
+  const x = (index % 4 + (4 - columns) / 2) * (32 + SPACING)
+  const y = (count <= 4 ? 0.5 : row) * (40 + SPACING)
   return `translate(${x}px, ${y}px)`
 }
 
@@ -42,11 +50,11 @@ function widgetFrames(items: BoardFolderItem[]) {
     visible: node.y + node.h <= thumbnailRows,
   }))
   const visible = frames.filter(frame => frame.visible)
-  const left = (140 - Math.max(0, ...visible.map(frame => frame.left + frame.width)) * thumbnailScale) / 2
-  const top = (84 - Math.max(0, ...visible.map(frame => frame.top + frame.height)) * thumbnailScale) / 2
+  const left = (canvasWidth - Math.max(0, ...visible.map(frame => frame.left + frame.width)) * thumbnailScale) / 2
+  const top = (folderCanvasHeight - Math.max(0, ...visible.map(frame => frame.top + frame.height)) * thumbnailScale) / 2
   return frames.map(frame => ({
     ...thumbnailSize(frame),
-    transform: `translate(${left + frame.left * thumbnailScale}px, ${frame.visible ? top + frame.top * thumbnailScale : 88}px)`,
+    transform: `translate(${left + frame.left * thumbnailScale}px, ${frame.visible ? top + frame.top * thumbnailScale : folderCanvasHeight + SPACING}px)`,
   }))
 }
 
@@ -54,8 +62,8 @@ export function FolderPreview(props: { name: string, total?: number, children: J
   return (
     <span data-folder-preview class="flex flex-col">
       <span class="flex flex-1 justify-between gap-2">
-        <span data-folder-name class="relative flex items-center px-3.5 pt-2.5 pb-1.5 text-[15px] leading-5 font-medium text-balance wrap-anywhere">{props.name}</span>
-        {props.total !== undefined && <span data-folder-count class="shrink-0 self-center pr-2.5 text-[13px] font-medium text-foreground/75 tabular-nums">{String(props.total)}</span>}
+        <span data-folder-name class="relative flex items-center px-(--inset-reading) py-2 text-[15px] leading-5 font-medium text-balance wrap-anywhere">{props.name}</span>
+        {props.total !== undefined && <span data-folder-count class="shrink-0 self-center pr-3 text-[13px] font-medium text-foreground/75 tabular-nums">{String(props.total)}</span>}
       </span>
       <span data-folder-canvas aria-hidden="true">{props.children}</span>
     </span>
@@ -83,10 +91,11 @@ export function BoardFolder(props: {
       aria-label={props.label ?? props.board.name}
       data-board-folder={props.board.id}
       data-over={props.over ? "" : undefined}
-      class={cn("flex w-[176px] shrink-0 justify-center py-1.5", props.board.color)}
+      class={cn("flex shrink-0", props.board.color)}
+      style={{ width: `${folderWidth}px` }}
     >
       <FolderPreview name={props.board.name} total={props.board.total}>
-        <span class="relative block h-[84px] w-[140px] overflow-hidden">
+        <span class="relative block overflow-hidden" style={{ height: `${folderCanvasHeight}px` }}>
           <span
             data-folder-slot
             data-short={typeof props.incoming !== "string" && props.incoming.layout.height === 1 ? "" : undefined}

@@ -1,0 +1,12 @@
+@import "./themes.css";
+@import "./spacing.css";
+
+:root {
+  --surface-light: #f7f7f7;
+  --surface-dark: var(--color-neutral-900);
+  --ink-light: var(--color-neutral-700);
+  --ink-dark: var(--color-neutral-300);
+  --ink-muted-light: var(--color-neutral-600);
+  --ink-muted-dark: var(--color-neutral-400);
+  --background-grid-line: color-mix(in oklab, var(--foreground) 1%, transparent);
+}

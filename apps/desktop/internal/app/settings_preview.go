@@ -12,16 +12,16 @@ type settingsPreview struct {
 
 func settingsPreviewRow(key, description string, options []settingsPreview, selected func() string, change func(string)) {
 	title := settingsText(key)
-	ui.Column().Key(key).Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(4)).Children(func() {
+	ui.Column().Key(key).Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(uiSpacing)).Children(func() {
 		ui.Row().Children(func() {
 			settingsLabel(title)
 			settingsHelp(func() string { return settingsText(description) })
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Role(ui.RoleRadioGroup).Label(title).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel)).Role(ui.RoleRadioGroup).Label(title).Children(func() {
 			for _, option := range options {
 				label := settingsText(option.label)
 				active := func() bool { return selected() == option.value }
-				button := ui.ButtonBase().Style(s.Width(0), s.Grow(1), s.Direction(s.Vertical), s.Gap(4), s.Radius(10)).
+				button := ui.ButtonBase().Style(s.Width(0), s.Grow(1), s.Direction(s.Vertical), s.Gap(uiSpacing), s.Radius(uiRadiusPopup)).
 					Role(ui.RoleRadio).Checked(active).Label(label).OnClick(func() {
 					if !ui.Untrack(active) {
 						change(option.value)
@@ -30,11 +30,11 @@ func settingsPreviewRow(key, description string, options []settingsPreview, sele
 				button.Children(func() {
 					preview := ui.Box().Style(s.Width(s.Fill), s.Height(70))
 					preview.Draw(func(p *ui.Painter, r ui.Rect) {
-						frame := ui.Rect{X: r.X + 4, Y: r.Y + 4, W: r.W - 8, H: r.H - 8}
+						frame := ui.Rect{X: r.X + uiInsetPopup, Y: r.Y + uiInsetPopup, W: r.W - 2*uiInsetPopup, H: r.H - 2*uiInsetPopup}
 						option.draw(p, frame)
-						p.Border(frame, settingsInkForTheme(p.Theme(), settingsInkEdge), 1, 7)
+						p.Border(frame, settingsInkForTheme(p.Theme(), settingsInkEdge), 1, uiRadiusPopup-uiInsetPopup)
 						if ui.Untrack(active) {
-							p.Border(r, p.Theme().Accent, 2, 11)
+							p.Border(r, p.Theme().Accent, 2, uiRadiusPopup)
 						}
 					})
 					ui.Effect(func() { active(); preview.Repaint() })
@@ -46,7 +46,7 @@ func settingsPreviewRow(key, description string, options []settingsPreview, sele
 }
 
 func (option settingsPreview) draw(p *ui.Painter, r ui.Rect) {
-	p.Clip(r, 7, func() {
+	p.Clip(r, uiRadiusPopup-uiInsetPopup, func() {
 		if option.value == "system" {
 			half := r
 			half.W /= 2
@@ -105,8 +105,8 @@ func drawFolderThumbnail(p *ui.Painter, r ui.Rect, index int, dark bool, paper s
 		mark, ink, highlight = tint.darkMark, s.Hex("#d4d4d4"), .14
 	}
 	k := r.W / 32
-	p.FillGradient(r, ui.LinearGradient{Angle: 150, From: paper.Mix(tint.surface, .45), To: paper.Mix(tint.surface, .24)}, 7*k)
-	p.FillGradient(r, ui.LinearGradient{Angle: 180, From: s.RGBA(255, 255, 255, highlight), To: s.Transparent, End: .05}, 7*k)
+	p.FillGradient(r, ui.LinearGradient{Angle: 150, From: paper.Mix(tint.surface, .45), To: paper.Mix(tint.surface, .24)}, (uiRadiusShell-uiInsetReading)*k)
+	p.FillGradient(r, ui.LinearGradient{Angle: 180, From: s.RGBA(255, 255, 255, highlight), To: s.Transparent, End: .05}, (uiRadiusShell-uiInsetReading)*k)
 	p.Fill(ui.Rect{X: r.X + 6*k, Y: r.Y + 6*k, W: 7 * k, H: 7 * k}, mark, 3.5*k)
 	line := ui.Rect{X: r.X + 6*k, Y: r.Y + 26*k, W: 20 * k, H: 2 * k}
 	p.Fill(line, ink.Alpha(.36), k)

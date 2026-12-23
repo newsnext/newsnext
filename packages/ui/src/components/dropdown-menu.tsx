@@ -1,27 +1,30 @@
 import type { ComponentProps } from "@solidjs/web"
-import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
+import { PopupViewport } from "./popup-viewport"
 import * as Menu from "@ui-sdk/solid/menu"
 import { omit } from "solid-js"
 import { tv } from "tailwind-variants"
-import { popupItemIndicatorStyle, popupListStyle, popupListTransition } from "../lib/popup-style"
+import { popupInset, popupItemIndicatorStyle, popupItemStyle, popupListStyle, popupListTransition, popupOffset } from "../lib/popup-style"
 import { cn } from "../lib/utils"
 import { LucideChevronRight, PhCheckIcon } from "./icons"
 
 export { Menu as DropdownMenu, MenuGroup as DropdownMenuGroup, MenuRadioGroup as DropdownMenuRadioGroup, MenuSub as DropdownMenuSub, MenuTrigger as DropdownMenuTrigger } from "@ui-sdk/solid/menu"
 
-type MenuContentProps = Omit<ComponentProps<typeof Menu.MenuContent>, "class"> & { class?: string }
+type MenuContentProps = Omit<ComponentProps<typeof Menu.MenuContent>, "class" | "children"> & { class?: string, children: ComponentProps<"div">["children"] }
 export function DropdownMenuContent(props: MenuContentProps) {
-  const scrollRef = useOverlayScrollbars<HTMLDivElement>()
-  return <Menu.MenuContent side="bottom" align="start" sideOffset={6} {...omit(props, "class", "ref")} ref={[scrollRef, props.ref]} class={cn(popupListStyle, popupListTransition, "min-w-40 outline-none", props.class)} />
+  return (
+    <Menu.MenuContent side="bottom" align="start" sideOffset={popupOffset} {...omit(props, "class", "children")} class={cn(popupListStyle, popupListTransition, "min-w-40 outline-none", props.class)}>
+      <PopupViewport>{props.children}</PopupViewport>
+    </Menu.MenuContent>
+  )
 }
-const labelStyle = tv({ base: "px-2.5 py-1.5 text-xs text-muted-foreground", variants: { inset: { true: "pl-9.5" } } })
+const labelStyle = tv({ base: "px-2 py-1 text-xs text-muted-foreground", variants: { inset: { true: "pl-8" } } })
 export function DropdownMenuLabel(props: Omit<ComponentProps<typeof Menu.MenuGroupLabel>, "class"> & {
   inset?: boolean
   class?: string
 }) {
   return <Menu.MenuGroupLabel {...omit(props, "class", "inset")} class={labelStyle({ inset: props.inset, class: cn(props.class) })} />
 }
-const itemStyle = tv({ base: "group/dropdown-menu-item relative flex min-h-8 cursor-default items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none data-highlighted:bg-foreground/5 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", variants: { inset: { true: "pl-9.5" }, variant: { default: "text-foreground [&_svg]:text-muted-foreground data-highlighted:**:text-foreground", destructive: "text-destructive [&_svg]:text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20" } }, defaultVariants: { variant: "default" } })
+const itemStyle = tv({ base: `group/dropdown-menu-item ${popupItemStyle}`, variants: { inset: { true: "pl-8" }, variant: { default: "text-foreground [&_svg]:text-muted-foreground data-highlighted:**:text-foreground", destructive: "text-destructive [&_svg]:text-destructive data-highlighted:bg-destructive/10 dark:data-highlighted:bg-destructive/20" } }, defaultVariants: { variant: "default" } })
 interface ItemStyleProps {
   class?: string
   inset?: boolean
@@ -39,8 +42,11 @@ export function DropdownMenuSubTrigger(props: Omit<ComponentProps<typeof Menu.Me
   )
 }
 export function DropdownMenuSubContent(props: MenuContentProps) {
-  const scrollRef = useOverlayScrollbars<HTMLDivElement>()
-  return <Menu.MenuSubContent sideOffset={0} alignOffset={-3} {...omit(props, "class", "ref")} ref={[scrollRef, props.ref]} class={cn(popupListStyle, popupListTransition, "w-auto min-w-36 outline-none", props.class)} />
+  return (
+    <Menu.MenuSubContent sideOffset={0} alignOffset={-popupInset} {...omit(props, "class", "children")} class={cn(popupListStyle, popupListTransition, "w-auto min-w-36 outline-none", props.class)}>
+      <PopupViewport>{props.children}</PopupViewport>
+    </Menu.MenuSubContent>
+  )
 }
 export function DropdownMenuCheckboxItem(props: Omit<ComponentProps<typeof Menu.MenuCheckboxItem>, "class"> & ItemStyleProps) {
   return (

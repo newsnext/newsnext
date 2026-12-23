@@ -81,7 +81,7 @@ it("allows pointer travel into the preview and marks read only on expansion", as
   const content = document.querySelector("[data-slot=hover-card-content]")!
   send(iframe, { type: target.type, version: 1, action: "leave" })
   content.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }))
-  content.dispatchEvent(new Event("scroll"))
+  content.querySelector("[data-slot=popup-viewport]")!.dispatchEvent(new Event("scroll"))
   await new Promise(resolve => setTimeout(resolve, 150))
   flush()
   expect(content.hasAttribute("data-open")).toBe(true)

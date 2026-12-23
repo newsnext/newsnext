@@ -17,7 +17,7 @@ function Stat(props: {
 }): JSX.Element {
   const accessibleLabel = createMemo(() => `${exactNumberFormatter.format(props.value)} ${props.label}`)
   return (
-    <span class="inline-flex items-center gap-0.5" title={accessibleLabel()} aria-label={accessibleLabel()}>
+    <span class="inline-flex items-center gap-1" title={accessibleLabel()} aria-label={accessibleLabel()}>
       <span class={cn("flex shrink-0 items-center justify-center [&>svg]:size-full", props.large ? "size-5" : "size-3.5")} aria-hidden="true">
         {props.children}
       </span>

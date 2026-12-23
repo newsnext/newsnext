@@ -34,7 +34,7 @@ export function ConfigSection(props: ConfigSectionProps): JSX.Element {
     <Root class={props.class}>
       <SettingsTitle for={variant() === "field" ? props.for : undefined} title={props.title} titleAccessory={props.titleAccessory} variant={variant()} />
       {props.description && (
-        <p class="mt-0.5 px-2.5 text-xs leading-5 text-muted-foreground">
+        <p class="mt-1 px-(--inset-panel) text-xs leading-5 text-muted-foreground">
           {props.description}
         </p>
       )}
@@ -58,7 +58,7 @@ function SettingsTitle(props: {
       {props.titleAccessory}
     </span>
   ))
-  const cssClass = "block w-full px-2.5 text-sm font-semibold"
+  const cssClass = "block w-full px-(--inset-panel) text-sm font-semibold"
   const Title = dynamic(() => props.variant === "field" ? "label" : props.variant === "group" ? "legend" : "h3")
   return <Title for={props.variant === "field" ? props.for : undefined} class={cssClass}>{content()}</Title>
 }
@@ -74,7 +74,7 @@ function ConfigSectionBody(props: {
         ? <>{content()}</>
         : (
             <Card variant="subtle">
-              <CardContent class={cn("grid gap-2 p-2.5", props.class)}>
+              <CardContent class={cn("grid gap-2", props.class)}>
                 {content()}
               </CardContent>
             </Card>

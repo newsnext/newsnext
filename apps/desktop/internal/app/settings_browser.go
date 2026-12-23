@@ -38,7 +38,7 @@ func (settings *nativeSettings) browserView() {
 					return state.browserStatus
 				}
 				return settingsText("noConnectedBrowsers")
-			}).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(12))
+			}).Style(s.FontSize(settingsTextSize(13)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(settingsRowInset))
 		})
 		settingsStatus(func() string { return connections().browserError }, true)
 	})
@@ -149,7 +149,7 @@ func browserDiagnostics(resources string, shell browserShell) {
 	ui.Errored(func(_ error, retry func()) {
 		settingsHeading("detectedBrowsers")
 		settingsGroup(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(12)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(settingsRowInset)).Children(func() {
 				settingsLabel(settingsText("browserStatusUnavailable")).Style(s.Grow(1))
 				settingsAction(settingsText("browserRecheck")).OnClick(retry)
 			})
@@ -157,9 +157,9 @@ func browserDiagnostics(resources string, shell browserShell) {
 	}, func() {
 		ui.Loading(func() {
 			settingsHeading("detectedBrowsers")
-			settingsLabel(settingsText("browserChecking")).Style(s.Padding(12))
+			settingsLabel(settingsText("browserChecking")).Style(s.Padding(settingsRowInset))
 		}, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12, 0, 0)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(uiInsetPanel, settingsRowInset, 0, 0)).Children(func() {
 				settingsHeading("detectedBrowsers")
 				ui.Box().Style(s.Grow(1))
 				settingsAction(func() string {
@@ -172,7 +172,7 @@ func browserDiagnostics(resources string, shell browserShell) {
 			settingsGroup(func() {
 				ui.For(results.Get, func(host browserDiagnostic) browserDiagnostic { return host }, browserRow)
 				ui.Show(func() bool { return len(results.Get()) == 0 }, func() {
-					settingsLabel(settingsText("noDetectedBrowsers")).Style(s.Padding(12), s.TextColor(settingsInk(settingsInkTextMuted)))
+					settingsLabel(settingsText("noDetectedBrowsers")).Style(s.Padding(settingsRowInset), s.TextColor(settingsInk(settingsInkTextMuted)))
 				})
 			})
 		})
@@ -202,13 +202,13 @@ var storeIcons embed.FS
 func extensionInstallView() {
 	c := ui.Current()
 	settingsHeading("installExtension")
-	ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel)).Children(func() {
 		for _, store := range extensionStores {
 			button := ui.ButtonBase().Label(settingsText("installExtension")+" · "+store.name).
-				Style(s.Height(42), s.Grow(1), s.Width(0), s.MinWidth(0), s.Radius(21), s.Padding(0, 8)).
+				Style(s.Height(42), s.Grow(1), s.Width(0), s.MinWidth(0), s.Radius(21), s.Padding(0, settingsControlInset)).
 				Disabled(store.url == "")
 			settingsButtonSurface(button, true).Children(func() {
-				ui.Row().Style(s.Gap(7)).Children(func() {
+				ui.Row().Style(s.Gap(uiInsetPanel)).Children(func() {
 					data, _ := storeIcons.ReadFile("extension-stores/" + store.id + ".png")
 					if icon, err := ui.DecodeBitmap(data); err == nil {
 						ui.Image(icon).Style(s.Width(21), s.Height(21), s.NoShrink(true))
@@ -226,13 +226,13 @@ func extensionInstallView() {
 }
 
 func browserRow(host browserDiagnostic) {
-	ui.Row().Style(s.Width(s.Fill), s.MinHeight(58), s.Padding(10, 12), s.Gap(10)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(58), s.Padding(settingsRowInset), s.Gap(uiInsetPanel)).Children(func() {
 		if host.Icon != nil {
-			ui.Image(host.Icon).Style(s.Width(26), s.Height(26), s.NoShrink(true))
+			ui.Image(host.Icon).Style(s.Width(26), s.Height(settingsControlHeight), s.NoShrink(true))
 		} else {
-			ui.Icon(settingsBrowserIcon).Style(s.Width(26), s.Height(26), s.NoShrink(true))
+			ui.Icon(settingsBrowserIcon).Style(s.Width(26), s.Height(settingsControlHeight), s.NoShrink(true))
 		}
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(uiSpacing)).Children(func() {
 			settingsLabel(browserNames[host.Browser])
 			ui.Text(host.status()).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 		})

@@ -291,7 +291,7 @@ export function BoardNav(props: BoardNavProps) {
           "--strip-right": `${right()}px`,
         }}
       >
-        <div aria-hidden="true" class="board-nav-surface island-pill absolute h-auto! rounded-[1.25rem]!" />
+        <div aria-hidden="true" class="board-nav-surface island-pill absolute h-auto! rounded-(--radius-nav)!" />
         <div
           class={`relative h-10 touch-none transition-[width] ${stripMotion}`}
           style={{ width: `${width()}px` }}
@@ -306,7 +306,7 @@ export function BoardNav(props: BoardNavProps) {
           }}
         >
           <div
-            class="board-nav-clip absolute z-20 overflow-clip rounded-[1.25rem]"
+            class="board-nav-clip absolute z-20 overflow-clip rounded-(--radius-nav)"
             style={{ "mask-image": preview()?.mask }}
           >
             <div
@@ -323,8 +323,8 @@ export function BoardNav(props: BoardNavProps) {
                 aria-hidden="true"
                 class={`board-nav-indicator primary-surface pointer-events-none absolute left-1 -z-10 h-8 rounded-full bg-theme-500 ${row()[activeIndex()]?.color ?? ""}`}
                 style={{
-                  top: `calc(0.25rem + ${anchorTop()}px)`,
-                  width: column() ? "calc(100% - 0.5rem)" : `calc(${widths().get(row()[activeIndex()]?.id ?? "") ?? 0}px - 0.5rem)`,
+                  top: `calc(var(--spacing) + ${anchorTop()}px)`,
+                  width: column() ? "calc(100% - 2 * var(--spacing))" : `calc(${widths().get(row()[activeIndex()]?.id ?? "") ?? 0}px - 2 * var(--spacing))`,
                   transform: column() ? "none" : `translateX(${edges()[activeIndex()] ?? 0}px)`,
                   translate: column() ? `0 ${columnTop(activeIndex()) - anchorTop()}px` : "none",
                 }}

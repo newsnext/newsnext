@@ -1,6 +1,5 @@
 /* Built-in stylesheet served by the Web host at /widgets/newsnext.css.
- * These values mirror the app's semantic tokens and must stay in sync with
- * the app design spec (see the shared NewsNext Widget guideline). */
+ * Palette and spacing come from the shared UI asset generator. */
 
 @import url("./themes.css");
 
@@ -10,12 +9,12 @@
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --foreground: light-dark(oklch(37.1% 0 none), oklch(87% 0 none));
-  --muted-foreground: light-dark(oklch(43.9% 0 none), oklch(70.8% 0 none));
+  --foreground: light-dark(var(--color-neutral-700), var(--color-neutral-300));
+  --muted-foreground: light-dark(var(--color-neutral-600), var(--color-neutral-400));
   /* Muted surface tint, identical in both schemes. */
-  --muted: oklch(70.8% 0 none / 10%);
+  --muted: color-mix(in oklab, var(--color-neutral-400) 10%, transparent);
   --border: light-dark(
-    color-mix(in oklab, oklch(37.1% 0 none) 20%, transparent),
+    color-mix(in oklab, var(--color-neutral-700) 20%, transparent),
     color-mix(in oklab, white 10%, transparent)
   );
   --accent: light-dark(var(--color-theme-600), var(--color-theme-400));
@@ -65,7 +64,7 @@ body {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--inset-panel);
 }
 .nn-grow {
   flex: 1 1 0;
@@ -76,7 +75,7 @@ body {
   flex: none;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--inset-panel);
 }
 .nn-panel-title {
   font-size: 14px;
@@ -96,14 +95,14 @@ body {
 .nn-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--inset-panel);
   list-style: none;
 }
 .nn-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
+  gap: var(--spacing);
+  padding: var(--spacing) var(--inset-panel);
   border-radius: 999px;
   background: var(--muted);
   font-size: 12px;
@@ -127,7 +126,7 @@ body {
 .nn-rows {
   display: grid;
   flex: 1 1 0;
-  gap: 2px;
+  gap: var(--spacing);
   grid-auto-rows: 1fr;
   min-height: 0;
   overflow: hidden;
@@ -135,10 +134,11 @@ body {
 .nn-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--inset-panel);
   min-width: 0;
-  padding: 0 8px;
-  border-radius: 8px;
+  padding: 0 var(--inset-panel);
+  border-radius: calc(var(--radius-row) * var(--corner-scale));
+  corner-shape: squircle;
   color: inherit;
   text-decoration: none;
   transition: background-color var(--duration) var(--ease);
@@ -178,7 +178,7 @@ body {
 .nn-bars {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
+  gap: var(--spacing);
   min-height: 36px;
   border-bottom: 1px solid var(--rule);
   outline: none;
@@ -186,12 +186,14 @@ body {
 .nn-bars:focus-visible {
   outline: 2px solid var(--line);
   outline-offset: 2px;
-  border-radius: 8px;
+  border-radius: calc(var(--radius-row) * var(--corner-scale));
+  corner-shape: squircle;
 }
 .nn-bar {
   flex: 1 1 0;
   min-width: 2px;
-  border-radius: 3px 3px 0 0;
+  border-radius: calc(var(--radius-mark) * var(--corner-scale)) calc(var(--radius-mark) * var(--corner-scale)) 0 0;
+  corner-shape: squircle;
   background: var(--area);
   transition:
     height var(--duration) var(--ease),

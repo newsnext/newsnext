@@ -242,7 +242,7 @@ func TestStorageHelpFirstFrame(t *testing.T) {
 		}
 		y := title.Y + title.H/2
 		// Picker text inset, row gap and half of the information icon slot.
-		tester.MoveTo(ui.Point{X: picker.X - 10 - 6 - 12, Y: y})
+		tester.MoveTo(ui.Point{X: picker.X - settingsControlInset - uiInsetPanel - settingsSegmentRadius, Y: y})
 		help := settingsText(row.help)
 		var first []byte
 		for frame := 0; frame < 60; frame++ {

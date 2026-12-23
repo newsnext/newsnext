@@ -3,7 +3,7 @@ import { ContentDialogContent, DialogDescription, DialogTitle } from "@newsnext/
 import { PhMagnifyingGlassIcon as MagnifyingGlassIcon } from "@newsnext/ui/components/icons"
 import { InputGroup, InputGroupAddon } from "@newsnext/ui/components/input-group"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
-import { useOverlayScrollbars } from "@newsnext/ui/hooks/use-overlay-scrollbars"
+import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { Command as CommandRoot, CommandEmpty as CommandEmptyPrimitive, CommandGroup as CommandGroupPrimitive, CommandGroupLabel, CommandInput as CommandInputPrimitive, CommandItem as CommandItemPrimitive, CommandList as CommandListPrimitive, createCommandController } from "@ui-sdk/solid/command"
 import { createEffect, createSignal, omit } from "solid-js"
@@ -17,7 +17,7 @@ export function Command(props: Omit<ComponentProps<typeof CommandRoot>, "class" 
   return (
     <CommandRoot
       {...omit(props, "class", "highlightOnHover", "onValueChange")}
-      class={cn("flex size-full flex-col overflow-hidden rounded-3xl bg-background p-1 text-foreground", props.class)}
+      class={cn("flex size-full flex-col gap-(--inset-panel) overflow-hidden curve-panel clip-squircle bg-background p-(--inset-panel) text-foreground", props.class)}
       controller={controller}
       onValueChange={(value, details) => {
         if (props.highlightOnHover === false && details.reason === "item-hover") details.cancel()
@@ -39,8 +39,8 @@ interface CommandInputProps extends Omit<ComponentProps<typeof CommandInputPrimi
 export function CommandInput(props: CommandInputProps) {
   const rest = omit(props, "class", "inputGroupClassName", "wrapperClassName")
   return (
-    <div data-slot="command-input-wrapper" class={cn("p-1 pb-0", props.wrapperClassName)}>
-      <InputGroup class={cn("h-9", props.inputGroupClassName)}>
+    <div data-slot="command-input-wrapper" class={props.wrapperClassName}>
+      <InputGroup class={props.inputGroupClassName}>
         <CommandInputPrimitive class={cn("w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50", props.class)} {...rest} />
         <InputGroupAddon>
           <MagnifyingGlassIcon class="size-4 shrink-0 opacity-50" />
@@ -52,7 +52,7 @@ export function CommandInput(props: CommandInputProps) {
 
 export function CommandList(props: Omit<ComponentProps<typeof CommandListPrimitive>, "class"> & { class?: string }) {
   const rest = omit(props, "class", "ref")
-  const scrollRef = useOverlayScrollbars()
+  const scrollRef = overlayScrollbarsRef()
   return (<CommandListPrimitive ref={[scrollRef, props.ref]} class={cn("max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none", props.class)} {...rest} />)
 }
 
@@ -64,7 +64,7 @@ export function CommandEmpty(props: Omit<ComponentProps<typeof CommandEmptyPrimi
 export function CommandGroup(props: Omit<ComponentProps<typeof CommandGroupPrimitive>, "class" | "children"> & { class?: string, heading?: string, children?: ComponentProps<"div">["children"] }) {
   const rest = omit(props, "class", "heading", "children")
   return (
-    <CommandGroupPrimitive class={cn("overflow-hidden p-1 text-foreground **:data-[slot=command-group-label]:px-3 **:data-[slot=command-group-label]:py-2 **:data-[slot=command-group-label]:text-xs **:data-[slot=command-group-label]:font-medium **:data-[slot=command-group-label]:text-muted-foreground", props.class)} {...rest}>
+    <CommandGroupPrimitive class={cn("overflow-hidden pb-2 text-foreground last:pb-0 **:data-[slot=command-group-label]:px-3 **:data-[slot=command-group-label]:py-2 **:data-[slot=command-group-label]:text-xs **:data-[slot=command-group-label]:font-medium **:data-[slot=command-group-label]:text-muted-foreground", props.class)} {...rest}>
       {props.heading && <CommandGroupLabel>{props.heading}</CommandGroupLabel>}
       {props.children}
     </CommandGroupPrimitive>
@@ -92,7 +92,7 @@ export function CommandItem(props: Omit<ComponentProps<typeof CommandItemPrimiti
   return (
     <CommandItemPrimitive
       {...omit(props, "class", "children", "onHighlightChange")}
-      class={cn("group/command-item relative flex cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm outline-hidden select-none in-data-[slot=dialog-content]:rounded-2xl data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-highlighted:*:[svg]:text-foreground", props.class)}
+      class={cn("group/command-item relative flex cursor-default items-center gap-2 curve-row clip-highlight px-3 py-2 text-sm outline-hidden select-none in-data-[slot=dialog-content]:curve-result data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-highlighted:*:[svg]:text-foreground", props.class)}
     >
       {(state) => {
         const onChange = props.onHighlightChange
@@ -123,14 +123,13 @@ export function CommandDialogContent(props: {
   return (
     <ContentDialogContent
       initialFocus={isMobileSearch() ? "content" : "auto"}
-      radius={0}
-      class={cn("h-[min(31.75rem,calc(100dvh-2rem))] max-sm:h-[calc(100dvh-2rem)] sm:max-w-lg sm:has-[[data-slot=command-preview]]:max-w-[50.5rem]", hidden())}
+      class={cn("curve-command dialog-elevation overflow-visible h-[min(31.75rem,calc(100dvh-2rem))] max-sm:h-[calc(100dvh-2rem)] sm:max-w-lg sm:has-[[data-slot=command-preview]]:max-w-[50.5rem]", hidden())}
       overlayClassName={hidden()}
       variant="bare"
-      surfaceClassName="isolate p-1"
+      surfaceClassName="isolate p-(--inset-command)"
     >
       {/* Round the background without clipping interactive previews. */}
-      <SquircleBox aria-hidden="true" radius={28} class="pointer-events-none absolute inset-0 -z-10 bg-background dialog-surface zenith-theme-400/30" />
+      <SquircleBox aria-hidden="true" radius="command" class="pointer-events-none absolute inset-0 -z-10 bg-background dialog-surface zenith-theme-400/30" />
       <DialogTitle class="sr-only">{props.title}</DialogTitle>
       {props.description && <DialogDescription class="sr-only">{props.description}</DialogDescription>}
       <div class="grid min-h-0 min-w-0 grid-flow-col auto-cols-[minmax(0,25rem)] grid-cols-1 grid-rows-1 max-sm:grid-flow-row max-sm:auto-rows-[minmax(0,60%)]">
@@ -150,10 +149,10 @@ export function CommandPanel(props: {
 }) {
   return (
     <div class="flex min-h-0 min-w-0 flex-col">
-      <Command class="relative min-h-0 min-w-0 flex-1 rounded-none bg-transparent p-0" highlightOnHover={props.highlightOnHover}>
-        <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} wrapperClassName="p-0" inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent pr-5 pl-2.5 transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+      <Command class="relative min-h-0 min-w-0 flex-1 gap-0 rounded-none bg-transparent p-0" highlightOnHover={props.highlightOnHover}>
+        <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent px-(--inset-panel) transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
         <CommandList
-          class="min-h-0 max-h-none flex-1 p-2"
+          class="min-h-0 max-h-none flex-1 p-(--inset-panel)"
           onClick={(event) => {
             if (!(event.target instanceof Element) || !event.target.closest("[role=option]:not([data-disabled])") || !isMobileSearch()) return
             event.currentTarget.closest<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true })

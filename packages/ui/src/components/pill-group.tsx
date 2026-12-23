@@ -13,18 +13,19 @@ interface PillGroupItemClassNameOptions {
   active?: boolean
   class?: string
 }
+export const pillGroupClassName = "island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit"
 export function PillGroup(props: ComponentProps<"div"> & {
   indicator?: boolean
 }): JSX.Element {
   const rest = omit(props, "children", "class", "indicator")
   return (
-    <div data-slot="pill-group" class={cn("island-pill relative isolate flex w-fit items-center gap-1 p-1 text-xs leading-[18px] text-inherit", props.class)} {...rest}>
+    <div data-slot="pill-group" class={cn(pillGroupClassName, props.class)} {...rest}>
       {(props.indicator ?? true) && <PillGroupIndicator />}
       {props.children}
     </div>
   )
 }
-const itemStyle = tv({ base: "relative z-10 inline-flex min-w-0 cursor-default items-center justify-center rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50", variants: { active: { true: "text-primary-foreground", false: "text-muted-foreground hover:text-foreground", auto: "text-muted-foreground hover:text-foreground data-checked:text-primary-foreground data-selected:text-primary-foreground" } } })
+const itemStyle = tv({ base: "relative z-10 inline-flex min-w-0 cursor-default items-center justify-center h-(--control-compact) rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-50", variants: { active: { true: "text-primary-foreground", false: "text-muted-foreground hover:text-foreground", auto: "text-muted-foreground hover:text-foreground data-checked:text-primary-foreground data-selected:text-primary-foreground" } } })
 export function pillGroupItemClassName(props: PillGroupItemClassNameOptions = {}): string {
   return itemStyle({ active: props.active ?? "auto", class: props.class })
 }

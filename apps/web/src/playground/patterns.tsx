@@ -22,7 +22,7 @@ function CommandSample(props: { query: string }) {
   })
   return (
     <div ref={root} class="space-y-3">
-      <div class="overflow-hidden rounded-2xl border border-border/50">
+      <div class="overflow-hidden curve-panel border border-border/50">
         <Command>
           <CommandInput aria-label="Find a command" placeholder="Find a board or action…" />
           <CommandList>
@@ -74,13 +74,13 @@ function FlipSample(props: { axis: "x" | "y", back: boolean }) {
           rotate={props.axis}
           flipped={flipped()}
           front={(
-            <SquircleBox radius="3xl" class="flex size-full flex-col items-center justify-center gap-4 bg-theme-400/30">
+            <SquircleBox radius="shell" class="flex size-full flex-col items-center justify-center gap-4 bg-theme-400/30">
               <h3 class="text-lg font-medium">Morning reading</h3>
               <Button onClick={() => setFlipped(true)}>Edit collection</Button>
             </SquircleBox>
           )}
           back={(
-            <SquircleBox radius="3xl" class="flex size-full flex-col gap-4 bg-muted p-6">
+            <SquircleBox radius="shell" class="flex size-full flex-col gap-4 bg-muted p-6">
               <label class="grid gap-2 text-sm">
                 Collection name
                 <Input defaultValue="Morning reading" />
@@ -140,7 +140,7 @@ function SettingsSample(props: { enabled: boolean }) {
         <p class="text-xs text-muted-foreground">{enabled() ? "Collect updates in the background" : "Collection is paused"}</p>
       </ConfigSection>
       <ConfigSection title="Reading preferences" surface={false}>
-        <p class="px-2.5 text-sm text-muted-foreground">
+        <p class="px-(--inset-panel) text-sm text-muted-foreground">
           {name() || "Untitled"}
           {" "}
           ·

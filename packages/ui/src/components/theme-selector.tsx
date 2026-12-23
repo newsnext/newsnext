@@ -75,7 +75,7 @@ export function ThemeSelector(props: ThemeSelectorProps): JSX.Element {
       />
       {COLORS.map(color => (
         <RadioGroupItem data-color={color} value={color} class={cn("text-theme-500 relative size-8 cursor-default self-center justify-self-center outline-none transition-transform hover:scale-110 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50", color)} title={color} aria-label={`${color} theme`}>
-          <ThemeIcon class="size-full p-0.5" color={color} />
+          <ThemeIcon class="size-7" color={color} />
         </RadioGroupItem>
       ))}
     </RadioGroup>

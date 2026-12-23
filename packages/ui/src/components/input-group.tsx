@@ -7,10 +7,11 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { InputGroup as PrimitiveInputGroup } from "@ui-sdk/solid/input"
 import { omit } from "solid-js"
 import { tv } from "tailwind-variants"
+import { controlSurfaceStyle, inlineControlHeight } from "../lib/control-style"
 
 function InputGroup(props: Omit<ComponentProps<typeof PrimitiveInputGroup>, "class"> & { class?: string }) {
   const rest = omit(props, "class")
-  return (<PrimitiveInputGroup class={cn("group/input-group relative flex h-9 w-full min-w-0 items-center rounded-3xl border border-transparent bg-foreground/5 transition-colors outline-none has-data-[align=block-end]:rounded-2xl has-data-[align=block-start]:rounded-2xl has-[>:is(input,textarea):focus-visible]:border-ring has-[>:is(input,textarea):focus-visible]:ring-[3px] has-[>:is(input,textarea):focus-visible]:ring-ring/50 has-[>:is(input,textarea)[aria-invalid=true]]:border-destructive has-[>:is(input,textarea)[aria-invalid=true]]:ring-[3px] has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-xl has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5", props.class)} {...rest} />)
+  return (<PrimitiveInputGroup class={cn(controlSurfaceStyle, "group/input-group relative flex w-full items-center px-0 has-[>:is(input,textarea):focus-visible]:border-ring has-[>:is(input,textarea):focus-visible]:ring-[3px] has-[>:is(input,textarea):focus-visible]:ring-ring/50 has-[>:is(input,textarea)[aria-invalid=true]]:border-destructive has-[>:is(input,textarea)[aria-invalid=true]]:ring-[3px] has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/20 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:has-[>:is(input,textarea)[aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-2 has-[>[data-align=inline-start]]:[&>input]:pl-2", props.class)} {...rest} />)
 }
 const inputGroupAddonVariants = tv({
   base: "flex h-auto cursor-text items-center justify-center gap-2 py-2 text-sm font-medium text-muted-foreground select-none [&>svg:not([class*='size-'])]:size-4",
@@ -38,10 +39,10 @@ function InputGroupAddon(props: ComponentProps<"div"> & VariantProps<typeof inpu
   )
 }
 const inputGroupButtonVariants = tv({
-  base: "flex items-center gap-2 rounded-3xl text-sm shadow-none",
+  base: "flex items-center gap-2 text-sm shadow-none",
   variants: {
     size: {
-      "xs": "h-6 gap-1 px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+      "xs": `${inlineControlHeight} gap-1 px-2 [&>svg:not([class*='size-'])]:size-3.5`,
       "sm": "",
       "icon-xs": "size-6 p-0",
       "icon-sm": "size-8 p-0",

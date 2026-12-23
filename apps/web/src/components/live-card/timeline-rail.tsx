@@ -9,7 +9,7 @@ interface TimelineRailProps {
 }
 export function TimelineRail(props: TimelineRailProps): JSX.Element {
   return (
-    <div class="-ml-0.5 pointer-events-none absolute inset-y-0 w-4" aria-hidden="true">
+    <div class="-translate-x-1/8 pointer-events-none absolute inset-y-0 w-4" aria-hidden="true">
       {/* Keep the fade local to each row without SVG fragment references during recycling. */}
       <svg class="pointer-events-none absolute inset-0 h-full w-full [--timeline-rail-color:var(--color-theme-500)] dark:[--timeline-rail-color:var(--color-theme-300)]" style={{ "mask-image": RAIL_MASK, "-webkit-mask-image": RAIL_MASK }} viewBox="0 0 14 100" preserveAspectRatio="none">
         <path d={props.showLabel ? LABEL_RAIL_PATH : RAIL_PATH} class="fill-none" stroke={RAIL_COLOR} vector-effect="non-scaling-stroke" stroke-width={1.25} stroke-linecap="round" stroke-linejoin="round" />

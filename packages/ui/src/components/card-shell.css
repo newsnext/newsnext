@@ -1,0 +1,22 @@
+[data-card-shell] [data-card-surface] {
+  background-image:
+    radial-gradient(ellipse 90% 100px at 18% 0, var(--card-reflection), transparent),
+    linear-gradient(to top, var(--card-shade), transparent 96px);
+  box-shadow:
+    inset 0 1px var(--control-highlight),
+    inset 0 -1px var(--card-shade);
+}
+
+/* The outer shell never clips. Keep elevation outside the material's path.
+   Embedded previews are flush. Radar casts its shadow on the deck item. */
+.board-card [data-card-shell] {
+  box-shadow:
+    0 1px 3px -1px var(--card-shade),
+    0 8px 16px -6px var(--card-shade);
+}
+
+[data-card-shell] [data-card-panel] {
+  box-shadow:
+    inset 0 1px 4px -1px var(--card-shade),
+    inset 0 -1px var(--card-reflection);
+}

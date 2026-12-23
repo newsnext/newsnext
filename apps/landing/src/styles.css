@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@newsnext/ui/styles/themes.css";
+@import "@newsnext/ui/styles/foundations.css";
 @import "@newsnext/ui/styles/page-background.css";
 
 @theme {
@@ -8,11 +8,10 @@
 
 :root {
   color-scheme: light dark;
-  --background: #f7f7f7;
-  --foreground: var(--color-neutral-700);
-  --muted: var(--color-neutral-600);
+  --background: var(--surface-light);
+  --foreground: var(--ink-light);
+  --muted: var(--ink-muted-light);
   --accent: var(--color-theme-400);
-  --background-grid-line: color-mix(in oklab, var(--foreground) 1%, transparent);
   --action: #303030;
   --action-hover: #484848;
   --heading: var(--color-neutral-900);
@@ -48,9 +47,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: var(--color-neutral-900);
-    --foreground: var(--color-neutral-300);
-    --muted: var(--color-neutral-400);
+    --background: var(--surface-dark);
+    --foreground: var(--ink-dark);
+    --muted: var(--ink-muted-dark);
     --action: #ededed;
     --action-hover: #d4d4d4;
     --heading: var(--color-neutral-100);

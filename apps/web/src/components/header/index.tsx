@@ -16,7 +16,7 @@ export function Header() {
   const update = pwaEnabled ? useUpdateNotification() : null
   const dismissNotification = () => notification() ? setNotification(null) : update?.dismiss()
   return (
-    <header class="sticky top-0 inset-x-0 z-50 shrink-0 px-4 py-6 pointer-events-none sm:px-8">
+    <header class="sticky top-0 inset-x-0 z-50 shrink-0 px-(--inset-reading) py-(--inset-page) pointer-events-none sm:px-(--inset-page)">
       {isDesktopWindow && <div aria-hidden="true" class="[--app-region:drag] absolute inset-x-0 top-0 h-6 cursor-default pointer-events-auto select-none" />}
       <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[2.75rem_auto] items-center gap-2 md:h-11 md:grid-rows-1">
         <div class="col-span-3 row-start-2 flex min-w-0 items-center justify-center md:col-span-1 md:col-start-1 md:row-start-1 md:justify-end md:pr-12">

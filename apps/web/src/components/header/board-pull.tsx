@@ -196,7 +196,7 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
         transform: `translate3d(0, ${offset()}px, 0)`,
       }}
     >
-      <div class={`primary-surface flex h-8 items-center gap-1.5 rounded-full bg-theme-500 pr-3 pl-1.5 text-sm text-white ${target().color}`}>
+      <div class={`primary-surface flex h-8 items-center gap-2 rounded-full bg-theme-500 px-2 text-sm text-white ${target().color}`}>
         <span class="board-pull-icon relative flex-center size-5 shrink-0 rounded-full">
           <svg class="absolute inset-0 size-full -rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10" opacity="0.3" />

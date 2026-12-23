@@ -130,7 +130,7 @@ header .island-pill {
 }
 
 [data-cover-create] > .board-nav-surface {
-  right: calc(2.25rem + var(--strip-right));
+  right: calc(var(--control-compact) + var(--spacing) + var(--strip-right));
 }
 
 [data-cover-create] .board-nav-create {
@@ -281,12 +281,12 @@ header .island-pill {
 
 /* Both Layers use the same subdued slot while dragging. */
 .card-drag-placeholder {
-  @apply opacity-30 outline-2 outline-theme-400 rounded-3xl;
+  @apply opacity-30 outline-2 outline-theme-400 curve-shell;
 }
 
 /* Include the two-row header background and bottom inset in the native pan area. */
 .board-scroll-row {
-  @apply max-sm:-mx-2 xs:max-sm:-mx-6 max-sm:min-h-screen max-sm:-mt-35 max-sm:pt-35 max-sm:-mb-18 max-sm:pb-18 max-sm:overflow-x-auto max-sm:overscroll-x-contain;
+  @apply max-sm:-mx-(--inset-shell) xs:max-sm:-mx-(--inset-page) max-sm:min-h-screen max-sm:-mt-35 max-sm:pt-35 max-sm:-mb-18 max-sm:pb-18 max-sm:overflow-x-auto max-sm:overscroll-x-contain;
 }
 
 /* Move only the preview above the dismissing creator, without its add control. */
@@ -304,7 +304,7 @@ header .island-pill {
 ::view-transition-group(board-placement) {
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.22, 0.55, 0.22, 1);
-  border-radius: 24px;
+  @apply curve-shell;
   background: var(--background);
 }
 /* A responsive draft can wrap text differently. Switch images during travel
@@ -360,7 +360,7 @@ header .island-pill {
 }
 .widget-resize-handle:focus-visible {
   outline: 2px solid var(--color-theme-400);
-  border-radius: 0.5rem;
+  @apply curve-row;
 }
 .widget-resize-width {
   right: 0;

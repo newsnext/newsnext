@@ -5,7 +5,6 @@ import { ContentDialogContent, Dialog, DialogFooter, DialogHeader, DialogTitle }
 import { Input } from "@newsnext/ui/components/input"
 import { PillGroup, pillGroupItemClassName } from "@newsnext/ui/components/pill-group"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
-import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { Switch } from "@newsnext/ui/components/switch"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
@@ -122,20 +121,20 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
         }
       }}
     >
-      <ContentDialogContent class="w-[calc(100%-2rem)] sm:max-w-130" surfaceClassName={cn(initialColor(), "min-h-0 gap-0 pr-0")}>
+      <ContentDialogContent class="w-[calc(100%-2rem)] sm:max-w-130" surfaceClassName={cn(initialColor(), "min-h-0 p-0")}>
         <form class="grid size-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden" onSubmit={handleSubmit}>
-          <DialogHeader class="relative -mt-2.5 mr-2.5 h-12.5 justify-center px-2">
-            <DialogTitle class="font-bold">
+          <DialogHeader class="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_1fr] items-center p-(--inset-shell)">
+            <DialogTitle class="col-start-2 text-center font-bold">
               {i18n.t(isEditing() ? "editBoard" : "createBoard")}
             </DialogTitle>
-            <div class="absolute inset-y-0 right-1 flex items-center">
+            <div class="flex justify-end">
               <Button type="submit" size="sm" disabled={!canSubmit() || submission.isPending}>
                 {submission.isPending ? i18n.t("saving") : i18n.t(isEditing() ? "saveChanges" : "createBoard")}
               </Button>
             </div>
           </DialogHeader>
 
-          <SquircleBox radius="2xl" ref={overlayScrollbarsRef()} class="grid min-h-0 gap-6 overflow-y-auto p-6 pr-8.5">
+          <div ref={overlayScrollbarsRef()} class="grid min-h-0 auto-rows-max gap-6 overflow-y-auto p-(--inset-shell) pt-0">
             <ConfigSection variant="field" title={i18n.t("name")} for="board-name">
               <Input id="board-name" autofocus placeholder={isEditing() ? undefined : i18n.t("boardNamePlaceholder")} value={name()} onInput={event => setName(event.target.value)} />
             </ConfigSection>
@@ -167,7 +166,7 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
               <DialogFooter class="sm:justify-start">
                 <div class="flex flex-col items-start gap-2">
                   <ConfirmDestructiveButton type="button" disabled={submission.isPending || !canDelete()} title={!canDelete() ? i18n.t("keepOneBoard") : undefined} label={i18n.t("deleteBoardAndContents")} confirmLabel={i18n.t("confirmDelete")} pending={submission.isPending} pendingLabel={i18n.t("deleting")} onConfirm={() => handleDelete({ mode: "delete" })} />
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <ConfirmDestructiveButton type="button" disabled={submission.isPending || !canDelete() || !targetBoardId()} title={!canDelete() ? i18n.t("keepOneBoard") : undefined} label={i18n.t("transferContentsAndDeleteBoard")} confirmLabel={i18n.t("confirmTransfer")} pending={submission.isPending} pendingLabel={i18n.t("transferring")} onConfirm={() => handleDelete({ mode: "transfer", targetBoardId: targetBoardId() })} />
                     {transferBoards().length > 1 && (
                       <Select value={targetBoardId()} onValueChange={value => value && setTargetBoardId(value)} options={transferBoards().map(candidate => ({ value: candidate.id, label: <>{candidate.name}</> }))}>
@@ -182,7 +181,7 @@ function ConfigurableBoardDialog(props: BoardDialogProps) {
               </DialogFooter>
             )}
             {submission.error && (<p role="alert" class="text-sm text-destructive">{submission.error}</p>)}
-          </SquircleBox>
+          </div>
         </form>
       </ContentDialogContent>
     </Dialog>

@@ -31,7 +31,7 @@ export function CardSearch<T extends SearchItem>(props: {
         {props.children}
         <For each={props.groups} keyed={group => group.id}>
           {group => (
-            <CommandGroup heading={group().name} class="p-0 pb-2 last:pb-0">
+            <CommandGroup heading={group().name}>
               <For each={group().items} keyed={item => item.id}>
                 {item => <CardSearchItem item={item()} group={group().name} onHighlightChange={track(item)} />}
               </For>
@@ -81,7 +81,7 @@ function CardSearchItem(props: {
   })
   return (
     <CommandItem
-      class="gap-3 rounded-xl px-3 py-2.5 hover:bg-muted"
+      class="hover:bg-muted"
       value={command().value}
       title={command().tooltip}
       label={header().name}

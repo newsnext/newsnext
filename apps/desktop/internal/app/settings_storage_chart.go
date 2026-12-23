@@ -36,10 +36,10 @@ func (st *storageSettings) bar() {
 				}
 			}
 		})
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(uiInsetPanel)).Children(func() {
 			for _, p := range storageParts {
 				ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(p.color))
-				ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(uiSpacing)).Children(func() {
 					settingsLabel(settingsText(p.label)).Style(s.FontSize(settingsTextSize(12)))
 					settingsLabel(storageSize(p.value(u))).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 				})
@@ -52,7 +52,7 @@ func (st *storageSettings) bar() {
 var storageColors = []s.Color{s.Hex("#4285ea"), s.Hex("#18ac91"), s.Hex("#9972d7"), s.Hex("#e59a43"), s.Hex("#df6983"), s.Hex("#49adcd"), s.Hex("#8e9bac")}
 
 func (st *storageSettings) ring(rows []storageRow) {
-	ring := ui.Column().Style(s.Width(132), s.Height(132), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(3))
+	ring := ui.Column().Style(s.Width(132), s.Height(132), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(uiSpacing))
 	ring.Children(func() {
 		settingsLabel(func() string {
 			if selected := st.summary.Get().selected; selected > 0 {
@@ -138,7 +138,7 @@ var storageMissingIcon = settingsIcon(`<path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M12
 func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
 	color := storageColors[min(i, len(storageColors)-1)]
 	body := func() {
-		ui.Box().Style(s.Width(26), s.Height(26), s.Radius(13), s.Align(s.Center), s.Justify(s.Center), s.Background(color)).Children(func() {
+		ui.Box().Style(s.Width(26), s.Height(settingsControlHeight), s.Radius(settingsControlRadius), s.Align(s.Center), s.Justify(s.Center), s.Background(color)).Children(func() {
 			if specialHistory(item.id) {
 				icon := storageDetachedIcon
 				if item.id == missingHistory {
@@ -151,7 +151,7 @@ func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
 			}
 			settingsLabel(strings.ToUpper(string([]rune(item.title)[0]))).Style(s.FontWeight(600), s.TextColor(s.Hex("#ffffff")))
 		})
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(uiSpacing)).Children(func() {
 			settingsLabel(item.title).Style(s.Width(s.Fill), s.SingleLine(true))
 			if !source && (item.cards != 1 || item.feed != "") {
 				settingsLabel(item.note).Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(settingsTextSize(11)), s.TextColor(settingsInk(settingsInkTextMuted)))
@@ -166,10 +166,10 @@ func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(46), s.Align(s.Center)).Children(func() {
 		label := item.title
 		if source {
-			ui.ButtonBase().Label(item.title).Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, 10), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10), s.Radius(10), s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(func() { st.source.Set(item.id); st.feedback.Set("") }).Children(body)
+			ui.ButtonBase().Label(item.title).Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Padding(0, settingsControlInset), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(uiInsetPanel), s.Radius(settingsFieldRadius), s.Hover(s.Background(s.Palette.SurfaceHover))).OnClick(func() { st.source.Set(item.id); st.feedback.Set("") }).Children(body)
 			label = locales.StorageSelect(item.title)
 		}
-		check := ui.CheckboxBase(item.selected).OnChange(func() { st.feedback.Set("") }).Key(item.id).Label(label).Style(s.Height(46), s.Padding(0, 12), s.Gap(10)).FocusRing(false)
+		check := ui.CheckboxBase(item.selected).OnChange(func() { st.feedback.Set("") }).Key(item.id).Label(label).Style(s.Height(46), s.Padding(0, settingsRowInset), s.Gap(uiInsetPanel)).FocusRing(false)
 		if !source {
 			check.Style(s.Grow(1))
 		}
@@ -194,7 +194,7 @@ func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
 		})
 		check.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if check.FocusVisible() {
-				settingsControlFocus(p, r, 8)
+				settingsControlFocus(p, r, settingsFieldRadius)
 			}
 		})
 	})

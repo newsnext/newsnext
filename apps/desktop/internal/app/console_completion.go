@@ -146,12 +146,12 @@ func (box *consoleSuggestBox) view() {
 		if choices == nil {
 			return
 		}
-		ui.Column().KeepFocus().Style(s.Width(s.Fill), s.Padding(4), s.Radius(12), s.Background(settingsInk(settingsInkGroup))).Children(func() {
+		ui.Column().KeepFocus().Style(s.Width(s.Fill), s.Padding(uiInsetPopup), s.Radius(uiRadiusPopup), s.Background(settingsInk(settingsInkGroup))).Children(func() {
 			ui.DynamicOn(box.selected.Get, func(selected int) {
 				first := max(0, min(selected-1, len(choices.items)-3))
 				for i := first; i < min(first+3, len(choices.items)); i++ {
 					item := choices.items[i]
-					ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Padding(0, 10), s.Gap(8), s.Radius(8), settingsHoverFill(), s.Background(func() s.Color {
+					ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Padding(0, settingsControlInset), s.Gap(uiInsetPanel), s.Radius(uiRadiusPopup-uiInsetPopup), settingsHoverFill(), s.Background(func() s.Color {
 						if i == selected {
 							return ctx.Theme().Accent.Alpha(.12)
 						}

@@ -11,9 +11,9 @@ import { layoutDensity } from "@/store/settings"
 import { DraggableLiveCard } from "../live-card/draggable-live-card"
 
 const layoutGaps = {
-  compact: "gap-6",
-  standard: "gap-10",
-  comfortable: "gap-14",
+  compact: "gap-(--gap-compact)",
+  standard: "gap-(--gap-standard)",
+  comfortable: "gap-(--gap-comfortable)",
 } as const
 
 interface LiveCardContainerProps {

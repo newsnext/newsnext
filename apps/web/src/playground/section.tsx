@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web"
 import { onSettled } from "solid-js"
 
 function PreviewSurface(props: { children: JSX.Element, flush?: boolean }) {
-  return <div data-preview-surface class={["min-w-0 rounded-2xl border border-border/50 bg-background/60", props.flush ? "overflow-hidden" : "space-y-4 p-4"]}>{props.children}</div>
+  return <div data-preview-surface class={["min-w-0 curve-panel border border-border/50 bg-background/60", props.flush ? "overflow-hidden" : "space-y-4 p-4"]}>{props.children}</div>
 }
 
 export function Section(props: { title: string, children: JSX.Element, surface?: boolean }) {

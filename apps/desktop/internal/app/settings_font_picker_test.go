@@ -66,7 +66,7 @@ func TestSettingsFontPickerKeyboardScrollsLongLists(t *testing.T) {
 		tester.Key(0, ui.KeyDown)
 	}
 	option, ok := tester.Find("Font 18")
-	const listTop = 26 + 5 + 4 // input, gap, panel inset
+	const listTop = 26 + 4 + 4 // input, gap, panel inset
 	if !ok || option.Y < listTop || option.Y+option.H > listTop+208 {
 		t.Fatalf("keyboard highlight did not scroll into the bounded menu: %+v", option)
 	}
@@ -95,8 +95,8 @@ func TestSettingsFontPickerStaysAboveFieldWhileFiltering(t *testing.T) {
 		t.Helper()
 		last, ok := tester.Find("Beta")
 		// The last row ends one panel inset and one gap above the field.
-		const center = 260 - 5 - 4 - 13
-		if !ok || last.X != 40 || math.Abs(float64(last.Y+last.H/2-center)) > 1 {
+		const center = 260 - 4 - 4 - 13
+		if !ok || last.X != 38 || math.Abs(float64(last.Y+last.H/2-center)) > 1 {
 			t.Fatalf("flipped menu lost its gap or text alignment: %+v", last)
 		}
 	}
@@ -107,7 +107,7 @@ func TestSettingsFontPickerStaysAboveFieldWhileFiltering(t *testing.T) {
 	}
 	checkAbove()
 	tester.Type("x")
-	if empty, ok := tester.Find(settingsText("noMatchingFonts")); !ok || empty.Y+empty.H > 260-5 {
+	if empty, ok := tester.Find(settingsText("noMatchingFonts")); !ok || empty.Y+empty.H > 260-4 {
 		t.Fatalf("empty results moved below the input: %+v", empty)
 	}
 	tester.Key(0, ui.KeyBackspace)

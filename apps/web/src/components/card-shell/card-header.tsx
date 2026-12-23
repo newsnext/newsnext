@@ -1,5 +1,6 @@
 import type { FeedTitle } from "@newsnext/sdk/models"
 import type { ComponentProps, JSX } from "@solidjs/web"
+import { popupOffset } from "@newsnext/ui/lib/popup-style"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -56,9 +57,9 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       data-card-header
       aria-label={isDraggable() ? i18n.t("dragToMoveCard", { title: headerTitle() }) : undefined}
       role={isDraggable() ? "group" : undefined}
-      class={cn("mb-2 flex min-h-8 shrink-0 items-center gap-2 pr-1 pl-2 text-secondary-foreground", isDraggable() && "cursor-grab active:cursor-grabbing")}
+      class={cn("flex min-h-(--control-compact) shrink-0 items-center gap-2 px-(--inset-panel) text-secondary-foreground", isDraggable() && "cursor-grab active:cursor-grabbing")}
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2.5">
+      <div class="flex min-w-0 flex-1 items-center gap-2">
         <HoverCard disabled={!description()}>
           <HoverCardButton
             data-card-drag-excluded
@@ -75,9 +76,9 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
             <HoverCardContent
               anchor={header()}
               side="bottom"
-              sideOffset={8}
+              sideOffset={popupOffset}
               collisionPadding={8}
-              class="max-h-[min(20rem,var(--available-height,20rem))] w-(--anchor-width) max-w-[calc(100dvw-1rem)] gap-1.5 wrap-anywhere"
+              class="max-h-[min(20rem,var(--available-height,20rem))] w-(--anchor-width) max-w-[calc(100dvw-1rem)] wrap-anywhere"
             >
               <div class="font-semibold">{headerTitle()}</div>
               <p class="leading-relaxed whitespace-pre-wrap text-foreground/75">{description()}</p>

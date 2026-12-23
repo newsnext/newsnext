@@ -12,8 +12,7 @@
     "./assets/*": "./src/assets/*"
   },
   "scripts": {
-    "typecheck": "bun check",
-    "tw:themes": "bun run scripts/tw/themes.ts"
+    "typecheck": "bun check"
   },
   "dependencies": {
     "@newsnext/shared": "workspace:*",

@@ -19,7 +19,7 @@ export function SemanticImage(props: SemanticImageProps): JSX.Element {
   // An inset clip keeps the rounded corners without a separate rounded image draw on Metal.
   return (
     <span role={props.picture.label ? "img" : undefined} aria-label={props.picture.label} title={props.picture.label} class={cn("inline-block shrink-0 align-middle", props.size === "large" ? "size-5" : "size-4", props.class)}>
-      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority={props.picture.kind === "entity" ? "high" : "low"} class="block size-full object-contain [clip-path:inset(0_round_0.25rem)]" />
+      <ProxiedImage src={props.picture.src} alt="" aria-hidden="true" loading="eager" fetchpriority={props.picture.kind === "entity" ? "high" : "low"} class="block size-full object-contain [clip-path:inset(0_round_var(--radius-mark))]" />
     </span>
   )
 }

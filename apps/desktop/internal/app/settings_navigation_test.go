@@ -29,7 +29,12 @@ func TestSettingsSelectionBackgroundSlidesAndRetargets(t *testing.T) {
 		return -1
 	}
 	start := selectionTop()
-	aboutTop := start + settingsTabIndex("about")*37 + 2*12
+	general, hasGeneral := tester.Find(settingsText("general"))
+	about, hasAbout := tester.Find(settingsText("about"))
+	if !hasGeneral || !hasAbout || about.Y-general.Y != float32(settingsTabIndex("about")*(34+4)+2*12) {
+		t.Fatalf("unexpected sidebar spacing: general=%+v about=%+v", general, about)
+	}
+	aboutTop := start + int(about.Y-general.Y)
 	a.selectSettingsTab("about")
 	if selectionTop() != start {
 		t.Fatal("selection jumped instead of starting at its current position")

@@ -1,12 +1,11 @@
 import type { JSX } from "@solidjs/web"
 import type { AnimationPlaybackControls } from "motion"
-import type { SquircleStyle } from "../lib/squircle"
 import { spring } from "motion"
 import { animate } from "motion/mini"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
 import { animateElement, finishOnReducedMotion, prefersReducedMotion } from "../lib/animate"
-import { resolveSquircleStyle } from "../lib/squircle"
 import { cn } from "../lib/utils"
+import { SquircleBox, squircleLimitRef } from "./squircle"
 import "./dynamic-island.css"
 
 export interface DynamicIslandPanel {
@@ -25,19 +24,13 @@ interface DynamicIslandProps {
 }
 
 const compact = { width: 150, height: 40 }
-const expandedRadius = 32
+const expandedRadius = "calc(var(--radius-island) * var(--corner-scale))"
 
 // Static material for surfaces that own their own positioning and gestures.
 export function DynamicIslandBackdrop() {
-  const shape = resolveSquircleStyle(expandedRadius)
   return (
-    <div
-      aria-hidden="true"
-      data-state="large"
-      class="dynamic-island-shell pointer-events-none absolute inset-0"
-      style={{ "border-radius": shape["border-radius"], "corner-shape": shape["corner-shape"] } as SquircleStyle}
-    >
-      <div class="dynamic-island-surface absolute inset-0" style={shape} />
+    <div aria-hidden="true" data-state="large" class="dynamic-island-shell pointer-events-none absolute inset-0 curve-island">
+      <SquircleBox radius="island" class="dynamic-island-surface absolute inset-0" />
     </div>
   )
 }
@@ -67,7 +60,7 @@ function IslandPanel(props: { active: boolean, animate: boolean, clip: boolean, 
       aria-hidden={props.active ? undefined : "true"}
       inert={!props.active}
       class="absolute inset-0 z-1"
-      style={props.clip ? { "overflow": "hidden", "border-radius": `${expandedRadius}px` } : undefined}
+      style={props.clip ? { "overflow": "hidden", "border-radius": "var(--radius-island)" } : undefined}
     >
       {props.children}
     </div>
@@ -75,7 +68,8 @@ function IslandPanel(props: { active: boolean, animate: boolean, clip: boolean, 
 }
 export function DynamicIsland(props: DynamicIslandProps) {
   const expanded = createMemo(() => props.expanded !== null)
-  const shape = resolveSquircleStyle(expandedRadius)
+  const nativeCorners = CSS.supports("corner-shape", "squircle")
+  const limitRef = squircleLimitRef()
   let element: HTMLDivElement | undefined
   let shapeAnimation: AnimationPlaybackControls | undefined
   let pressAnimation: AnimationPlaybackControls | undefined
@@ -101,12 +95,12 @@ export function DynamicIsland(props: DynamicIslandProps) {
   // Clip only the targets so their scroller needs no native squircle mask.
   const dragBackdrop = createMemo(() => {
     const panel = props.expanded
-    if (!panel?.shapeOnly || !shape["corner-shape"] || panel.width <= 0 || panel.height <= 0)
+    if (!panel?.shapeOnly || !nativeCorners || panel.width <= 0 || panel.height <= 0)
       return
     return {
       "--island-width": `${panel.width}px`,
       "--island-height": `${panel.height}px`,
-      "--island-radius": shape["border-radius"],
+      "--island-radius": expandedRadius,
     }
   })
   createEffect(() => {
@@ -118,7 +112,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
       values: {
         width: `${width}px`,
         height: `${height}px`,
-        borderRadius: panel ? shape["border-radius"] : `${compact.height / 2}px`,
+        borderRadius: panel ? expandedRadius : `${compact.height / 2}px`,
         transform: "scale(1)",
       },
     }
@@ -186,6 +180,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
         <div
           ref={(node) => {
             element = node
+            limitRef?.(node)
           }}
           data-state={expanded() ? "large" : "small"}
           data-shape-only={props.expanded?.shapeOnly ? "" : undefined}
@@ -193,8 +188,8 @@ export function DynamicIsland(props: DynamicIslandProps) {
           role={expanded() ? undefined : "button"}
           tabindex={expanded() ? undefined : 0}
           aria-expanded={expanded() ? undefined : "false"}
-          class="dynamic-island-shell relative transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          style={{ "corner-shape": expanded() ? shape["corner-shape"] : undefined, ...dragBackdrop() } as SquircleStyle}
+          class={cn("dynamic-island-shell relative transform-gpu focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background", expanded() && "curve-island")}
+          style={dragBackdrop()}
           onPointerDown={() => press(true)}
           onPointerUp={() => press(false)}
           onPointerCancel={() => press(false)}
@@ -210,8 +205,7 @@ export function DynamicIsland(props: DynamicIslandProps) {
         >
           {!expanded() && props.outerDecoration}
           <div
-            style={expanded() ? { "clip-path": shape["clip-path"], "corner-shape": shape["corner-shape"] } as SquircleStyle : undefined}
-            class={cn("dynamic-island-surface absolute inset-0 rounded-[inherit] text-foreground", !dragBackdrop() && "overflow-hidden", !expanded() && "select-none")}
+            class={cn("dynamic-island-surface absolute inset-0 curve-inherit text-foreground", expanded() && "clip-squircle", !dragBackdrop() && "overflow-hidden", !expanded() && "select-none")}
           >
             <For each={panels()}>
               {entry => (

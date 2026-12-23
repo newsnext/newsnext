@@ -5,7 +5,7 @@ import { Switch } from "@newsnext/ui/components/switch"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, For } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { EditableInput, Info, inlineFieldClass, NumberInput, SelectLikeValue, Text } from "./fields"
+import { EditableInput, Info, NumberInput, SelectLikeValue, Text } from "./fields"
 
 export function ParamField(props: {
   param: FeedParamSchema
@@ -32,7 +32,7 @@ export function ParamField(props: {
           ? props.editable
             ? (
                 <Select alignItemWithTrigger={false} variant="inline" value={String(value())} onValueChange={next => props.onChange(next)} options={options().map(option => ({ value: option.value, label: option.label }))}>
-                  <SelectTrigger class={inlineFieldClass} aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
+                  <SelectTrigger aria-label={props.param.title} onClick={event => event.stopPropagation()}><span class="flex-1 truncate text-left text-sm">{selected()?.label ?? String(value())}</span></SelectTrigger>
                   <SelectContent align="end" />
                 </Select>
               )

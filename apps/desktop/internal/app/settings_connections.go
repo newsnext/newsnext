@@ -111,7 +111,7 @@ func (settings *nativeSettings) address(address string, qrAddress *ui.Signal[str
 			cancel()
 		}
 	})
-	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Padding(0, 12, 6)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Padding(0, settingsRowInset, uiInsetPanel)).Children(func() {
 		b := ui.ButtonBase().Style(s.Height(24), s.MinWidth(0), s.Padding(0), s.Background(s.Transparent), s.TextColor(s.Palette.Accent)).
 			Label(settingsText("copyWebAddress") + ": " + address)
 		b.Children(func() { ui.Text(address).Style(s.FontSize(settingsTextSize(12)), s.SingleLine(true)) })
@@ -151,7 +151,7 @@ func (settings *nativeSettings) address(address string, qrAddress *ui.Signal[str
 			}
 			bitmap := ui.NewBitmap(qr.Image(-5)).Pixelated()
 			width, height := bitmap.Size()
-			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 12, 8)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, settingsRowInset, uiInsetPanel)).Children(func() {
 				ui.Image(bitmap).Style(s.Width(width), s.Height(height), s.NoShrink(true)).
 					Label(settingsText("showWebQRCode") + ": " + address)
 			})
@@ -277,7 +277,7 @@ func (settings *nativeSettings) proxyView() {
 				settingsAction(settingsText("apply")).Disabled(func() bool { return !canSave() }).OnClick(apply)
 			})
 			ui.Show(func() bool { return settings.proxyMode.Get() == "manual" }, func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(0, 12, 12)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Padding(0, settingsRowInset, settingsRowInset)).Children(func() {
 					settingsField("proxyAddress", settings.proxyURL).Placeholder("http://127.0.0.1:1080").OnSubmit(apply).Style(s.Width(s.Fill))
 					settingsStatus(func() string {
 						if settings.proxyURL.Get() != "" && !draft().Valid() {

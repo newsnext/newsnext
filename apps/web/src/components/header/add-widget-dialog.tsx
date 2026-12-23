@@ -39,13 +39,13 @@ function WidgetTile(props: {
   const scale = () => props.gallery.columns === 2 ? Math.min(1, props.gallery.width / size().width) : props.gallery.scale
   return (
     <div
-      class="relative isolate scroll-my-4"
+      class="relative isolate scroll-my-4 curve-shell"
       style={{
         "grid-column": `span ${Math.min(layout().width, props.gallery.columns)}`,
         "grid-row": props.gallery.columns === 2 ? undefined : `span ${layout().height}`,
         "width": `${size().width * scale()}px`,
         "height": `${size().height * scale()}px`,
-        "border-radius": `${24 * scale()}px`,
+        "--curve-radius": `calc(var(--radius-shell) * ${scale()})`,
       }}
     >
       <div
@@ -74,11 +74,11 @@ function WidgetTile(props: {
         aria-busy={props.adding ? "true" : "false"}
         disabled={props.disabled}
         onClick={() => props.onAdd(preview.current)}
-        class="group/add absolute inset-0 size-full cursor-default rounded-[inherit] outline-offset-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-theme-400"
+        class="group/add absolute inset-0 size-full cursor-default curve-inherit outline-offset-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-theme-400"
       >
         <span
           class={cn(
-            "absolute -top-2.5 -right-2.5 grid size-6 place-items-center rounded-full bg-green-500 text-white shadow-sm transition-[opacity,scale] duration-150 motion-reduce:transition-none",
+            "absolute -top-2 -right-2 grid size-6 place-items-center rounded-full bg-green-500 text-white shadow-sm transition-[opacity,scale] duration-150 motion-reduce:transition-none",
             !props.adding && "scale-90 opacity-0",
             !props.disabled && "group-hover/add:scale-100 group-hover/add:opacity-100 group-focus-visible/add:scale-100 group-focus-visible/add:opacity-100",
           )}
@@ -134,9 +134,9 @@ export function AddWidgetDialog(props: {
 
   return (
     <Dialog open onOpenChange={open => !open && !create.isPending && props.onClose()}>
-      <ContentDialogContent initialFocus={mobile ? "content" : "auto"} class="h-[min(82dvh,49rem)] w-[calc(100%-2rem)] sm:max-w-[75rem] max-sm:h-[calc(100dvh-2rem)]" surfaceClassName="min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
+      <ContentDialogContent initialFocus={mobile ? "content" : "auto"} class="h-[min(82dvh,49rem)] w-[calc(100%-2rem)] sm:max-w-[75rem] max-sm:h-[calc(100dvh-2rem)]" surfaceClassName="min-h-0 p-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]">
         <DialogTitle class="sr-only">{i18n.t("createLiveWidget")}</DialogTitle>
-        <div class="min-w-0 px-4 pt-2 pb-1">
+        <div class="min-w-0 p-(--inset-reading) pb-0">
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <InputGroup class="sm:max-w-xs sm:flex-1">
               <InputGroupAddon><PhMagnifyingGlass /></InputGroupAddon>
@@ -167,7 +167,7 @@ export function AddWidgetDialog(props: {
           ref={[scrollRef, (element) => {
             scroller = element
           }]}
-          class="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4"
+          class="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-(--inset-reading)"
         >
           <div
             ref={grid}

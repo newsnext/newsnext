@@ -55,7 +55,6 @@ export function RadarDialog(props: { request: RadarRequest, onClose: () => void 
         <DialogContent
           ref={handleViewportRef}
           variant="bare"
-          radius={0}
           class="min-h-0 min-w-0 w-100 overflow-visible sm:max-w-100"
           overlayClassName="bg-transparent"
           surfaceClassName="block h-auto min-h-0 min-w-0 overflow-visible"
@@ -70,7 +69,7 @@ export function RadarDialog(props: { request: RadarRequest, onClose: () => void 
           )}
           <RadarDeck suggestions={query.suggestions ?? []} onCreated={close} />
           {query.error && (
-            <div class="flex max-h-[calc(100dvh-2rem)] min-h-40 min-w-0 flex-col items-center justify-center gap-2 overflow-y-auto rounded-3xl bg-background px-6 text-center text-sm wrap-break-word" role="alert">
+            <div class="flex max-h-[calc(100dvh-2rem)] min-h-40 min-w-0 flex-col items-center justify-center gap-2 overflow-y-auto curve-shell bg-background p-6 text-center text-sm wrap-break-word" role="alert">
               <p class="font-semibold">{i18n.t("radarScanFailed")}</p>
               <p class="text-xs text-muted-foreground">{query.error}</p>
               <Button size="sm" variant="ghost" onClick={query.retry}>{i18n.t("retry")}</Button>

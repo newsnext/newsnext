@@ -1,15 +1,17 @@
 import type { Color } from "@newsnext/shared/theme"
 import type { JSX } from "@solidjs/web"
-import { COLORS } from "@newsnext/shared/theme"
+import { COLORS, SPACING } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
+import { CardPanel, CardShell } from "@newsnext/ui/components/card-shell"
 import { PhCheckIcon } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { Markdown } from "@newsnext/ui/components/markdown"
+import { PopupViewport } from "@newsnext/ui/components/popup-viewport"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@newsnext/ui/components/tabs"
 import { Textarea } from "@newsnext/ui/components/textarea"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
-import { resolveSquircleStyle } from "@newsnext/ui/lib/squircle"
+import { squircleClasses } from "@newsnext/ui/lib/squircle"
 import { createSignal, For } from "solid-js"
 import { InputGroups, Lists, SelectionControls, Selects } from "./controls"
 import { IslandPills, TitleIslandSample } from "./island-pills"
@@ -99,6 +101,17 @@ function Forms() {
 function Foundations() {
   return (
     <div class="space-y-5">
+      <Section title="Spacing" surface>
+        <div class="flex flex-wrap items-end gap-6">
+          <For each={[1, 2, 3, 4, 5, 6, 8, 10, 14]}>
+            {step => (
+              <State title={`${SPACING * step}px`}>
+                <div class="h-8 bg-theme-400" style={{ width: `calc(var(--spacing) * ${step})` }} />
+              </State>
+            )}
+          </For>
+        </div>
+      </Section>
       <Section title="Reading hierarchy" surface>
         <div class="space-y-3 select-text">
           <h3 class="text-2xl font-semibold tracking-tight">Your morning, at a glance</h3>
@@ -112,7 +125,7 @@ function Foundations() {
           <For each={["background", "foreground", "primary", "secondary", "muted", "accent", "destructive", "border"]}>
             {token => (
               <div class="space-y-2">
-                <div class="h-16 rounded-xl border border-border/50" style={{ "background-color": `var(--${token})` }} />
+                <div class="h-16 curve-popup border border-border/50" style={{ "background-color": `var(--${token})` }} />
                 <p class="text-xs text-muted-foreground">{token}</p>
               </div>
             )}
@@ -174,20 +187,40 @@ function Navigation() {
 function Shapes() {
   return (
     <div class="space-y-5">
+      <Section title="Nested corners">
+        <div class="flex flex-wrap gap-6 text-sm">
+          <State title="Shell → panel → row">
+            <CardShell class="h-32 w-56" header={<span class="px-(--inset-panel)">Card</span>}>
+              <CardPanel>
+                <div class="relative flex flex-1 p-(--inset-panel)">
+                  <div class="grid flex-1 place-items-center curve-row bg-background">Row</div>
+                </div>
+              </CardPanel>
+            </CardShell>
+          </State>
+          <State title="Popup → option">
+            <div class="w-48 curve-popup popup-elevation">
+              <PopupViewport>
+                <div class="flex h-(--control-compact) items-center curve-option clip-squircle bg-muted px-2">Selected option</div>
+              </PopupViewport>
+            </div>
+          </State>
+        </div>
+      </Section>
       <Section title="Squircle radii">
         <div class="flex flex-wrap gap-5">
-          <For each={["sm", "md", "lg", "xl", "2xl", "3xl", "4xl"] as const}>
+          <For each={Object.keys(squircleClasses) as (keyof typeof squircleClasses)[]}>
             {radius => (
-              <State title={radius}><SquircleBox radius={radius} class="grid size-20 place-content-center bg-theme-400/30 text-sm">{radius}</SquircleBox></State>
+              <State title={radius}><SquircleBox radius={radius} class="grid size-32 place-content-center bg-theme-400/30 text-sm">{radius}</SquircleBox></State>
             )}
           </For>
         </div>
       </Section>
       <Section title="Rendering paths">
         <div class="flex flex-wrap gap-5">
-          <State title="Automatic"><SquircleBox radius="3xl" class="grid size-28 place-items-center bg-theme-400/30 text-sm">Automatic</SquircleBox></State>
-          <State title="Clip path"><div style={resolveSquircleStyle(24, "shape")} class="grid size-28 place-items-center bg-theme-400/30 text-sm">Clip path</div></State>
-          <State title="Border radius"><div style={resolveSquircleStyle(24, "round")} class="grid size-28 place-items-center bg-theme-400/30 text-sm">Border radius</div></State>
+          <State title="Automatic"><SquircleBox radius="shell" class="grid size-28 place-items-center bg-theme-400/30 text-sm">Automatic</SquircleBox></State>
+          <State title="Clip path"><div class="squircle-path [--curve-radius:var(--radius-shell)] grid size-28 place-items-center bg-theme-400/30 text-sm">Clip path</div></State>
+          <State title="Border radius"><div class="rounded-shell grid size-28 place-items-center bg-theme-400/30 text-sm">Border radius</div></State>
         </div>
       </Section>
     </div>
@@ -242,7 +275,7 @@ function Reading() {
 
 export const fixtures: { id: string, group: "Basics" | "Patterns" | "LiveCards", title: string, description: string, component: () => JSX.Element }[] = [
   { id: "basics/buttons", group: "Basics", title: "Buttons", description: "Every variant in default, hover, focus, active, disabled and invalid states.", component: Buttons },
-  { id: "basics/foundations", group: "Basics", title: "Foundations", description: "Typography and semantic color tokens.", component: Foundations },
+  { id: "basics/foundations", group: "Basics", title: "Foundations", description: "Spacing, typography and semantic colors.", component: Foundations },
   { id: "basics/forms", group: "Basics", title: "Forms", description: "Empty, filled, focused, invalid, disabled and read-only fields.", component: Forms },
   { id: "basics/input-groups", group: "Basics", title: "Input groups", description: "Search, URL and multiline inputs with addons and actions.", component: InputGroups },
   { id: "basics/selection", group: "Basics", title: "Selection controls", description: "Checkbox, indeterminate, switch and radio states.", component: SelectionControls },

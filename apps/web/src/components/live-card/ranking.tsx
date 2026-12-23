@@ -72,8 +72,8 @@ export function Ranking(props: Props) {
       scrollElement={props.scrollElement}
       estimateSize={60}
       renderItem={(item, index) => (
-        <div class={cn("pb-2", index() === props.items.length - 1 && "pb-0")}>
-          <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()} rankingHistory={props.rankingHistory} class="relative flex items-center gap-2 rounded-xl transition-[background-color] hover:bg-muted">
+        <div class={cn("pb-(--inset-panel)", index() === props.items.length - 1 && "pb-0")}>
+          <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()} rankingHistory={props.rankingHistory} class="items-center gap-2">
             <span class="flex min-h-6 w-6 shrink-0 self-stretch items-center justify-center rounded-full bg-muted text-sm opacity-80">
               {index() + 1}
             </span>

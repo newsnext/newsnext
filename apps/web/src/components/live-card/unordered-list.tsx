@@ -22,8 +22,8 @@ export function UnorderedList(props: Props) {
         const time = createMemo(() => item().publishedAt)
         const annotationSuffix = createMemo(() => time() === undefined ? undefined : <RelativeTime date={time()!} />)
         return (
-          <div class={cn("pb-2", index() === props.items.length - 1 && "pb-0")}>
-            <NewsItemLink item={item()} annotationSuffix={annotationSuffix()} previewItems={props.items} previewIndex={index()} showPreviewTime class="flex items-center gap-2 rounded-xl transition-[background-color] outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400">
+          <div class={cn("pb-(--inset-panel)", index() === props.items.length - 1 && "pb-0")}>
+            <NewsItemLink item={item()} annotationSuffix={annotationSuffix()} previewItems={props.items} previewIndex={index()} showPreviewTime class="items-center gap-2">
               <span class="flex min-h-6 w-6 shrink-0 self-stretch items-center justify-center" aria-hidden="true">
                 <span class="size-1.5 rounded-full bg-current opacity-40" />
               </span>

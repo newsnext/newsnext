@@ -217,7 +217,8 @@ bun test --conditions=browser --conditions=development --parallel=4 \
   ./apps/web/src/components/header/board-nav-drag.dom.test.ts \
   ./apps/web/src/components/card-shell/drag-preview.dom.test.ts \
   ./packages/ui/src/components/dynamic-island.dom.test.tsx \
-  ./packages/ui/src/lib/squircle.test.ts
+  ./packages/ui/src/components/squircle.dom.test.tsx \
+  ./packages/ui/src/lib/squircle-path.test.ts
 ```
 
 Copy the template and use one A/B pair per action and cache state. Report

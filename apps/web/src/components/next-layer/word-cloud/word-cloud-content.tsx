@@ -11,7 +11,7 @@ export function WidgetWordCloudContent(props: {
 }): JSX.Element {
   const i18n = useI18n()
   return (
-    <div class="relative flex size-full min-h-0 flex-col overflow-hidden p-2 text-foreground" onPointerDown={event => event.stopPropagation()}>
+    <div class="relative flex size-full min-h-0 flex-col overflow-hidden p-(--inset-panel) text-foreground" onPointerDown={event => event.stopPropagation()}>
       {props.rows.length > 0 && <Loading fallback={null}><WidgetWordCloud rows={props.rows} layout={props.layout} /></Loading>}
       {props.rows.length > 0 && (
         <table class="sr-only">

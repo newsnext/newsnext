@@ -3,11 +3,9 @@ import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
-import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal } from "solid-js"
-import { CardShell } from "@/components/card-shell"
+import { CardPanel, CardShell } from "@newsnext/ui/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
-import { CardContentBackground } from "@/components/card-shell/card-refresh"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { PhInfoDuotone } from "../icons/ph"
@@ -78,11 +76,9 @@ export function LiveCardFront(props: LiveCardFrontProps) {
       />
     )}
     >
-      {/* A status row shares the panel clip. Otherwise the scroller owns it. */}
-      <div class={cn("relative flex min-h-0 flex-1 flex-col rounded-2xl", feedStatusMessage() && "overflow-hidden")}>
-        <CardContentBackground isFetching={props.isContentFetching} />
+      <CardPanel isFetching={props.isContentFetching} clipOnChild={!feedStatusMessage()}>
         {feedStatusMessage() && !props.items.length && (<FeedStatusPattern icon={icon()} appOwned={identity.appOwnedIcon} />)}
-        <div data-slot="card-feed-scroll" ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto p-2 last:rounded-[inherit]">
+        <div data-slot="card-feed-scroll" ref={setScrollElement} onPointerDown={event => event.stopPropagation()} class="relative min-h-0 flex-1 overflow-y-auto p-(--inset-panel) last:curve-inherit">
           {/* Saved content is ready to read immediately; Board entrance owns its animation. */}
           <div aria-busy={props.isContentFetching ? "true" : "false"} class="min-h-full">
             <LiveCardIdentityContext value={identity}>
@@ -114,7 +110,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
               : undefined}
           />
         )}
-      </div>
+      </CardPanel>
     </CardShell>
   )
 }

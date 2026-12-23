@@ -34,7 +34,7 @@ export function WidgetDataStatus(props: WidgetDataStatusProps) {
       title={i18n.t("widgetDataStatus")}
       keepSummary
       summary={(
-        <span aria-live="polite" class="flex min-w-0 items-center gap-1.5">
+        <span aria-live="polite" class="flex min-w-0 items-center gap-2">
           <span aria-hidden="true" class={cn("size-1.5 shrink-0 rounded-full", status().dot)} />
           <span class="shrink-0 font-medium text-foreground/85">{status().label}</span>
           {updated() && !props.error && !props.loading && (
@@ -48,23 +48,23 @@ export function WidgetDataStatus(props: WidgetDataStatusProps) {
       )}
     >
       <div class="space-y-2 pb-3 group-data-short/widget:pb-2">
-        {props.error && <p role="alert" class="rounded-lg bg-destructive/10 px-3 py-2 text-xs leading-5 wrap-anywhere">{props.error}</p>}
-        <dl class="divide-y divide-foreground/5 rounded-lg bg-foreground/5 px-3 text-[0.8125rem] leading-5">
+        {props.error && <p role="alert" class="curve-row clip-squircle bg-destructive/10 p-2 text-xs leading-5 wrap-anywhere">{props.error}</p>}
+        <dl class="divide-y divide-foreground/5 curve-row clip-squircle bg-foreground/5 px-2 text-[0.8125rem] leading-5">
           {updated() && (
-            <div class="flex justify-between gap-3 py-1.5 group-data-short/widget:py-1">
+            <div class="flex justify-between gap-3 py-2 group-data-short/widget:py-1">
               <dt class="shrink-0 text-muted-foreground">{i18n.t("widgetUpdatedAt")}</dt>
               <dd class="text-right tabular-nums">{updated()}</dd>
             </div>
           )}
           {props.files.length > 0 && (
-            <div class="flex justify-between gap-3 py-1.5 group-data-short/widget:py-1">
+            <div class="flex justify-between gap-3 py-2 group-data-short/widget:py-1">
               <dt class="shrink-0 text-muted-foreground">{i18n.t("widgetDataFiles")}</dt>
               <dd class="min-w-0 text-right font-mono text-xs leading-5 select-text wrap-anywhere">
                 {props.files.map(file => <div>{file}</div>)}
               </dd>
             </div>
           )}
-          <div class="flex justify-between gap-3 py-1.5 group-data-short/widget:py-1">
+          <div class="flex justify-between gap-3 py-2 group-data-short/widget:py-1">
             <dt class="shrink-0 text-muted-foreground">{i18n.t("widgetCardScope")}</dt>
             <dd class="text-right tabular-nums">{i18n.t("liveCardCount", { count: props.cardCount })}</dd>
           </div>

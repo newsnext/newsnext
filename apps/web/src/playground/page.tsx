@@ -84,7 +84,7 @@ export function Playground() {
                           <a
                             href={`#${fixture.id}`}
                             aria-current={selected() === fixture ? "page" : undefined}
-                            class={["block rounded-xl px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50", selected() === fixture ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"]}
+                            class={["block curve-popup px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50", selected() === fixture ? "bg-foreground/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"]}
                           >
                             {fixture.title}
                           </a>

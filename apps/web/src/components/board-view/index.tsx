@@ -15,7 +15,7 @@ import { createBoardTransitionTimeline, ScatterCardLayer } from "./scatter-card-
 
 const NextLayer = lazy(() => import("@/components/next-layer/index"), { export: "NextLayer" })
 
-const BOARD_CONTENT_INSET_CLASS_NAME = "px-2 pb-18 xs:px-6"
+const BOARD_CONTENT_INSET_CLASS_NAME = "px-(--inset-shell) pb-18 xs:px-(--inset-page)"
 const BOARD_CONTENT_WIDTH_CLASS_NAME = "mx-auto w-full max-w-[104.5rem]"
 function isTextInput(target: EventTarget | null): boolean {
   if (target instanceof HTMLInputElement)
@@ -166,7 +166,7 @@ export function BoardView(props: {
       }}
       class="relative flex min-h-0 w-full grow flex-col"
     >
-      {isSearchTransferOver() && (<SquircleBox aria-hidden="true" radius="4xl" class="pointer-events-none absolute inset-4 z-40 border-2 border-dashed border-theme-400 bg-theme-400/10" />)}
+      {isSearchTransferOver() && (<SquircleBox aria-hidden="true" radius="island" class="pointer-events-none absolute inset-4 z-40 border-2 border-dashed border-theme-400 bg-theme-400/10" />)}
       <For each={views()} keyed={keyForView}>
         {view => (
           <ScatterCardLayer

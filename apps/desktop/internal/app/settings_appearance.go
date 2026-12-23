@@ -40,8 +40,8 @@ func settingsFontSizeSlider(draft *ui.Signal[float64], current func() int, chang
 			draft.Set(float64(ui.Untrack(current)))
 		}
 	}
-	ui.Row().Style(s.Width(180), s.Height(26), s.NoShrink(true), s.Gap(10), s.Align(s.Center)).Children(func() {
-		slider := ui.SliderBase(draft, 12, 24, ui.SliderOptions{Step: 1}).Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.Padding(0, 8)).
+	ui.Row().Style(s.Width(settingsPickerWidth), s.Height(settingsControlHeight), s.NoShrink(true), s.Gap(uiInsetPanel), s.Align(s.Center)).Children(func() {
+		slider := ui.SliderBase(draft, 12, 24, ui.SliderOptions{Step: 1}).Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.Padding(0, settingsControlInset)).
 			Label(settingsText("fontSize")).Value(label)
 		slider.OnPress(func(pressed bool) {
 			dragging = pressed
@@ -65,7 +65,7 @@ func (settings *nativeSettings) appearanceView() {
 			{"system", "system", 0}, {"dark", "dark", 0}, {"light", "light", 0},
 		}, func() string { return appearance().ThemeMode }, func(v string) { settings.patch("appearance", "themeMode", v) })
 		settingsPreviewRow("layoutDensity", "layoutDensityDescription", []settingsPreview{
-			{"comfortable", "layoutComfortable", 14}, {"standard", "layoutStandard", 10}, {"compact", "layoutCompact", 6},
+			{"comfortable", "layoutComfortable", uiGapComfortable / 4}, {"standard", "layoutStandard", uiGapStandard / 4}, {"compact", "layoutCompact", uiGapCompact / 4},
 		}, func() string { return appearance().LayoutDensity }, func(v string) { settings.patch("appearance", "layoutDensity", v) })
 
 	})
@@ -90,8 +90,8 @@ func (settings *nativeSettings) appearanceView() {
 		settingsRow("fontSize", "", func() {
 			settingsFontSizeSlider(draft, size, func(size int) { settings.patch("appearance", "fontSize", size) })
 		})
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 12, 12)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(5), s.Radius(9), s.Background(s.Palette.Background)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, settingsRowInset, settingsRowInset)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(uiSpacing), s.Radius(max(0, settingsGroupRadius-settingsRowInset)), s.Background(s.Palette.Background)).Children(func() {
 				ui.Text(settingsText("fontSampleTitle")).Style(s.Width(s.Fill), s.FontSize(func() float32 { return float32(draft.Get()) }), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextPrimary)))
 				ui.Text(settingsText("fontSampleBody")).Style(s.Width(s.Fill), s.FontSize(func() float32 { return float32(draft.Get()) * .875 }), s.TextColor(settingsInk(settingsInkTextSecondary)))
 			})
@@ -99,17 +99,17 @@ func (settings *nativeSettings) appearanceView() {
 	})
 	settingsHeading("appIcon")
 	settingsGroup(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(12)).Role(ui.RoleRadioGroup).Label(settingsText("appIcon")).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(settingsRowInset)).Role(ui.RoleRadioGroup).Label(settingsText("appIcon")).Children(func() {
 			for row := 0; row < 2; row++ {
 				ui.Row().Style(s.Width(s.Fill)).Children(func() {
 					for _, icon := range appIcons[row*6 : row*6+6] {
 						selected := func() bool { return appearance().AppIconColor == icon.ID }
-						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(4)).Children(func() {
-							ui.ButtonBase().Style(s.Width(38), s.Height(38), s.Padding(2), s.Radius(10), s.Background(s.Transparent),
+						ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(uiSpacing)).Children(func() {
+							ui.ButtonBase().Style(s.Width(40), s.Height(40), s.Padding(uiSpacing), s.Radius(uiRadiusPopup), s.Background(s.Transparent),
 								settingsHoverFill()).
 								Role(ui.RoleRadio).Checked(selected).Label(settingsText(icon.ID)).
 								OnClick(func() { settings.patch("appearance", "appIconColor", icon.ID) }).
-								Children(func() { ui.Image(settingsIconBitmaps[icon.ID]).Style(s.Width(34), s.Height(34)) })
+								Children(func() { ui.Image(settingsIconBitmaps[icon.ID]).Style(s.Width(32), s.Height(32)) })
 							ui.Box().Style(s.Width(3), s.Height(3), s.Radius(2), s.Background(func() s.Color {
 								if selected() {
 									return s.Hex(icon.Hex)
@@ -137,7 +137,7 @@ func (settings *nativeSettings) appearanceView() {
 			})
 		})
 		ui.Show(func() bool { return source() == "custom" }, func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(0, 12, 12)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Padding(0, settingsRowInset, settingsRowInset)).Children(func() {
 				ui.Text(settingsText("urlTemplate")).Style(s.FontSize(settingsTextSize(13)))
 				ui.Text(locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill))
 				changed := func() bool {

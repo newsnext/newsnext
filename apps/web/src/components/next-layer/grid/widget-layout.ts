@@ -1,6 +1,7 @@
 import { MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
+import { BOARD_GAP_STEPS, SPACING } from "@newsnext/shared/theme"
 
-export const WIDGET_GAP = 24
+export const WIDGET_GAP = BOARD_GAP_STEPS.compact * SPACING
 // Split the 400 × 500 LiveCard footprint, including its gutter, into two units.
 export const WIDGET_COLUMN_WIDTH = (400 + WIDGET_GAP) / 2
 export const WIDGET_ROW_HEIGHT = (500 + WIDGET_GAP) / 2

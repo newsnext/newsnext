@@ -1,4 +1,3 @@
-import type { Ref } from "solid-js"
 import { createEffect, createSignal } from "solid-js"
 
 const nativeOverlaySupport = new WeakMap<Document, boolean>()
@@ -14,7 +13,7 @@ function hasNativeOverlayScrollbars(document: Document): boolean {
   nativeOverlaySupport.set(document, supported)
   return supported
 }
-export function initializeOverlayScrollbars(element: HTMLElement | null): (() => void) | undefined {
+function initializeOverlayScrollbars(element: HTMLElement | null): (() => void) | undefined {
   // Native overlay environments skip the library import entirely (cached per document).
   if (!element || hasNativeOverlayScrollbars(element.ownerDocument))
     return
@@ -38,18 +37,7 @@ export function initializeOverlayScrollbars(element: HTMLElement | null): (() =>
 }
 /** Create under the element's owner so delayed refs and disposal share its lifetime. */
 export function overlayScrollbarsRef(): (element: HTMLElement) => void {
-  return useOverlayScrollbars()
-}
-export function useOverlayScrollbars<T extends HTMLElement>(ref?: Ref<T> | {
-  current: T | null
-}): (element: T) => void {
-  const [element, setElement] = createSignal<T | null>(null, { ownedWrite: true })
+  const [element, setElement] = createSignal<HTMLElement | null>(null, { ownedWrite: true })
   createEffect(element, node => initializeOverlayScrollbars(node))
-  return (next) => {
-    setElement(() => next)
-    if (typeof ref === "function")
-      ref(next)
-    else if (ref && "current" in ref)
-      ref.current = next
-  }
+  return node => setElement(node)
 }

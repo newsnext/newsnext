@@ -26,7 +26,7 @@ export function WidgetItemListContent(props: WidgetItemListContentProps): JSX.El
     return props.color
   } }
   return (
-    <div ref={setScrollElement} class="relative size-full overflow-y-auto px-2 py-2" onPointerDown={event => event.stopPropagation()}>
+    <div ref={setScrollElement} class="relative size-full overflow-y-auto p-(--inset-panel)" onPointerDown={event => event.stopPropagation()}>
       <LiveCardIdentityContext value={identity}>
         {props.failed && <FeedErrorState onRefresh={props.onRefresh} />}
         <FeedMarkScaleProvider items={props.items} feedKey={props.ui.query ?? props.title}>

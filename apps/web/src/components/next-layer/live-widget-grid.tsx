@@ -12,8 +12,7 @@ import { isEqual } from "es-toolkit"
 import { createEffect, createMemo, createSignal, deep, For, onSettled, snapshot, untrack } from "solid-js"
 import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
-import { CardContentBackground } from "@/components/card-shell/card-refresh"
-import { CardBackContent, CardShell } from "@/components/card-shell/index"
+import { CardBackContent, CardPanel, CardShell } from "@newsnext/ui/components/card-shell"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedImageProvider } from "@/components/feed-image-provider"
@@ -261,7 +260,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
                 ? (<FeedImageProvider active={active()}><WidgetItemListContent color={color()} ui={{ ...frame.widget.view, presentation: displayMode() }} title={title()} items={liveCardData()?.items ?? []} failed={Boolean(liveCardData()?.error)} onRefresh={dataQuery.refetch} /></FeedImageProvider>)
                 : (
                     <>
-                      <div class="size-full overflow-y-auto p-4">
+                      <div class="size-full overflow-y-auto p-(--inset-reading)">
                         <For each={mountView() ? [`${frame.widget.url}:${frame.widget.viewRevision}`] : []}>
                           {() => {
                             const elementRef = { current: null as HTMLIFrameElement | null }
@@ -404,13 +403,12 @@ function WidgetFace(props: WidgetFaceProps): JSX.Element {
       {props.back
         ? <CardBackContent footer={<CardId widget id={formatCardId(props.back.widgetId, props.back.liveWidgetId)} />}>{props.children}</CardBackContent>
         : (
-            <div class="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
-              <CardContentBackground isFetching={props.isFetching ?? false} />
-              <div class="relative size-full min-h-full" aria-busy={props.isFetching ? "true" : "false"}>
+            <CardPanel isFetching={props.isFetching}>
+              <div class="relative min-h-0 flex-1" aria-busy={props.isFetching ? "true" : "false"}>
                 {props.children}
               </div>
               {props.statusMessage && <FeedStatusMessage message={props.statusMessage} />}
-            </div>
+            </CardPanel>
           )}
     </CardShell>
   )

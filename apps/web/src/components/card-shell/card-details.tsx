@@ -11,7 +11,7 @@ export function CardDetails(props: {
 }) {
   return (
     <details class="card-details group/details" open={props.initiallyOpen}>
-      <summary class="flex min-h-11 group-data-short/widget:min-h-9 cursor-pointer list-none items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+      <summary class="flex min-h-11 group-data-short/widget:min-h-9 cursor-pointer list-none items-center gap-2 curve-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <span class="shrink-0 font-semibold">{props.title}</span>
         <span class={cn("ml-auto truncate text-xs text-muted-foreground", !props.keepSummary && "motion-safe:transition-opacity motion-safe:duration-150 group-open/details:opacity-0")}>{props.summary}</span>
         <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-150 group-open/details:rotate-180" />

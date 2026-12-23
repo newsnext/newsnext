@@ -123,7 +123,7 @@ export function HoverExample(props: { placement: "top" | "right" | "bottom" | "l
     <div ref={root} class={["flex min-h-dvh p-4", props.placement === "top" ? "items-end justify-center" : props.placement === "bottom" ? "items-start justify-center" : props.placement === "right" ? "items-center justify-start" : "items-center justify-end"]}>
       <HoverCard open={open()}>
         <HoverCardButton class={buttonClassName({ variant: "secondary" })}>{props.placement}</HoverCardButton>
-        <HoverCardContent side={props.placement} sideOffset={6}>
+        <HoverCardContent side={props.placement}>
           <h3 class="font-medium">Morning reading</h3>
           <p class="text-muted-foreground">A preview of the sources in your collection.</p>
           <Button size="sm" variant="secondary">Open collection</Button>

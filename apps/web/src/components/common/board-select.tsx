@@ -25,8 +25,8 @@ export function BoardSelect(props: BoardSelectProps): JSX.Element {
     <DropdownMenu>
       <DropdownMenuTrigger
         class={cn(
-          "flex h-8 min-w-0 items-center text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-theme-400 motion-reduce:transition-none",
-          props.variant === "compact" ? "gap-1.5 rounded-lg px-2 hover:bg-foreground/5 data-open:bg-foreground/5" : "rounded-3xl px-3",
+          "flex h-(--control-compact) min-w-0 items-center text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-theme-400 motion-reduce:transition-none",
+          props.variant === "compact" ? "gap-2 curve-row clip-control px-2 hover:bg-foreground/5 data-open:bg-foreground/5" : "rounded-full px-3",
           props.class,
         )}
         onClick={event => event.stopPropagation()}

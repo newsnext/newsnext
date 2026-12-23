@@ -1,51 +1,43 @@
 import type { ComponentProps, JSX } from "@solidjs/web"
-import { resolveSquircleStyle } from "@newsnext/ui/lib/squircle"
+import type { SquircleRadius } from "@newsnext/ui/lib/squircle"
+import { squircleClasses } from "@newsnext/ui/lib/squircle"
 import { cn } from "@newsnext/ui/lib/utils"
-import { createMemo, omit } from "solid-js"
-import { tv } from "tailwind-variants"
+import { omit, onSettled } from "solid-js"
 
-const squircleBoxStyle = tv({
-  base: "overflow-hidden",
-  variants: {
-    modal: { true: "relative isolate bg-background p-2.5 dialog-surface zenith-theme-400/60" },
-  },
-})
-type SquircleRadius = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl"
-type SquircleVariant = "default" | "modal-shell"
-const squircleRadiusValues = {
-  "sm": 4,
-  "md": 6,
-  "lg": 8,
-  "xl": 12,
-  "2xl": 16,
-  "3xl": 24,
-  "4xl": 32,
-} satisfies Record<SquircleRadius, number>
-interface SquircleBoxProps extends Omit<ComponentProps<"div">, "style"> {
-  style?: JSX.CSSProperties
-  radius?: SquircleRadius | number
-  variant?: SquircleVariant
-}
-function resolveRadius(radius: SquircleBoxProps["radius"]) {
-  if (typeof radius === "number") {
-    return radius
+// CSS scales all overlapping radii by one factor. Percentages in shape()
+// resolve per axis, so use the shorter border-box side for both axes.
+// Only the path fallback subscribes. The limit affects paint, never layout.
+let sizes: ResizeObserver | undefined
+export function squircleLimitRef() {
+  if (CSS.supports("corner-shape", "squircle") || !CSS.supports("clip-path", "shape(from 0 0, line to 1px 1px, close)")) return
+  let element: HTMLElement | undefined
+  onSettled(() => {
+    const target = element
+    if (!target) return
+    sizes ??= new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const size = entry.borderBoxSize[0]
+        if (size && entry.target instanceof HTMLElement)
+          entry.target.style.setProperty("--curve-limit", `${Math.min(size.inlineSize, size.blockSize) / 2}px`)
+      }
+    })
+    sizes.observe(target, { box: "border-box" })
+    return () => sizes?.unobserve(target)
+  })
+  return (node: HTMLElement) => {
+    element = node
   }
-  return squircleRadiusValues[radius ?? "2xl"]
 }
-function SquircleBox(props: SquircleBoxProps): JSX.Element {
-  const rest = omit(props, "class", "radius", "variant", "style")
-  const squircleStyle = createMemo(() => resolveSquircleStyle(resolveRadius(props.radius)))
+
+export function SquircleBox(props: ComponentProps<"div"> & { radius: SquircleRadius }): JSX.Element {
+  const rest = omit(props, "class", "radius", "ref")
+  const limitRef = squircleLimitRef()
   return (
     <div
       {...rest}
+      ref={[props.ref, limitRef]}
       data-squircle
-      class={squircleBoxStyle({ modal: props.variant === "modal-shell", class: cn(props.class) })}
-      style={{
-        ...props.style,
-        ...squircleStyle(),
-      }}
+      class={cn("overflow-hidden clip-squircle", squircleClasses[props.radius], props.class)}
     />
   )
 }
-export { SquircleBox }
-export type { SquircleRadius }

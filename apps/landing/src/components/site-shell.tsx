@@ -5,7 +5,7 @@ export function SiteShell(props: {
 }): JSX.Element {
   return (
     <div class="flex min-h-svh flex-col px-6 sm:px-8 lg:px-16 pt-8 pb-6">
-      <a class="fixed top-3 left-3 -translate-y-20 bg-(--action) px-4 py-2.5 text-(--background) focus:translate-y-0" href="#content">
+      <a class="fixed top-3 left-3 -translate-y-20 bg-(--action) px-4 py-2 text-(--background) focus:translate-y-0" href="#content">
         Skip to content
       </a>
       {props.children}

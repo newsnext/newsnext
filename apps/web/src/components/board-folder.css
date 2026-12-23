@@ -6,15 +6,18 @@
 [data-folder-preview] {
   --folder-bottom: var(--background);
   --folder: color-mix(in srgb, var(--color-theme-400) 16%, var(--background));
-  width: 168px;
+  --folder-radius: calc(var(--radius-shell) * var(--corner-scale));
+  width: 100%;
   transform: scale(0.94);
   transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
 }
 
 [data-folder-name] {
   min-width: 58%;
-  max-width: calc(100% - 30px);
-  border-radius: 16px 16px 0 0;
+  max-width: calc(100% - 32px);
+  --tab-radius: calc(var(--radius-panel) * var(--corner-scale));
+  border-radius: var(--tab-radius) var(--tab-radius) 0 0;
+  corner-shape: squircle;
   background: var(--folder);
   transition: background-color 160ms ease-out;
 }
@@ -35,11 +38,11 @@
 }
 
 [data-folder-canvas] {
-  margin-top: -1px;
-  padding: 13px 14px 14px;
+  padding: var(--inset-reading);
   background: linear-gradient(transparent, var(--folder-bottom)) var(--folder);
   transition: background-color 160ms ease-out;
-  border-radius: 0 16px 18px 18px;
+  border-radius: 0 var(--folder-radius) var(--folder-radius) var(--folder-radius);
+  corner-shape: squircle;
   box-shadow: var(--shadow-sm);
 }
 
@@ -49,7 +52,6 @@
 }
 
 [data-card-trash] > [data-folder-preview] {
-  width: 100%;
   height: 100%;
 }
 
@@ -72,7 +74,8 @@
   inset: 0 auto auto 0;
   width: 32px;
   height: 40px;
-  border-radius: 7px;
+  border-radius: calc(max(0px, var(--radius-shell) - var(--inset-reading)) * var(--corner-scale));
+  corner-shape: squircle;
   transition:
     transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1),
     opacity 140ms ease-out;
@@ -94,21 +97,14 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  padding: 15px;
-  border-radius: 16px;
+  gap: var(--inset-panel);
+  padding: var(--inset-reading);
+  border-radius: calc(var(--radius-panel) * var(--corner-scale));
+  corner-shape: squircle;
   box-shadow:
     inset 0 1px var(--control-highlight),
     0 1px 3px -1px rgb(0 0 0 / 9%),
     0 8px 16px -6px rgb(0 0 0 / 12%);
-}
-
-/* Match the Board's native corner and shadow rendering on first pickup. */
-@supports (corner-shape: squircle) {
-  [data-card-drag-preview] {
-    border-radius: 32px;
-    corner-shape: squircle;
-  }
 }
 
 body:has([data-card-trash][data-over]) > [data-card-drag-preview],
@@ -132,8 +128,8 @@ body:has([data-card-trash][data-over]) > [data-card-drag-preview],
 }
 
 [data-card-drag-preview]::after {
-  --line-gap: 9px;
-  inset: auto 15px 29px;
+  --line-gap: var(--inset-panel);
+  inset: auto var(--inset-reading) calc(var(--inset-reading) + var(--line-gap));
   height: 4px;
 }
 

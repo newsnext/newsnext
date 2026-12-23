@@ -93,10 +93,10 @@ export function Images() {
     <div class="space-y-6">
       <Section title="Reserved image geometry">
         <StateGrid>
-          <State title="Loading"><div aria-busy="true" aria-label="Image loading" class="grid aspect-video animate-pulse place-items-center rounded-xl bg-muted"><span class="text-xs text-muted-foreground">Loading image…</span></div></State>
-          <State title="Loaded"><div class="aspect-video overflow-hidden rounded-xl bg-muted"><ProxiedImage src={samplePicture} alt="Reading chart" loading="eager" class="size-full object-cover" /></div></State>
+          <State title="Loading"><div aria-busy="true" aria-label="Image loading" class="grid aspect-video animate-pulse place-items-center curve-popup bg-muted"><span class="text-xs text-muted-foreground">Loading image…</span></div></State>
+          <State title="Loaded"><div class="aspect-video overflow-hidden curve-popup bg-muted"><ProxiedImage src={samplePicture} alt="Reading chart" loading="eager" class="size-full object-cover" /></div></State>
           <State title="Failed">
-            <div class="grid aspect-video place-items-center overflow-hidden rounded-xl bg-muted">
+            <div class="grid aspect-video place-items-center overflow-hidden curve-popup bg-muted">
               <ProxiedImage src={invalidPicture} alt="Unavailable cover" loading="eager" class="col-start-1 row-start-1 size-full object-cover" onError={() => setFailed(true)} />
               {failed() && <span class="col-start-1 row-start-1 text-xs text-muted-foreground">Image unavailable</span>}
             </div>
@@ -105,8 +105,8 @@ export function Images() {
       </Section>
       <Section title="Contain and cover">
         <div class="flex flex-wrap gap-6">
-          <State title="Contain"><ProxiedImage src="/icon/red.svg" alt="Contained icon" loading="eager" class="size-32 rounded-xl bg-muted object-contain p-4" /></State>
-          <State title="Cover"><ProxiedImage src={samplePicture} alt="Cropped cover" loading="eager" class="size-32 rounded-xl bg-muted object-cover" /></State>
+          <State title="Contain"><ProxiedImage src="/icon/red.svg" alt="Contained icon" loading="eager" class="size-32 curve-popup bg-muted object-contain p-4" /></State>
+          <State title="Cover"><ProxiedImage src={samplePicture} alt="Cropped cover" loading="eager" class="size-32 curve-popup bg-muted object-cover" /></State>
         </div>
       </Section>
     </div>

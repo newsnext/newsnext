@@ -7,19 +7,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	settingsPickerRadius      float32 = 13
-	settingsPickerPanelRadius float32 = 17
-)
-
 func settingsPickerPanel(panel ui.Element) ui.Element {
-	return panel.Style(s.Width(188), s.Padding(4), s.Radius(settingsPickerPanelRadius),
+	return panel.Style(s.Width(settingsPickerPanelWidth), s.Padding(uiInsetPopup), s.Radius(settingsPickerPanelRadius),
 		s.Background(s.Palette.Background), s.BorderWidth(0), s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, .16)})).
 		Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassRim(p, r, settingsPickerPanelRadius, .045) })
 }
 
 func settingsPickerItem(item ui.Element, label string, checked func() bool) ui.Element {
-	return item.Style(s.Width(s.Fill), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
+	return item.Style(s.Width(s.Fill), s.Height(settingsControlHeight), s.Padding(0, settingsControlInset), s.Gap(uiInsetPanel), s.Radius(settingsControlRadius),
 		s.TextColor(settingsInk(settingsInkTextBody))).Children(func() {
 		settingsLabel(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		settingsPickerCheck(checked)
@@ -62,7 +57,7 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 	ui.Watch(current, func(value, _ string) { selected.Set(value) })
 	open := ui.NewSignal(false)
 	pick := ui.SelectBaseOpen(selected, open)
-	trigger := pick.Trigger.Key(key).Style(s.Width(180), s.Height(26), s.Padding(0, 10), s.Gap(10), s.Radius(settingsPickerRadius),
+	trigger := pick.Trigger.Key(key).Style(s.Width(settingsPickerWidth), s.Height(settingsControlHeight), s.Padding(0, settingsControlInset), s.Gap(uiInsetPanel), s.Radius(settingsControlRadius),
 		s.BorderWidth(0), s.TextColor(settingsInk(settingsInkTextBody)), settingsControlFill(true),
 		s.Opacity(func() float32 {
 			if open.Get() {
@@ -70,10 +65,10 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 			}
 			return 1
 		})).FocusRing(false).Label(settingsText(key))
-	trigger.Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, settingsPickerRadius, .09) }).
+	trigger.Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, settingsControlRadius, .09) }).
 		DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if trigger.FocusVisible() {
-				settingsControlFocus(p, r, settingsPickerRadius)
+				settingsControlFocus(p, r, settingsControlRadius)
 			}
 		}).Children(func() {
 		settingsLabel(func() string {
@@ -100,11 +95,11 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 		selectedValue := ui.Untrack(current)
 		items := options.Peek()
 		index := max(0, slices.IndexFunc(items, func(option settingsChoice) bool { return option.value == selectedValue }))
-		aboveContent := float32(index) * 26
-		belowContent := float32(max(0, len(items)-index-1)) * 26
-		availableAbove := max(0, triggerBounds.Y-8)
-		availableBelow := max(0, size.Height-triggerBounds.Y-triggerBounds.H-8)
-		const remaining float32 = 260 - 8 - 26
+		aboveContent := float32(index) * settingsControlHeight
+		belowContent := float32(max(0, len(items)-index-1)) * settingsControlHeight
+		availableAbove := max(0, triggerBounds.Y-2*uiInsetPopup)
+		availableBelow := max(0, size.Height-triggerBounds.Y-triggerBounds.H-2*uiInsetPopup)
+		const remaining float32 = 260 - 2*uiInsetPopup - settingsControlHeight
 		above := min(aboveContent, availableAbove, remaining/2)
 		below := min(belowContent, availableBelow, remaining-above)
 		above = min(aboveContent, availableAbove, remaining-below)
@@ -115,10 +110,10 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 			below = extent - above
 		}
 		pick.Popup(func(panel ui.Element) {
-			settingsPickerPanel(panel).Style(s.Height(34 + above + below))
+			settingsPickerPanel(panel).Style(s.Height(settingsControlHeight + 2*uiInsetPopup + above + below))
 			scroll := ui.NewScrollState()
 			scroll.ScrollTo(0, max(0, aboveContent-above))
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(26+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(settingsControlHeight+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
 				ui.For(options, func(option settingsChoice) string { return option.value }, func(option settingsChoice) {
 					item := settingsPickerItem(pick.Item(option.value), option.label, func() bool { return option.value == current() })
 					item.Style(s.Dynamic(func() s.Attr {
@@ -127,11 +122,11 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 					})).FocusRing(false).Disabled(option.disabled)
 					item.DrawOver(func(p *ui.Painter, r ui.Rect) {
 						if item.FocusVisible() {
-							settingsControlFocus(p, r, settingsPickerRadius)
+							settingsControlFocus(p, r, settingsControlRadius)
 						}
 					})
 				})
 			})
-		}, ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: -triggerBounds.H - 4 - above})
+		}, ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: -triggerBounds.H - uiInsetPopup - above})
 	})
 }

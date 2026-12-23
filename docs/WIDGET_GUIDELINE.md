@@ -51,7 +51,8 @@ The injected bridge sends `newsnext.widget.theme.ready`. Reply with
 frame load and container color changes, including edit previews. Theme updates
 must preserve the frame and avoid resending data. Validate the name and change
 only the theme classes on the document root. Generate `/widgets/themes.css`
-from the shared UI palette with `assets:generate` and verify it with `assets:check`.
+from the shared UI palette, spacing and corner tokens with `assets:generate`
+and verify it with `assets:check`.
 
 Bind `/api/widget` calls to the mounted frame. For
 [instance Actions](../skills/newsnext-sdk/references/widget-authoring.md#livewidget-state-and-actions),

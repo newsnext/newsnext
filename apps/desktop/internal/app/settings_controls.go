@@ -133,9 +133,9 @@ func settingsSegments(key string, values, labels []string, selected func() strin
 			st := s.Of(s.Font(theme.Font), s.FontSize(theme.Rem(12/settingsBaseFontSize)), s.FontWeight(500))
 			var x float32
 			for _, label := range labels[:i] {
-				x += max(26, ui.ShapeText(label, st, 0).Width+16)
+				x += max(settingsControlHeight, ui.ShapeText(label, st, 0).Width+2*settingsControlInset)
 			}
-			return segment{x, max(26, ui.ShapeText(labels[i], st, 0).Width+16)}
+			return segment{x, max(settingsControlHeight, ui.ShapeText(labels[i], st, 0).Width+2*settingsControlInset)}
 		})
 	}
 	active := ui.NewMemo(func() segment {
@@ -148,7 +148,7 @@ func settingsSegments(key string, values, labels []string, selected func() strin
 	})
 	x := ui.Spring(func() float32 { return active.Get().x }, settingsSelectionTransition)
 	width := ui.Spring(func() float32 { return active.Get().width }, settingsSelectionTransition)
-	group := ui.Row().Key(key).Style(s.Padding(3), s.Radius(15), s.Background(settingsInk(settingsInkControl))).Role(ui.RoleRadioGroup)
+	group := ui.Row().Key(key).Style(s.Padding(uiInsetPopup), s.Radius(settingsSegmentsRadius), s.Background(settingsInk(settingsInkControl))).Role(ui.RoleRadioGroup)
 	group.Children(func() {
 		for i, value := range values {
 			ink := func() s.Color {
@@ -157,8 +157,8 @@ func settingsSegments(key string, values, labels []string, selected func() strin
 				theme := c.Theme()
 				return settingsInkForTheme(theme, settingsInkTextMuted).Mix(theme.AccentText, coverage)
 			}
-			b := ui.Button(labels[i]).Style(s.Width(func() float32 { return buttons[i].Get().width }), s.Height(24), s.Padding(0, 8),
-				s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.Radius(12), s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(ink)).
+			b := ui.Button(labels[i]).Style(s.Width(func() float32 { return buttons[i].Get().width }), s.Height(settingsSegmentHeight), s.Padding(0, settingsControlInset),
+				s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.Radius(settingsSegmentRadius), s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(ink)).
 				FocusRing(false).Role(ui.RoleRadio).Checked(func() bool { return selected() == value }).Label(labels[i])
 			b.DrawOver(func(p *ui.Painter, r ui.Rect) {
 				if b.FocusVisible() {
@@ -172,10 +172,10 @@ func settingsSegments(key string, values, labels []string, selected func() strin
 		}
 	})
 	group.Draw(func(p *ui.Painter, r ui.Rect) {
-		settingsGlassSurface(p, r, 15, .045)
+		settingsGlassSurface(p, r, settingsSegmentsRadius, .045)
 		if w := width.Peek(); w > 0 {
-			selection := ui.Rect{X: r.X + 3 + x.Peek(), Y: r.Y + 3, W: w, H: 24}
-			settingsSelectionSurface(p, selection, 12)
+			selection := ui.Rect{X: r.X + uiInsetPopup + x.Peek(), Y: r.Y + uiInsetPopup, W: w, H: settingsSegmentHeight}
+			settingsSelectionSurface(p, selection, settingsSegmentRadius)
 		}
 	})
 	ui.Effect(func() { x.Get(); width.Get(); group.Repaint() })
@@ -217,7 +217,7 @@ func settingsToggle(key, description string, value, disabled func() bool, change
 
 func settingsField(key string, value *ui.Signal[string]) *ui.TextInputElement {
 	field := ui.TextInputBase(value)
-	field.Key(key).Style(s.Height(28), s.Padding(4, 10), s.Radius(14), s.BorderWidth(0), s.FontSize(settingsTextSize(13)),
+	field.Key(key).Style(s.Height(28), s.Padding(uiSpacing, settingsControlInset), s.Radius(14), s.BorderWidth(0), s.FontSize(settingsTextSize(13)),
 		s.TextColor(settingsInk(settingsInkTextBody)), settingsControlFill(true)).FocusRing(false).Label(settingsText(key)).
 		DrawOver(func(p *ui.Painter, r ui.Rect) {
 			// TextInputBase owns Draw for the text, selection and caret.

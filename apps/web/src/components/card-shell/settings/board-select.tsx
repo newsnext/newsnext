@@ -11,11 +11,11 @@ export function CardBoardSelect(props: {
   const i18n = useI18n()
   const action = useAsyncAction(() => i18n.t("moveCardFailed"))
   return (
-    <div data-card-drag-excluded class="-ml-1.5 min-w-0 cursor-auto">
+    <div data-card-drag-excluded class="-ml-2 min-w-0 cursor-auto">
       <BoardSelect
         variant="compact"
         value={props.boardId}
-        class="max-w-full gap-1 px-1.5 text-base font-semibold"
+        class="max-w-full gap-1 text-base font-semibold"
         onValueChange={(id) => {
           if (props.boardId && id !== props.boardId)
             void action.run(() => props.onMove(id))

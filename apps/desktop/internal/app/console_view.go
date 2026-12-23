@@ -36,8 +36,11 @@ func (c *nativeConsole) header(move func(int), toggleFilter func()) {
 			return max(40, b.Bottom+b.ControlsLeft)
 		}
 		return max(48, b.Height)
-	}), s.NoShrink(true), s.Gap(4),
-		s.PaddingLeft(func() float32 { b := bar.Get(); return max(20, b.Left+max(12, b.ControlsLeft)) }), s.PaddingRight(func() float32 { return max(14, bar.Get().Right+8) })).DragWindow().Children(func() {
+	}), s.NoShrink(true), s.Gap(uiSpacing),
+		s.PaddingLeft(func() float32 {
+			b := bar.Get()
+			return max(settingsPageInset, b.Left+max(settingsRowInset, b.ControlsLeft))
+		}), s.PaddingRight(func() float32 { return max(settingsPageInset, bar.Get().Right+uiInsetPanel) })).DragWindow().Children(func() {
 		ui.Text(locales.ConsoleTitle).Style(s.FontSize(settingsTextSize(15)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)))
 		ui.Spacer()
 		ui.Show(c.disconnected.Get, func() {
@@ -113,11 +116,11 @@ func (c *nativeConsole) view() {
 			search = c.filters(closeFilter)
 		})
 		ui.Show(func() bool { return c.filterOpen.Get() && len(c.shown()) == 0 }, func() {
-			ui.Text(locales.ConsoleNoMatches).Style(s.Padding(8, 20), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
+			ui.Text(locales.ConsoleNoMatches).Style(s.Padding(uiInsetPanel, settingsPageInset), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 		})
 		bodies := make(consoleBodies)
 		list = ui.List(rows.Get, func(r consoleRow) consoleKey { return r.key }, func(r consoleRow, row ui.ListRow) { c.renderRow(r, row, bodies) }).
-			EstimatedRowHeight(22).RowStyle(s.Padding(0)).FollowEnd().
+			EstimatedRowHeight(18+2*uiSpacing).RowStyle(s.Padding(0)).FollowEnd().
 			Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0))
 		c.bindSelection(list, bodies, move)
 		ui.Watch(func() [2]string { return [2]string{c.query.Get(), c.level.Get()} }, func(filter, previous [2]string) {
@@ -159,7 +162,7 @@ func (c *nativeConsole) view() {
 
 func (c *nativeConsole) filters(closeFilter func()) *ui.TextInputElement {
 	var search *ui.TextInputElement
-	ui.Row().Style(s.Width(s.Fill), s.Padding(0, 14, 8, 18), s.Gap(8), s.NoShrink(true)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(0, settingsPageInset, uiInsetPanel), s.Gap(uiInsetPanel), s.NoShrink(true)).Children(func() {
 		search = settingsField("consoleFilter", c.query).Placeholder(locales.ConsoleQuery).Search()
 		search.Style(s.Grow(1), s.MinWidth(0)).AutoFocus()
 		settingsPicker("consoleLevel", c.level.Get, func() []settingsChoice {
@@ -176,9 +179,9 @@ func (c *nativeConsole) prompt(move func(int), submit func()) *ui.TextAreaElemen
 	ctx := ui.Current()
 	shortcut := ui.ShortcutText(0, ui.KeyEnter)
 	disabled := func() bool { return c.pending.Get() != 0 || strings.TrimSpace(c.input.Get()) == "" }
-	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(8, 16, 16), s.Gap(5)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(uiInsetPanel, settingsPageInset, settingsPageInset), s.Gap(uiSpacing)).Children(func() {
 		box.view()
-		ui.Row().Style(s.Width(s.Fill), s.MinHeight(42), s.Padding(7, 8, 7, 10), s.Gap(8), s.Radius(14), s.Background(settingsInk(settingsInkControl))).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(28+2*uiInsetPanel), s.Padding(uiInsetPanel), s.Gap(uiInsetPanel), s.Radius(14+uiInsetPanel), s.Background(settingsInk(settingsInkControl))).Children(func() {
 			ui.Icon(consoleRight).Style(s.Width(16), s.Height(16), s.TextColor(settingsInk(settingsInkTextMuted)))
 			field = ui.TextAreaBase(c.input).Lines(1, 5).OnTextKey(func(k ui.TextKey) bool {
 				if box.key(k) {
@@ -246,7 +249,7 @@ func (c *nativeConsole) renderRow(r consoleRow, row ui.ListRow, bodies consoleBo
 		}
 	})
 	ctx := ui.Current()
-	ui.Row().Style(s.Width(s.Fill), s.Padding(2, 18, 2, 20), s.MinHeight(22), s.Align(s.Start)).Draw(func(p *ui.Painter, rect ui.Rect) {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(uiSpacing, settingsPageInset), s.MinHeight(18+2*uiSpacing), s.Align(s.Start)).Draw(func(p *ui.Painter, rect ui.Rect) {
 		if c.multi.Has(r.key.block) {
 			p.Fill(rect, p.Theme().Accent.Alpha(.12), 0)
 		}

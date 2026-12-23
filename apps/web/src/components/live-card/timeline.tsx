@@ -21,14 +21,14 @@ export function Timeline(props: Props) {
     const timeLabel = createMemo(() => timeLabels()[index()])
     const showTimeLabel = createMemo(() => index() === 0 || timeLabel() !== timeLabels()[index() - 1])
     return (
-      <div class={cn("relative min-w-0 pb-2", index() === props.items.length - 1 && "pb-0")}>
+      <div class={cn("relative min-w-0 pb-(--inset-panel)", index() === props.items.length - 1 && "pb-0")}>
         <TimelineRail showLabel={showTimeLabel()} />
-        <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()} class="flex min-w-0 rounded-xl transition-[background-color] outline-none hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400">
+        <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()}>
           <div class="w-5 shrink-0" aria-hidden="true" />
           <div class="min-w-0 flex flex-1 flex-col">
             {showTimeLabel() && (
               <div class="-ml-4 mb-2 mt-1">
-                <span class="inline-flex rounded-3xl bg-muted p-1 text-xs leading-none opacity-80">
+                <span class="inline-flex rounded-full bg-muted p-1 text-xs leading-none opacity-80">
                   {timeLabel()}
                 </span>
               </div>

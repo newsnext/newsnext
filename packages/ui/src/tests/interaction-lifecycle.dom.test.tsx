@@ -39,6 +39,31 @@ function mount(view: Parameters<typeof render>[0], owner = document) {
   return root
 }
 describe("shared interaction lifecycle", () => {
+  it("keeps popup and dialog elevation outside the fallback clip", async () => {
+    mount(() => (
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DropdownMenu open>
+            <DropdownMenuTrigger>Choose</DropdownMenuTrigger>
+            <DropdownMenuContent><DropdownMenuItem>One</DropdownMenuItem></DropdownMenuContent>
+          </DropdownMenu>
+        </DialogContent>
+      </Dialog>
+    ))
+    await settle()
+    for (const [role, layer, material] of [["dialog", "dialog-elevation", "dialog-surface"], ["menu", "popup-elevation", "popup-highlight"]] as const) {
+      const outer = document.querySelector<HTMLElement>(`[role=${role}]`)!
+      expect(outer.classList.contains(layer)).toBe(true)
+      expect(outer.classList.contains("clip-squircle")).toBe(false)
+      const inner = outer.querySelector<HTMLElement>(`.${material}`)!
+      expect(inner.classList.contains("clip-squircle")).toBe(true)
+    }
+    const viewport = document.querySelector("[data-slot=popup-viewport]")!
+    expect(viewport.classList.contains("overflow-y-auto")).toBe(true)
+    expect(viewport.querySelector("[role=menuitem]")?.textContent).toBe("One")
+  })
+
   it("runs a command without a preview or footer", async () => {
     const run = vi.fn()
     mount(() => (
@@ -51,6 +76,10 @@ describe("shared interaction lifecycle", () => {
       </Dialog>
     ))
     await settle()
+    const dialog = document.querySelector("[role=dialog]")!
+    expect(dialog.classList.contains("curve-command")).toBe(true)
+    expect(dialog.firstElementChild!.hasAttribute("data-squircle")).toBe(false)
+    expect(dialog.querySelector(".dialog-surface")!.classList.contains("clip-squircle")).toBe(true)
     expect(document.querySelector("[data-slot=command-preview]")).toBeNull()
     expect(run).not.toHaveBeenCalled()
     document.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))

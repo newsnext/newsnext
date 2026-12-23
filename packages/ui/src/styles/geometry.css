@@ -1,0 +1,28 @@
+/* Fixed geometry remains independent of reading size. Radii are logical lengths.
+   Subtract the actual inset before converting to the native corner extent. */
+@theme static {
+  --inset-command: var(--spacing);
+  --radius-nav: calc(var(--control-compact) / 2 + var(--spacing));
+  --control-height: calc(9 * var(--spacing));
+  --control-compact: calc(8 * var(--spacing));
+  --control-inline: calc(6 * var(--spacing));
+
+  --radius-panel: max(0px, var(--radius-shell) - var(--inset-shell));
+  --radius-row: max(0px, var(--radius-panel) - var(--inset-panel));
+  --radius-option: max(0px, var(--radius-popup) - var(--inset-popup));
+  --radius-island: calc(var(--radius-shell) + var(--inset-shell));
+  --radius-command: calc(var(--radius-shell) + var(--inset-command));
+  --radius-result: max(0px, var(--radius-command) - var(--inset-command) - var(--inset-panel));
+}
+
+:root {
+  --squircle-scale: 2;
+  --corner-scale: 1;
+}
+
+/* Both continuous renderers use the same extent for a logical radius. */
+@supports (corner-shape: squircle) {
+  :root {
+    --corner-scale: var(--squircle-scale);
+  }
+}

@@ -27,7 +27,7 @@ func (settings *nativeSettings) notificationsView() {
 			})
 		})
 	})
-	ui.Text(settingsText("notificationDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(10))
+	ui.Text(settingsText("notificationDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(settingsRowInset))
 	settingsStatus(settings.notificationError.Get, true)
 }
 

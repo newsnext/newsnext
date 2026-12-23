@@ -6,11 +6,12 @@ import type { CardDropDestination } from "@/lib/board/card-drop-target"
 import type { SortableTarget } from "@/lib/board/sortable-data"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 import { dropTargetForElements, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
+import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { animateElement } from "@newsnext/ui/lib/animate"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { BoardFolder, FolderPreview, liveCardFolder } from "@/components/board-folder"
+import { BoardFolder, folderCanvasHeight, FolderPreview, folderRowHeight, folderWidth, liveCardFolder } from "@/components/board-folder"
 import { animateCardPlacement } from "@/components/card-shell/drag-preview"
 import { PhTrash } from "@/components/icons/ph"
 import { readWidgetAppearanceSnapshots } from "@/components/next-layer/catalog/widget-appearance"
@@ -21,13 +22,16 @@ import { getSortableTarget } from "@/lib/board/sortable-data"
 import { deleteLiveCard, moveLiveCard, boards as storeBoards } from "@/store/board"
 import { TITLE_ISLAND_FEATURE_PRIORITY } from "./feature"
 
+const menuInset = INSET_STEPS.shell * SPACING
+const trashWidth = 28 * SPACING
+
 export function getCardDragMenuWidth(count: number) {
   // Up to four folders, with a separate full-height trash target.
-  return count ? Math.min(count, 4) * 180 + 128 : 216
+  return count ? Math.min(count, 4) * (folderWidth + menuInset) + trashWidth + 2 * menuInset : 216
 }
 
-export function getCardDragMenuHeight(count: number, rowHeight = 158) {
-  return count ? rowHeight + 16 : 72
+export function getCardDragMenuHeight(count: number, rowHeight = folderRowHeight) {
+  return count ? rowHeight + 2 * menuInset : 72
 }
 
 function BoardDropTarget(props: {
@@ -109,10 +113,10 @@ export function CardDragTargets(props: {
     })
   })
   return (
-    <div class="flex size-full gap-2 p-2" onClick={event => event.stopPropagation()}>
+    <div class="flex size-full gap-(--inset-shell) p-(--inset-shell)" onClick={event => event.stopPropagation()}>
       {hasBoards() && (
         <div ref={setScroll} class="min-w-0 flex-1 overflow-auto scrollbar-hidden">
-          <div ref={setRow} class="flex w-max gap-1" role="group" aria-label={i18n.t("moveCardToBoard")}>
+          <div ref={setRow} class="flex w-max gap-(--inset-shell)" role="group" aria-label={i18n.t("moveCardToBoard")}>
             <For each={props.boards} keyed={board => board.id}>
               {board => <BoardDropTarget board={board()} incoming={props.incoming} active={targetBoardId() === board().id} />}
             </For>
@@ -125,17 +129,18 @@ export function CardDragTargets(props: {
         variant="ghost"
         aria-label={isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("dropToDelete")}
         data-card-trash
+        style={hasBoards() ? { width: `${trashWidth}px` } : undefined}
         data-over={isOverTrash() ? "" : undefined}
         class={cn(
           "h-full border-0 transition-none",
-          hasBoards() ? "red w-[108px] px-1 py-1.5" : "w-full gap-3 bg-red-500/10 px-2 data-over:bg-red-600",
+          hasBoards() ? "red p-0" : "w-full gap-3 bg-red-500/10 px-2 data-over:bg-red-600",
           isOverTrash() ? "text-primary-foreground" : "text-red-700 dark:text-red-400",
         )}
       >
         {hasBoards()
           ? (
               <FolderPreview name={i18n.t("delete")}>
-                <span class="relative grid h-[84px] place-items-center">
+                <span class="relative grid place-items-center" style={{ height: `${folderCanvasHeight}px` }}>
                   <PhTrash class="size-7" />
                   {isOverTrash() && <span class="absolute inset-x-0 top-[60px] text-xs whitespace-normal text-balance">{i18n.t("releaseToDelete")}</span>}
                 </span>
@@ -156,7 +161,7 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
   const i18n = useI18n()
   const [drag, setDrag] = createSignal<{ target: SortableTarget, boardId: string | null, incoming: BoardFolderItem, folders: BoardFolderModel[] } | null>(null)
   const [destination, setDestination] = createSignal<CardDropDestination | undefined>(undefined)
-  const [rowHeight, setRowHeight] = createSignal(158)
+  const [rowHeight, setRowHeight] = createSignal(folderRowHeight)
   const [viewport, setViewport] = createSignal({ width: window.innerWidth, height: window.innerHeight })
   onSettled(() => {
     const update = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
@@ -191,7 +196,7 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
         return
       // Freeze the order for this gesture, including the island's exit.
       const boards = storeBoards()
-      setRowHeight(158)
+      setRowHeight(folderRowHeight)
       if (target.kind === "card") {
         const source = boards.find(board => board.nowLayer.liveCards.some(card => card.cardId === target.cardId))
         const incoming = source?.nowLayer.liveCards.find(card => card.cardId === target.cardId)?.source.color

@@ -1,5 +1,4 @@
 import type { ComponentProps } from "@solidjs/web"
-import type { SquircleRadius } from "./squircle"
 import { cn } from "@newsnext/ui/lib/utils"
 import { DialogBackdrop, DialogContent as PrimitiveContent, DialogDescription as PrimitiveDescription, DialogTitle as PrimitiveTitle } from "@ui-sdk/solid/dialog"
 import { omit } from "solid-js"
@@ -14,17 +13,27 @@ function backdropClick() {}
 export function DialogContent(props: Omit<ComponentProps<typeof PrimitiveContent>, "class" | "children"> & {
   class?: string
   children?: ComponentProps<"div">["children"]
-  radius?: SquircleRadius | number
   overlayClassName?: string
   surfaceClassName?: string
-  variant?: "bare" | "default"
+  variant?: "bare" | "default" | "flush"
 }) {
   return (
     <>
       {/* A direct click listener keeps Chromium from retargeting edge taps into the dialog.
           The primitive still owns dismissal, including guarded dialogs. */}
       <DialogBackdrop ref={element => element.addEventListener("click", backdropClick)} class={cn("pointer-events-auto fixed inset-0 isolate z-50 m-0 size-full bg-black/75 p-0 transition-opacity duration-150", dialogFade, props.overlayClassName)} />
-      <PrimitiveContent {...omit(props, "class", "children", "radius", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.class)}><SquircleBox radius={props.radius ?? "3xl"} variant={props.variant === "bare" ? "default" : "modal-shell"} class={cn("relative grid size-full", props.surfaceClassName)}>{props.children}</SquircleBox></PrimitiveContent>
+      <PrimitiveContent {...omit(props, "class", "children", "overlayClassName", "surfaceClassName", "variant")} class={cn("pointer-events-auto fixed inset-auto top-1/2 left-1/2 z-50 m-0 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-transparent p-0 text-sm text-foreground outline-none sm:max-w-md transition-[opacity,scale] duration-100 [&:is([data-starting-style],[data-ending-style],[data-closed])]:scale-95", dialogFade, props.variant !== "bare" && "curve-shell dialog-elevation", props.class)}>
+        {props.variant === "bare"
+          ? <div class={cn("relative grid size-full overflow-hidden", props.surfaceClassName)}>{props.children}</div>
+          : (
+              <SquircleBox
+                radius="shell"
+                class={cn("relative grid size-full bg-background dialog-surface", props.variant !== "flush" && "isolate p-(--inset-shell) zenith-theme-400/60", props.surfaceClassName)}
+              >
+                {props.children}
+              </SquircleBox>
+            )}
+      </PrimitiveContent>
     </>
   )
 }

@@ -1,4 +1,5 @@
 import type { ParentProps } from "solid-js"
+import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { Input } from "@newsnext/ui/components/input"
@@ -6,8 +7,6 @@ import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
 import { PhInfo } from "@/components/icons/ph"
-
-export const inlineFieldClass = "rounded-md bg-foreground/5 focus-visible:bg-background/60"
 
 export function EditableInput(props: {
   text: string
@@ -23,7 +22,6 @@ export function EditableInput(props: {
             <Input
               aria-label={props.label}
               variant="inline"
-              class={inlineFieldClass}
               value={props.text}
               onValueChange={value => props.onChange?.(value)}
               onClick={e => e.stopPropagation()}
@@ -49,7 +47,7 @@ export function EditableImage(props: {
               {!props.src
                 ? <Text text="" />
                 : (
-                    <Button type="button" variant="ghost" size="icon" class={cn("size-6 [&_svg:not([class*='size-'])]:size-3", "ml-2 size-5 shrink-0 overflow-hidden bg-background/40 p-0", props.rounded ?? false ? "rounded-full" : "rounded-md")} title={props.src} onClick={() => window.open(props.src, "_blank")}>
+                    <Button type="button" variant="ghost" size="icon" shape={props.rounded ? "pill" : "row"} class="ml-2 size-5 shrink-0 overflow-hidden bg-background/40 p-0 [&_svg:not([class*='size-'])]:size-3" title={props.src} onClick={() => window.open(props.src, "_blank")}>
                       <ProxiedImage class="size-full object-cover" src={props.src} alt={props.alt} />
                     </Button>
                   )}
@@ -71,13 +69,13 @@ export function NumberInput(props: NumberInputProps) {
     const newValue = Math.max(props.min ?? -Infinity, Math.min(props.max ?? Infinity, val))
     props.onChange?.(newValue)
   }
-  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" class={inlineFieldClass} value={props.num ?? 0} onValueChange={value => handleChange(Number(value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
+  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" value={props.num ?? 0} onValueChange={value => handleChange(Number(value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
 }
 export function Text(props: {
   text: string
 }) {
   const isLink = createMemo(() => props.text.startsWith("https://") || props.text.startsWith("http://"))
-  const cssClass = "flex h-6 w-full items-center justify-start rounded-3xl border border-transparent pl-2 font-normal leading-none select-text"
+  const cssClass = "flex h-(--control-inline) w-full items-center justify-start curve-row border border-transparent pl-2 font-normal leading-none select-text"
   const content = createMemo(() => <span class="block max-w-full truncate text-left">{props.text}</span>)
   return (
     <>
@@ -97,7 +95,7 @@ export function Text(props: {
 }
 export function SelectLikeValue(props: ParentProps) {
   return (
-    <span class="flex h-6 w-full items-center justify-start rounded-3xl border border-transparent pl-2 leading-none">
+    <span class="flex h-(--control-inline) w-full items-center justify-start curve-row border border-transparent pl-2 leading-none">
       <span class="flex min-w-0 max-w-full items-center gap-2 text-left">
         {props.children}
       </span>
@@ -107,7 +105,7 @@ export function SelectLikeValue(props: ParentProps) {
 export function Info(props: ParentProps<{ label: string, description?: string }>) {
   const description = createMemo(() => props.description?.trim())
   return (
-    <div class="mb-1 flex min-h-6 w-full items-center gap-3 last:mb-0">
+    <div class="mb-1 flex min-h-(--control-inline) w-full items-center gap-3 last:mb-0">
       <span class="flex w-1/4 shrink-0 items-center gap-2 text-sm leading-5 wrap-anywhere text-muted-foreground">
         {props.label}
         {description() && (
@@ -115,13 +113,14 @@ export function Info(props: ParentProps<{ label: string, description?: string }>
             <HoverCardButton aria-label={description()} class="ml-auto -mr-3 grid size-6 shrink-0 place-items-center rounded-full text-foreground/50 hover:text-foreground/80">
               <PhInfo class="size-3.5" />
             </HoverCardButton>
-            {/* Center the popup icon over the trigger: 12px + 10px padding + 7px icon radius. */}
+            {/* Center the popup icon over the trigger: half the trigger + panel inset + half the icon. */}
             <HoverCardContent
               side="right"
               align="center"
-              sideOffset={-29}
+              sideOffset={-(12 + INSET_STEPS.panel * SPACING + 7)}
               collisionPadding={8}
-              class="w-max max-w-[min(18rem,calc(100dvw-1rem))] flex-row items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-foreground/80 shadow-md ring-0 data-[side=left]:flex-row-reverse"
+              class="w-max max-w-[min(18rem,calc(100dvw-1rem))] text-xs text-foreground/80 shadow-md ring-0"
+              viewportClass="flex-row items-center p-(--inset-panel) group-data-[side=left]/hover-card:flex-row-reverse"
             >
               <PhInfo class="size-3.5 shrink-0 text-foreground/50" />
               <span class="whitespace-pre-wrap wrap-anywhere">{description()}</span>

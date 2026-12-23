@@ -33,13 +33,13 @@ func settingsResetRow(confirm func()) {
 		}
 		return settingsText("resetAction")
 	}
-	ui.Row().Key("clearAllData").Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(12)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+	ui.Row().Key("clearAllData").Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(settingsRowInset)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(uiSpacing)).Children(func() {
 			settingsLabel(settingsText("clearAllData"))
 			ui.Text(settingsText("clearDataDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 		})
-		button := ui.ButtonBase().Label(label).FocusRing(false).Style(s.NoShrink(true), s.Height(26), s.Padding(0, 10),
-			s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(5), s.Radius(13), s.BorderWidth(0))
+		button := ui.ButtonBase().Label(label).FocusRing(false).Style(s.NoShrink(true), s.Height(settingsControlHeight), s.Padding(0, settingsControlInset),
+			s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(uiSpacing), s.Radius(settingsControlRadius), s.BorderWidth(0))
 		settingsButtonSurface(button, true).Style(s.Dynamic(func() s.Attr {
 			if !armed.Get() {
 				return s.Attr{}

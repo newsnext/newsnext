@@ -84,7 +84,7 @@ of specific Bun releases and canary revisions.
 | `bun run desktop:prepare`                            | Generate native locale catalogs                                                               |
 | `bun run generate`                                   | Explicitly regenerate contracts, schemas and native locale catalogs                           |
 | `bun run sources:validate [path]`                    | Validate development Sources, an explicit directory or one manifest                           |
-| `bun run assets:generate`                            | Regenerate brand assets and the shared Widget theme palette                                   |
+| `bun run assets:generate`                            | Regenerate brand assets, shared CSS and Go layout tokens, and Widget themes                   |
 | `bun run release:desktop`                            | Prepare signed release artifacts with macOS notarization. No release publication              |
 
 - Keep workflows in the root `package.json`. Use `bun run --parallel` for

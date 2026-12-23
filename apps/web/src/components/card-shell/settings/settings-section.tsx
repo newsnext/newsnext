@@ -20,17 +20,16 @@ export function CardSettingsSection(props: CardSettingsSectionProps): JSX.Elemen
   const i18n = useI18n()
   const action = useAsyncAction(() => props.errorMessage)
   return (
-    <section class="py-3 text-sm group-data-short/widget:py-1.5">
+    <section class="py-2 first:pt-0 text-sm group-data-short/widget:py-1">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="font-semibold">{props.title}</span>
         {props.editing
           ? (
-              <div class="ml-auto flex flex-wrap gap-1.5">
+              <div class="ml-auto flex flex-wrap gap-1">
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
-                  class="h-6 px-2"
+                  size="xs"
                   disabled={action.isPending}
                   onClick={() => {
                     action.resetError()
@@ -39,18 +38,19 @@ export function CardSettingsSection(props: CardSettingsSectionProps): JSX.Elemen
                 >
                   {i18n.t("cancel")}
                 </Button>
-                {props.onReset && <Button type="button" variant="secondary" size="sm" class="h-6 px-2" disabled={action.isPending} onClick={() => void action.run(props.onReset!)}>{i18n.t("reset")}</Button>}
-                <Button type="button" tone="theme" size="sm" class="h-6 px-2 disabled:opacity-50" disabled={action.isPending || !props.dirty || !(props.valid ?? true)} onClick={() => void action.run(props.onSave)}>{i18n.t("save")}</Button>
+                {props.onReset && <Button type="button" variant="secondary" size="xs" disabled={action.isPending} onClick={() => void action.run(props.onReset!)}>{i18n.t("reset")}</Button>}
+                <Button type="button" tone="theme" size="xs" disabled={action.isPending || !props.dirty || !(props.valid ?? true)} onClick={() => void action.run(props.onSave)}>{i18n.t("save")}</Button>
               </div>
             )
           : (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 title={props.editLabel}
                 aria-label={props.editLabel}
-                class="-mr-1.5 h-6 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+                shape="row"
+                class="-mr-2 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                 disabled={action.isPending}
                 onClick={() => {
                   action.resetError()

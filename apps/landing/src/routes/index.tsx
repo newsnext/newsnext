@@ -58,7 +58,7 @@ function LandingPage() {
 }
 function WaitlistCta() {
   return (
-    <div class="mt-5 flex flex-col items-center gap-2.5">
+    <div class="mt-5 flex flex-col items-center gap-2">
       <a class="inline-flex min-h-12 w-56 items-center justify-center gap-2 rounded-full bg-(--color-theme-500) px-6 py-3 text-sm leading-normal font-medium text-white transition-colors duration-150 ease-out hover:bg-(--color-theme-600) motion-reduce:transition-none" href={WAITLIST_URL} target="_blank" rel="noreferrer">
         <span>Join the waitlist</span>
       </a>
@@ -82,7 +82,7 @@ function WaitlistJoined() {
     return () => clearTimeout(timer)
   })
   return (
-    <div class="mt-5 flex flex-col items-center gap-2.5" role="status">
+    <div class="mt-5 flex flex-col items-center gap-2" role="status">
       <p class="inline-flex min-h-12 w-56 items-center justify-center rounded-full bg-(--color-theme-500) px-6 py-3 text-sm leading-normal font-medium text-white">
         You're on the list!
       </p>
@@ -97,7 +97,7 @@ function IntroOutcome(props: {
   children: JSX.Element
 }) {
   return (
-    <span class="flex flex-col items-center justify-center gap-1.5 text-xs leading-normal font-medium whitespace-nowrap text-(--muted) sm:flex-row sm:gap-2 sm:text-sm">
+    <span class="flex flex-col items-center justify-center gap-2 text-xs leading-normal font-medium whitespace-nowrap text-(--muted) sm:flex-row sm:text-sm">
       <svg class="h-5 w-7 flex-none stroke-current text-(--accent)" viewBox="0 0 36 20" fill="none" stroke-width={1.75} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         {props.children}
       </svg>

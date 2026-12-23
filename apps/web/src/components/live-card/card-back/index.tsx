@@ -4,7 +4,7 @@ import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { createMemo, createSignal } from "solid-js"
-import { CardBackContent, CardShell } from "@/components/card-shell"
+import { CardBackContent, CardShell } from "@newsnext/ui/components/card-shell"
 import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { PhArrowCircleLeftDuotone } from "@/components/icons/ph"
 import { useFeedDefinition } from "@/hooks/use-feed-definition"
@@ -55,7 +55,7 @@ function SavedLiveCardBack(props: LiveCardBackProps) {
                 <Button variant="ghost" size="sm" onClick={() => void definition.refetch()}>{i18n.t("retry")}</Button>
               </div>
             )
-          : !definition.data && <div aria-busy="true" class="my-3 h-4 w-24 animate-pulse rounded bg-foreground/10" />
+          : !definition.data && <div aria-busy="true" class="my-3 h-4 w-24 animate-pulse curve-mark bg-foreground/10" />
       )}
     />
   )

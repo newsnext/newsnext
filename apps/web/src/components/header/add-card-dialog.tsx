@@ -82,7 +82,7 @@ export function AddCardDialog(props: {
             )
           }}
           footer={selected => (
-            <div class="shrink-0 p-3">
+            <div class="shrink-0 p-(--inset-panel)">
               {create.error && <p role="alert" class="mb-2 text-sm text-destructive">{create.error}</p>}
               <Button class="w-full" disabled={!selected() || create.isPending} onClick={() => void add(selected()?.id)}>
                 {create.isPending ? <PhCircleDashed class="animate-spin" /> : <PhPlus />}

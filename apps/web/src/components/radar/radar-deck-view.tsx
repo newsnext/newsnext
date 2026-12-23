@@ -68,7 +68,7 @@ function RadarStackCard(props: RadarStackCardProps) {
         {/* Keep the opaque backing on each rotating face so the deck stays transparent mid-flip. */}
         <Card feed={props.liveCard} onPatchChange={props.onPatchChange} class="h-full w-full [&_[data-card-surface]]:bg-[color-mix(in_srgb,var(--color-theme-400)_45%,var(--background))]" />
       </div>
-      {!active() && <button type="button" tabindex={-1} class="absolute inset-0 rounded-3xl outline-none" onClick={props.onSelect} />}
+      {!active() && <button type="button" tabindex={-1} class="absolute inset-0 curve-shell outline-none" onClick={props.onSelect} />}
     </div>
   )
 }
@@ -295,7 +295,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
           </div>
         )}
         {!!destinations().length && !createAction.error && (
-          <span aria-live="polite" class={cn("px-2 py-0.5 text-center text-xs font-medium text-muted-foreground", hasMultipleCards() && "border-l border-foreground/15 pl-3")}>
+          <span aria-live="polite" class={cn("px-2 py-1 text-center text-xs font-medium text-muted-foreground", hasMultipleCards() && "border-l border-foreground/15 pl-3")}>
             {i18n.t(overBoard() ? "radarReleaseToCreate" : "radarDragToCreate")}
           </span>
         )}
@@ -310,7 +310,7 @@ function RadarDeckContent(props: RadarDeckViewProps) {
           <div data-radar-destinations role="group" aria-label={i18n.t("destinationBoard")} class="relative z-20 h-14">
             <div data-radar-strip inert={destinations().length > 0 && !lift()} class="absolute -top-4 left-1/2 w-max -translate-x-1/2">
               {!!destinations().length && <DynamicIslandBackdrop />}
-              <div ref={destination} class="relative flex items-stretch gap-1 overflow-x-auto rounded-[32px] px-2 py-1 scrollbar-hidden">
+              <div ref={destination} class="relative flex items-stretch gap-(--inset-shell) overflow-x-auto curve-island p-(--inset-shell) scrollbar-hidden">
                 <For each={destinations()} keyed={board => board.id}>
                   {board => (
                     <BoardFolder board={board()} over={overBoard() === board().id} incoming={activeLiveCard()!.source.color} />

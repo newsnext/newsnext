@@ -1,0 +1,77 @@
+@import "./foundations.css";
+@import "./geometry.css";
+
+@theme {
+  --breakpoint-xs: 30rem;
+  --text-xs: calc(0.75rem * var(--app-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--app-font-scale, 1));
+  --text-base: calc(1rem * var(--app-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--app-font-scale, 1));
+  --text-xl: calc(1.25rem * var(--app-font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--app-font-scale, 1));
+}
+
+:root,
+.dark {
+  --popup-highlight: inset 0 1px color-mix(in srgb, var(--control-highlight) 75%, transparent);
+  --popup-elevation:
+    0 0 0 1px color-mix(in srgb, var(--foreground) 6%, transparent), 0 2px 4px -1px rgb(0 0 0 / 8%),
+    0 9px 16px -6px rgb(0 0 0 / 16%);
+}
+
+:root {
+  --background: var(--surface-light);
+  --foreground: var(--ink-light);
+  --primary: var(--color-theme-500);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-neutral-50);
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in oklab, var(--color-neutral-400) 10%, transparent);
+  --muted-foreground: var(--ink-muted-light);
+  --accent: var(--color-neutral-50);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--color-red-500);
+  --border: color-mix(in oklab, var(--color-neutral-700) 20%, transparent);
+  --input: color-mix(in oklab, var(--color-neutral-700) 15%, transparent);
+  --ring: var(--color-theme-400);
+  --control-highlight: rgb(255 255 255 / 45%);
+  --card-reflection: rgb(255 255 255 / 32%);
+  --card-shade: rgb(0 0 0 / 6%);
+}
+
+.dark {
+  --background: var(--surface-dark);
+  --foreground: var(--ink-dark);
+  --primary: var(--color-theme-500);
+  --primary-foreground: var(--color-white);
+  --secondary: var(--color-neutral-800);
+  --secondary-foreground: var(--color-neutral-50);
+  --muted: color-mix(in oklab, var(--color-neutral-400) 10%, transparent);
+  --muted-foreground: var(--ink-muted-dark);
+  --accent: var(--color-neutral-800);
+  --accent-foreground: var(--color-neutral-50);
+  --destructive: var(--color-red-500);
+  --border: color-mix(in oklab, var(--color-white) 10%, transparent);
+  --input: color-mix(in oklab, var(--color-white) 15%, transparent);
+  --ring: var(--color-theme-400);
+  --control-highlight: rgb(255 255 255 / 14%);
+  --card-reflection: rgb(255 255 255 / 12%);
+  --card-shade: rgb(0 0 0 / 17%);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}

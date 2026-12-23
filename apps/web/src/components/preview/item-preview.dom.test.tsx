@@ -22,6 +22,9 @@ it("renders release headings, lists and links in the expanded preview", async ()
   onTestFinished(dispose)
   await vi.waitFor(() => expect(document.querySelector("article h3")?.textContent).toBe("Highlights"))
   expect(document.querySelector("article ul li a")?.getAttribute("href")).toBe("https://example.com/1")
+  const surface = document.querySelector("article")!.closest(".dialog-surface")!
+  expect(surface.classList.contains("curve-shell")).toBe(true)
+  expect(surface.classList.contains("p-(--inset-shell)")).toBe(false)
 })
 
 it("retries a failed Markdown import on the next preview and reuses the successful renderer", async () => {

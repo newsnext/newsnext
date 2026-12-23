@@ -5,7 +5,6 @@ import type { RankingHistoryData, RankingHistoryFeed } from "@/lib/feed/ranking-
 import type { PreviewRecord } from "@/lib/preview/preview-entry"
 import type { NewsItem } from "@/types/feed"
 import { HoverCard, HoverCardContent } from "@newsnext/ui/components/hover-card"
-import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { createContext, createEffect, createMemo, createSignal, deep, onSettled, useContext } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
@@ -68,6 +67,7 @@ export function ItemPreviewProvider(props: ParentProps) {
   let openTimer: ReturnType<typeof setTimeout> | undefined
   let closeTimer: ReturnType<typeof setTimeout> | undefined
   let hoverContent: HTMLDivElement | undefined
+  let hoverViewport: HTMLDivElement | undefined
   const anchor = createMemo(() => {
     const rect = hoverRect()
     return rect ? { getBoundingClientRect: () => rect } : undefined
@@ -122,7 +122,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     if (record() !== current.request.record || resetPictures) {
       setPictureIndex(0)
       setHistory(undefined)
-      if (hoverContent) hoverContent.scrollTop = 0
+      if (hoverViewport) hoverViewport.scrollTop = 0
     }
     setDisplayedSelection(current)
     setRecord(current.request.record)
@@ -305,7 +305,7 @@ export function ItemPreviewProvider(props: ParentProps) {
             }}
           >
             {hasHovered() && record() && (
-              <HoverCardContent ref={[overlayScrollbarsRef(), element => hoverContent = element]} anchor={anchor()} collisionPadding={16} onPointerEnter={cancelClosing} onPointerLeave={closeWithDelay} class={`max-h-[min(24rem,var(--available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--available-width,18rem),18rem)] gap-2 overflow-y-auto ${identity.color} ${expanded() ? "invisible transition-none" : ""}`}>
+              <HoverCardContent ref={element => hoverContent = element} viewportRef={element => hoverViewport = element} anchor={anchor()} collisionPadding={16} onPointerEnter={cancelClosing} onPointerLeave={closeWithDelay} class={`max-h-[min(24rem,var(--available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--available-width,18rem),18rem)] ${identity.color} ${expanded() ? "invisible transition-none" : ""}`}>
                 <ItemPreview item={item()} rankingHistory={currentHistory()} currentPosition={currentPosition()} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
               </HoverCardContent>
             )}

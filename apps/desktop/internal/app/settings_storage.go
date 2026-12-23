@@ -286,7 +286,7 @@ func (settings *nativeSettings) storageView() {
 	st := &settings.storage
 	settingsHeading("storageUsage")
 	settingsGroup(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(14), s.Gap(14)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(settingsRowInset)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 				settingsLabel(func() string {
 					if n := st.usage.Get().total(); n > 0 {
@@ -309,7 +309,7 @@ func (settings *nativeSettings) storageView() {
 		settings.retentionRow(historyStorage, "storageAutoHistoryHelp", false)
 		settings.retentionRow(readStorage, "storageAutoReadHelp", false)
 		ui.ButtonBase().Label(settingsText("storageRules")).Style(
-			s.Width(s.Fill), s.Height(44), s.Padding(0, 12), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Radius(12), s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Width(s.Fill), s.Height(44), s.Padding(0, settingsRowInset), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(uiInsetPanel), s.Radius(settingsGroupRadius), s.Hover(s.Background(s.Palette.SurfaceHover)),
 		).OnClick(func() { st.rules.Set(!st.rules.Peek()) }).Children(func() {
 			settingsLabel(settingsText("storageRules")).Style(s.Grow(1))
 			settingsLabel(func() string {
@@ -327,7 +327,7 @@ func (settings *nativeSettings) storageView() {
 			}).Style(s.FontSize(settingsTextSize(18)), s.TextColor(settingsInk(settingsInkTextFaint)))
 		})
 		ui.Show(st.rules, func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 6, 6)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, uiInsetPanel, uiInsetPanel)).Children(func() {
 				for _, item := range retentionRules {
 					settings.retentionRow(item, item.help, true)
 				}
@@ -382,7 +382,7 @@ var retentionPeriods = []string{"1", "3", "7", "14", "30", "90", "180", "365", "
 
 func (settings *nativeSettings) retentionRow(item storageItem, help string, rule bool) {
 	st := &settings.storage
-	ui.Row().Key(item.label).Style(s.Width(s.Fill), s.Height(44), s.Padding(0, 12), s.Align(s.Center), s.Gap(6)).Children(func() {
+	ui.Row().Key(item.label).Style(s.Width(s.Fill), s.Height(44), s.Padding(0, settingsRowInset), s.Align(s.Center), s.Gap(uiInsetPanel)).Children(func() {
 		title := settingsLabel(settingsText(item.label)).Style(s.MinWidth(0), s.SingleLine(true))
 		ui.Box().Style(s.Grow(1))
 		settingsHelpAfter(func() string { return settingsText(help) }, &title)
@@ -441,7 +441,7 @@ func (st *storageSettings) summarize() storageSummary {
 func (settings *nativeSettings) storageFooter() {
 	st := &settings.storage
 	c := ui.Current()
-	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(10, 20, 16), s.Gap(6)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(uiInsetPanel, settingsPageInset, uiInsetReading), s.Gap(uiInsetPanel)).Children(func() {
 		ui.Show(func() bool { return st.feedback.Get() != "" }, func() { settingsLabel(func() string { return settingsText(st.feedback.Get()) }).Role(ui.RoleStatus) })
 		ui.Button(func() string {
 			if st.cleaning.Get() {
@@ -460,7 +460,7 @@ func (settings *nativeSettings) storageFooter() {
 				return settingsText("storagePickCard")
 			}
 			return settingsText("storagePickHistory")
-		}).Style(s.Width(s.Fill), s.Height(36), s.Radius(10), s.FontSize(settingsTextSize(13)), s.FontWeight(500), s.BorderWidth(0), s.Dynamic(func() s.Attr {
+		}).Style(s.Width(s.Fill), s.Height(36), s.Radius(settingsFieldRadius), s.FontSize(settingsTextSize(13)), s.FontWeight(500), s.BorderWidth(0), s.Dynamic(func() s.Attr {
 			theme := c.Theme()
 			if st.summary.Get().selected == 0 || st.loading.Get() {
 				return s.Of(s.Background(settingsInkForTheme(theme, settingsInkGroup)), s.TextColor(settingsInkForTheme(theme, settingsInkTextMuted)))
@@ -480,9 +480,9 @@ func (settings *nativeSettings) storageDetail() {
 		}
 		source := st.source.Peek()
 		rows := p.groups[source]
-		ui.Row().Style(s.Width(s.Fill), s.Gap(16), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetReading), s.Align(s.Center)).Children(func() {
 			st.ring(rows)
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start), s.Gap(10)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start), s.Gap(uiInsetPanel)).Children(func() {
 				settingsLabel(settingsText("storageRange")).Style(s.FontWeight(600))
 				ui.DynamicOn(func() string { return settingsText("storage7") }, func(_ string) {
 					settingsSegments("storagePeriod", []string{"7", "30", "90", "all", "custom"}, []string{settingsText("storage7"), settingsText("storage30"), settingsText("storage90"), settingsText("storageAll"), settingsText("storageCustom")}, st.period.Get, func(v string) {
@@ -558,7 +558,7 @@ func (st *storageSettings) selectionList(rows []storageRow, source string) {
 				return fmt.Sprintf("%s  ·  %s %d / %d", settingsText(heading), settingsText("storageChosen"), sum.chosen, sum.count)
 			}
 			return settingsText(heading)
-		}).Style(s.Grow(1), s.PaddingLeft(10), s.TextColor(settingsInk(settingsInkTextMuted)))
+		}).Style(s.Grow(1), s.PaddingLeft(settingsRowInset), s.TextColor(settingsInk(settingsInkTextMuted)))
 		settingsAction(func() string {
 			if sum := st.summary.Get(); sum.chosen > 0 && sum.chosen == sum.count {
 				return settingsText("storageDeselect")
@@ -587,7 +587,7 @@ func (st *storageSettings) selectionList(rows []storageRow, source string) {
 			}
 		}
 		if len(special)+len(regular) == 0 {
-			settingsGroup(func() { settingsLabel(settingsText("storageEmpty")).Style(s.Padding(14)) })
+			settingsGroup(func() { settingsLabel(settingsText("storageEmpty")).Style(s.Padding(settingsRowInset)) })
 			return
 		}
 		render := func(indices []int) {
