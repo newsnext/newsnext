@@ -126,9 +126,12 @@ of specific Bun releases and canary revisions.
   its service worker. The hosted site defaults to the production daemon on
   `localhost:7331`. Keep HMR independent of PWA caching.
 - Keep Web mode flags in `apps/web/src/lib/runtime.ts`, service selection in
-  `lib/backend.ts`, and worker registration in `lib/pwa-update.ts`. The first
-  successful connection enters the app without reloading. Reload when changing
-  the origin of already initialized stores.
+  `lib/backend.ts`, and worker registration in `lib/pwa-update.ts`. Connect and
+  App share one HTML document and load through separate dynamic imports. Hosted
+  preloads App for automatic connections or on manual submit. Defer first-time
+  worker installation until the manual handshake succeeds. The first successful
+  connection enters the app without reloading. Reload when changing the origin
+  of already initialized stores.
 - Use the compiled SDK parameter check for Web catalogs and share constraint
   validation with Source authoring. Keep detailed TypeBox diagnostics out of
   browser imports. Compare compressed entry dependencies and total JS/CSS when
@@ -779,7 +782,7 @@ of specific Bun releases and canary revisions.
   using `NEWSNEXT_MACOS_SIGNING_IDENTITY` for production or
   `NEWSNEXT_MACOS_DEVELOPMENT_SIGNING_IDENTITY` for development and verification.
 
-- Development uses Bun, Go 1.27.3+, daemon moejs `v0.1.1`, MyGo Go
+- Development uses Bun, Go 1.27.3+, daemon moejs `v0.2.0-alpha.6`, MyGo Go
   `v1.0.0-beta.14`, and MyGo npm tooling `1.0.0-beta.14`.
   Linux desktop builds require GTK 4.14+ and WebKitGTK. Keep WebView2
   enabled on Windows.

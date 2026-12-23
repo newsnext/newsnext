@@ -31,7 +31,7 @@
       "solid-js": "2.0.5",
       "tailwind-variants": "^4.1.0",
       "tailwindcss": "^4.3.5",
-      "vite": "^8.4.2",
+      "vite": "^8.4.5",
       "wrangler": "^4.173.1"
     }
   },

@@ -6,7 +6,7 @@ require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/MoeForge/moego v0.1.0-alpha.6
-	github.com/MoeForge/moejs v0.1.1
+	github.com/MoeForge/moejs v0.2.0-alpha.6
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/andybalholm/cascadia v1.3.5
 	github.com/coder/websocket v1.8.16

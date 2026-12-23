@@ -12,8 +12,8 @@ export function preloadApp(mode: string): Plugin {
       if (!bundle || path === "/radar.html") return
       const main = Object.values(bundle).find(chunk => chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/entrypoints/app/main.tsx"))
       if (!main) throw new Error("Missing Web application entry")
-      // Hosted startup can stop at the backend selector. Only LAN preloads the full graph.
-      if (mode === "hosted") return [modulePreload(main.fileName)]
+      // Bootstrap activates this link only when it starts a connection.
+      if (mode === "hosted") return [{ tag: "link", attrs: { id: "newsnext-app", crossorigin: true, href: `/${main.fileName}` } }]
       const modules = new Set([main.fileName])
       const styles = new Set<string>()
       for (const name of modules) {

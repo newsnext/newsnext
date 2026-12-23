@@ -5,19 +5,19 @@ import { createSignal, Show } from "solid-js"
 import { localWebFallback } from "@/lib/backend"
 import { i18next } from "@/lib/i18n"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
-import { PhInfoDuotone, PhMonitor, PhWarningCircle } from "./icons/ph"
+import { PhInfoDuotone, PhMonitor, PhWarningCircle } from "@/components/icons/ph"
 
-interface BackendConnectionProps {
+interface ConnectProps {
   connect: (address: string) => Promise<void>
   initialAddress: string
   initialError?: unknown
 }
 
-export function renderBackendConnection(props: BackendConnectionProps) {
-  return renderPersistentSolidRoot(document.getElementById("root")!, () => <BackendConnection {...props} />)
+export function renderConnect(props: ConnectProps) {
+  return renderPersistentSolidRoot(document.getElementById("root")!, () => <Connect {...props} />)
 }
 
-function BackendConnection(props: BackendConnectionProps) {
+function Connect(props: ConnectProps) {
   const locale = "en"
   const t = i18next.getFixedT(locale)
   document.documentElement.lang = locale

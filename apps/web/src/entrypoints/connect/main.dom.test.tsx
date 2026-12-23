@@ -2,14 +2,14 @@
 import { expect, it, vi } from "bun:test"
 import { flush } from "solid-js"
 import { localWebFallback } from "@/lib/backend"
-import { renderBackendConnection } from "./backend-connection"
+import { renderConnect } from "./main"
 
 it("submits the edited service address instead of the initial value", async () => {
   const connect = vi.fn(async () => {})
   const root = document.createElement("div")
   root.id = "root"
   document.body.append(root)
-  const dispose = renderBackendConnection({ initialAddress: "http://localhost:7332", connect })
+  const dispose = renderConnect({ initialAddress: "http://localhost:7332", connect })
   try {
     flush()
     const input = root.querySelector("input")!
@@ -44,7 +44,7 @@ it("offers the local Web UI only for failed HTTP loopback connections from HTTPS
   const root = document.createElement("div")
   root.id = "root"
   document.body.append(root)
-  const dispose = renderBackendConnection({
+  const dispose = renderConnect({
     initialAddress: "http://localhost:7331",
     initialError: new TypeError("Load failed"),
     connect: async () => {

@@ -8,9 +8,10 @@ import { isHosted, pwaEnabled } from "./lib/runtime"
 import "./styles/index.css"
 
 syncBrowserTheme()
-if (pwaEnabled) registerPwa()
 
-async function readDaemonInfo() {
+async function handshake() {
+  // A manual handshake can start the download without initializing the stores.
+  if (isHosted) document.querySelector<HTMLLinkElement>("#newsnext-app")?.relList.add("modulepreload")
   const { deepLinkScheme } = await daemonCall<{ deepLinkScheme: unknown }>("app.info", {}, { signal: AbortSignal.timeout(10000) })
   setDaemonDeepLinkScheme(deepLinkScheme)
 }
@@ -20,6 +21,8 @@ async function start() {
   // Imported application stores are bound to the origin at module initialization.
   let loadedFor: string | undefined
   async function render(ready?: Promise<void>) {
+    // Installing the worker precaches the entire app. Wait until we need it.
+    if (pwaEnabled && !loadedFor) registerPwa()
     loadedFor = getDaemonBackend()
     const earlyStream = !isHosted && ready !== undefined
     let snapshot: ApplicationState | undefined
@@ -53,15 +56,15 @@ async function start() {
   if (autoConnect) {
     try {
       if (isHosted) setDaemonBackend(initialAddress)
-      await render(readDaemonInfo())
+      await render(handshake())
       return
     } catch (error) {
       initialError = error
     }
   }
 
-  const { renderBackendConnection } = await import("./components/backend-connection")
-  renderBackendConnection({ initialAddress, initialError, connect })
+  const { renderConnect } = await import("./entrypoints/connect/main")
+  renderConnect({ initialAddress, initialError, connect })
 
   async function connect(value: string) {
     setDaemonBackend(value)
@@ -70,7 +73,7 @@ async function start() {
       location.assign(address)
       return
     }
-    await readDaemonInfo()
+    await handshake()
     if (isHosted) saveBackend(address)
     const url = new URL(location.href)
     url.searchParams.delete("connect")
