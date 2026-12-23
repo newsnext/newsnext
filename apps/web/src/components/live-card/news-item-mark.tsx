@@ -14,14 +14,14 @@ export function NewsItemMark(props: { picture: SemanticPicture, size?: "default"
     return `${(props.size === "large" ? 1.25 : 1) * Math.max(1, Math.min(3, ratio))}rem`
   })
   return (
-    <span role={props.picture.label ? "img" : undefined} aria-label={props.picture.label} title={props.picture.label} style={{ width: width() }} class={cn("inline-block shrink-0 align-middle", props.size === "large" ? "size-5" : "size-4")}>
+    <span role={props.picture.label ? "img" : undefined} aria-label={props.picture.label} title={props.picture.label} style={{ width: width() }} class={cn("shrink-0", props.size === "large" ? "h-5" : "h-4")}>
       <ProxiedImage
         src={props.picture.src}
         alt=""
         aria-hidden="true"
         loading="eager"
         fetchpriority="low"
-        class="block size-full object-contain"
+        class="size-full object-contain"
         style={{ transform: calibration.scale === 1 ? undefined : `scale(${calibration.scale})`, visibility: calibration.pending ? "hidden" : undefined }}
         onLoad={(event) => {
           const image = event.currentTarget

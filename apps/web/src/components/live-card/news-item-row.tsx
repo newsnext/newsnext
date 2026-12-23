@@ -115,12 +115,10 @@ export function NewsItemSummary(props: NewsItemSummaryProps) {
     <span class="min-w-0 flex-1 overflow-hidden text-base max-h-[3lh]">
       {/* WebKit needs the inline form for stable baselines; Chromium keeps the block form. */}
       <span class="w-full line-clamp-3 max-h-[3lh] supports-[font:-apple-system-body]:[display:-webkit-inline-box]">
-        {presentation().icon && (<SemanticImage picture={presentation().icon!} class="mr-1" />)}
-        {/* The parent sets the line height. Center the text box alongside inline images and annotations. */}
-        <span data-news-item-title class="mr-1 align-middle leading-none">
-          {presentation().title}
-        </span>
-        <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} annotationSuffix={props.annotationSuffix} />
+        {/* Center icons and annotations in the line box without shifting the title baseline. */}
+        {presentation().icon && <SemanticImage picture={presentation().icon!} class="mr-1 h-lh align-top" />}
+        <span class="mr-1">{presentation().title}</span>
+        <NewsItemAnnotation mark={presentation().mark} stats={presentation().stats} annotation={presentation().annotation} annotationSuffix={props.annotationSuffix} class="h-lh align-top" />
       </span>
     </span>
   )
