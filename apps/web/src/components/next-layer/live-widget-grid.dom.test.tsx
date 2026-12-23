@@ -1,9 +1,10 @@
 /** @jest-environment happy-dom */
 import type { JSX } from "@solidjs/web"
+import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
-import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { createSignal, flush, For } from "solid-js"
-import { afterEach, expect, it, vi } from "bun:test"
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/solid-query"
+import { createSignal, flush } from "solid-js"
+import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
 import { LiveWidgetGrid } from "./live-widget-grid"
@@ -16,25 +17,7 @@ vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () =>
 vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } }] } }] }))
 vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
-vi.mock("./grid/sortable-widget-grid", () => ({ SortableWidgetGrid: (props: { nodes: Array<{ id: string }>, renderItem: (node: () => { id: string }, slot: { current: HTMLElement | null }) => JSX.Element }) => (
-  <div>
-    <For each={props.nodes} keyed={node => node.id}>
-      {(node) => {
-        const slot = { current: null as HTMLElement | null }
-        return (
-          <div
-            class="widget-slot"
-            ref={(element) => {
-              slot.current = element
-            }}
-          >
-            <div data-widget-transition>{props.renderItem(node, slot)}</div>
-          </div>
-        )
-      }}
-    </For>
-  </div>
-) }))
+vi.mock("@/hooks/use-dnd-context", () => ({ DndContext: (props: { children: JSX.Element }) => props.children }))
 vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown, ui: { presentation?: string } }) => <output data-mode={props.ui.presentation}>{JSON.stringify(props.items)}</output> }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
@@ -73,11 +56,53 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   })
   const root = document.createElement("div")
   document.body.append(root)
-  disposers.push(render(() => <QueryClientProvider client={client}><ItemPreviewProvider><LiveWidgetGrid boardId="board" viewReady /></ItemPreviewProvider></QueryClientProvider>, root))
+  const ready = vi.fn()
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800)
+  disposers.push(render(() => (
+    <QueryClientProvider client={client}>
+      <ScrollProgressContext value={{ rootScrollContainer: root, rootScrollContainerRef: { current: root } }}>
+        <ItemPreviewProvider><LiveWidgetGrid boardId="board" viewReady onReady={() => ready(root.querySelector("[data-widget-transition]"))} /></ItemPreviewProvider>
+      </ScrollProgressContext>
+    </QueryClientProvider>
+  ), root))
   disposers.push(() => client.clear())
   disposers.push(() => vi.unstubAllGlobals())
-  return { client, root, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
+  return { client, root, ready, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
 }
+
+it("waits for the measured Widget slot before starting a cold Board entrance", async () => {
+  const catalog = Promise.withResolvers<typeof manifest[]>()
+  mocks.catalog.mockReturnValueOnce(catalog.promise)
+  mocks.snapshot.mockReturnValueOnce(Promise.withResolvers<never>().promise)
+  const { client, root, ready } = mountGrid()
+  await vi.waitFor(() => expect(client.getQueryData(["daemon-status"])).toBeDefined())
+  expect(ready).not.toHaveBeenCalled()
+  catalog.resolve([manifest])
+  await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce())
+  const target = root.querySelector("[data-widget-transition]")
+  expect(target).not.toBeNull()
+  expect(ready).toHaveBeenCalledWith(target)
+})
+
+it("reveals the offline state when both initial queries are paused", async () => {
+  const online = onlineManager.isOnline()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(online))
+  const { root, ready } = mountGrid()
+  await vi.waitFor(() => expect(root.textContent).toContain("serviceNotRunning"))
+  expect(ready).toHaveBeenCalledExactlyOnceWith(null)
+  expect(mocks.catalog).not.toHaveBeenCalled()
+})
+
+it("reveals the error state if the daemon disconnects before the first status arrives", async () => {
+  mocks.status.mockReturnValueOnce(Promise.withResolvers<never>().promise)
+  const { client, root, ready } = mountGrid()
+  await vi.waitFor(() => expect(client.getQueryData(["widget-catalog"])).toBeDefined())
+  expect(ready).not.toHaveBeenCalled()
+  daemonEvents.dispatchEvent(new Event("disconnected"))
+  await vi.waitFor(() => expect(root.textContent).toContain("serviceNotRunning"))
+  expect(ready).toHaveBeenCalledExactlyOnceWith(null)
+})
 
 it("applies placement display overrides without loading the data again", async () => {
   const [metadata, setMetadata] = createSignal<{ icon?: string, presentation?: string }>({})
@@ -103,7 +128,7 @@ it("applies placement display overrides without loading the data again", async (
 })
 
 it("retains mounted Widget views after a catalog refresh fails", async () => {
-  const { client, root } = mountGrid()
+  const { client, root, ready } = mountGrid()
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
   const content = root.querySelector("output")
   mocks.catalog.mockRejectedValue(new Error("Offline"))
@@ -111,6 +136,7 @@ it("retains mounted Widget views after a catalog refresh fails", async () => {
   expect(root.querySelector("output")).toBe(content)
   expect(root.textContent).toContain("Saved content")
   expect(root.textContent).toContain("loadWidgetsFailed")
+  expect(ready).toHaveBeenCalledOnce()
 })
 
 it("retains mounted Widget views while reconnecting and revalidating the catalog", async () => {

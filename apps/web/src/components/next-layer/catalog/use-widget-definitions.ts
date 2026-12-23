@@ -28,7 +28,8 @@ export function useWidgetDefinitions() {
   })
   useDaemonEvent("disconnected", () => {
     void client.cancelQueries({ queryKey: statusKey })
-    client.setQueryData<DaemonStatus>(statusKey, previous => previous && { ...previous, ready: false, state: "serviceNotRunning" })
+    // Cancellation can leave the first status pending without a cached result.
+    client.setQueryData<DaemonStatus>(statusKey, previous => ({ capabilities: [], ...previous, ready: false, state: "serviceNotRunning" }))
   })
 
   const catalog = createMemo<{ widgets: LocalWidgetManifest[], error?: string }>((previous) => {
@@ -48,7 +49,9 @@ export function useWidgetDefinitions() {
       return catalog().widgets
     },
     get isLoading() {
-      return status.isLoading || entries.isLoading
+      // Before subscription, cold queries are pending but not yet fetching.
+      // Reporting an empty layer then would start the entrance without its slots.
+      return (status.isPending && !status.isPaused) || (entries.isPending && !entries.isPaused)
     },
     get connected() {
       return connected()
