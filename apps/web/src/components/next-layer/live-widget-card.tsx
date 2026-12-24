@@ -5,15 +5,13 @@ import type { Board, LiveWidgetLayout } from "@/lib/board"
 import type { BoardItemTarget } from "@/lib/board/board-item"
 import type { WidgetAppearanceSnapshot } from "./catalog/widget-appearance"
 import type { LocalWidgetManifest } from "./catalog/widget-manifest"
-import { widgetVisibleInterval } from "@newsnext/sdk/models"
+import { validateFeedParamValue } from "@newsnext/source-engine/params"
 import { createMemo, createSignal, deep, untrack } from "solid-js"
 import { CardBackFace } from "@/components/card-shell/card-back-face"
 import { CardFrontFace } from "@/components/card-shell/card-front-face"
 import { CardFrame } from "@/components/card-shell/card-frame"
-import { CardHeaderActionButton } from "@/components/card-shell/card-header"
 import { DeleteCardButton } from "@/components/card-shell/settings/delete-card-button"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { PhArrowCounterClockwise } from "@/components/icons/ph"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { CardNewsList } from "@/components/live-card/card-items"
 import { useCardActivity } from "@/hooks/use-card-activity"
@@ -62,11 +60,16 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     return { key, title: param.title, all: rule.type === "board", ids }
   }))
   const resolvedParams = createMemo(() => Object.fromEntries([
-    ...Object.entries(frame.widget.params ?? {}).map(([key, param]) => [key, deep(frame.patch?.params?.[key] ?? param.default)]),
+    ...Object.entries(frame.widget.params ?? {}).map(([key, param]) => {
+      const value = deep(frame.patch?.params?.[key] ?? param.default)
+      const normalized = validateFeedParamValue(param, value)
+      return [key, normalized.valid ? normalized.value : value]
+    }),
     ...selections().map(({ key, ids }) => [key, ids]),
   ]))
   const dataQuery = useWidgetData(() => ({
     widgetId: frame.widget.id,
+    liveWidgetId: target?.id,
     cardIds: cardIds(),
     dataRevision: frame.widget.dataRevision,
     params: resolvedParams(),
@@ -80,7 +83,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
       return i18n.t("widgetRefreshFailed")
     return dataQuery.error?.message
   })
-  const isContentLoading = createMemo(() => frame.widget.hasData && !errorMessage() && !dataQuery.data && (widgetVisibleInterval(frame.widget.on) !== false || dataQuery.isFetching))
+  const isContentLoading = createMemo(() => frame.widget.hasData && !errorMessage() && dataQuery.isLoading)
   const [viewStatus, setViewStatus] = createSignal<string>()
   const viewData = createMemo(() => {
     const data = dataQuery.data?.data
@@ -145,11 +148,6 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
             fetching={dataQuery.isFetching}
             status={statusMessage()}
             clipOnChild={frame.widget.view?.preset === "live-card"}
-            actions={target && frame.widget.hasData && (
-              <CardHeaderActionButton type="button" aria-label={i18n.t("refresh")} title={i18n.t("refresh")} disabled={!active() || dataQuery.isFetching} onClick={() => void dataQuery.refetch()}>
-                <PhArrowCounterClockwise class={dataQuery.isFetching ? "motion-safe:animate-spin [animation-direction:reverse]" : undefined} />
-              </CardHeaderActionButton>
-            )}
           >
             {frame.widget.view?.preset === "live-card"
               ? (
@@ -189,7 +187,9 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
         )}
         back={face => target && (
           <CardBackFace
+            active={face.active && active()}
             definitionId={frame.widget.id}
+            refresh={frame.widget.hasData ? dataQuery : undefined}
             target={target}
             avatarSeed={frame.widget.id}
             icon={preview().icon || frame.widget.icon}

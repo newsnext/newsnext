@@ -67,7 +67,6 @@ export const widgetTriggersDefinition = strictObject({
     timezone: nonBlank(),
   }), { minItems: 1, maxItems: 16 })),
   data_changed: Type.Optional(strictObject({ cards: Type.Optional(Type.Array(identifier(), { uniqueItems: true })) })),
-  manual: Type.Optional(strictObject({})),
 })
 
 const queries = Type.Record(identifier(), widgetQuery, { additionalProperties: false, minProperties: 1 })

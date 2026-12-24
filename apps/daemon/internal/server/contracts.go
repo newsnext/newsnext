@@ -28,6 +28,7 @@ type contractSet struct {
 	AppearanceDefaultsOnMissing []string           `json:"appearanceDefaultsOnMissing"`
 	Environments                map[string]Object  `json:"environments"`
 	Actions                     []ActionDescriptor `json:"actions"`
+	WidgetQueries               []string           `json:"widgetQueries"`
 	Schemas                     map[string]Object  `json:"schemas"`
 }
 

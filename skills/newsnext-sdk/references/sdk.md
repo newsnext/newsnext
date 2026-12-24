@@ -213,6 +213,8 @@ Choose a read that matches the task:
 | ------------------------------------------------- | ------------------------------------------------------------ |
 | Saved LiveCard data without a refresh             | `client.actions.liveCard.readSnapshot({ cardId })`           |
 | Refresh a LiveCard                                | `client.actions.liveCard.load({ cardId })`                   |
+| Read a saved LiveWidget's snapshot                | `client.actions.liveWidget.readSnapshot({ liveWidgetId })`   |
+| Refresh a saved LiveWidget                        | `client.actions.liveWidget.load({ liveWidgetId })`           |
 | Run a Widget without installing it                | `client.widgets.data({ widgetId, cardIds, params })`         |
 | Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
 
@@ -233,8 +235,12 @@ card defaults, then Feed defaults for the current parameters. Resetting
 edits preserves defaults. Changing or resetting parameters clears card
 defaults tied to the previous selection.
 
-Running a Widget leaves its Feeds unchanged. `readSnapshot` returns the latest
-matching result, including stale data, or `null`. See the
+For a saved LiveWidget, the daemon resolves the current Board, parameter
+overrides and defaults. Use the definition methods for a preview, a data-only
+Widget or a test with explicit inputs. Both return `{ data, refreshedAt, errors }`.
+`readSnapshot` includes stale data and returns `null` when no matching result
+exists. A background failure without a saved result raises `WIDGET_REFRESH_FAILED`.
+Running a Widget leaves its Feeds unchanged. See the
 [Widget workflow](widget-authoring.md#custom-callbacks) for the result shape,
 input scope and reuse rules.
 

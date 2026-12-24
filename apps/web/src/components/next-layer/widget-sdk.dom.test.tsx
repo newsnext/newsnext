@@ -1,10 +1,35 @@
 /** @jest-environment happy-dom */
 import { resolve } from "node:path"
+import { createClient } from "@newsnext/sdk/widget"
 import { expect, it, vi } from "bun:test"
 import { daemonEvents, daemonWidget } from "@/lib/daemon"
 import { bindWidgetSdk } from "./widget-sdk"
 
 vi.mock("@/lib/daemon", () => ({ daemonEvents: new EventTarget(), daemonWidget: vi.fn(async () => [null]) }))
+
+it("binds iframe SDK data calls to the frame's definition through the message channel", async () => {
+  const child = new EventTarget() as Window
+  const parent = {
+    postMessage(data: unknown, _: string, ports: MessagePort[]) {
+      child.dispatchEvent(new MessageEvent("message", { source: child, data, ports }))
+    },
+  }
+  vi.stubGlobal("window", Object.assign(child, { parent }))
+  const unbind = bindWidgetSdk({ contentWindow: child } as HTMLIFrameElement, { widgetId: "clock", liveWidgetId: "here", refresh: async () => {} })
+  try {
+    const frame = createClient({ timeoutMs: 1000 })
+    expect(frame).not.toHaveProperty("cache")
+    expect(frame.history).not.toHaveProperty("export")
+    expect(await frame.widgets.readSnapshot()).toBeNull()
+    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widgets.readSnapshot", widgetId: "clock" }, expect.anything())
+    const forged = { widgetId: "other", params: { count: 3 } }
+    await frame.widgets.data(forged)
+    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widgets.data", widgetId: "clock", params: forged.params }, expect.anything())
+  } finally {
+    unbind()
+    vi.unstubAllGlobals()
+  }
+})
 
 it("binds frame operations and storage notifications to the mounted placement", async () => {
   const postMessage = vi.fn()

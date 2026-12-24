@@ -22,7 +22,7 @@ func TestActionRegistry(t *testing.T) {
 		}
 		found := false
 		for _, a := range values.([]any)[0].([]ActionDescriptor) {
-			if a.Kind != "query" || strings.HasPrefix(a.Name, "developer.") || a.Name == "daemon.getLogs" {
+			if a.Kind != "query" || strings.HasPrefix(a.Name, "developer.") || a.Name == "daemon.getLogs" || a.Name == "liveWidget.readSnapshot" || a.Name == "liveWidget.load" {
 				t.Fatal("View advertised a forbidden Action", a.Name)
 			}
 			found = found || a.Name == "board.list"
@@ -30,7 +30,7 @@ func TestActionRegistry(t *testing.T) {
 		if !found {
 			t.Fatal("Missing board.list")
 		}
-		for _, name := range []string{"feed.load", "board.create", "developer.runFeed"} {
+		for _, name := range []string{"feed.load", "board.create", "developer.runFeed", "liveWidget.readSnapshot", "liveWidget.load"} {
 			_, err := app.widgetCall(ctx, Object{"version": 1, "method": "actions.execute", "name": name, "input": Object{}})
 			if err == nil || errorValue(err).Code != "FORBIDDEN" {
 				t.Fatalf("View access to %s: %v", name, err)
@@ -42,7 +42,7 @@ func TestActionRegistry(t *testing.T) {
 		write(filepath.Join(wd, "data.js"), `export async function load(_, {client}) {
   const {actions} = client
   if (!(await actions.list({name:"feed.load"})).length) throw new Error("Missing feed.load")
-  for (const name of ["board.create","developer.runFeed","feed.cancel"]) {
+  for (const name of ["board.create","developer.runFeed","feed.cancel","liveWidget.readSnapshot","liveWidget.load"]) {
     if ((await actions.list({name})).length) throw new Error("Denied Action visible: "+name)
     try { await actions.execute(name); throw new Error("Unexpected permission: "+name) }
     catch(e) { if (e.code !== "FORBIDDEN") throw e }

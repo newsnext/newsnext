@@ -67,4 +67,6 @@ var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.liveCard.load", "{ cardId }"},
 	{"actions.liveCard.readSnapshot", "{ cardId }"},
 	{"actions.liveCard.readSummaries", "{ cardIds }"},
+	{"actions.liveWidget.readSnapshot", "{ liveWidgetId }"},
+	{"actions.liveWidget.load", "{ liveWidgetId, trigger? }"},
 }

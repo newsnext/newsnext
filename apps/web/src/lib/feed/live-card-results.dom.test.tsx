@@ -34,13 +34,19 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
-function mountCard(client: QueryClient, active = () => true) {
+function mountCard(client: QueryClient, active = () => true, params: () => Record<string, string> = () => ({})) {
   const card = createLiveCard({ cardId: "card", historyScopeId: "history", feedId: feed.id, source: feed.source, patch: {}, createdAt: 1 }, "board", { feed, metadata: feed.metadata })
   function Panel() {
     const documentVisible = useDocumentVisible()
-    const query = useFeedQuery({ feed: card, cardId: "card", get active() {
-      return active() && documentVisible()
-    } })
+    const query = useFeedQuery({
+      get feed() {
+        return { ...card, paramsValue: params() }
+      },
+      cardId: "card",
+      get active() {
+        return active() && documentVisible()
+      },
+    })
     return <output>{query.items[0]?.title.join("") ?? "Loading"}</output>
   }
   const root = document.createElement("div")
@@ -106,7 +112,7 @@ it("keeps the initial refresh when the stream opens late and recovers after a re
 it("retains offscreen content without refreshing invalidated queries until re-entry", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const [active, setActive] = createSignal(false)
-  setLiveCardResult(client, "card", result(100))
+  setLiveCardResult(client, result(100))
   mocks.readSnapshot.mockResolvedValue(result(100))
   mocks.load.mockResolvedValue(result(200))
   const root = mountCard(client, active)
@@ -130,7 +136,7 @@ it("retains offscreen content without refreshing invalidated queries until re-en
 it("keeps hidden-document content readable and resumes refreshing on visibility", async () => {
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  setLiveCardResult(client, "card", result(100))
+  setLiveCardResult(client, result(100))
   mocks.readSnapshot.mockResolvedValue(result(100))
   mocks.load.mockResolvedValue(result(200))
   const root = mountCard(client)
@@ -141,4 +147,25 @@ it("keeps hidden-document content readable and resumes refreshing on visibility"
   document.dispatchEvent(new Event("visibilitychange"))
   await vi.waitFor(() => expect(root.textContent).toBe("Item 200"))
   expect(mocks.load).toHaveBeenCalledOnce()
+})
+
+it("cancels a saved card's previous request when its inputs change under the same key", async () => {
+  const client = new QueryClient()
+  const [params, setParams] = createSignal({ user: "alice" })
+  const first = Promise.withResolvers<LiveCardReadResult>()
+  const next = Promise.withResolvers<LiveCardReadResult>()
+  mocks.readSnapshot.mockResolvedValueOnce(result(100)).mockResolvedValue({ ...result(200), content: null })
+  mocks.load.mockReturnValueOnce(first.promise).mockReturnValueOnce(next.promise)
+  const root = mountCard(client, () => true, params)
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 100"))
+  const signal = mocks.load.mock.calls[0]![1].signal as AbortSignal
+  setParams({ user: "bob" })
+  await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2))
+  expect(signal.aborted).toBe(true)
+  first.resolve(result(400))
+  await first.promise
+  expect(root.textContent).toBe("Item 100")
+  next.resolve({ ...result(300), inputKey: getLiveCardInputKey({ feedId: feed.id, patch: { params: params() } }) })
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 300"))
+  expect(client.getQueryCache().getAll().map(query => query.queryKey)).toEqual([["card", "card"]])
 })

@@ -21,7 +21,7 @@ const list = {
     limit: { type: "number", title: "Limit", default: 7 },
     cards: { type: "liveCards", title: "Cards", default: { type: "board" } },
   },
-  on: { manual: {} },
+  on: {},
 }
 const pipeline = { id: "hidden", hasView: false }
 const getWidgets = vi.fn(async (): Promise<unknown[]> => [pipeline, list, clock])

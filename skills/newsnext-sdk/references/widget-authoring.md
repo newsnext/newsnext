@@ -32,14 +32,14 @@ Widget definitions follow `on → loader → view`. `on` combines:
   "schedule": [
     { "cron": "0 * * * *", "timezone": "Asia/Shanghai" }
   ],
-  "data_changed": { "cards": ["live-card-id"] },
-  "manual": {}
+  "data_changed": { "cards": ["live-card-id"] }
 }
 ```
 
 `on` controls Data refresh and requires `loader`. View-only Widgets omit `on`.
-For Widgets with Data, omitted `on` uses visible refresh. `{}` enables manual execution only. Manual
-execution always remains available. Intervals range from 10 seconds to 365 days,
+Manual refresh is always available for a Widget with a loader. Omit `on` to refresh
+every five minutes while visible. Use `"on": {}` to refresh only on demand.
+Intervals range from 10 seconds to 365 days,
 with `s`, `m`, `h`, or `d` suffixes for visible refresh. Scheduled refresh uses
 standard five-field cron and a required IANA timezone. For example, `0 * * * *`
 is hourly at minute zero, `*/30 * * * *` is every half hour, and `0 9 * * *` is
@@ -103,7 +103,6 @@ Declare retained-history queries in `widget.json`:
 ```json
 {
   "title": "Keyword Watch",
-  "on": { "visible": { "interval": "5m" }, "manual": {} },
   "loader": {
     "type": "history",
     "queries": {
@@ -156,7 +155,16 @@ directory. Loaders and instance Actions share the [script import rules](sdk.md#s
 Keep per-request state in the function. Data scripts have a 55-second execution budget and a 16 MiB JSON result
 limit. Return results from the function and keep console diagnostics bounded.
 
-Run data without a view or Board placement:
+To inspect a saved LiveWidget, pass its instance ID. The daemon resolves the
+current Board and the saved parameters. An explicit refresh defaults to manual.
+
+```js
+const saved = await client.actions.liveWidget.readSnapshot({ liveWidgetId })
+return saved ?? await client.actions.liveWidget.load({ liveWidgetId })
+```
+
+For a definition with explicit inputs, including a data-only Widget, call
+`client.widgets.readSnapshot` to read a snapshot or `client.widgets.data` to run it.
 
 ```js
 return await client.widgets.data({
@@ -403,9 +411,14 @@ send `height: 0` with `fill: true`. Links may open in new tabs.
 
 For active SDK calls inside the iframe, bundle
 `import { createClient } from "@newsnext/sdk/widget"`. The client inherits its
-connection; options are `timeoutMs` and `signal`. The iframe permits history,
-LiveWidget data, Action discovery, and query Actions. Use declared Widget Actions for instance writes. Placement scope
-selects manifest inputs; it does not restrict a query Action to that Board.
+connection. Options are `timeoutMs` and `signal`. The iframe can read history,
+discover Actions and call the available built-in queries. Its
+`client.widgets.readSnapshot()` and `client.widgets.data()` use the frame's own
+definition. Pass `params` and `cardIds` for explicit inputs. Use `widget.refresh()`
+for the displayed placement and declared Widget Actions for instance writes.
+The host owns `liveWidget.load` and `liveWidget.readSnapshot`. Backend cache
+access, history export, diagnostics, Plugin Actions and workspace mutations
+are unavailable through the iframe client. Query Actions can read across Boards.
 Abort, unmount, or disconnect cancels active requests.
 
 ### Standard item preview links

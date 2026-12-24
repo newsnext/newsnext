@@ -55,7 +55,7 @@ export async function daemonCall<T = unknown>(method: RPCMethod, params: unknown
   if (read)
     return read as Promise<T>
   const action = method === "app.action" ? (params as { name?: string } | null)?.name : undefined
-  const critical = method === "app.info" || method === "app.state" || action === "liveCard.readSnapshot"
+  const critical = method === "app.info" || method === "app.state" || action === "liveCard.readSnapshot" || action === "liveWidget.readSnapshot"
   return daemonRequest<T>("/api/rpc", { method, params }, {
     signal: options.signal,
     priority: critical ? "high" : method === "app.readItems" ? "low" : "auto",

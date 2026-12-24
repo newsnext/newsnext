@@ -63,7 +63,7 @@ func dataWidget(on Object) Object {
 	return Object{"title": "Example", "on": on, "loader": Object{"type": "history", "queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}}
 }
 func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
-	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
+	app, directory := widgetTestServer(t, dataWidget(Object{}))
 	if len(app.widgets.targets()) != 0 {
 		t.Fatal("Manual-only widget entered background scheduling")
 	}
@@ -71,12 +71,12 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if len(entries) != 1 || entries[0]["hasView"] != false || entries[0]["hasData"] != true {
 		t.Fatalf("Data-only widget missing from catalog: %v", entries)
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "visible"); err == nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", trigger: "visible"}); err == nil {
 		t.Fatal("Manual widget executed on visibility")
 	}
 	events, cancel := app.events.subscribe()
 	defer cancel()
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -87,14 +87,14 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	default:
 		t.Fatal("No result update")
 	}
-	saved, err := app.widgets.execute(t.Context(), "example", nil, Object{}, true, "manual")
+	saved, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true})
 	if err != nil || !strings.Contains(string(raw(saved)), "First") {
 		t.Fatalf("Snapshot: %v %s", err, raw(saved))
 	}
 	if err := writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}}); err != nil {
 		t.Fatal(err)
 	}
-	result, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual")
+	result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"})
 	if err != nil || !strings.Contains(string(raw(result)), "Second") {
 		t.Fatalf("Manual refresh: %v %s", err, raw(result))
 	}
@@ -119,10 +119,10 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if _, exists := app.widgets.Entries()[0]["on"]; exists {
 		t.Fatal("View-only catalog entry contains on")
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err == nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err == nil {
 		t.Fatal("View-only widget executed a data refresh")
 	}
-	if saved, err := app.widgets.execute(t.Context(), "example", nil, Object{}, true, "manual"); err != nil || saved != nil {
+	if saved, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true}); err != nil || saved != nil {
 		t.Fatalf("View-only widget has a data snapshot: %v %v", saved, err)
 	}
 	if len(app.widgets.targets()) != 0 {
@@ -166,7 +166,7 @@ func TestWidgetBackgroundScheduleAndChangeCoalescing(t *testing.T) {
 		scheduler.workers.Wait()
 	}
 	complete()
-	if saved, err := app.widgets.execute(context.Background(), "example", []string{"card"}, Object{}, true, "manual"); err != nil || saved == nil {
+	if saved, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, snapshot: true}); err != nil || saved == nil {
 		t.Fatalf("Background result: %v %v", saved, err)
 	}
 	scheduler.dataChanged("other")
@@ -249,7 +249,7 @@ func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
 			defer func() { resume(); scheduler.workers.Wait(); app.widgets.running.wait() }()
 			finished := make(chan error, 1)
 			go func() {
-				_, err := app.widgets.execute(ctx, "example", []string{"card"}, Object{}, false, test.trigger)
+				_, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, trigger: test.trigger})
 				finished <- err
 			}()
 			select {
@@ -278,7 +278,7 @@ func TestWidgetDataChangeDuringForegroundRun(t *testing.T) {
 				t.Fatalf("Foreground result: %v", err)
 			}
 			scheduler.workers.Wait()
-			snapshot, err := app.widgets.execute(ctx, "example", []string{"card"}, Object{}, true, "manual")
+			snapshot, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, snapshot: true})
 			pending, pendingErr := app.widgets.pendingDataChanges(ctx)
 			if err != nil || pendingErr != nil || !strings.Contains(string(raw(snapshot)), wantTitle) || len(pending) > 0 || runs.Load() != wantRuns {
 				t.Fatalf("runs=%d want=%d pending=%v err=%v snapshot=%s err=%v", runs.Load(), wantRuns, pending, pendingErr, raw(snapshot), err)
@@ -306,7 +306,7 @@ func TestWidgetTargetsFollowWorkspaceAndDefinitionRevisions(t *testing.T) {
 	if targets := app.widgets.targets(); len(targets) != 1 || len(targets[0].cards) != 1 || targets[0].cards[0] != "card" {
 		t.Fatal("Workspace change did not update the Widget scope", targets)
 	}
-	if err := writePrivate(filepath.Join(directory, "widget.json"), dataWidget(Object{"manual": Object{}})); err != nil {
+	if err := writePrivate(filepath.Join(directory, "widget.json"), dataWidget(Object{})); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.widgets.Refresh(t.Context()); err != nil {
@@ -362,10 +362,23 @@ func TestWidgetCronBoundariesAndTimezones(t *testing.T) {
 func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 	app, directory := widgetTestServer(t, dataWidget(Object{"schedule": []any{Object{"cron": "0 * * * *", "timezone": "UTC"}}}))
 	run := func(snapshot bool, trigger string) (any, error) {
-		return app.widgets.execute(t.Context(), "example", nil, Object{}, snapshot, trigger)
+		return app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot, trigger: trigger})
 	}
 	if _, err := run(false, "manual"); err != nil {
 		t.Fatal(err)
+	}
+	events, unsubscribe := app.events.subscribe()
+	defer unsubscribe()
+	checkUpdate := func() {
+		t.Helper()
+		select {
+		case event := <-events:
+			if event.Name != "widget.changed" || canonical(event.Payload) != canonical(Object{"widgetId": "example", "inputKey": "9d73114e90492e2d"}) {
+				t.Fatalf("Unexpected status event: %v", event)
+			}
+		default:
+			t.Fatal("Missing status event")
+		}
 	}
 	path := filepath.Join(directory, "data.json")
 	if err := writePrivate(path, Object{"items": "invalid"}); err != nil {
@@ -374,6 +387,7 @@ func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 	if _, err := run(false, "schedule"); err == nil {
 		t.Fatal("invalid data succeeded")
 	}
+	checkUpdate()
 	saved, err := run(true, "")
 	if err != nil || !strings.Contains(string(raw(saved)), "First") || canonical(object(saved)["errors"]) != `["WIDGET_REFRESH_FAILED"]` {
 		t.Fatalf("missing retained content or failure status: %s %v", raw(saved), err)
@@ -384,6 +398,7 @@ func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 	if _, err := run(false, "manual"); err != nil {
 		t.Fatal(err)
 	}
+	checkUpdate()
 	saved, err = run(true, "")
 	if err != nil || !strings.Contains(string(raw(saved)), "Recovered") || len(array(object(saved)["errors"])) != 0 {
 		t.Fatalf("failure was not cleared: %s %v", raw(saved), err)

@@ -117,7 +117,7 @@ snapshot read after subscribing, followed by queued events. An event stream that
 stops delivering heartbeats reconnects and receives a new snapshot.
 
 Start the daemon identity request alongside Web module loading. Give startup
-and visible LiveCard snapshot reads high fetch priority. If the first event
+and visible LiveCard and LiveWidget snapshot reads high fetch priority. If the first event
 stream opens late, reuse in-flight refreshes while revalidating existing data.
 After an interruption or page restoration, resync from the new stream.
 
@@ -213,6 +213,14 @@ even while disabled observers retain their cached content. An active preview sti
 sharing the query prevents cancellation. Test with actual constrained HTTP
 connections: independent mocked Actions cannot expose abandoned refreshes or image
 requests blocking a newly visible card's snapshot.
+
+LiveCards and Widgets use `useLiveData` with one active query per execution key.
+Read the snapshot and refresh under the same cancellation signal. Keep the
+Widget display cache passive across code revisions. Match `widget.changed` by
+definition ID and resolved inputs before requesting a snapshot. Equivalent
+placements share that read. If a refresh is in flight, let it finish and share
+one follow-up read among the active views. A Widget without a visible trigger
+still reads saved results and supports manual refresh.
 
 Widgets retain displayed results through parameter/scope/revision changes and
 failed refreshes, but never carry data to another Widget definition. Prefer the

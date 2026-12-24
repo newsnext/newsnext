@@ -197,12 +197,10 @@ func (i *widgets) targets() []widgetTarget {
 		if manifest["loader"] == nil || (len(array(on["schedule"])) == 0 && on["data_changed"] == nil) {
 			return
 		}
-		params, err := resolveWidgetParams(i.app.ctx, manifest, overrides, cards)
+		cards, params, err := resolveWidgetInputs(i.app.ctx, manifest, overrides, cards)
 		if err != nil {
 			return
 		}
-		slices.Sort(cards)
-		cards = slices.Compact(cards)
 		watch := append([]string{}, cards...)
 		var selected []string
 		hasSelection := false
@@ -238,7 +236,7 @@ func (i *widgets) targets() []widgetTarget {
 			if manifest == nil {
 				continue
 			}
-			cards := widgetCards(definitions[instance.WidgetID], board)
+			cards := widgetCards(manifest, board)
 			add(instance.WidgetID, manifest, cards, object(instance.Patch["params"]))
 		}
 	}
@@ -323,7 +321,7 @@ func (s *widgetScheduler) tick(at time.Time) {
 		go func(target widgetTarget) {
 			defer cancel()
 			defer s.workers.Done()
-			_, err := s.widgets.execute(execution, target.id, target.cards, target.params, false, trigger)
+			_, err := s.widgets.execute(execution, widgetDataRequest{widgetID: target.id, cardIDs: target.cards, params: target.params, trigger: trigger})
 			if err != nil && s.widgets.app.ctx.Err() == nil {
 				s.widgets.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s (%s): %v", target.id, trigger, err))
 			}

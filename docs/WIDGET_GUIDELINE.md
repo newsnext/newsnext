@@ -17,6 +17,10 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   Feeds. Instance metadata overrides (including icon and live-card
   presentation) have no effect on data identity or scheduled runs.
   Instance storage is keyed by `liveWidgetId`.
+- Use `liveWidget.readSnapshot` and `liveWidget.load` for saved placements.
+  Resolve the Widget, Board, card scope and overrides from one Workspace read.
+  Use `widgets.readSnapshot` and `widgets.data` for explicit definition inputs.
+  Both paths share the loader, in-flight work and persisted results.
 - Gallery previews have no `liveWidgetId`. Use the normal visibility and
   snapshot rules, return empty instance reads and reject storage changes and
   instance Actions until the placement exists.
@@ -31,7 +35,9 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   the database. Share the Feed loader's input processing and network policy
   while keeping Widget credentials separate.
 - Save one raw result per input set. Publish `widget.changed` after a successful
-  write. Views read snapshots on entry, updates and reconnect. The host selects
+  write. Send the definition ID and an opaque hint for the sorted card IDs and
+  resolved parameters. Never use the hint for cache lookup or authorization.
+  Views read snapshots on entry, matching updates and reconnect. The host selects
   `view.query` or passes the complete result to the preset.
 - A failed scheduled or data-change run also publishes `widget.changed`. Retain
   `WIDGET_REFRESH_FAILED` until the next success. Show the failure alongside
@@ -54,7 +60,9 @@ only the theme classes on the document root. Generate `/widgets/themes.css`
 from the shared UI palette, spacing and corner tokens with `assets:generate`
 and verify it with `assets:check`.
 
-Bind `/api/widget` calls to the mounted frame. For
+Bind `/api/widget` calls to the mounted frame. Derive iframe Action types and
+daemon permissions from `widgetQueryActions`. Keep other placements' loader calls
+out of Widget views and backends. For
 [instance Actions](../skills/newsnext-sdk/references/widget-authoring.md#livewidget-state-and-actions),
 verify the placement and declared function. Commit storage changes only on success
 with a matching revision. Include SQLite state keyed by `liveWidgetId` in Board

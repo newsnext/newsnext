@@ -9,12 +9,6 @@
       "max": 200
     }
   },
-  "on": {
-    "visible": {
-      "interval": "5m"
-    },
-    "manual": {}
-  },
   "loader": {
     "type": "custom",
     "load": "./data.js#load",

@@ -8,11 +8,14 @@ import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
+import { widgetInputKey } from "./data/use-live-widget-data"
 import { NextLayer } from "./index"
 
 const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
-vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getWidgets: mocks.catalog } } }))
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }))
+vi.mock("@/lib/actions", () => ({ actions: {
+  daemon: { getStatus: mocks.status, getWidgets: mocks.catalog },
+  liveWidget: { load: mocks.data, readSnapshot: mocks.snapshot },
+} }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, dragHandleRef: () => {} }) }))
 vi.mock("@/store/board", () => ({
@@ -147,8 +150,8 @@ it("applies placement display overrides without loading the data again", async (
   flush()
   expect(mode()).toBe("ranking")
   expect(mocks.cards).not.toHaveBeenCalled()
-  expect(mocks.data).toHaveBeenCalledTimes(1)
-  expect(mocks.snapshot).toHaveBeenCalledTimes(1)
+  expect(mocks.data).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "placed", trigger: "visible" }, { signal: expect.any(AbortSignal) })
+  expect(mocks.snapshot).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "placed" }, { signal: expect.any(AbortSignal) })
 })
 
 it("retains mounted Widget views after a catalog refresh fails", async () => {
@@ -221,8 +224,8 @@ it("preserves the reported content height when the iframe finishes loading", asy
 it("sends cloneable snapshots and updates to a custom view in the stationary slot", async () => {
   isolateFrame()
   mocks.bind.mockReturnValue(vi.fn())
-  const on = { manual: {} }
-  const { root, observed, client } = mountGrid({ ...manifest, view: undefined, url: frameUrl, on })
+  const on = {}
+  const { root, observed } = mountGrid({ ...manifest, view: undefined, url: frameUrl, on })
   await vi.waitFor(() => expect(mocks.snapshot).toHaveBeenCalledOnce())
   const frame = root.querySelector("iframe")!
   const post = vi.spyOn(frame.contentWindow!, "postMessage")
@@ -237,11 +240,11 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
   expect(lastPayload()).toMatchObject({ ...saved, on })
   mocks.snapshot.mockResolvedValue({ ...saved, errors: ["WIDGET_REFRESH_FAILED"] })
-  await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
+  daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: manifest.id, inputKey: widgetInputKey({ cardIds: [], params: {} }) } }))
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ data: saved.data, status: "error", stale: true }))
   const updated = { ...saved, refreshedAt: 2000, data: { items: { items: [] } } }
   mocks.snapshot.mockResolvedValue(updated)
-  await client.invalidateQueries({ queryKey: ["live-widget-snapshot"] })
+  daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: manifest.id, inputKey: widgetInputKey({ cardIds: [], params: {} }) } }))
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...updated, on }))
 })
 

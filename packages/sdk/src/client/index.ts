@@ -13,6 +13,7 @@ type ExecuteArgs<Name extends QualifiedAction> = Name extends ActionName
     ? [input?: Record<string, never>, options?: CallOptions]
     : [input: ActionInput<Name>, options?: CallOptions]
   : [input?: JsonObject, options?: CallOptions]
+export type ExecuteAction<Allowed extends QualifiedAction> = <Name extends Allowed>(name: Name, ...args: ExecuteArgs<NoInfer<Name>>) => Promise<Name extends ActionName ? ActionResult<Name> : JsonValue>
 
 export class NewsNextClient {
   private readonly options: CallOptions
@@ -170,9 +171,9 @@ export class NewsNextClient {
         const actions = await this.actions.list({ ...options, name })
         return actions.some(action => action.name === name)
       },
-      execute: <Name extends QualifiedAction>(name: Name, ...[input, options]: ExecuteArgs<NoInfer<Name>>): Promise<Name extends ActionName ? ActionResult<Name> : JsonValue> => {
+      execute: ((name, ...[input, options]) => {
         return this.executeAction(name, input === undefined ? {} : input, options ?? {})
-      },
+      }) satisfies ExecuteAction<QualifiedAction>,
     },
   )
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -37,9 +38,7 @@ func (r actionScope) allows(action ActionDescriptor) bool {
 	if action.PluginID != "" || action.Name == "feed.load" {
 		return r == widgetLoaderActions
 	}
-	return action.Kind == "query" &&
-		!desktopDiagnosticAction(action.Name) && action.Name != "daemon.getLogs" &&
-		!strings.HasPrefix(action.Name, "developer.")
+	return action.Kind == "query" && slices.Contains(contracts.WidgetQueries, action.Name)
 }
 
 func builtinActionDomain(id string) bool {

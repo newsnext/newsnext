@@ -15,9 +15,10 @@ export interface ActionContract<
   Name extends string = string,
   Params extends TSchema = TSchema,
   Result extends TSchema = TSchema,
+  Kind extends ActionKind = ActionKind,
 > {
   description: string
-  kind: ActionKind
+  kind: Kind
   name: Name
   params: Params
   result: Result
@@ -28,7 +29,8 @@ export function defineActionContract<
   const Name extends string,
   const Params extends TSchema,
   const Result extends TSchema,
->(configuration: ActionContract<Name, Params, Result>): ActionContract<Name, Params, Result> {
+  const Kind extends ActionKind,
+>(configuration: ActionContract<Name, Params, Result, Kind>) {
   return configuration
 }
 

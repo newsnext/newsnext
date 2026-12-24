@@ -32,7 +32,7 @@ func TestWidgetItemMaterializationPreservesEnvelopes(t *testing.T) {
 }
 
 func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
-	manifest := dataWidget(Object{"manual": Object{}})
+	manifest := dataWidget(Object{})
 	app, directory := widgetTestServer(t, manifest)
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
@@ -53,7 +53,7 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, snapshot := range []bool{false, true} {
-		result, err := app.widgets.execute(t.Context(), "example", nil, Object{}, snapshot, "manual")
+		result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot})
 		if err != nil {
 			t.Fatal(err)
 		}

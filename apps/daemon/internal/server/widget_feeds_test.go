@@ -46,12 +46,12 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		t.Fatal(err)
 	}
 	for _, name := range []string{"first", "second"} {
-		value, err := app.widgets.execute(ctx, name, nil, nil, false, "manual")
+		value, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: name})
 		if err != nil || canonical(object(value)["data"]) != canonical(Object{"local": name + " news", "shared": "public news", "cached": true}) {
 			t.Fatalf("%s: %s %v", name, raw(value), err)
 		}
 	}
-	if _, err := app.widgets.execute(ctx, "none", nil, nil, false, "manual"); err == nil || errorValue(err).Code != "FEED_NOT_FOUND" {
+	if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "none"}); err == nil || errorValue(err).Code != "FEED_NOT_FOUND" {
 		t.Fatal("cross-widget read", err)
 	}
 	if app.catalog.SourceCount() != 1 || len(app.catalog.Feeds()) != 1 {
@@ -64,7 +64,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 	}
 	first := filepath.Join(app.Config.Widgets, "first")
 	write(first, "label.js", `export const label = "changed"`)
-	result, err := app.widgets.execute(ctx, "first", nil, nil, false, "visible")
+	result, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "first", trigger: "visible"})
 	if err != nil || object(object(result)["data"])["local"] != "changed news" {
 		t.Fatal("stale import", result, err)
 	}
@@ -100,7 +100,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 			t.Fatal(saved)
 		}
 	}
-	snapshot, err := app.widgets.execute(ctx, "first", nil, nil, true, "manual")
+	snapshot, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "first", snapshot: true})
 	if err != nil || canonical(snapshot) != canonical(result) {
 		t.Fatalf("metadata edits invalidated the snapshot: %s, %v", raw(snapshot), err)
 	}
@@ -111,7 +111,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 	if err := os.Remove(filepath.Join(first, "source.json")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.widgets.execute(ctx, "first", nil, nil, false, "manual"); err == nil {
+	if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "first"}); err == nil {
 		t.Fatal("removed private Feed remained callable")
 	}
 	write(first, "source.json", "{}")
@@ -141,7 +141,7 @@ func TestPrivateFeedNetworkAndCacheIsolation(t *testing.T) {
 			}
 		}
 		for range 2 {
-			if _, err := app.widgets.execute(ctx, id, nil, nil, false, "manual"); err != nil {
+			if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: id}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -168,7 +168,7 @@ func TestPrivateFeedDoesNotInheritWidgetNetwork(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := app.widgets.execute(t.Context(), "isolated", nil, nil, false, "manual"); err == nil || !strings.Contains(err.Error(), "network rule") {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "isolated"}); err == nil || !strings.Contains(err.Error(), "network rule") {
 		t.Fatal(err)
 	}
 }

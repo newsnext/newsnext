@@ -178,6 +178,7 @@ describe("portable manifest schemas", () => {
       [sourceManifestSchema, "rss-source/example.json"],
       [sourceManifestSchema, "json-source/example.json"],
       [sourceManifestSchema, "html-source/example.json"],
+      [widgetManifestSchema, "preview-links-widget/widget.json"],
       [widgetManifestSchema, "word-cloud-widget/widget.json"],
       [widgetManifestSchema, "custom-html-widget/widget.json"],
     ] as const
@@ -192,16 +193,18 @@ describe("portable manifest schemas", () => {
 it("validates Widget event declarations and explicit capabilities", () => {
   const definition = {
     title: "Daily report",
-    on: { schedule: [{ cron: "0 9 * * *", timezone: "Asia/Shanghai" }], manual: {} },
+    on: { schedule: [{ cron: "0 9 * * *", timezone: "Asia/Shanghai" }] },
     loader: { type: "custom", load: "./data.js#load" },
   }
   expect(firstJsonSchemaIssue(widgetManifestSchema, definition)).toBeUndefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { ...definition, on: {} })).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "index.html" } })).toBeUndefined()
   for (const value of [
     { title: "Empty" },
     { title: "Clock", view: { entry: "index.html" }, on: {} },
     { title: "Clock", view: { entry: "index.html" }, on: { visible: {} } },
     { title: "Clock", view: { entry: "index.html" }, on: { schedule: [{ cron: "*/5 * * * *", timezone: "UTC" }] } },
+    { ...definition, on: { manual: {} } },
     { ...definition, on: { unknown: {} } },
     { ...definition, on: { visible: { interval: "five minutes" } } },
     { ...definition, on: { schedule: [{ cron: "0 0 * * * *", timezone: "UTC" }] } },

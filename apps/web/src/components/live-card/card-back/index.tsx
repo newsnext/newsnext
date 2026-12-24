@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web"
+import type { CardRefresh } from "@/components/card-shell/card-back-face"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { LiveCardTarget } from "../index"
 import type { LiveCardMetadata } from "@/lib/feed"
@@ -16,6 +17,7 @@ interface LiveCardBackProps {
   active: boolean
   definitionMissing: boolean
   feed: LiveCardViewModel
+  refresh?: CardRefresh
   target: LiveCardTarget
   onFlip: () => void
   dragHandleRef?: CardDragHandleRef
@@ -52,7 +54,9 @@ function LiveCardBackForm(props: LiveCardBackProps & { definitionReady: boolean,
   const icon = useFeedIcon(() => props.feed)
   return (
     <CardBackFace
+      active={props.active}
       definitionId={props.feed.feedId}
+      refresh={props.refresh}
       target={props.target.kind === "card" ? props.target : undefined}
       badge={preview()?.badge ?? props.feed.metadata.badge}
       home={preview()?.home ?? props.feed.metadata.home}

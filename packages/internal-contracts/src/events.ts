@@ -109,9 +109,12 @@ const browserSelectionChangedEvent = defineEventContract({
 })
 
 const widgetChangedEvent = defineEventContract({
-  description: "Widget data changed; re-read its persisted snapshot.",
+  description: "Re-read the persisted Widget snapshot for matching parameters and card scope.",
   name: "widget.changed",
-  payload: Type.Object({ widgetId: Type.String() }, { additionalProperties: false }),
+  payload: Type.Object({
+    widgetId: Type.String(),
+    inputKey: Type.String({ pattern: "^[0-9a-f]{16}$" }),
+  }, { additionalProperties: false }),
 })
 
 export const eventContracts = createEventCatalog([

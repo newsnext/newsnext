@@ -144,7 +144,7 @@ func TestStandaloneCardSnapshots(t *testing.T) {
 
 func TestDataChangedRecoveryUsesCommittedProjections(t *testing.T) {
 	ctx := t.Context()
-	app, _ := widgetTestServer(t, dataWidget(Object{"data_changed": Object{"cards": []any{"card"}}, "manual": Object{}}))
+	app, _ := widgetTestServer(t, dataWidget(Object{"data_changed": Object{"cards": []any{"card"}}}))
 	card := Card{FeedID: "sample:feed", HistoryScopeID: "scope", CreatedAt: 1, Patch: Object{}}
 	app.workspace.state.Data.LiveCards["card"] = card
 	app.workspace.state.Data.LiveCards["other"] = card
@@ -168,7 +168,7 @@ func TestDataChangedRecoveryUsesCommittedProjections(t *testing.T) {
 	}
 	refreshWidget := func() {
 		t.Helper()
-		if _, err := app.widgets.execute(ctx, "example", []string{"card"}, Object{}, false, "data_changed"); err != nil {
+		if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, trigger: "data_changed"}); err != nil {
 			t.Fatal(err)
 		}
 	}

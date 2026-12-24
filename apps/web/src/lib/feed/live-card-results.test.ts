@@ -110,7 +110,7 @@ describe("liveCard result lifecycle", () => {
     mocks.readSnapshot.mockReturnValue(snapshot.promise)
     mocks.load.mockResolvedValue(readResult(200))
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
-    setLiveCardResult(cache, "card", readResult(300))
+    setLiveCardResult(cache, readResult(300))
     snapshot.resolve(readResult(100))
     expect(await pending).toEqual(readResult(300))
     expect(cache.getQueryData(["card", "card"])).toEqual(readResult(300))
@@ -188,11 +188,11 @@ describe("liveCard result lifecycle", () => {
 
   it("preserves a newer background result while applying a missing-definition check", async () => {
     const cache = client()
-    setLiveCardResult(cache, "card", readResult(200))
+    setLiveCardResult(cache, readResult(200))
     mocks.readSnapshot.mockResolvedValue(readResult(100, false, 300))
     await cache.invalidateQueries({ queryKey: ["card", "card"], refetchType: "none" })
     expect(await cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))).toEqual(readResult(100, false, 300))
-    setLiveCardResult(cache, "card", readResult(150))
+    setLiveCardResult(cache, readResult(150))
     expect(cache.getQueryData(["card", "card"])).toEqual(readResult(100, false, 300))
     expect(mocks.load).not.toHaveBeenCalled()
   })
@@ -212,7 +212,7 @@ describe("liveCard result lifecycle", () => {
     mocks.load.mockReturnValue(refresh.promise)
     const pending = cache.fetchQuery(getFeedQueryOptions({ cardId: "card" }, cache))
     await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
-    setLiveCardResult(cache, "card", readResult(100, false, 300))
+    setLiveCardResult(cache, readResult(100, false, 300))
     refresh.resolve(readResult(400, false, 400))
     expect(await pending).toEqual(readResult(400, false, 400))
     expect(isLiveCardDefinitionMissing(cache.getQueryData(["card", "card"]))).toBe(true)
@@ -229,7 +229,7 @@ describe("liveCard result lifecycle", () => {
 
   it("keeps visible content while a parameter edit refreshes an incompatible persisted snapshot", async () => {
     const cache = client()
-    setLiveCardResult(cache, "card", readResult(100))
+    setLiveCardResult(cache, readResult(100))
     await cache.invalidateQueries({ queryKey: ["card", "card"], refetchType: "none" })
     mocks.readSnapshot.mockResolvedValue(readResult(null, true, 300))
     const refresh = deferred<LiveCardReadResult>()

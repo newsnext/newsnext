@@ -1,14 +1,13 @@
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { resolveFeedLoadMetadata } from "@newsnext/application/feed/live-cards"
 import { useQueryClient } from "@tanstack/solid-query"
-import { createEffect, createMemo } from "solid-js"
-import { displayQuery } from "@/lib/display-query"
+import { createMemo } from "solid-js"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { isLiveCardReadResult } from "@/lib/feed/live-card-results"
-import { createFeedQueryTarget, getFeedQueryKey } from "@/lib/feed/query-target"
+import { createFeedQueryTarget } from "@/lib/feed/query-target"
 import { getFeedErrorCode, getLoginUrlFromError } from "./feed-error"
-import { getFeedQueryOptions } from "./feed-query"
-import { findFeedSnapshot } from "./use-feed-snapshot"
+import { cardResult, findFeedSnapshot, getFeedQueryOptions } from "./feed-query"
+import { useLiveData } from "./use-live-data"
 
 const EMPTY_ITEMS: NewsItem[] = []
 
@@ -19,33 +18,23 @@ export interface UseFeedQueryOptions {
 }
 export function useFeedQuery(options: UseFeedQueryOptions) {
   const queryClient = useQueryClient()
-  const feedSnapshot = createMemo(() => options.cardId
-    ? undefined
-    : findFeedSnapshot(queryClient, options.feed.feedId, options.feed.paramsValue))
-  const snapshotResult = createMemo(() => feedSnapshot()?.data)
   const target = createMemo(() => options.cardId
     ? { cardId: options.cardId }
     : createFeedQueryTarget(options.feed.feedId, options.feed, options.feed.paramsValue))
-  let previousInput: { cardId: string, key: string } | undefined
-  createEffect(() => ({
-    cardId: options.cardId,
-    key: getLiveCardInputKey({ feedId: options.feed.feedId, patch: { params: options.feed.paramsValue }, metadata: options.feed.cardDefaults }),
-  }), ({ cardId, key }) => {
-    if (cardId && previousInput?.cardId === cardId && previousInput.key !== key) {
-      const filter = { exact: true, queryKey: getFeedQueryKey({ cardId }) }
-      void queryClient.cancelQueries(filter).then(() => queryClient.invalidateQueries(filter))
-    }
-    previousInput = cardId ? { cardId, key } : undefined
+  const query = useLiveData(client => getFeedQueryOptions(target(), client), {
+    active: () => options.active && (options.cardId !== undefined || options.feed.version > 0),
+    identity: () => options.cardId ?? options.feed.feedId,
+    inputKey: () => options.cardId && getLiveCardInputKey({
+      feedId: options.feed.feedId,
+      patch: { params: options.feed.paramsValue },
+      metadata: options.feed.cardDefaults,
+    }),
   })
-  const query = displayQuery(() => ({
-    ...getFeedQueryOptions(target(), queryClient),
-    enabled: options.active && (options.cardId !== undefined || options.feed.version > 0),
-    // Keep previous items visible across param edits; dropping to empty would flash skeletons on every keystroke.
-    placeholderData: prev => prev,
-  }))
-  const cardState = createMemo(() => isLiveCardReadResult(query.data) ? query.data : undefined)
+  const cardState = createMemo(() => cardResult(query.data))
   const response = createMemo(() => isLiveCardReadResult(query.data) ? undefined : query.data)
-  const draftResult = createMemo(() => response()?.result ?? snapshotResult())
+  const draftResult = createMemo(() => options.cardId
+    ? undefined
+    : response()?.result ?? findFeedSnapshot(queryClient, options.feed.feedId, options.feed.paramsValue))
   const descriptor = createMemo(() => {
     const state = cardState()
     return state?.feed
@@ -81,11 +70,14 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     get historyVersion() {
       return cardState()?.content?.feedVersion ?? response()?.result.feed.version
     },
-    get refetch() {
-      return query.refetch
+    refetch: query.refetch,
+    get isFetching() {
+      return query.isFetching
     },
     get isLoading() {
-      return (query.isLoading || (query.isFetching && cardState()?.content === null && cardState()!.definitionStatus !== "missing")) && snapshotResult() === undefined
+      const state = cardState()
+      if (state) return state.content === null && state.definitionStatus !== "missing" && query.isFetching
+      return query.isLoading && !draftResult()
     },
     get isError() {
       return query.isError

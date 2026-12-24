@@ -10,7 +10,7 @@ interface UseLiveCardRenderModelOptions {
   feed: LiveCardViewModel
   active: boolean
 }
-/** Owns the runtime state and actions needed to render a LiveCard front. */
+/** Both faces share the same Feed query and refresh state. */
 export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
   const i18n = useI18n()
   const query = useFeedQuery({
@@ -61,7 +61,10 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
       return isDefinitionMissing()
     },
     get isContentFetching() {
-      return !isDefinitionMissing() && query.isLoading
+      return query.isLoading
+    },
+    get isFetching() {
+      return query.isFetching
     },
     get isAwaitingSnapshot() {
       return query.isAwaitingSnapshot
@@ -75,8 +78,6 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     get isBrowserUnavailable() {
       return isBrowserUnavailable()
     },
-    get refetch() {
-      return query.refetch
-    },
+    refetch: query.refetch,
   }
 }

@@ -61,6 +61,26 @@
     "rememberBoardScrollPosition",
     "timelineScrollAnchoring"
   ],
+  "widgetQueries": [
+    "board.listLiveWidgets",
+    "liveWidget.get",
+    "source.list",
+    "source.get",
+    "feed.list",
+    "feed.get",
+    "board.list",
+    "board.get",
+    "board.listLiveCards",
+    "liveCard.list",
+    "liveCard.get",
+    "liveWidget.list",
+    "nowLayer.getLiveCards",
+    "daemon.getStatus",
+    "daemon.getWidgets",
+    "liveCard.load",
+    "liveCard.readSnapshot",
+    "liveCard.readSummaries"
+  ],
   "actions": [
     {
       "name": "board.create",
@@ -8232,11 +8252,6 @@
                     }
                   },
                   "additionalProperties": false
-                },
-                "manual": {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
@@ -8686,6 +8701,96 @@
           },
           "additionalProperties": false
         }
+      }
+    },
+    {
+      "name": "liveWidget.readSnapshot",
+      "kind": "query",
+      "description": "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "liveWidgetId"
+        ],
+        "properties": {
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveWidget instance identifier, not the Widget definition ID."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "data",
+              "refreshedAt",
+              "errors"
+            ],
+            "properties": {
+              "data": {},
+              "refreshedAt": {
+                "type": "number"
+              },
+              "errors": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    {
+      "name": "liveWidget.load",
+      "kind": "query",
+      "description": "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "liveWidgetId"
+        ],
+        "properties": {
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveWidget instance identifier, not the Widget definition ID."
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "visible"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "data",
+          "refreshedAt",
+          "errors"
+        ],
+        "properties": {
+          "data": {},
+          "refreshedAt": {
+            "type": "number"
+          },
+          "errors": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "additionalProperties": false
       }
     }
   ],
@@ -12702,11 +12807,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "manual": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -16037,11 +16137,16 @@
     "event.widget.changed": {
       "type": "object",
       "required": [
-        "widgetId"
+        "widgetId",
+        "inputKey"
       ],
       "properties": {
         "widgetId": {
           "type": "string"
+        },
+        "inputKey": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
         }
       },
       "additionalProperties": false

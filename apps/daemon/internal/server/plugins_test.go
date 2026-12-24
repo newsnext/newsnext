@@ -154,7 +154,7 @@ func TestPluginActionRegistration(t *testing.T) {
 	}
 	run := func(want string) {
 		t.Helper()
-		result, err := app.widgets.execute(ctx, "example", nil, nil, false, "visible")
+		result, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "example", trigger: "visible"})
 		if err != nil || object(result)["data"] != want {
 			t.Fatal(result, err)
 		}
@@ -210,7 +210,7 @@ func TestPluginActionDependencies(t *testing.T) {
 	write(filepath.Join(app.Config.Widgets, "caller", "data.js"), `export function load(_, {client}) {
   return client.actions.sample.read({path:"./node_modules/fixture/index.js"})
 }`)
-	if _, err := app.widgets.execute(ctx, "caller", nil, nil, false, "manual"); err == nil || !strings.Contains(err.Error(), "node_modules") {
+	if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "caller"}); err == nil || !strings.Contains(err.Error(), "node_modules") {
 		t.Fatal("a Plugin in the caller VM must reject node_modules", err)
 	}
 	begin := func() func(any, map[string]string) error {

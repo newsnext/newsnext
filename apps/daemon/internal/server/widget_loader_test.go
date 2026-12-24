@@ -71,7 +71,7 @@ func TestWidgetNetworkRequiresMatchingRule(t *testing.T) {
 	if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err == nil || !strings.Contains(err.Error(), "network rule") {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err == nil || !strings.Contains(err.Error(), "network rule") {
 		t.Fatalf("Expected network policy error, got %v", err)
 	}
 }
@@ -96,7 +96,7 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, snapshot := range []bool{false, true} {
-			result, err := app.widgets.execute(t.Context(), "example", nil, Object{}, snapshot, "manual")
+			result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot})
 			data, ok := object(result)["data"]
 			if err != nil || !ok || canonical(data) != canonical(value) {
 				t.Fatalf("raw result for %v (snapshot=%v): %v %v", value, snapshot, result, err)

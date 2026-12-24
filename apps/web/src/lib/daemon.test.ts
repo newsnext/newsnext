@@ -33,7 +33,9 @@ it("prioritizes startup and visible snapshots over background refreshes", async 
   await daemonCall("app.state")
   await daemonCall("app.action", { name: "liveCard.readSnapshot" })
   await daemonCall("app.action", { name: "liveCard.load" })
-  expect(priorities).toEqual(["high", "high", "high", "auto"])
+  await daemonCall("app.action", { name: "liveWidget.readSnapshot" })
+  await daemonCall("app.action", { name: "liveWidget.load" })
+  expect(priorities).toEqual(["high", "high", "high", "auto", "high", "auto"])
 })
 
 it("reports SSE loss, resumes after reconnect or page restoration, and pauses on page exit", async () => {

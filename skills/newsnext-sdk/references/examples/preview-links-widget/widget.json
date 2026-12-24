@@ -1,12 +1,6 @@
 {
   "title": "Article previews",
   "color": "slate",
-  "on": {
-    "visible": {
-      "interval": "5m"
-    },
-    "manual": {}
-  },
   "loader": {
     "type": "history",
     "queries": {

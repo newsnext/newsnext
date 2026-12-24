@@ -12,7 +12,6 @@ import { useCardActivity } from "@/hooks/use-card-activity"
 import { useI18n } from "@/hooks/use-i18n"
 import { useLiveCardRenderModel } from "@/hooks/use-live-card-render-model"
 import { isLoopbackDaemon } from "@/lib/daemon"
-import { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN } from "@/lib/feed"
 import { openSettings } from "@/lib/settings/navigation"
 import { LiveCardBack } from "./card-back"
 import { LiveCardFront } from "./card-front"
@@ -96,6 +95,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             feed={renderModel.feed}
             active={face.active && props.active}
             definitionMissing={renderModel.isDefinitionMissing}
+            refresh={props.target.kind === "card" && !renderModel.isDefinitionMissing ? renderModel : undefined}
             target={props.target}
             onFlip={face.flip}
             dragHandleRef={face.dragHandleRef}
@@ -117,8 +117,8 @@ export function LiveCard(props: LiveCardProps): JSX.Element {
       return props.eager
     },
     root: scrollProgress.rootScrollContainerRef,
-    margin: FEED_QUERY_PRELOAD_MARGIN,
-    retainForMs: FEED_QUERY_OFFSCREEN_RETENTION_MS,
+    margin: "200px",
+    retainForMs: 60_000,
   })
   // Cards render in Boards and Radar dialogs with different parent typography.
   return (

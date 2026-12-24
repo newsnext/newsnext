@@ -63,7 +63,7 @@ describe("liveCard summaries", () => {
     const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
     cache.setQueryData(key, [summary(a, 100)])
     const options = getFeedQueryOptions({ cardId: a.cardId }, cache)
-    const saved = setLiveCardResult(cache, a.cardId, state(a, 100))
+    const saved = setLiveCardResult(cache, state(a, 100))
     const observer = new QueryObserver(cache, { ...options, enabled: false })
     const stop = observer.subscribe(() => {})
     try {
@@ -90,7 +90,7 @@ describe("liveCard summaries", () => {
     const cache = client()
     const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
     cache.setQueryData(key, [summary(a, 100)])
-    setLiveCardResult(cache, a.cardId, state(a, 100))
+    setLiveCardResult(cache, state(a, 100))
     const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.cardId }, cache))
     const stop = observer.subscribe(() => {})
     try {
@@ -205,7 +205,7 @@ describe("liveCard summaries", () => {
 
   it("updates content only for cards that already have a full query", () => {
     const cache = client()
-    setLiveCardResult(cache, a.cardId, state(a, 100))
+    setLiveCardResult(cache, state(a, 100))
     applyLiveCardResult(cache, a, state(a, 200, "Updated"))
     expect(cache.getQueryData<LiveCardReadResult>(["card", a.cardId])?.content?.fetchedAt).toBe(200)
     applyLiveCardResult(cache, b, state(b, 200))
@@ -219,7 +219,7 @@ describe("liveCard summaries", () => {
       release = resolve
     }))
     const pending = cache.fetchQuery(getLiveCardSummariesQueryOptions([a, b], cache))
-    const latest = setLiveCardResult(cache, a.cardId, state(a, 200, "Latest"))
+    const latest = setLiveCardResult(cache, state(a, 200, "Latest"))
     applyLiveCardResult(cache, a, latest)
     release([summary(a, 100), summary(b, 100)])
     expect((await pending)[0]!.metadata?.title).toEqual(["Latest"])

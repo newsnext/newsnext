@@ -82,7 +82,7 @@ func (i *widgets) manifest(directory string) (Object, error) {
 		return nil, err
 	}
 	if manifest["loader"] != nil && manifest["on"] == nil {
-		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
+		manifest["on"] = Object{"visible": Object{"interval": "5m"}}
 	}
 	data := object(manifest["loader"])
 	queries := object(data["queries"])
@@ -399,9 +399,6 @@ func (i *widgets) cardChangeRevision(ctx context.Context) (int64, error) {
 }
 
 func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []string, params Object) (string, map[string][]scopedCard, error) {
-	cardIDs = append([]string{}, cardIDs...)
-	slices.Sort(cardIDs)
-	cardIDs = slices.Compact(cardIDs)
 	cards := []scopedCard{}
 	for _, id := range cardIDs {
 		card, ok := data.LiveCards[id]
@@ -411,7 +408,10 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 		cards = append(cards, scopedCard{id, card})
 	}
 	if ids, ok := params["cards"].([]string); ok && object(object(manifest["params"])["cards"])["type"] == "liveCards" {
-		cards = slices.DeleteFunc(cards, func(card scopedCard) bool { return !slices.Contains(ids, card.ID) })
+		cards = slices.DeleteFunc(cards, func(card scopedCard) bool {
+			_, selected := slices.BinarySearch(ids, card.ID)
+			return !selected
+		})
 	}
 	scopes := map[string][]scopedCard{}
 	scopeValues := Object{}
@@ -437,26 +437,52 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 	key := id + ":" + fingerprint("widget-data", widgetDataIdentity(manifest)) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
 	return key, scopes, nil
 }
-func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, overrides Object, snapshot bool, trigger string) (any, error) {
+
+type widgetDataRequest struct {
+	// A saved placement supplies the definition, Board scope and overrides together.
+	liveWidgetID string
+	widgetID     string
+	cardIDs      []string
+	params       Object
+	snapshot     bool
+	trigger      string
+}
+
+func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, error) {
+	workspace := i.app.workspace.readData()
+	id, cardIDs, overrides := request.widgetID, request.cardIDs, request.params
+	var boardID string
+	if instance := request.liveWidgetID; instance != "" {
+		boardID, _ = nextLayer.locate(workspace, instance)
+		if boardID == "" {
+			return nil, invalid("Widget is unavailable")
+		}
+		placement := workspace.LiveWidgets[instance]
+		id, overrides = placement.WidgetID, object(placement.Patch["params"])
+	}
 	directory := i.directory(id)
 	manifest, err := i.manifest(directory)
 	if err != nil {
 		return nil, err
 	}
+	if boardID != "" {
+		cardIDs = widgetCards(manifest, workspace.Boards[boardID])
+	}
+	trigger := request.trigger
+	if trigger == "" {
+		trigger = "manual"
+	}
 	if manifest["loader"] == nil {
-		if snapshot {
+		if request.snapshot {
 			return nil, nil
 		}
 		return nil, invalid("Widget has no data pipeline")
 	}
-	params, err := resolveWidgetParams(ctx, manifest, overrides, cardIDs)
+	cardIDs, params, err := resolveWidgetInputs(ctx, manifest, overrides, cardIDs)
 	if err != nil {
 		return nil, err
 	}
-	cardIDs = append([]string{}, cardIDs...)
-	slices.Sort(cardIDs)
-	cardIDs = slices.Compact(cardIDs)
-	key, scopes, err := widgetCacheKey(i.app.workspace.readData(), id, manifest, cardIDs, params)
+	key, scopes, err := widgetCacheKey(workspace, id, manifest, cardIDs, params)
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +499,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 		return widgetResult(manifest, data, errors, cached.CreatedAt)
 	}
 	failed := string(cache[key+":failure"].Value) == "true"
-	if snapshot {
+	if request.snapshot {
 		// A background error must not replace a good snapshot or expose script diagnostics.
 		if !hasCache {
 			if failed {
@@ -504,6 +530,9 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 	}
 	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
 		return readSnapshot([]any{})
+	}
+	notify := func() {
+		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params)}})
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
@@ -605,9 +634,9 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 				if err := i.app.database.PutCache(ctx, "widget-snapshot:", entries, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
+				notify()
 			}
 		}
-		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
 		return payload, nil
 	}
 	tracksChanges := object(manifest["on"])["data_changed"] != nil && !i.app.Config.Readonly
@@ -642,7 +671,7 @@ func (i *widgets) execute(ctx context.Context, id string, cardIDs []string, over
 			if saveErr := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key + ":failure": raw(true)}, 0); saveErr != nil {
 				i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s refresh status: %v", id, saveErr))
 			} else {
-				i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id}})
+				notify()
 			}
 		}
 		return nil, err
@@ -716,40 +745,30 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	}
 	manifest := Object{"title": id, "color": "slate"}
 	files := map[string][]byte{}
+	scaffolds := map[string]string{}
 	switch preset {
 	case "live-card", "data-only":
 		manifest["loader"] = Object{"type": "history", "queries": Object{"feed": Object{"type": "latest", "limit": 30}}}
 		if preset == "live-card" {
 			manifest["view"] = Object{"preset": "live-card", "query": "feed"}
+		} else {
+			manifest["on"] = Object{}
 		}
-	case "view-only":
+	case "custom", "view-only":
 		manifest["view"] = Object{"entry": "index.html"}
+		if preset == "custom" {
+			scaffolds["index.html"] = "custom-view.html"
+			scaffolds["data.js"] = "custom-data.js"
+		} else {
+			scaffolds["index.html"] = "view-only.html"
+		}
 	case "word-cloud":
 		manifest["color"] = "teal"
 		manifest["view"] = Object{"preset": "word-cloud", "query": "observations"}
-	}
-	scaffolds := map[string]string{}
-	if preset == "word-cloud" {
 		scaffolds["data.js"] = "word-cloud-data.js"
-	}
-	if preset == "custom" || preset == "view-only" {
-		manifest["view"] = Object{"entry": "index.html"}
-		scaffolds["index.html"] = "custom-view.html"
-		if preset == "view-only" {
-			scaffolds["index.html"] = "view-only.html"
-		}
-	}
-	if preset == "custom" {
-		scaffolds["data.js"] = "custom-data.js"
 	}
 	if scaffolds["data.js"] != "" {
 		manifest["loader"] = Object{"type": "custom", "load": "./data.js#load"}
-	}
-	if manifest["loader"] != nil {
-		manifest["on"] = Object{"visible": Object{"interval": "5m"}, "manual": Object{}}
-		if preset == "data-only" {
-			manifest["on"] = Object{"manual": Object{}}
-		}
 	}
 	for name, asset := range scaffolds {
 		body, err := os.ReadFile(filepath.Join(i.app.Config.Resources, "assets/widget-scaffolds", asset))

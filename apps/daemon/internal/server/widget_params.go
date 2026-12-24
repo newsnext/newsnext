@@ -2,7 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"hash/fnv"
+	"maps"
 	"slices"
+
+	"newsnext/server/internal/feedvalue"
 )
 
 func ordinaryWidgetParams(manifest Object) Object {
@@ -35,15 +40,35 @@ func widgetUsesBoard(manifest Object) bool {
 
 func widgetCards(manifest Object, board Board) []string {
 	if widgetUsesBoard(manifest) {
-		return slices.Clone(board.Now.LiveCards)
+		return board.Now.LiveCards
 	}
-	return []string{}
+	return nil
 }
 
-func resolveWidgetParams(ctx context.Context, manifest, overrides Object, cards []string) (Object, error) {
+// Match the Web host's widgetInputKey without broadcasting parameter values.
+// This is only a notification hint. Snapshot reads always resolve the full scope.
+func widgetInputKey(cards []string, params Object) string {
+	entries := make([]any, 0, len(params))
+	for _, name := range slices.Sorted(maps.Keys(params)) {
+		value := params[name]
+		if n, ok := value.(float64); ok {
+			value = feedvalue.String(n)
+		}
+		entries = append(entries, []any{name, value})
+	}
+	hash := fnv.New64a()
+	hash.Write([]byte(canonical([]any{cards, entries})))
+	return fmt.Sprintf("%016x", hash.Sum64())
+}
+
+// Canonicalize the scope once, before resolving selections, cache keys and updates.
+func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards []string) ([]string, Object, error) {
+	cards = append([]string{}, cards...)
+	slices.Sort(cards)
+	cards = slices.Compact(cards)
 	params, err := normalizeFeedParams(ctx, Object{"params": ordinaryWidgetParams(manifest)}, overrides)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for name, raw := range object(manifest["params"]) {
 		def := object(raw)
@@ -61,23 +86,24 @@ func resolveWidgetParams(ctx context.Context, manifest, overrides Object, cards 
 		default:
 			switch object(rule)["type"] {
 			case "board":
-				ids = cards
+				params[name] = cards
+				continue
 			case "cards":
 				ids = stringArray(object(rule)["cardIds"])
 			default:
-				return nil, invalid("Invalid LiveCards selection")
+				return nil, nil, invalid("Invalid LiveCards selection")
 			}
 		}
 		selected := []string{}
 		for _, id := range ids {
-			if slices.Contains(cards, id) {
+			if _, found := slices.BinarySearch(cards, id); found {
 				selected = append(selected, id)
 			}
 		}
 		slices.Sort(selected)
 		params[name] = slices.Compact(selected)
 	}
-	return params, nil
+	return cards, params, nil
 }
 
 // The general History SDK treats an omitted scope as global. An explicitly

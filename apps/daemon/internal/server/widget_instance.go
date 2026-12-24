@@ -54,7 +54,7 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 		data := s.workspace.readData()
 		boardID, _ := nextLayer.locate(data, instance)
 		cards := widgetCards(manifest, data.Boards[boardID])
-		params, err := resolveWidgetParams(ctx, manifest, object(widget.Patch["params"]), cards)
+		_, params, err := resolveWidgetInputs(ctx, manifest, object(widget.Patch["params"]), cards)
 		if err != nil {
 			return nil, err
 		}

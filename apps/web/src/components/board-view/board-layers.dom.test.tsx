@@ -18,6 +18,8 @@ const probe = vi.hoisted(() => ({
   catalog: vi.fn(),
   readCard: vi.fn(),
   readWidget: vi.fn(),
+  loadCard: vi.fn(),
+  loadWidget: vi.fn(),
   configureWidget: vi.fn(),
   resize: vi.fn(),
   remove: vi.fn(),
@@ -43,21 +45,20 @@ vi.mock("@/lib/actions", () => ({ actions: {
   liveCard: {
     readSummaries: async () => [],
     readSnapshot: probe.readCard,
-    load: () => Promise.withResolvers<never>().promise,
+    load: probe.loadCard,
     configure: probe.configureCard,
     resetParams: probe.resetParams,
     resetMetadata: probe.resetMetadata,
   },
-  liveWidget: { configure: probe.configureWidget, resize: probe.resize, delete: probe.remove, move: probe.move },
+  liveWidget: { readSnapshot: probe.readWidget, load: probe.loadWidget, configure: probe.configureWidget, resize: probe.resize, delete: probe.remove, move: probe.move },
 } }))
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { readSnapshot: probe.readWidget } }))
 
 // The Solid test loader stubs CSS imports. Exercise the Board rules without loading external styles.
 const styles = (await Bun.file(new URL("../../styles/index.css", import.meta.url)).text()).replace(/^@import .+$/gm, "")
 const manifest = {
   id: "notes", title: "Notes", color: "blue", width: 2, height: 2, minWidth: 2, minHeight: 1,
   hasData: true, hasView: true, usesBoard: true, dataFiles: [], dataRevision: "1", viewRevision: "1",
-  on: { manual: {} }, view: { preset: "live-card" },
+  on: {}, view: { preset: "live-card" },
   params: {
     owner: { type: "text", title: "Owner", default: "alice" },
     tags: { type: "multiselect", title: "Tags", default: [], values: [{ label: "Travel", value: "travel" }] },
@@ -75,6 +76,7 @@ const storedCard = {
   feedId: "test:feed", source: { title: "Feed", color: "blue" as const },
   historyScopeId: "history", patch: { params: { owner: "bob" } }, createdAt: 1,
 }
+const feed = { id: storedCard.feedId, version: 1, source: storedCard.source, metadata: {}, network: [], params: { owner: manifest.params.owner } }
 function DragIsland() {
   const feature = useCardDragFeature(vi.fn())
   return <>{feature()?.content}</>
@@ -94,6 +96,7 @@ function mountBoard(initial: BoardLayer, empty = false) {
   settings.shortcuts.toggleNextLayer = "Mod+J"
   probe.state.mockReturnValue({ data, settings })
   probe.readCard.mockReturnValue(Promise.withResolvers<never>().promise)
+  probe.loadCard.mockReturnValue(Promise.withResolvers<never>().promise)
   probe.readWidget.mockReturnValue(Promise.withResolvers<never>().promise)
   probe.catalog.mockResolvedValue([manifest])
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -148,7 +151,7 @@ it("starts a cold Widget entrance on its slot after restoration, then switches t
   expect(motion).toBeDefined()
   expect(active().getAnimations()).toHaveLength(0)
   expect(widget.querySelector(".widget-resize-handle")).toBeNull()
-  expect(probe.readWidget).toHaveBeenCalledOnce()
+  expect(probe.readWidget).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared" }, { signal: expect.any(AbortSignal) })
   motion.finish()
   await vi.waitFor(() => expect(active().dataset.cardTransitionState).toBe("entered"))
   expect(widget.querySelector(".widget-resize-handle")).not.toBeNull()
@@ -345,11 +348,76 @@ async function openBack(layer: BoardLayer) {
   const { slot, setData } = await enterBoard(layer)
   const button = (name: string) => slot().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
   expect(button("moveCardToBoard")).toBeNull()
+  expect(slot().querySelector("[data-card-header] button[aria-label=refresh]")).toBeNull()
   button(layer === "next" ? "widgetDetails" : "showLiveCardDetails")!.click()
   flush()
   const action = (name: string) => Array.from(slot().querySelectorAll("button")).find(el => el.textContent === name)!
   return { slot, setData, button, action }
 }
+
+it.each(["now", "next"] as const)("refreshes the saved %s item from its back without dropping cached content", async (layer) => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(460)
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(460)
+  function result(title: string, revision: number) {
+    const items = [{ title: [title], url: "https://example.com/1" }]
+    if (layer === "next") return { data: { items }, errors: [], refreshedAt: revision }
+    return {
+      cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision,
+      definitionStatus: "available", feed, metadata: { title: ["Saved"] },
+      content: { params: storedCard.patch.params, feedVersion: 1, items, fetchedAt: revision },
+    }
+  }
+  const read = layer === "now" ? probe.readCard : probe.readWidget
+  const load = layer === "now" ? probe.loadCard : probe.loadWidget
+  probe.definition.mockResolvedValue(feed)
+  read.mockResolvedValueOnce(result("Cached story", 1))
+  if (layer === "now") load.mockResolvedValueOnce(result("Cached story", 2))
+  const { slot, button } = await openBack(layer)
+  const refresh = button("refresh")!
+  expect(refresh.closest("[data-reverse] [data-card-header]")).not.toBeNull()
+  await vi.waitFor(() => expect(refresh.disabled).toBe(false))
+  expect(load).toHaveBeenCalledTimes(layer === "now" ? 1 : 0)
+  const pending = Promise.withResolvers<ReturnType<typeof result>>()
+  load.mockClear().mockReturnValueOnce(pending.promise)
+  refresh.click()
+  await vi.waitFor(() => expect(refresh.disabled).toBe(true))
+  expect(refresh.getAttribute("aria-busy")).toBe("true")
+  expect(refresh.querySelector("svg")?.classList.contains("motion-safe:animate-spin")).toBe(true)
+  expect(slot().textContent).toContain("Cached story")
+  refresh.click()
+  expect(load).toHaveBeenCalledExactlyOnceWith(
+    layer === "now" ? { cardId: "shared" } : { liveWidgetId: "shared", trigger: "manual" },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  )
+  pending.resolve(result("New story", 3))
+  await vi.waitFor(() => expect(refresh.disabled).toBe(false))
+  expect(refresh.closest("[data-reverse]")?.getAttribute("aria-hidden")).toBe("false")
+  expect(refresh.querySelector("svg")?.classList.contains("motion-safe:animate-spin")).toBe(false)
+  expect(slot().textContent).toContain("New story")
+})
+
+it("omits manual refresh for a view-only Widget", async () => {
+  vi.spyOn(HTMLIFrameElement.prototype, "setAttribute").mockImplementation(function (this: HTMLIFrameElement, name, value) {
+    if (name === "src") this.srcdoc = "<!doctype html>"
+    else Element.prototype.setAttribute.call(this, name, value)
+  })
+  probe.catalog.mockResolvedValueOnce([{ ...manifest, hasData: false, view: undefined, url: "http://127.0.0.1:2333/widgets/notes/index.html" }])
+  const { button } = await openBack("next")
+  expect(button("widgetFront")).not.toBeNull()
+  expect(button("refresh")).toBeNull()
+  expect(probe.readWidget).not.toHaveBeenCalled()
+})
+
+it("omits manual refresh when the saved Feed is missing", async () => {
+  probe.readCard.mockResolvedValueOnce({
+    cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,
+    definitionStatus: "missing", feed: null, content: null,
+  })
+  const { slot, button } = await openBack("now")
+  expect(button("showLiveCardFront")).not.toBeNull()
+  expect(slot().querySelector("[data-reverse] button[aria-label=refresh]")).toBeNull()
+  expect(probe.loadCard).not.toHaveBeenCalled()
+})
 
 it("rolls back a rejected Widget card selection and saves only that field on retry", async () => {
   const { slot, setData } = await openBack("next")
@@ -419,7 +487,6 @@ it("retains a Widget parameter edit across flips, selection changes and failed s
 })
 
 it("keeps a saved LiveCard's parameter and metadata actions separate from the same-ID Widget", async () => {
-  const feed = { id: storedCard.feedId, version: 1, source: storedCard.source, metadata: {}, network: [], params: { owner: manifest.params.owner } }
   probe.definition.mockResolvedValue(feed)
   probe.readCard.mockResolvedValueOnce({
     cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,

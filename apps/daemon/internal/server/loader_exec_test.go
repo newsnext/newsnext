@@ -257,7 +257,7 @@ func TestWidgetScriptCommand(t *testing.T) {
 	if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
-	got, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual")
+	got, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"})
 	if err != nil {
 		t.Fatal(err)
 	}

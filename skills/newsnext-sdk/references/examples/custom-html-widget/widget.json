@@ -1,12 +1,6 @@
 {
   "title": "Example Custom HTML",
   "color": "slate",
-  "on": {
-    "visible": {
-      "interval": "5m"
-    },
-    "manual": {}
-  },
   "loader": {
     "type": "custom",
     "load": "./data.js#load"

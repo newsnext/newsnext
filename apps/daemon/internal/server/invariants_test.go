@@ -420,11 +420,11 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer app.Close(context.Background())
-	first, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "manual")
+	first, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	same, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "visible")
+	same, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example", trigger: "visible"})
 	if err != nil || canonical(first) != canonical(same) {
 		t.Fatalf("Widget protection changed result: %v %s %s", err, raw(first), raw(same))
 	}
@@ -438,11 +438,11 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 		t.Fatalf("Widget SDK permitted a Widget mutation: %v", err)
 	}
 	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}})
-	saved, err := app.widgets.execute(context.Background(), "example", nil, Object{}, true, "manual")
+	saved, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example", snapshot: true})
 	if err != nil || !strings.Contains(string(raw(saved)), "First") {
 		t.Fatalf("Stale snapshot moved: %v", err)
 	}
-	second, err := app.widgets.execute(context.Background(), "example", nil, Object{}, false, "manual")
+	second, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example"})
 	if err != nil || !strings.Contains(string(raw(second)), "Second") {
 		t.Fatalf("Changed file not refreshed: %v %s", err, raw(second))
 	}

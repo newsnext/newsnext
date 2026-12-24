@@ -70,7 +70,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		if manifest == nil || manifest["loader"] == nil {
 			return
 		}
-		params, err := resolveWidgetParams(ctx, manifest, overrides, cards)
+		cards, params, err := resolveWidgetInputs(ctx, manifest, overrides, cards)
 		if err != nil {
 			return
 		}

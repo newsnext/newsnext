@@ -1,8 +1,9 @@
+import type { WidgetDataResult } from "../client/types.js"
 import type { DaemonStatus, FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
 import { defineActionContract } from "./definition.js"
-import { EmptyObject, Identifier, RecordValue, stringEnum } from "./schema.js"
+import { EmptyObject, Identifier, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
 
 const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
   fetchProtected: Type.Boolean(),
@@ -166,6 +167,31 @@ const liveCardReadSummariesAction = defineActionContract({
   result: Type.Unsafe<LiveCardSummary[]>(Type.Array(Type.Object(LiveCardSummaryFields, { additionalProperties: false }))),
 })
 
+const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(Type.Object({
+  data: Type.Unknown(),
+  refreshedAt: Type.Number(),
+  errors: Type.Array(Type.Unknown()),
+}, { additionalProperties: false }))
+
+const liveWidgetReadSnapshotAction = defineActionContract({
+  name: "liveWidget.readSnapshot",
+  kind: "query",
+  description: "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
+  params: Type.Object({ liveWidgetId: LiveWidgetIdParam }, { additionalProperties: false }),
+  result: Type.Union([WidgetDataResultSchema, Type.Null()]),
+})
+
+const liveWidgetLoadAction = defineActionContract({
+  name: "liveWidget.load",
+  kind: "query",
+  description: "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
+  params: Type.Object({
+    liveWidgetId: LiveWidgetIdParam,
+    trigger: Type.Optional(stringEnum(["manual", "visible"] as const)),
+  }, { additionalProperties: false }),
+  result: WidgetDataResultSchema,
+})
+
 export const daemonActionContracts = [
   developerRunFeedAction,
   developerInspectFeedAction,
@@ -178,4 +204,6 @@ export const daemonActionContracts = [
   liveCardLoadAction,
   liveCardReadSnapshotAction,
   liveCardReadSummariesAction,
+  liveWidgetReadSnapshotAction,
+  liveWidgetLoadAction,
 ] as const

@@ -8,7 +8,7 @@ import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
-import { actionContracts } from "@newsnext/sdk/actions"
+import { actionContracts, widgetQueryActions } from "@newsnext/sdk/actions"
 import { networkRules, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { consoleCompletionsGo } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
@@ -27,6 +27,7 @@ const contracts = {
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
   appearanceDefaultsOnMissing,
+  widgetQueries: widgetQueryActions.map(action => action.name),
   actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
   schemas: {
     ...portableJsonSchemas,

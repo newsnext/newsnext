@@ -17,7 +17,7 @@ it("delivers only the subscribed payload and removes that subscriber independent
   const removeSecond = subscribeDaemonEvent("itemsRead", second)
   try {
     daemonEvents.dispatchEvent(new CustomEvent("itemsRead", { detail: { feedId: "feed", itemIds: ["first"] } }))
-    daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: "widget" } }))
+    daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: "widget", inputKey: "0123456789abcdef" } }))
     expect(first).toHaveBeenCalledExactlyOnceWith({ feedId: "feed", itemIds: ["first"] })
     expect(second).toHaveBeenCalledOnce()
     removeFirst()

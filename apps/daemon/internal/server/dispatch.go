@@ -155,14 +155,10 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		}
 		return Object{"stdout": output.Stdout, "stderr": output.Stderr}, nil
 	case "widgets.data", "widgets.readSnapshot":
-		trigger := text(input["trigger"])
-		if trigger == "" {
-			trigger = "manual"
-		}
-		if trigger != "manual" && trigger != "visible" {
-			return nil, invalid("Invalid Widget trigger")
-		}
-		return s.widgets.execute(ctx, text(input["widgetId"]), stringArray(input["cardIds"]), object(input["params"]), method == "widgets.readSnapshot", trigger)
+		return s.widgets.execute(ctx, widgetDataRequest{
+			widgetID: text(input["widgetId"]), cardIDs: stringArray(input["cardIds"]), params: object(input["params"]),
+			snapshot: method == "widgets.readSnapshot", trigger: text(input["trigger"]),
+		})
 	case "widgets.list":
 		return s.widgets.List(), nil
 	case "widgets.validate":
@@ -422,6 +418,10 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 			}
 		}
 		return result, nil
+	case "liveWidget.readSnapshot", "liveWidget.load":
+		return s.widgets.execute(ctx, widgetDataRequest{
+			liveWidgetID: widgetID, snapshot: name == "liveWidget.readSnapshot", trigger: text(input["trigger"]),
+		})
 	case "liveWidget.get":
 		data := s.workspace.readData()
 		boardID, _ := nextLayer.locate(data, widgetID)

@@ -176,12 +176,63 @@ it("uses the server default when widget create omits --preset", async () => {
     await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "digest"], { text: true })
     const manifest = await Bun.file(join(root, "widgets/digest/widget.json")).json()
     expect(manifest.view.preset).toBe("live-card")
+    expect(manifest.on).toBeUndefined()
+    const triggers = await cli(root, ["--ipc-name", basename(endpoint), "eval", "return (await client.actions.daemon.getWidgets()).find(widget => widget.id === 'digest').on"])
+    expect(triggers).toEqual({ visible: { interval: "5m" } })
+    await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "manual", "--preset", "data-only"], { text: true })
+    expect((await Bun.file(join(root, "widgets/manual/widget.json")).json()).on).toEqual({})
   })
 })
 
 it("uses the built-in SDK through eval", async () => {
   await fixture(async ({ root, endpoint }) => {
     expect(await cli(root, ["--ipc-name", basename(endpoint), "eval", "return await client.history.datasetPage({limit: 1})"])).toStrictEqual({ datasets: [], hasMore: false })
+  })
+})
+
+it("loads placed Widgets through the embedded SDK with the current Board and saved parameters", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    const directory = join(root, "widgets/notes")
+    await write(join(directory, "widget.json"), {
+      title: "Notes",
+      params: {
+        count: { type: "number", title: "Count", default: 2 },
+        cards: { type: "liveCards", title: "Cards", default: { type: "board" } },
+      },
+      loader: { type: "custom", load: "./data.js#load" },
+      view: { entry: "index.html" },
+    })
+    await write(join(directory, "data.js"), "export function load(params, { event }) { return { ...params, trigger: event.name } }")
+    await write(join(directory, "index.html"), "<p>Notes</p>")
+    await rpcCall(endpoint, "catalog.reload")
+    const result = await cli(root, ["--ipc-name", basename(endpoint), "eval", `
+      const { board, liveCard, liveWidget } = client.actions
+      const [{ id: boardId }] = await board.list()
+      const { cardId } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
+      const { liveWidgetId } = await liveWidget.create({ boardId, widgetId: "notes", size: { width: 2, height: 2 } })
+      const placement = { liveWidgetId }
+      const before = await liveWidget.readSnapshot(placement)
+      const first = await liveWidget.load(placement)
+      const matching = await client.widgets.readSnapshot({ widgetId: "notes", cardIds: [cardId] })
+      await liveWidget.configure({ liveWidgetId, patch: { params: { count: 4 } } })
+      const afterEdit = await liveWidget.readSnapshot(placement)
+      const edited = await liveWidget.load({ ...placement, trigger: "visible" })
+      const { boardId: other } = await board.create({ name: "Empty" })
+      await liveWidget.move({ liveWidgetId, boardId: other })
+      const afterMove = await liveWidget.readSnapshot(placement)
+      const moved = await client.actions.execute("liveWidget.load", placement)
+      return {
+        before, afterEdit, afterMove,
+        matches: first.refreshedAt === matching?.refreshedAt && first.data.cards[0] === cardId,
+        first: first.data.count, trigger: first.data.trigger, edited: edited.data.count,
+        visible: edited.data.trigger, moved: moved.data,
+      }
+    `])
+    expect(result).toEqual({
+      before: null, afterEdit: null, afterMove: null, matches: true,
+      first: 2, trigger: "manual", edited: 4, visible: "visible",
+      moved: { count: 4, cards: [], trigger: "manual" },
+    })
   })
 })
 

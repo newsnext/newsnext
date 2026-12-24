@@ -10,7 +10,7 @@ import { defineAction, Type } from "@newsnext/sdk/plugin"
 import { createClientWithTransport, NewsNextClient as RuntimeClient } from "@newsnext/sdk/runtime"
 import { firstJsonSchemaIssue, sourceManifestSchema } from "@newsnext/sdk/schemas"
 import { hash, htmlToMarkdown, nanoid, normalizeWhitespace, parseCompactNumber, parseDate, parseHtml, parseRelativeDate, parseRss, stripHtml, uuid } from "@newsnext/sdk/source"
-import { createClient as createWidgetClient } from "@newsnext/sdk/widget"
+import { createClient as createWidgetClient, NewsNextClient as WidgetClient } from "@newsnext/sdk/widget"
 
 const echo = defineAction({
   params: Type.Object({ text: Type.String(), upper: Type.Optional(Type.Boolean()) }),
@@ -90,6 +90,46 @@ const hostClient = new RuntimeClient({}, async function* () {
 })
 const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
 const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.actions.liveCard.load
+const placement = { liveWidgetId: "instance" }
+const widgetSnapshot: ReturnType<typeof client.widgets.readSnapshot> = client.actions.liveWidget.readSnapshot(placement)
+const refreshed: ReturnType<typeof client.widgets.data> = client.actions.liveWidget.load({ ...placement, trigger: "visible" })
+void [widgetSnapshot, refreshed, client.actions.liveWidget.load(placement)]
+// @ts-expect-error A saved Widget derives parameters from its placement.
+void client.actions.liveWidget.load({ ...placement, params: {} })
+// @ts-expect-error The scheduler owns background triggers.
+void client.actions.liveWidget.load({ ...placement, trigger: "schedule" })
+// @ts-expect-error Snapshot reads require an instance ID.
+void client.actions.liveWidget.readSnapshot({ widgetId: "definition" })
+
+const frame = createWidgetClient()
+void frame.history.latest()
+void frame.actions.board.list()
+void frame.actions.execute("board.list")
+void frame.actions.liveCard.readSnapshot({ cardId: "card" })
+void frame.widgets.data({ params: { count: 3 } })
+void frame.widgets.readSnapshot()
+// @ts-expect-error A frame cannot choose a different definition.
+void frame.widgets.data({ widgetId: "other" })
+// @ts-expect-error The iframe bridge has no history stream.
+void frame.history.export({ datasetId: "other" })
+// @ts-expect-error A frame has no backend cache.
+void frame.cache
+// @ts-expect-error Raw daemon status includes host paths.
+void frame.status()
+// @ts-expect-error Test execution is a host capability.
+void frame.run({ feedId: "test:feed" })
+// @ts-expect-error A frame cannot mutate the workspace.
+void frame.actions.board.create({ name: "test" })
+// @ts-expect-error A frame cannot call Plugin Actions.
+void frame.actions.execute("myPlugin.ping")
+// @ts-expect-error Diagnostics are unavailable even though they are queries.
+void frame.actions.daemon.getLogs()
+// @ts-expect-error The host owns placed data access.
+void frame.actions.liveWidget.readSnapshot(placement)
+// @ts-expect-error Name-based execution is subject to the same restrictions.
+void new WidgetClient().actions.execute("liveWidget.load", placement)
+// @ts-expect-error Name-based execution preserves the required input.
+void frame.actions.execute("liveCard.readSnapshot")
 const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
 const boards: ReturnType<typeof client.actions.board.list> = client.actions.execute("board.list")
 void boards

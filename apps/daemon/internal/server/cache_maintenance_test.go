@@ -11,7 +11,7 @@ import (
 )
 
 func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T) {
-	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
+	app, directory := widgetTestServer(t, dataWidget(Object{}))
 	data := &app.workspace.state.Data
 	for _, id := range []string{"card", "removed"} {
 		data.LiveCards[id] = Card{FeedID: "example:feed", HistoryScopeID: id, Patch: Object{}}
@@ -22,7 +22,7 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 	}
 	keys := map[string]string{}
 	for _, id := range []string{"card", "removed"} {
-		if _, err := app.widgets.execute(t.Context(), "example", []string{id}, Object{}, false, "manual"); err != nil {
+		if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", cardIDs: []string{id}}); err != nil {
 			t.Fatal(err)
 		}
 		key, _, err := widgetCacheKey(*data, "example", manifest, []string{id}, Object{})
@@ -63,14 +63,14 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 			t.Fatalf("Offline snapshot %s was removed: %v", namespace, err)
 		}
 	}
-	saved, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, true, "manual")
+	saved, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, snapshot: true})
 	if err != nil || saved == nil || !strings.Contains(string(raw(saved)), "First") {
 		t.Fatalf("Expired offline Widget snapshot cannot be read: %v %s", err, raw(saved))
 	}
 }
 
 func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
-	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{"manual": Object{}}, "loader": Object{"type": "custom", "load": "./data.js#load"}})
+	app, directory := widgetTestServer(t, Object{"title": "Example", "on": Object{}, "loader": Object{"type": "custom", "load": "./data.js#load"}})
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
 	if err := app.widgets.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err != nil {
 		t.Fatal(err)
 	}
 	resolvedHelper, _ := filepath.EvalSymlinks(helper)
@@ -103,21 +103,21 @@ func TestWidgetSuccessfulExecutionDropsRemovedDependencies(t *testing.T) {
 	if err := os.Remove(helper); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := app.widgets.dependencies[directory][resolvedHelper]; ok {
 		t.Fatal("Successful Widget retained a removed import")
 	}
-	saved, err := app.widgets.execute(t.Context(), "example", nil, Object{}, true, "manual")
+	saved, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true})
 	if err != nil || !strings.Contains(string(raw(saved)), "Second") {
 		t.Fatalf("Updated Widget result was not saved: %v %s", err, raw(saved))
 	}
 }
 
 func TestCacheMaintenanceRetainsWidgetSnapshotWhileDefinitionIsInvalid(t *testing.T) {
-	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
+	app, directory := widgetTestServer(t, dataWidget(Object{}))
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err != nil {
 		t.Fatal(err)
 	}
 	// Test definition changes independently of the same-pass publication guard.
@@ -152,7 +152,7 @@ func TestCacheMaintenanceRetainsWidgetSnapshotWhileDefinitionIsInvalid(t *testin
 }
 
 func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
-	manifest := Object{"title": "Example", "on": Object{"manual": Object{}}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "loader": Object{"type": "custom", "load": "./data.js#load"}}
+	manifest := Object{"title": "Example", "on": Object{}, "params": Object{"mode": Object{"type": "text", "title": "Mode", "default": "a"}}, "loader": Object{"type": "custom", "load": "./data.js#load"}}
 	app, directory := widgetTestServer(t, manifest)
 	resources, err := filepath.Abs("../../dist")
 	if err != nil {
@@ -173,7 +173,7 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range []string{"a", "b"} {
-		if _, err := app.widgets.execute(t.Context(), "example", nil, Object{"mode": mode}, false, "manual"); err != nil {
+		if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", params: Object{"mode": mode}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -189,7 +189,7 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 	if err := app.widgets.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	result, err := app.widgets.execute(t.Context(), "example", nil, Object{"mode": "a"}, false, "manual")
+	result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", params: Object{"mode": "a"}})
 	if err != nil || !strings.Contains(string(raw(result)), "Updated A") {
 		t.Fatalf("Conditional Widget reused stale output: %v %s", err, raw(result))
 	}
@@ -198,9 +198,9 @@ func TestWidgetTracksConditionalImportsAcrossInputs(t *testing.T) {
 func TestCacheMaintenanceRequiresRecordedSDKScope(t *testing.T) {
 	for _, recorded := range []bool{true, false} {
 		t.Run(map[bool]string{true: "current-scope", false: "obsolete-unrecorded-scope"}[recorded], func(t *testing.T) {
-			app, _ := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
+			app, _ := widgetTestServer(t, dataWidget(Object{}))
 			app.workspace.state.Data.LiveCards["card"] = Card{FeedID: "example:feed", HistoryScopeID: "scope"}
-			if _, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, false, "manual"); err != nil {
+			if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}}); err != nil {
 				t.Fatal(err)
 			}
 			if !recorded {
@@ -214,7 +214,7 @@ func TestCacheMaintenanceRequiresRecordedSDKScope(t *testing.T) {
 			if err := app.maintainCache(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			snapshot, err := app.widgets.execute(t.Context(), "example", []string{"card"}, Object{}, true, "manual")
+			snapshot, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", cardIDs: []string{"card"}, snapshot: true})
 			if err != nil || (snapshot != nil) != recorded {
 				t.Fatalf("snapshot retained=%v, want %v: %v", snapshot != nil, recorded, err)
 			}
@@ -223,13 +223,13 @@ func TestCacheMaintenanceRequiresRecordedSDKScope(t *testing.T) {
 }
 
 func TestCacheMaintenanceRetainsNewManifestBeforeCatalogRefresh(t *testing.T) {
-	app, directory := widgetTestServer(t, dataWidget(Object{"manual": Object{}}))
-	manifest := dataWidget(Object{"manual": Object{}})
+	app, directory := widgetTestServer(t, dataWidget(Object{}))
+	manifest := dataWidget(Object{})
 	manifest["params"] = Object{"mode": Object{"type": "text", "title": "Mode", "default": "updated"}}
 	if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.widgets.execute(t.Context(), "example", nil, Object{}, false, "manual"); err != nil {
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.database.cache.Exec("UPDATE cache_entries SET created_at=?", now()-1000); err != nil {
@@ -238,7 +238,7 @@ func TestCacheMaintenanceRetainsNewManifestBeforeCatalogRefresh(t *testing.T) {
 	if err := app.maintainCache(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := app.widgets.execute(t.Context(), "example", nil, Object{}, true, "manual")
+	snapshot, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true})
 	if err != nil || snapshot == nil {
 		t.Fatal("Fresh manifest output was removed before the catalog observed it", err)
 	}
