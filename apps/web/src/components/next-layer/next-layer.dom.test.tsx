@@ -37,7 +37,7 @@ vi.mock("@/components/live-card/card-items", () => ({
 }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
-const manifest = { id: "clock", title: "Clock", color: "slate", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
+const manifest = { id: "clock", title: "Clock", color: "slate", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
 const saved = { data: { items: { items: [{ value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {

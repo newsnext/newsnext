@@ -313,10 +313,12 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Widget ID. Theme changes update shades without changing identity.
 - Keep a single title line beside the icon and actions on both faces, with
   an 8px gap to the inner panel. Omit refresh times and subtitles from headers.
-- Place manual refresh between delete and return on the back of saved LiveCards
-  with an available Feed and LiveWidgets with data. Use the same Duotone weight
-  as the other header actions. Disable it while fetching and spin the icon
-  when motion is enabled. Keep the back open when the request finishes.
+- On saved card backs, place the last successful update above the ID. Use the
+  same full-width row for refresh and copy, with text on the left and an icon
+  on the right. Offer refresh for available Feeds and Widgets with data, even
+  before the first successful load. Disable the row while fetching and spin
+  the icon when motion is enabled. Keep the back open after refresh and show
+  failures alongside the previous update time.
 - Actions: content-sized, background-free, shared `CardHeaderActionButton`;
   hover raises icon opacity only — no filled surface, no spacing growth.
 - Show loading feedback while content is unavailable. Keep renderable data stable

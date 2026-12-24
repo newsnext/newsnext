@@ -19,7 +19,6 @@ import { useI18n } from "@/hooks/use-i18n"
 import { useSortable } from "@/hooks/use-sortable"
 import { useWidgetData } from "./data/use-live-widget-data"
 import { parseWidgetItems } from "./data/widget-items"
-import { WidgetDataStatus } from "./widget-data-status"
 import { WidgetEditForm } from "./widget-edit-form"
 import { WidgetFrame } from "./widget-frame"
 import { WidgetWordCloudContent } from "./word-cloud/word-cloud-content"
@@ -190,6 +189,8 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
             active={face.active && active()}
             definitionId={frame.widget.id}
             refresh={frame.widget.hasData ? dataQuery : undefined}
+            updatedAt={frame.widget.hasData ? dataQuery.data?.refreshedAt : undefined}
+            refreshError={errorMessage()}
             target={target}
             avatarSeed={frame.widget.id}
             icon={preview().icon || frame.widget.icon}
@@ -209,14 +210,6 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
               initialValues={frame.patch?.params}
               metadata={{ ...metadata(), title: title(), color: color(), presentation: presentation() }}
               onPreviewMetadataChange={setPreviewMetadata}
-            />
-            <WidgetDataStatus
-              hasData={frame.widget.hasData}
-              loading={dataQuery.isFetching}
-              error={errorMessage()}
-              refreshedAt={dataQuery.data?.refreshedAt}
-              files={frame.widget.dataFiles}
-              cardCount={cardIds().length}
             />
           </CardBackFace>
         )}

@@ -57,7 +57,7 @@ vi.mock("@/lib/actions", () => ({ actions: {
 const styles = (await Bun.file(new URL("../../styles/index.css", import.meta.url)).text()).replace(/^@import .+$/gm, "")
 const manifest = {
   id: "notes", title: "Notes", color: "blue", width: 2, height: 2, minWidth: 2, minHeight: 1,
-  hasData: true, hasView: true, usesBoard: true, dataFiles: [], dataRevision: "1", viewRevision: "1",
+  hasData: true, hasView: true, usesBoard: true, dataFiles: ["data.js"], dataRevision: "1", viewRevision: "1",
   on: {}, view: { preset: "live-card" },
   params: {
     owner: { type: "text", title: "Owner", default: "alice" },
@@ -358,13 +358,15 @@ async function openBack(layer: BoardLayer) {
 it.each(["now", "next"] as const)("refreshes the saved %s item from its back without dropping cached content", async (layer) => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(460)
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(460)
-  function result(title: string, revision: number) {
+  const cachedAt = 1700000000000
+  const updatedAt = cachedAt + 60_000
+  function result(title: string, revision: number, fetchedAt = cachedAt) {
     const items = [{ title: [title], url: "https://example.com/1" }]
-    if (layer === "next") return { data: { items }, errors: [], refreshedAt: revision }
+    if (layer === "next") return { data: { items }, errors: [], refreshedAt: fetchedAt }
     return {
       cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision,
       definitionStatus: "available", feed, metadata: { title: ["Saved"] },
-      content: { params: storedCard.patch.params, feedVersion: 1, items, fetchedAt: revision },
+      content: { params: storedCard.patch.params, feedVersion: 1, items, fetchedAt },
     }
   }
   const read = layer === "now" ? probe.readCard : probe.readWidget
@@ -374,9 +376,21 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
   if (layer === "now") load.mockResolvedValueOnce(result("Cached story", 2))
   const { slot, button } = await openBack(layer)
   const refresh = button("refresh")!
-  expect(refresh.closest("[data-reverse] [data-card-header]")).not.toBeNull()
+  expect(slot().querySelector("[data-card-header] button[aria-label=refresh]")).toBeNull()
+  expect(refresh.closest("[data-reverse] footer")).not.toBeNull()
+  expect(refresh.nextElementSibling?.querySelector("code")?.textContent).toBe(layer === "now" ? "test:feed::shared" : "notes::shared")
   await vi.waitFor(() => expect(refresh.disabled).toBe(false))
   expect(load).toHaveBeenCalledTimes(layer === "now" ? 1 : 0)
+  const time = () => refresh.querySelector("time")
+  const error = () => slot().querySelector("[data-reverse] footer [role=alert]")
+  expect(refresh.textContent).toBe(new Date(cachedAt).toLocaleString("en", { dateStyle: "short", timeStyle: "medium" }))
+  expect(refresh.getAttribute("aria-describedby")).toBe(time()!.id)
+  expect(slot().textContent).not.toContain("data.js")
+  load.mockRejectedValueOnce(new Error("Offline"))
+  time()!.click()
+  await vi.waitFor(() => expect(error()?.textContent).toBe(layer === "now" ? "refreshFeedFailedWithError" : "Offline"))
+  expect(time()?.getAttribute("datetime")).toBe(new Date(cachedAt).toISOString())
+  read.mockResolvedValueOnce(result("Cached story", 2))
   const pending = Promise.withResolvers<ReturnType<typeof result>>()
   load.mockClear().mockReturnValueOnce(pending.promise)
   refresh.click()
@@ -384,38 +398,58 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
   expect(refresh.getAttribute("aria-busy")).toBe("true")
   expect(refresh.querySelector("svg")?.classList.contains("motion-safe:animate-spin")).toBe(true)
   expect(slot().textContent).toContain("Cached story")
+  expect(time()?.getAttribute("datetime")).toBe(new Date(cachedAt).toISOString())
   refresh.click()
   expect(load).toHaveBeenCalledExactlyOnceWith(
     layer === "now" ? { cardId: "shared" } : { liveWidgetId: "shared", trigger: "manual" },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   )
-  pending.resolve(result("New story", 3))
+  pending.resolve(result("New story", 3, updatedAt))
   await vi.waitFor(() => expect(refresh.disabled).toBe(false))
   expect(refresh.closest("[data-reverse]")?.getAttribute("aria-hidden")).toBe("false")
   expect(refresh.querySelector("svg")?.classList.contains("motion-safe:animate-spin")).toBe(false)
   expect(slot().textContent).toContain("New story")
+  expect(time()?.getAttribute("datetime")).toBe(new Date(updatedAt).toISOString())
+  expect(error()).toBeNull()
 })
 
-it("omits manual refresh for a view-only Widget", async () => {
+it("allows a first manual refresh before the Widget has a saved result", async () => {
+  probe.readWidget.mockResolvedValueOnce(null)
+  probe.loadWidget.mockResolvedValueOnce({ data: { items: [] }, errors: [], refreshedAt: 1700000000000 })
+  const { button } = await openBack("next")
+  const refresh = button("refresh")!
+  expect(refresh.textContent).toBe("refresh")
+  expect(refresh.querySelector("time")).toBeNull()
+  refresh.click()
+  await vi.waitFor(() => expect(refresh.querySelector("time")).not.toBeNull())
+})
+
+it("omits refresh and data details for a view-only Widget", async () => {
   vi.spyOn(HTMLIFrameElement.prototype, "setAttribute").mockImplementation(function (this: HTMLIFrameElement, name, value) {
     if (name === "src") this.srcdoc = "<!doctype html>"
     else Element.prototype.setAttribute.call(this, name, value)
   })
   probe.catalog.mockResolvedValueOnce([{ ...manifest, hasData: false, view: undefined, url: "http://127.0.0.1:2333/widgets/notes/index.html" }])
-  const { button } = await openBack("next")
+  const { slot, button } = await openBack("next")
   expect(button("widgetFront")).not.toBeNull()
   expect(button("refresh")).toBeNull()
+  expect(slot().querySelector("[data-reverse] time, [data-reverse] details")).toBeNull()
+  expect(slot().querySelector("[data-reverse]")?.textContent).toContain("Notes")
+  expect(button("copyWidgetId notes::shared")).not.toBeNull()
   expect(probe.readWidget).not.toHaveBeenCalled()
 })
 
-it("omits manual refresh when the saved Feed is missing", async () => {
+it.each([null, 1700000000000])("keeps the saved time (%s) without offering refresh for a missing Feed", async (fetchedAt) => {
   probe.readCard.mockResolvedValueOnce({
     cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,
-    definitionStatus: "missing", feed: null, content: null,
+    definitionStatus: "missing", feed: null,
+    content: fetchedAt === null ? null : { fetchedAt, feedVersion: 1, params: storedCard.patch.params, items: [] },
   })
   const { slot, button } = await openBack("now")
   expect(button("showLiveCardFront")).not.toBeNull()
   expect(slot().querySelector("[data-reverse] button[aria-label=refresh]")).toBeNull()
+  const time = slot().querySelector("[data-reverse] footer time")
+  expect(time?.getAttribute("datetime")).toBe(fetchedAt === null ? undefined : new Date(fetchedAt).toISOString())
   expect(probe.loadCard).not.toHaveBeenCalled()
 })
 

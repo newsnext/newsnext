@@ -1,7 +1,7 @@
 import type { FeedDescriptor, FeedNetworkRule } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import { createMemo } from "solid-js"
-import { CardDetails } from "@/components/card-shell/card-details"
+import { PhCaretDown } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 
 const transportLabels = {
@@ -57,7 +57,12 @@ export function FeedNetworkDetails(props: {
             </div>
           )
         : (
-            <CardDetails title={i18n.t("permissions")} summary={groups().map(group => group.label).join(" · ")} initiallyOpen={props.initiallyOpen}>
+            <details class="card-details group/details" open={props.initiallyOpen}>
+              <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 curve-row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                <span class="shrink-0 font-semibold">{i18n.t("permissions")}</span>
+                <span class="ml-auto truncate text-xs text-muted-foreground motion-safe:transition-opacity motion-safe:duration-150 group-open/details:opacity-0">{groups().map(group => group.label).join(" · ")}</span>
+                <PhCaretDown class="size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-150 group-open/details:rotate-180" />
+              </summary>
               <dl class="space-y-2 pb-2">
                 {groups().map(group => (
                   <div class="space-y-1">
@@ -91,7 +96,7 @@ export function FeedNetworkDetails(props: {
                   </div>
                 ))}
               </dl>
-            </CardDetails>
+            </details>
           )}
     </>
   )

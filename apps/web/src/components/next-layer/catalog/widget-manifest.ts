@@ -33,7 +33,6 @@ export interface LocalWidgetManifest {
   /** Data-pipeline fingerprint; view fingerprint remounts the placed frame. */
   dataRevision: string
   viewRevision: string
-  dataFiles: string[]
   width: number
 }
 /** Validates the catalog returned by the daemon HTTP API. */
@@ -90,9 +89,6 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
     const viewRevision = candidate.viewRevision
     if (typeof viewRevision !== "string")
       throw new TypeError("Invalid Widget view revision")
-    const dataFiles = candidate.dataFiles
-    if (!Array.isArray(dataFiles) || !dataFiles.every(isNonEmptyString))
-      throw new Error("Invalid Widget data files")
     const hasData = candidate.hasData
     if (typeof hasData !== "boolean")
       throw new TypeError("Invalid Widget data flag")
@@ -100,7 +96,6 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       ...(icon ? { icon: icon.href } : {}),
       ...(Object.keys(cardParams).length ? { cardParams } : {}),
       ...(params ? { params } : {}),
-      dataFiles,
       dataRevision,
       viewRevision,
       hasData,

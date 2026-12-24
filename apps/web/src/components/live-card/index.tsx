@@ -96,6 +96,8 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             active={face.active && props.active}
             definitionMissing={renderModel.isDefinitionMissing}
             refresh={props.target.kind === "card" && !renderModel.isDefinitionMissing ? renderModel : undefined}
+            updatedAt={renderModel.fetchedAt}
+            refreshError={renderModel.feedErrorMessage}
             target={props.target}
             onFlip={face.flip}
             dragHandleRef={face.dragHandleRef}

@@ -48,6 +48,9 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     get items() {
       return cardState()?.content?.items ?? draftResult()?.items ?? EMPTY_ITEMS
     },
+    get fetchedAt() {
+      return cardState()?.content?.fetchedAt
+    },
     get hasContent() {
       const state = cardState()
       return state ? state.content !== null : draftResult() !== undefined

@@ -6,7 +6,7 @@ import { flush } from "solid-js"
 import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 
 const origin = "http://localhost:7332"
-const clock = { id: "world-time", title: "Clock", color: "slate", width: 3, height: 1, minWidth: 2, minHeight: 1, hasData: false, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", url: `${origin}/widgets/world-time/index.html` }
+const clock = { id: "world-time", title: "Clock", color: "slate", width: 3, height: 1, minWidth: 2, minHeight: 1, hasData: false, hasView: true, dataRevision: "1", viewRevision: "1", url: `${origin}/widgets/world-time/index.html` }
 const list = {
   ...clock,
   id: "brief",

@@ -51,6 +51,9 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     get items() {
       return query.items
     },
+    get fetchedAt() {
+      return query.fetchedAt
+    },
     get historyParams() {
       return query.historyParams
     },

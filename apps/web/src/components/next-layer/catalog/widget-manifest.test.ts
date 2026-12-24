@@ -10,7 +10,6 @@ const manifest = {
   minWidth: 2,
   height: 4,
   minHeight: 1,
-  dataFiles: [],
   dataRevision: "rev",
   hasData: true,
   hasView: true,
