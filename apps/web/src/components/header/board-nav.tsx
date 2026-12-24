@@ -227,7 +227,8 @@ export function BoardNav(props: BoardNavProps) {
     if (currentBoardId() === board.id) setCreator({ boardId: board.id, layer })
   }
   function handleCreated(placement: BoardPlacement) {
-    const { boardId, layer } = placement
+    const { boardId, kind } = placement
+    const layer = kind === "widget" ? "next" : "now"
     return animateBoardPlacement(placement, () => {
       closeCreator()
       if (currentBoardId() !== boardId) return

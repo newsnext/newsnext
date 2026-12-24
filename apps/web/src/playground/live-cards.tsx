@@ -1,14 +1,13 @@
 import type { FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
-import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
+import { CardFrame } from "@/components/card-shell/card-frame"
 import { createMemo, createSignal, For, untrack } from "solid-js"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { LiveCardBack } from "@/components/live-card/card-back"
 import { LiveCardFront } from "@/components/live-card/card-front"
-import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-preview"
-import { useFeedParams } from "@/hooks/use-feed-params"
 import { samplePicture } from "./media"
 import { initializeState, State, StateGrid } from "./section"
 import { StateFrame } from "./state-frame"
@@ -72,29 +71,29 @@ export function LiveCardsFixture() {
 type ParameterState = "Read only" | "Editing unchanged" | "Modified" | "Validation errors" | "Saving" | "Save failed"
 function ParameterSample(props: { state: ParameterState }) {
   const state = untrack(() => props.state)
-  const parameters = useFeedParams({ params: sampleParams })
   let root: HTMLDivElement | undefined
   const save = () => {
     if (state === "Saving")
       return new Promise<void>(() => undefined)
     if (state === "Save failed")
       throw new Error("Sample save failure. Your changes are preserved.")
-    parameters.commitParams(parameters.getDraftParams())
   }
   if (state !== "Read only") {
-    initializeState(() => root, element => element.querySelector<HTMLButtonElement>("button[title=\"Edit parameters\"]")!.click(), () => {
+    initializeState(() => root, element => element.querySelector<HTMLButtonElement>("button[title=\"Edit parameters\"]")!.click(), (element) => {
       if (state === "Editing unchanged") return
-      parameters.updateDraftParam("account", state === "Validation errors" ? "" : "reading-notes")
-      if (state === "Validation errors") {
-        parameters.updateDraftParam("website", "invalid-url")
-        parameters.updateDraftParam("limit", 60)
+      const fill = (label: string, value: string) => {
+        const input = element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+        input.value = value
+        input.dispatchEvent(new Event("input", { bubbles: true }))
       }
+      fill("Account", state === "Validation errors" ? "" : "reading-notes")
+      if (state === "Validation errors") fill("Website", "invalid-url")
     }, (element) => {
       if (state === "Saving" || state === "Save failed")
         [...element.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Save")!.click()
     })
   }
-  return <div ref={root}><ParameterSettings params={sampleParams} draftFeedParams={parameters.draftParams} hasFeedParams={parameters.hasParams} hasFeedParamChanges={parameters.isDirty} feedParamValidation={parameters.validation} onFeedParamChange={parameters.updateDraftParam} onSaveFeedParams={save} onResetFeedParams={() => parameters.commitParams({})} onDiscardFeedParams={parameters.discardDraftParams} /></div>
+  return <div ref={root}><ParameterSettings params={sampleParams} onSave={save} onReset={() => {}} /></div>
 }
 export function ParametersFixture() {
   return <StateGrid><For each={["Read only", "Editing unchanged", "Modified", "Validation errors", "Saving", "Save failed"] as const}>{state => <State title={state}><ParameterSample state={state} /></State>}</For></StateGrid>
@@ -102,39 +101,34 @@ export function ParametersFixture() {
 
 export function CardDetailsSample(props: { dragHandleRef?: (node: HTMLDivElement | null) => void, state: "Front" | "Details" | "Editing metadata" | "Editing parameters" }) {
   const state = untrack(() => props.state)
-  const [flipped, setFlipped] = createSignal(state !== "Front")
   const [metadata, setMetadata] = createSignal<LiveCardMetadata>(createSampleFeed().metadata)
   const [params, setParams] = createSignal<Record<string, unknown>>({})
   const feed = createMemo(() => ({ ...createSampleFeed(), metadata: metadata(), paramsValue: params() }))
   let root: HTMLDivElement | undefined
-  if (state.startsWith("Editing"))
-    initializeState(() => root, element => element.querySelector<HTMLButtonElement>(state === "Editing metadata" ? "button[title=\"Edit metadata\"]" : "button[title=\"Edit parameters\"]")!.click())
+  if (state !== "Front")
+    initializeState(() => root, (element) => {
+      element.querySelector<HTMLButtonElement>("button[aria-label=\"Show LiveCard details\"]")!.click()
+    }, (element) => {
+      if (state === "Editing metadata" || state === "Editing parameters")
+        element.querySelector<HTMLButtonElement>(state === "Editing metadata" ? "button[title=\"Edit metadata\"]" : "button[title=\"Edit parameters\"]")!.click()
+    })
   return (
     <div ref={root} class={sampleCardClass}>
-      <FlipAnimate
-        rotate="y"
-        flipped={flipped()}
-        front={<LiveCardFront feed={feed()} items={sampleItems} dragHandleRef={flipped() ? undefined : props.dragHandleRef} isContentFetching={false} onRefresh={() => {}} onFlip={() => setFlipped(true)} />}
-        back={(
+      <CardFrame
+        color={feed().source.color}
+        dragHandleRef={props.dragHandleRef}
+        front={face => <LiveCardFront feed={feed()} items={sampleItems} dragHandleRef={face.dragHandleRef} isContentFetching={false} onRefresh={() => {}} onFlip={face.flip} />}
+        back={face => (
           <LiveCardBack
             feed={feed()}
-            target={{ kind: "draft" }}
-            active={flipped()}
-            dragHandleRef={flipped() ? props.dragHandleRef : undefined}
+            target={{ kind: "draft", onPatchChange: (patch) => {
+              if (patch.params) setParams(patch.params)
+              if (patch.metadata) setMetadata(previous => ({ ...previous, ...patch.metadata }))
+            } }}
+            active={face.active}
+            dragHandleRef={face.dragHandleRef}
             definitionMissing={false}
-            onSaveFeedParams={(next) => {
-              setParams(next)
-            }}
-            onResetFeedParams={() => {
-              setParams({})
-            }}
-            onSaveFeedMeta={(patch) => {
-              setMetadata(previous => ({ ...previous, ...patch }))
-            }}
-            onResetFeedMeta={() => {
-              setMetadata(createSampleFeed().metadata)
-            }}
-            onFlip={() => setFlipped(false)}
+            onFlip={face.flip}
           />
         )}
       />
@@ -157,16 +151,16 @@ function ArticleSample(props: { kind: "gallery" | "text" | "title", initialIndex
   const [open, setOpen] = createSignal(false)
   const item = createMemo(() => props.kind === "gallery" ? mediaItems[0]! : props.kind === "text" ? sampleItems[0]! : { ...sampleItems[0]!, content: undefined })
   return (
-    <LiveCardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}>
+    <CardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}>
       <ItemPreview item={item()} pictureIndex={index()} onPictureIndexChange={setIndex} onOpen={() => setOpen(true)} />
       <ItemPreviewDialog item={item()} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} />
-    </LiveCardIdentityContext>
+    </CardIdentityContext>
   )
 }
 export function ArticleDialogExample(props: { media: boolean }) {
   const [index, setIndex] = createSignal(0)
   const [open, setOpen] = createSignal(true)
-  return <LiveCardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}><ItemPreviewDialog item={props.media ? mediaItems[0]! : sampleItems[0]!} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} /></LiveCardIdentityContext>
+  return <CardIdentityContext value={{ title: ["Reading notes"], color: "blue" }}><ItemPreviewDialog item={props.media ? mediaItems[0]! : sampleItems[0]!} open={open()} index={index()} onIndexChange={setIndex} onClose={() => setOpen(false)} /></CardIdentityContext>
 }
 export function LiveCardMediaFixture() {
   const feed = { ...createSampleFeed(), metadata: { title: ["Reading notes"], type: "list" as const } }

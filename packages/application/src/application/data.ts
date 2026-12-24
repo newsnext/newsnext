@@ -14,13 +14,6 @@ export function createEmptyApplicationData(): ApplicationData {
   }
 }
 
-export function getApplicationLiveCards(data: ApplicationData): LiveCard[] {
-  return data.boardOrder.flatMap(boardId => data.boards[boardId]?.nowLayer.liveCards.flatMap((cardId) => {
-    const card = data.liveCards[cardId]
-    return card ? [toLiveCard(cardId, card)] : []
-  }) ?? [])
-}
-
 export function getApplicationBoards(data: ApplicationData): Board[] {
   return data.boardOrder.flatMap((boardId) => {
     const board = data.boards[boardId]

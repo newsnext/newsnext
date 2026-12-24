@@ -1,6 +1,6 @@
-import type { Color } from "@newsnext/sdk/models"
 import type { WidgetPreviewMessage } from "@/lib/widget/widget-host"
 import { createEffect } from "solid-js"
+import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { useItemPreview } from "@/components/preview/item-preview-provider"
 import { resolveWidgetPreview } from "@/lib/widget/preview-data"
 import { isWidgetPreviewMessage } from "@/lib/widget/widget-host"
@@ -24,13 +24,12 @@ interface PreviewProps {
   active: boolean
   queries: Record<string, unknown>
   revision: number
-  title: string
-  color: Color
 }
 
 /** Sandbox adapter only. The app-wide host owns all preview state and surfaces. */
 export function WidgetPreviewBridge(props: PreviewProps) {
   const preview = useItemPreview()
+  const identity = useCardIdentity()
   const owner = {}
   createEffect(() => [props.iframe, props.active, props.queries, props.revision] as const, ([iframe, active, queries, revision]) => {
     preview.dismiss(owner)
@@ -58,7 +57,7 @@ export function WidgetPreviewBridge(props: PreviewProps) {
         preview.closeHover(owner)
         return
       }
-      preview.hover(owner, { record, identity: { title: [props.title], color: props.color }, source: iframe }, rect)
+      preview.hover(owner, { record, identity, source: iframe }, rect)
     })
     iframe.addEventListener("load", dismiss)
     return () => {

@@ -3,6 +3,7 @@ import type { NewsItem } from "@/types/feed"
 import { render } from "@solidjs/web"
 import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { WidgetPreviewBridge, widgetPreviewRect } from "./widget-preview-bridge"
 
@@ -42,7 +43,13 @@ function mount() {
   const [revision, setRevision] = createSignal(1000)
   const root = document.createElement("div")
   document.body.append(root)
-  disposers.push(render(() => <ItemPreviewProvider><WidgetPreviewBridge iframe={iframe} active={active()} queries={queries()} revision={revision()} title="Widget" color="purple" /></ItemPreviewProvider>, root))
+  disposers.push(render(() => (
+    <ItemPreviewProvider>
+      <CardIdentityContext value={{ title: ["Widget"], color: "purple" }}>
+        <WidgetPreviewBridge iframe={iframe} active={active()} queries={queries()} revision={revision()} />
+      </CardIdentityContext>
+    </ItemPreviewProvider>
+  ), root))
   flush()
   return { iframe, setActive, setQueries, setRevision }
 }

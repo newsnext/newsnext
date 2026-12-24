@@ -1,7 +1,8 @@
 import type { FeedParamSchema } from "@newsnext/sdk/models"
 import type { FeedParamValues } from "@/lib/feed"
 import { validateFeedParamPatch } from "@newsnext/source-engine/params"
-import { createMemo, createStore, reconcile, snapshot, untrack } from "solid-js"
+import { isEqual } from "es-toolkit"
+import { createMemo, createStore, deep, reconcile, snapshot } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { sanitizeFeedParamPatch } from "@/lib/feed"
 
@@ -11,14 +12,14 @@ export interface UseFeedParamsOptions {
 }
 export function useFeedParams(options: UseFeedParamsOptions) {
   const i18n = useI18n()
-  const values = () => sanitizeFeedParamPatch(options.initialValues, options.params)
-  const signature = createMemo(() => JSON.stringify([options.params, options.initialValues]))
-  const reset = createMemo(() => {
-    signature()
-    return untrack(values)
-  })
+  // A Widget's card selection shares storage with ordinary fields. Changing
+  // that separate selection must not invalidate an unfinished parameter edit.
+  const reset = createMemo(() => ({
+    schema: deep(options.params),
+    values: sanitizeFeedParamPatch(deep(options.initialValues), options.params),
+  }), { equals: isEqual })
   const [state, setState] = createStore(() => {
-    const initial = reset()
+    const initial = reset().values
     return { savedParams: structuredClone(initial), draftParams: structuredClone(initial) }
   })
   const validation = createMemo(() => validateFeedParamPatch(options.params, state.draftParams))
@@ -26,20 +27,16 @@ export function useFeedParams(options: UseFeedParamsOptions) {
     reconcile(structuredClone(next))(d.savedParams)
     reconcile(structuredClone(next))(d.draftParams)
   })
-  return { get hasParams() {
-    return Boolean(options.params && Object.keys(options.params).length)
-  }, get savedParams() {
-    return state.savedParams
-  }, get draftParams() {
+  return { get draftParams() {
     return state.draftParams
   }, get validation() {
     return validation()
   }, get isDirty() {
-    return JSON.stringify(state.savedParams) !== JSON.stringify(state.draftParams)
+    return !isEqual(deep(state.savedParams), deep(state.draftParams))
   }, updateDraftParam: (key: string, value: unknown) => setState((d) => {
     d.draftParams[key] = value
   }), getDraftParams: () => {
-    const result = validateFeedParamPatch(options.params, state.draftParams)
+    const result = validation()
     if (!result.valid)
       throw new Error(Object.values(result.errors)[0] ?? i18n.t("invalidFeedParameters"))
     return result.values

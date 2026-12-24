@@ -1,10 +1,8 @@
 /** @jest-environment happy-dom */
 import type { ApplicationData, FeedDescriptor } from "@newsnext/sdk/models"
-import type { LiveCardViewModel } from "@/types/feed"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { afterEach, expect, it, vi } from "bun:test"
-import { DraggableLiveCard } from "@/components/live-card/draggable-live-card"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { createApplicationDataFixture } from "@/test/application-data"
 import { useNowLayerLiveCards } from "./use-now-layer-live-cards"
@@ -12,8 +10,6 @@ import { useNowLayerLiveCards } from "./use-now-layer-live-cards"
 const mocks = vi.hoisted(() => ({ data: undefined as ApplicationData | undefined, summaries: vi.fn(), snapshot: vi.fn(), load: vi.fn() }))
 vi.mock("@/store/board", () => ({ applicationData: () => mocks.data! }))
 vi.mock("@/lib/actions", () => ({ actions: { liveCard: { readSummaries: mocks.summaries, readSnapshot: mocks.snapshot, load: mocks.load } } }))
-vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
-vi.mock("@/components/live-card/index", () => ({ LiveCard: (props: { feed: LiveCardViewModel }) => <output>{props.feed.metadata.title?.join("")}</output> }))
 
 const disposers: Array<() => void> = []
 afterEach(() => {
@@ -36,14 +32,7 @@ it("fills Board titles from one summary read before any full card load and prese
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   function Board() {
     const cards = useNowLayerLiveCards(() => "board")
-    return (
-      <>
-        {["first", "bottom"].map((id) => {
-          const entry = () => cards.liveCardsByCardId[id]!
-          return <DraggableLiveCard boardId="board" descriptor={entry().descriptor} resolvedMetadata={entry().resolvedMetadata} liveCard={() => entry().liveCard()} dragging={false} sortable={false} />
-        })}
-      </>
-    )
+    return <>{cards.cardIds.map(id => <output>{cards.feed(id).metadata.title?.join("")}</output>)}</>
   }
   const root = document.createElement("div")
   document.body.append(root)

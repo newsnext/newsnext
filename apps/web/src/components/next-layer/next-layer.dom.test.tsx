@@ -5,20 +5,33 @@ import { render } from "@solidjs/web"
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
+import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { daemonEvents } from "@/lib/daemon"
-import { LiveWidgetGrid } from "./live-widget-grid"
+import { NextLayer } from "./index"
 
-const mocks = vi.hoisted(() => ({ metadata: vi.fn(), status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { daemon: { getStatus: mocks.status, getWidgets: mocks.catalog } } }))
 vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.data, readSnapshot: mocks.snapshot } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, setHandleRef: () => {} }) }))
-vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", nowLayer: { liveCards: [] }, nextLayer: { liveWidgets: [{ liveWidgetId: "placed", widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } }] } }] }))
-vi.mock("@newsnext/ui/components/flip-animate", () => ({ FlipAnimate: (props: { front: JSX.Element }) => props.front }))
+vi.mock("@/hooks/use-sortable", () => ({ useSortable: () => ({ setNodeRef: () => {}, dragHandleRef: () => {} }) }))
+vi.mock("@/store/board", () => ({
+  applicationData: () => ({
+    boards: { board: { nowLayer: { get liveCards() {
+      mocks.cards()
+      return []
+    } }, nextLayer: { liveWidgets: ["placed"] } } },
+    liveWidgets: { placed: { widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } } },
+  }),
+}))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
 vi.mock("@/hooks/use-dnd-context", () => ({ DndContext: (props: { children: JSX.Element }) => props.children }))
-vi.mock("./widget-item-list-content", () => ({ WidgetItemListContent: (props: { items: unknown, ui: { presentation?: string } }) => <output data-mode={props.ui.presentation}>{JSON.stringify(props.items)}</output> }))
+vi.mock("@/components/live-card/card-items", () => ({
+  CardNewsList: (props: { items: unknown, presentationType?: string }) => {
+    const identity = useCardIdentity()
+    return <output data-title={identity.title[0]} data-color={identity.color} data-icon={identity.icon} data-owned={String(identity.appOwnedIcon)} data-mode={props.presentationType}>{JSON.stringify(props.items)}</output>
+  },
+}))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
 const manifest = { id: "clock", title: "Clock", color: "slate", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataFiles: [], dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
@@ -57,17 +70,19 @@ function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   const root = document.createElement("div")
   document.body.append(root)
   const ready = vi.fn()
+  const [active, setActive] = createSignal(true)
+  const [entered, setEntered] = createSignal(true)
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800)
   disposers.push(render(() => (
     <QueryClientProvider client={client}>
       <ScrollProgressContext value={{ rootScrollContainer: root, rootScrollContainerRef: { current: root } }}>
-        <ItemPreviewProvider><LiveWidgetGrid boardId="board" viewReady onReady={() => ready(root.querySelector("[data-widget-transition]"))} /></ItemPreviewProvider>
+        <ItemPreviewProvider><NextLayer boardId="board" active={active()} entered={entered()} onLayoutReady={() => ready(root.querySelector("[data-board-transition]"))} /></ItemPreviewProvider>
       </ScrollProgressContext>
     </QueryClientProvider>
   ), root))
   disposers.push(() => client.clear())
   disposers.push(() => vi.unstubAllGlobals())
-  return { client, root, ready, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
+  return { client, root, ready, setActive, setEntered, observed: () => observed, setVisible: (visible: boolean) => intersect?.(visible) }
 }
 
 it("waits for the measured Widget slot before starting a cold Board entrance", async () => {
@@ -79,7 +94,7 @@ it("waits for the measured Widget slot before starting a cold Board entrance", a
   expect(ready).not.toHaveBeenCalled()
   catalog.resolve([manifest])
   await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce())
-  const target = root.querySelector("[data-widget-transition]")
+  const target = root.querySelector("[data-board-transition]")
   expect(target).not.toBeNull()
   expect(ready).toHaveBeenCalledWith(target)
 })
@@ -105,24 +120,33 @@ it("reveals the error state if the daemon disconnects before the first status ar
 })
 
 it("applies placement display overrides without loading the data again", async () => {
-  const [metadata, setMetadata] = createSignal<{ icon?: string, presentation?: string }>({})
+  const [metadata, setMetadata] = createSignal<{ title?: string, color?: string, icon?: string, presentation?: string }>({})
   mocks.metadata.mockImplementation(metadata)
   const { root } = mountGrid({ ...manifest, icon: "/widgets/clock/icon.svg", view: { ...manifest.view, presentation: "ranking" } })
   const mode = () => root.querySelector("output")?.getAttribute("data-mode")
-  const icon = () => root.querySelector("header")?.getAttribute("data-icon")
+  const icon = () => root.querySelector("header")?.dataset.icon
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
   expect(mode()).toBe("ranking")
-  setMetadata({ icon: "https://example.org/other.png", presentation: "list" })
+  const output = root.querySelector("output")!
+  setMetadata({ title: "Updated", color: "teal", icon: "https://example.org/other.png", presentation: "list" })
   flush()
   expect(mode()).toBe("list")
+  expect(root.querySelector("output")).toBe(output)
+  expect(output.dataset.title).toBe("Updated")
+  expect(output.dataset.color).toBe("teal")
   expect(icon()).toBe("https://example.org/other.png")
+  expect(output.dataset.icon).toBe(icon())
+  expect(output.dataset.owned).toBe("false")
   setMetadata({ presentation: "auto" })
   flush()
   expect(mode()).toBeNull()
   expect(icon()).toBe("http://127.0.0.1:2333/widgets/clock/icon.svg")
+  expect(output.dataset.icon).toBe(icon())
+  expect(output.dataset.owned).toBe("true")
   setMetadata({})
   flush()
   expect(mode()).toBe("ranking")
+  expect(mocks.cards).not.toHaveBeenCalled()
   expect(mocks.data).toHaveBeenCalledTimes(1)
   expect(mocks.snapshot).toHaveBeenCalledTimes(1)
 })
@@ -207,6 +231,9 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...saved, on, status: "ready" }))
   expect(observed()).toBe(root.querySelector(".widget-slot")!)
   post.mockClear()
+  window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 2 } }))
+  window.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "newsnext.widget.ready", version: 1 } }))
+  expect(post).not.toHaveBeenCalled()
   window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
   expect(lastPayload()).toMatchObject({ ...saved, on })
   mocks.snapshot.mockResolvedValue({ ...saved, errors: ["WIDGET_REFRESH_FAILED"] })
@@ -254,4 +281,43 @@ it("defers custom frames until visible and skips the data pipeline for data-free
   await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   await vi.waitFor(() => expect(root.querySelector("iframe")).toBeNull())
   expect(unbind).toHaveBeenCalledOnce()
+})
+
+it("retains the active document across entry, exit and resizing, then disposes it on a view revision", async () => {
+  isolateFrame()
+  const unbind = vi.fn()
+  mocks.bind.mockReturnValue(unbind)
+  const custom = { ...manifest, view: undefined, hasData: false, url: frameUrl }
+  const { root, client, setActive, setEntered } = mountGrid(custom)
+  setEntered(false)
+  flush()
+  await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalledOnce())
+  const slot = root.querySelector("[data-board-item-id=placed]")!
+  const frame = slot.querySelector("iframe")!
+  const post = vi.spyOn(frame.contentWindow!, "postMessage")
+  frame.dispatchEvent(new Event("load"))
+  expect(slot.querySelector(".widget-resize-handle")).toBeNull()
+  setEntered(true)
+  flush()
+  expect(slot.querySelector(".widget-resize-handle")).not.toBeNull()
+  setActive(false)
+  setEntered(false)
+  flush()
+  expect(post).toHaveBeenCalledWith(expect.objectContaining({ active: false }), "*")
+  expect(slot.querySelector("iframe")).toBe(frame)
+  expect(unbind).not.toHaveBeenCalled()
+  setActive(true)
+  setEntered(true)
+  flush()
+  mocks.catalog.mockResolvedValue([{ ...custom, minHeight: 3, height: 3 }])
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
+  await vi.waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({ active: true, layout: { width: 2, height: 3 } }), "*"))
+  expect(slot.querySelector("iframe")).toBe(frame)
+  expect(mocks.bind).toHaveBeenCalledOnce()
+  mocks.catalog.mockResolvedValue([{ ...custom, viewRevision: "2" }])
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
+  await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalledTimes(2))
+  expect(unbind).toHaveBeenCalledOnce()
+  expect(slot.querySelector("iframe")).not.toBe(frame)
+  expect(root.querySelector("[data-board-item-id=placed]")).toBe(slot)
 })

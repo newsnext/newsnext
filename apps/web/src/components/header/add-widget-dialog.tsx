@@ -11,7 +11,7 @@ import { createMemo, createSignal, For, onSettled } from "solid-js"
 import { PhCircleDashed, PhMagnifyingGlass, PhPlus } from "@/components/icons/ph"
 import { useWidgetDefinitions } from "@/components/next-layer/catalog/use-widget-definitions"
 import { clampWidgetWidth, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "@/components/next-layer/grid/widget-layout"
-import { LiveWidgetCard } from "@/components/next-layer/live-widget-grid"
+import { LiveWidgetCard } from "@/components/next-layer/live-widget-card"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
@@ -59,7 +59,6 @@ function WidgetTile(props: {
         <div class="origin-top-left" style={{ width: `${size().width}px`, height: `${size().height}px`, transform: `scale(${scale()})` }}>
           <LiveWidgetCard
             widget={props.widget}
-            boardId={props.board.id}
             cards={props.board.nowLayer.liveCards}
             layout={layout()}
             visibilityRef={preview}
@@ -128,7 +127,7 @@ export function AddWidgetDialog(props: {
     await create.run(async () => {
       setAddingId(widget.id)
       const { liveWidgetId } = await actions.liveWidget.create({ boardId, widgetId: widget.id, size })
-      await props.onCreated({ boardId, layer: "next", id: liveWidgetId, preview })
+      await props.onCreated({ boardId, kind: "widget", id: liveWidgetId, preview })
     })
   }
 

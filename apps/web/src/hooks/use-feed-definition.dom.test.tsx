@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { LiveCardBack } from "@/components/live-card/card-back"
-import { createLiveCard } from "@/lib/feed/live-cards"
+import { applyLiveCardPatch } from "@/lib/feed/live-cards"
 import { I18nRuntimeContext } from "@/lib/i18n"
 import { useFeedDefinition } from "./use-feed-definition"
 
@@ -58,11 +58,11 @@ it("loads a shared parameter schema only when details open and reuses it on reop
 
 it("edits draft parameters locally without creating a definition query or requiring a QueryClient", async () => {
   const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }
-  const feed = createLiveCard(descriptor, { cardId: "draft", feedId: descriptor.id, historyScopeId: "history", source: descriptor.source, patch: { params: { owner: "bob" } }, createdAt: 1 })
+  const feed = applyLiveCardPatch({ ...descriptor, id: "draft", feedId: descriptor.id, boardId: null }, { params: { owner: "bob" } })
   const save = vi.fn()
   const root = document.createElement("div")
   document.body.append(root)
-  disposers.push(render(() => <I18nRuntimeContext value={{ locale: "en", preference: "en" }}><LiveCardBack feed={feed} target={{ kind: "draft" }} active definitionMissing={false} onSaveFeedParams={save} onResetFeedParams={() => {}} onSaveFeedMeta={() => {}} onFlip={() => {}} /></I18nRuntimeContext>, root))
+  disposers.push(render(() => <I18nRuntimeContext value={{ locale: "en", preference: "en" }}><LiveCardBack feed={feed} target={{ kind: "draft", onPatchChange: save }} active definitionMissing={false} onFlip={() => {}} /></I18nRuntimeContext>, root))
   flush()
   expect(root.textContent).toContain("bob")
   root.querySelector<HTMLButtonElement>("button[title=\"Edit parameters\"]")!.click()
@@ -72,6 +72,6 @@ it("edits draft parameters locally without creating a definition query or requir
   input.dispatchEvent(new Event("input", { bubbles: true }))
   flush()
   Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(button => button.textContent === "Save")!.click()
-  await vi.waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ owner: "carol" }))
+  await vi.waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ params: { owner: "carol" } }))
   expect(get).not.toHaveBeenCalled()
 })

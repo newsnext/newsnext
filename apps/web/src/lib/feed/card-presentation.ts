@@ -4,12 +4,28 @@ import type { NewsItem, SemanticPicture } from "@/types/feed"
 import { feedEntityIdentity, feedText } from "@newsnext/sdk/models"
 import { infoParts } from "./information"
 
-export interface CardIdentity {
-  title: FeedTitle
-  collection?: FeedMetadata
+export interface CardHeaderIdentity {
+  title?: FeedTitle | string
+  avatarSeed?: string
+  appOwnedIcon?: boolean
   icon?: string
   badge?: string
 }
+export interface CardIdentity extends CardHeaderIdentity {
+  title: FeedTitle
+  collection?: FeedMetadata
+}
+
+export function getCardHeader(card: CardHeaderIdentity) {
+  return {
+    name: feedText(card.title),
+    avatarSeed: card.avatarSeed,
+    appOwnedIcon: card.appOwnedIcon,
+    icon: card.icon,
+    badge: card.badge === card.icon ? undefined : card.badge,
+  }
+}
+
 export interface InlinePicture extends SemanticPicture {
   kind: "entity" | "thumbnail"
 }
@@ -24,19 +40,15 @@ export function createCardPresentation(options: {
 }) {
   const facts = infoParts(options.item?.info)
   const detailEntity = (options.view ?? "card") === "detail" ? facts.find(part => part.entity) : undefined
-  const headerTitle = detailEntity ? [detailEntity.entity!] : options.card.title
-  const titleEntities = [...headerTitle, ...(options.item?.title ?? [])].filter((part): part is FeedEntity => typeof part !== "string")
+  const headerCard = detailEntity?.entity ? { title: [detailEntity.entity], icon: detailEntity.entity.icon } : options.card
+  const titleEntities = [...headerCard.title, ...(options.item?.title ?? [])].filter((part): part is FeedEntity => typeof part !== "string")
   const represented = new Set(titleEntities.map(feedEntityIdentity).filter(Boolean))
   if ((options.view ?? "card") === "card" && options.card.collection) {
     const collectionIdentity = feedEntityIdentity(options.card.collection)
     if (collectionIdentity)
       represented.add(collectionIdentity)
   }
-  const header = {
-    name: feedText(headerTitle),
-    icon: detailEntity ? detailEntity.entity?.icon : options.card.icon,
-    badge: detailEntity || options.card.badge === options.card.icon ? undefined : options.card.badge,
-  }
+  const header = getCardHeader(headerCard)
   const headerPictures = [header.icon, header.badge]
   let icon: InlinePicture | undefined
   const annotation: InformationPart[] = []

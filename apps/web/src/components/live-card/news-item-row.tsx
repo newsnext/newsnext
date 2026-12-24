@@ -10,7 +10,7 @@ import { createCardPresentation } from "@/lib/feed/card-presentation"
 import { itemReadIdentity } from "@/lib/read-items"
 import { useItemRead } from "@/store/read-items"
 import { shortcutSettings as storeShortcutSettings } from "@/store/settings"
-import { useLiveCardIdentity } from "./live-card-identity-context"
+import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 
 interface NewsItemLinkProps {
@@ -26,7 +26,7 @@ interface NewsItemLinkProps {
 export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const i18n = useI18n()
   const preview = useItemPreview()
-  const identity = useLiveCardIdentity()
+  const identity = useCardIdentity()
   const images = useContext(ImageRequestContext)
   const readIdentity = () => itemReadIdentity(images.feedId, props.item)
   const itemRead = useItemRead(readIdentity)
@@ -40,7 +40,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
     if (!record || !source) return
     return {
       record,
-      identity: { title: identity.title, color: identity.color, icon: identity.icon, appOwnedIcon: identity.appOwnedIcon, badge: identity.badge, collection: identity.collection },
+      identity,
       source,
       items: props.previewItems,
       index: props.previewIndex ?? 0,
@@ -109,7 +109,7 @@ interface NewsItemSummaryProps {
   annotationSuffix?: JSX.Element
 }
 export function NewsItemSummary(props: NewsItemSummaryProps) {
-  const identity = useLiveCardIdentity()
+  const identity = useCardIdentity()
   const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity }))
   return (
     <span class="min-w-0 flex-1 overflow-hidden text-base max-h-[3lh]">

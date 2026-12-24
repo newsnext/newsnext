@@ -1,4 +1,5 @@
 /** @jest-environment happy-dom */
+import type { BoardVisit } from "./use-board-scroll-restoration"
 import { createRoot, createSignal, flush } from "solid-js"
 import { expect, it, vi } from "bun:test"
 import { useBoardScrollRestoration } from "./use-board-scroll-restoration"
@@ -19,17 +20,21 @@ it("changes scroll memory without moving the current view or reviving stale posi
   const key = (id: string) => `newsnext:board-scroll:${JSON.stringify([id, "now"])}`
   sessionStorage.setItem(key("a"), "[15,90]")
   sessionStorage.setItem(key("b"), "[0,50]")
-  const ready = vi.fn()
+  const [restored, setRestored] = createSignal<string>()
+  const ready = vi.fn((visit: BoardVisit) => {
+    setRestored(visit.boardId)
+  })
   const dispose = createRoot((dispose) => {
     useBoardScrollRestoration({
-      get boardId() {
-        return board()
+      get visit() {
+        return { boardId: board(), layer: "now" as const }
       },
-      get viewKey() {
-        return board()
+      get canRestore() {
+        return board() !== restored()
       },
-      layer: "now",
-      contentReady: true,
+      get restored() {
+        return board() === restored()
+      },
       onReady: ready,
     })
     return dispose
@@ -40,7 +45,7 @@ it("changes scroll memory without moving the current view or reviving stale posi
   }
   try {
     await settle()
-    expect([root.scrollLeft, root.scrollTop]).toEqual([15, 90])
+    expect([root.scrollLeft, root.scrollTop]).toEqual([0, 90])
     setEnabled(false)
     await settle()
     expect(root.scrollTop).toBe(90)
@@ -56,6 +61,7 @@ it("changes scroll memory without moving the current view or reviving stale posi
     setEnabled(true)
     await settle()
     expect(root.scrollTop).toBe(42)
+    root.scrollLeft = 30
     root.scrollTop = 73
     root.dispatchEvent(new Event("scroll"))
     window.dispatchEvent(new Event("pagehide"))
@@ -85,8 +91,18 @@ it.each(["now", "next"] as const)("restores the active %s row horizontally and t
   root.append(outgoing, active)
   const key = `newsnext:board-scroll:${JSON.stringify(["mobile", layer])}`
   sessionStorage.setItem(key, "[360,20]")
+  const [restored, setRestored] = createSignal(false)
   const dispose = createRoot((dispose) => {
-    useBoardScrollRestoration({ boardId: "mobile", layer, viewKey: "mobile", contentReady: true })
+    useBoardScrollRestoration({
+      visit: { boardId: "mobile", layer },
+      get canRestore() {
+        return !restored()
+      },
+      get restored() {
+        return restored()
+      },
+      onReady: () => setRestored(true),
+    })
     return dispose
   })
   try {

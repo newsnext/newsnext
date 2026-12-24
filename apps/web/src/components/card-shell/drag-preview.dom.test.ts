@@ -1,5 +1,6 @@
 /** @jest-environment happy-dom */
 import { expect, it, vi } from "bun:test"
+import { getSortableData } from "@/lib/board/sortable-data"
 
 const stop = vi.fn()
 let monitor: {
@@ -39,8 +40,9 @@ function capture(widget = false) {
   active.getBoundingClientRect = () => new DOMRect(140, 90, widget ? 400 : 612, widget ? 238 : 500)
   const nativeSetDragImage = vi.fn<DataTransfer["setDragImage"]>()
   const current = { input: new MouseEvent("dragstart", { clientX: 545, clientY: 112 }), dropTargets: [] }
+  const data = getSortableData({ kind: widget ? "widget" : "card", boardId: "board", id: "item" }, "grid", new AbortController().signal)
   generateCardDragPreview({
-    source: { element: card, dragHandle: active.firstElementChild, data: {} },
+    source: { element: card, dragHandle: active.firstElementChild, data },
     location: { current, initial: current, previous: { dropTargets: [] } },
     nativeSetDragImage,
   })

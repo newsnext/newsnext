@@ -2,7 +2,7 @@
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
 import { expect, it, onTestFinished, vi } from "bun:test"
-import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { createMarkdownPreview, ItemPreviewDialog } from "./item-preview"
 
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -15,9 +15,9 @@ it("renders release headings, lists and links in the expanded preview", async ()
     content: { markdown: "## Release\n\n### Highlights\n\n* Fix [#1](https://example.com/1)" },
   }
   const dispose = render(() => (
-    <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+    <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
       <ItemPreviewDialog open item={item} index={0} onIndexChange={() => {}} onClose={() => {}} />
-    </LiveCardIdentityContext>
+    </CardIdentityContext>
   ), document.body)
   onTestFinished(dispose)
   await vi.waitFor(() => expect(document.querySelector("article h3")?.textContent).toBe("Highlights"))

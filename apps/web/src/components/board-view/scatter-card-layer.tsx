@@ -35,7 +35,6 @@ export function createBoardTransitionTimeline(liveCards: boolean, previous?: Boa
 }
 interface ScatterCardLayerProps {
   class?: string
-  itemSelector: string
   onEnterComplete: () => void
   onExitComplete: () => void
   ready: boolean
@@ -134,10 +133,10 @@ function playLayer(root: HTMLDivElement, motion: LayerMotion, timeline: BoardTra
   frame = requestAnimationFrame(advance)
   return () => cancelAnimationFrame(frame)
 }
-function prepareLayerAnimations(root: HTMLDivElement, scrollContainer: HTMLElement | null, itemSelector: string, outgoing: boolean, previousAnimations: Animation[], timeline: BoardTransitionTimeline): Animation[] {
+function prepareLayerAnimations(root: HTMLDivElement, scrollContainer: HTMLElement | null, outgoing: boolean, previousAnimations: Animation[], timeline: BoardTransitionTimeline): Animation[] {
   // Capture the entrance before cancelling it so an interrupting exit
   // continues from the visible position instead of snapping back to the slot.
-  const candidates = Array.from(root.querySelectorAll<HTMLElement>(itemSelector))
+  const candidates = Array.from(root.querySelectorAll<HTMLElement>("[data-board-transition]"))
   const interrupted = previousAnimations.length > 0
   const currentRootOpacity = outgoing && interrupted ? getComputedStyle(root).opacity : "1"
   const currentFrames = outgoing && interrupted
@@ -220,12 +219,11 @@ export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
     }
   }
   createEffect(() => ({
-    itemSelector: props.itemSelector,
     ready: props.ready,
     scrollContainer: scrollProgress.rootScrollContainerRef.current,
     state: props.state,
     timeline: props.timeline,
-  }), ({ itemSelector, ready, scrollContainer, state, timeline }) => {
+  }), ({ ready, scrollContainer, state, timeline }) => {
     const outgoing = state === "outgoing"
     if (!root || (!outgoing && !ready))
       return
@@ -242,7 +240,7 @@ export function ScatterCardLayer(props: ParentProps<ScatterCardLayerProps>) {
       root.dataset.cardTransitionState = outgoing ? "exiting" : "entering"
       if (outgoing)
         root.setAttribute("data-card-scroll-locked", "")
-      const animations = prepareLayerAnimations(root, scrollContainer, itemSelector, outgoing, motion?.animations ?? [], timeline)
+      const animations = prepareLayerAnimations(root, scrollContainer, outgoing, motion?.animations ?? [], timeline)
       if (outgoing && timeline.opening)
         timeline.opening.departing = animations
       const nextMotion = { state, animations }

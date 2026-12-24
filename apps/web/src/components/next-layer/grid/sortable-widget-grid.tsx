@@ -1,49 +1,40 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { JSX } from "@solidjs/web"
 import type { Accessor } from "solid-js"
-import type { ResizeAxis, WidgetColumns, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"
-import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
+import type { LayoutMove } from "@/hooks/use-board-layout-draft"
+import type { ResizeAxis, SortableWidgetNode, WidgetColumns, WidgetDropTarget, WidgetSlotFrame } from "./widget-layout"
+import type { BoardSlotRef } from "@/components/board-view/board-item"
+import type { BoardViewport } from "@/components/board-view/layer-layout"
 import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
+import { BoardItem } from "@/components/board-view/board-item"
+import { useBoardLayoutDraft } from "@/hooks/use-board-layout-draft"
 import { DndContext } from "@/hooks/use-dnd-context"
 import { useI18n } from "@/hooks/use-i18n"
 import { isSortableData } from "@/lib/board"
-import { isDropWithin } from "@/lib/board/drop-target"
-import { getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
+import { getDropPosition } from "@/lib/board/drop-target"
+import { getClosestWidgetDropTarget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT, widgetHeight } from "./widget-layout"
 
-const stripHeight = 2 * WIDGET_ROW_HEIGHT - WIDGET_GAP
+const stripHeight = widgetHeight(2)
 
-export interface SortableWidgetNode {
-  id: string
-  x?: number
-  y?: number
-  w: number
-  h: number
-  minW: number
-  minH: number
-}
 interface SortableWidgetGridProps {
-  renderItem: (node: Accessor<SortableWidgetNode>, visibilityRef: { current: HTMLElement | null }) => JSX.Element
-  enabled: boolean
+  viewport: BoardViewport
+  renderItem: (node: Accessor<SortableWidgetNode>, visibilityRef: BoardSlotRef) => JSX.Element
   label: string
   nodes: SortableWidgetNode[]
-  onReady?: () => void
-  onMove: (move: { liveWidgetId: string, beforeId: string | null }) => Promise<unknown>
+  onMove: (liveWidgetId: string, beforeId: string | null) => Promise<unknown>
   onResize: (size: { liveWidgetId: string, width?: number, height?: number }) => Promise<unknown>
 }
-interface DragSession {
-  source: string
-  original: SortableWidgetNode[]
-  preview: SortableWidgetNode[]
-  targets: WidgetDropTarget<SortableWidgetNode>[]
-  target?: WidgetDropTarget<SortableWidgetNode>
-  feedId: string
+interface DragSession extends LayoutMove<SortableWidgetNode> {
+  targets: WidgetDropTarget[]
+  target?: WidgetDropTarget
   columns: WidgetColumns
   grabX: number
   grabY: number
 }
 interface ResizeSession {
-  source: string
+  source: SortableWidgetNode[]
   pointerId: number
+  handle: HTMLButtonElement
   original: SortableWidgetNode[]
   node: SortableWidgetNode
   axis: ResizeAxis
@@ -67,56 +58,47 @@ function getResizeDelta(session: ResizeSession, event: {
 }
 export function SortableWidgetGrid(props: SortableWidgetGridProps) {
   const i18n = useI18n()
-  const containerRef = { current: null as HTMLDivElement | null }
-  const [horizontal, setHorizontal] = createSignal(false)
   const [availableWidth, setAvailableWidth] = createSignal(0)
-  const gridRef = { current: null as HTMLDivElement | null }
-  const dragRef = { current: null as (DragSession | null) | null }
-  const resizeRef = { current: null as (ResizeSession | null) | null }
-  const scrollProgress = useScrollProgressContext()
-  const [draft, setDraft] = createSignal<{
-    source: string
-    nodes: SortableWidgetNode[]
-  } | null>(null)
+  const gridRef = { current: null as HTMLOListElement | null }
+  let dragSession: DragSession | undefined
+  let resizeSession: ResizeSession | undefined
+  const order = useBoardLayoutDraft(() => props.nodes, () => props.viewport.editable, () => i18n.t("saveWidgetLayoutFailed"))
   const [dragHeight, setDragHeight] = createSignal(0)
-  const readyRef = { current: false }
+  let measured = false
   const [draggingId, setDraggingId] = createSignal<string | null>(null)
   const [resizingId, setResizingId] = createSignal<string | null>(null)
   const [resizePreview, setResizePreview] = createSignal<ResizePreview | null>(null)
-  const [saveError, setSaveError] = createSignal<string | null>(null)
-  const feedVersion = createMemo(() => JSON.stringify(props.nodes))
-  createEffect(feedVersion, (version) => {
-    if (dragRef.current && dragRef.current.source !== version) {
-      dragRef.current = null
+  const finishResize = () => {
+    const resize = resizeSession
+    resizeSession = undefined
+    setResizingId(null)
+    setResizePreview(null)
+    if (resize?.handle.hasPointerCapture(resize.pointerId))
+      resize.handle.releasePointerCapture(resize.pointerId)
+  }
+  createEffect(order.source, (source) => {
+    if (dragSession && dragSession.source !== source) {
+      dragSession = undefined
       setDraggingId(null)
       setDragHeight(0)
-      setDraft(null)
     }
-    if (resizeRef.current && resizeRef.current.source !== version) {
-      resizeRef.current = null
-      setResizingId(null)
-      setResizePreview(null)
-    }
+    if (resizeSession && resizeSession.source !== source)
+      finishResize()
   })
-  const ordered = createMemo(() => draft()?.source === feedVersion() ? draft()!.nodes : props.nodes)
-  const columns = createMemo<WidgetColumns>(() => horizontal() ? "horizontal" : getWidgetColumns(availableWidth(), ordered()))
-  const layout = createMemo(() => getWidgetGridLayout(columns(), ordered()))
-  const byId = createMemo(() => new Map(layout().map(node => [node.id, node])))
+  const columns = createMemo<WidgetColumns>(() => props.viewport.horizontal ? "horizontal" : getWidgetColumns(availableWidth(), order.items()))
+  const layout = createMemo(() => getWidgetGridLayout(columns(), order.items()))
+  const byId = createMemo(() => new Map(layout().map((node, index) => [node.id, { node, position: index + 1 }])))
   const width = createMemo(() => {
     const count = columns()
-    const units = count === "horizontal" ? layout().reduce((end, node) => Math.max(end, (node.x ?? 0) + node.w), 0) : count
+    const units = count === "horizontal" ? layout().reduce((end, node) => Math.max(end, node.x + node.w), 0) : count
     return units * WIDGET_COLUMN_WIDTH - WIDGET_GAP
   })
   const overflow = () => availableWidth() > 0 && width() > availableWidth()
-  const height = createMemo(() => horizontal() ? stripHeight : Math.max(dragHeight(), getWidgetGridHeight(layout()), resizePreview() ? resizePreview()!.top + resizePreview()!.height : 0))
+  const height = createMemo(() => props.viewport.horizontal ? stripHeight : Math.max(dragHeight(), getWidgetGridHeight(layout()), resizePreview() ? resizePreview()!.top + resizePreview()!.height : 0))
   onSettled(() => {
-    const element = containerRef.current
+    const element = props.viewport.current
     if (!element)
       return
-    const narrow = window.matchMedia("(width < 40rem)")
-    const syncLayout = () => setHorizontal(narrow.matches)
-    syncLayout()
-    narrow.addEventListener("change", syncLayout)
     setAvailableWidth(element.clientWidth)
     const observer = new ResizeObserver(([entry]) => {
       if (!entry)
@@ -124,37 +106,22 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       setAvailableWidth(entry.contentRect.width)
     })
     observer.observe(element)
-    return () => {
-      observer.disconnect()
-      narrow.removeEventListener("change", syncLayout)
-    }
+    return () => observer.disconnect()
   })
-  createEffect(() => [availableWidth(), props.onReady] as const, ([currentAvailableWidth, currentOnReady]) => {
-    if (currentAvailableWidth > 0 && !readyRef.current) {
-      readyRef.current = true
-      currentOnReady?.()
-    }
+  createEffect(availableWidth, (width) => {
+    if (width <= 0 || measured) return
+    measured = true
+    props.viewport.onLayoutReady()
   })
-  const commit = (next: SortableWidgetNode[], save: () => Promise<unknown>) => {
-    const change = { source: feedVersion(), nodes: next }
-    setDraft(change)
-    setSaveError(null)
-    void save().catch((error: unknown) => {
-      setSaveError(error instanceof Error ? error.message : i18n.t("saveWidgetLayoutFailed"))
-    }).finally(() => {
-      setDraft(current => current === change ? null : current)
-    })
-  }
   const onDragStart = (event: ElementEventBasePayload) => {
-    if (!props.enabled || !isSortableData(event.source.data, "widget"))
-      return
+    const target = event.source.data
+    if (resizeSession || !isSortableData(target, "widget")) return
+    const move = order.beginMove(target, node => node.id, props.onMove)
+    if (!move) return
     const bounds = event.source.element.getBoundingClientRect()
-    const targets = getWidgetDropTargets(columns(), layout(), event.source.data.id)
-    dragRef.current = {
-      source: feedVersion(),
-      original: layout(),
-      preview: layout(),
-      feedId: event.source.data.id,
+    const targets = getWidgetDropTargets(columns(), move.original, move.index)
+    dragSession = {
+      ...move,
       columns: columns(),
       targets,
       target: targets[0],
@@ -162,85 +129,77 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
       grabY: event.location.initial.input.clientY - bounds.top,
     }
     setDragHeight(getWidgetGridHeight(layout()))
-    setDraggingId(event.source.data.id)
+    setDraggingId(target.id)
   }
   const onDrag = (event: ElementEventBasePayload) => {
-    const drag = dragRef.current
+    const drag = dragSession
     const grid = gridRef.current
-    if (!drag || !grid || drag.source !== feedVersion())
+    if (!drag || !grid || drag.source !== order.source())
       return
-    if (!isDropWithin(event, grid)) {
+    const pointer = getDropPosition(event, grid)
+    if (!pointer) {
       drag.target = undefined
-      if (drag.preview !== drag.original) {
-        drag.preview = drag.original
-        setDraft({ source: drag.source, nodes: drag.original })
-      }
-      return
+      return drag.preview()
     }
     if (drag.columns !== columns()) {
       drag.columns = columns()
-      drag.targets = getWidgetDropTargets(columns(), drag.original, drag.feedId)
+      drag.targets = getWidgetDropTargets(columns(), drag.original, drag.index)
       drag.target = undefined
     }
-    const bounds = grid.getBoundingClientRect()
     const target = getClosestWidgetDropTarget(drag.targets, {
-      x: (event.location.current.input.clientX - drag.grabX - bounds.left) / WIDGET_COLUMN_WIDTH,
-      y: (event.location.current.input.clientY - drag.grabY - bounds.top) / WIDGET_ROW_HEIGHT,
-    }, { width: WIDGET_COLUMN_WIDTH, height: WIDGET_ROW_HEIGHT }, drag.target)
+      x: (pointer.x - drag.grabX) / WIDGET_COLUMN_WIDTH,
+      y: (pointer.y - drag.grabY) / WIDGET_ROW_HEIGHT,
+    }, drag.target)
     if (!target || target === drag.target)
       return
     drag.target = target
-    drag.preview = target.layout
-    setDraft({ source: drag.source, nodes: drag.preview })
+    drag.preview(target.index)
   }
   const onDrop = (args: ElementEventBasePayload) => {
-    const drag = dragRef.current
-    dragRef.current = null
+    const drag = dragSession
+    dragSession = undefined
     setDraggingId(null)
     setDragHeight(0)
-    if (!drag)
-      return
-    const move = getMovedWidget(drag.original, drag.preview, drag.feedId)
-    if (move && drag.source === feedVersion() && drag.target && isDropWithin(args, gridRef.current))
-      commit(drag.preview, () => props.onMove(move))
-    else
-      setDraft(null)
+    drag?.drop(!!drag.target && !!getDropPosition(args, gridRef.current))
   }
   const commitResize = (base: SortableWidgetNode[], node: SortableWidgetNode, delta: {
     x: number
     y: number
   }) => {
     const size = getResizedWidgetSize(node, delta)
-    if (horizontal()) size.h = Math.min(2, size.h)
+    if (props.viewport.horizontal) size.h = Math.min(2, size.h)
     const width = size.w === node.w ? undefined : size.w
     const height = size.h === node.h ? undefined : size.h
     if (width === undefined && height === undefined)
       return
-    const next = base.map(candidate => candidate.id === node.id ? { ...candidate, ...size } : candidate)
-    commit(next, () => props.onResize({ liveWidgetId: node.id, width, height }))
+    const next = base.map(candidate => candidate.id === node.id
+      ? { ...candidate, w: width ?? candidate.w, h: height ?? candidate.h }
+      : candidate)
+    void order.commit(next, () => props.onResize({ liveWidgetId: node.id, width, height }))
   }
   const startResize = (event: (PointerEvent & {
     currentTarget: HTMLButtonElement
     target: Element
   }), node: SortableWidgetNode, axis: ResizeAxis) => {
-    if (!props.enabled || event.button !== 0)
+    const source = order.source()
+    if (!source || dragSession || resizeSession || event.button !== 0)
       return
     // Pointer capture owns resizing without moving keyboard focus to the edge handle.
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    resizeRef.current = { source: feedVersion(), original: layout(), node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
+    resizeSession = { source, handle: event.currentTarget, original: order.items(), node, axis, clientX: event.clientX, clientY: event.clientY, pointerId: event.pointerId }
     setResizingId(node.id)
   }
   const moveResize = (event: (PointerEvent & {
     currentTarget: HTMLButtonElement
     target: Element
   })) => {
-    const resize = resizeRef.current
-    if (!resize || resize.source !== feedVersion())
+    const resize = resizeSession
+    if (!resize || resize.pointerId !== event.pointerId || resize.source !== order.source())
       return
     // Follow the cursor in pixels; the committed span snaps back to whole cells on release.
     const preview = getResizedWidgetFrame(resize.node, width(), resize.axis, getResizeDelta(resize, event))
-    if (horizontal()) {
+    if (props.viewport.horizontal) {
       preview.height = Math.min(preview.height, stripHeight)
       preview.top = Math.min(preview.top, stripHeight - preview.height)
     }
@@ -250,100 +209,101 @@ export function SortableWidgetGrid(props: SortableWidgetGridProps) {
     currentTarget: HTMLButtonElement
     target: Element
   })) => {
-    const resize = resizeRef.current
-    resizeRef.current = null
-    setResizingId(null)
-    setResizePreview(null)
-    if (!resize)
-      return
-    if (event.type === "pointercancel" || resize.source !== feedVersion()) {
-      setDraft(null)
-    } else {
+    const resize = resizeSession
+    if (!resize || resize.pointerId !== event.pointerId) return
+    finishResize()
+    if (event.type === "pointerup" && resize.source === order.source())
       commitResize(resize.original, resize.node, getResizeDelta(resize, event))
-    }
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId)
   }
+  // Pointer capture intentionally leaves focus on the previous control.
+  createEffect(resizingId, (id) => {
+    if (!id) return
+    const cancel = (event: KeyboardEvent) => {
+      if (!resizeSession || event.key !== "Escape") return
+      event.preventDefault()
+      event.stopPropagation()
+      finishResize()
+    }
+    window.addEventListener("keydown", cancel, true)
+    return () => window.removeEventListener("keydown", cancel, true)
+  })
   const keyResize = (event: (KeyboardEvent & {
     currentTarget: HTMLButtonElement
     target: Element
   }), node: SortableWidgetNode, axis: ResizeAxis) => {
-    if (event.key === "Escape" && resizeRef.current) {
-      event.preventDefault()
-      event.stopPropagation()
-      const activeResize = resizeRef.current
-      setDraft(null)
-      resizeRef.current = null
-      setResizingId(null)
-      setResizePreview(null)
-      if (event.currentTarget.hasPointerCapture(activeResize.pointerId))
-        event.currentTarget.releasePointerCapture(activeResize.pointerId)
-      return
-    }
+    if (!order.source() || resizeSession || dragSession) return
     const x = axis !== "height" ? ({ ArrowLeft: -WIDGET_COLUMN_WIDTH, ArrowRight: WIDGET_COLUMN_WIDTH }[event.key]) ?? 0 : 0
     const y = axis !== "width" ? ({ ArrowUp: -WIDGET_ROW_HEIGHT, ArrowDown: WIDGET_ROW_HEIGHT }[event.key]) ?? 0 : 0
     if (!x && !y)
       return
     event.preventDefault()
-    commitResize(layout(), node, { x, y })
+    commitResize(order.items(), node, { x, y })
   }
   return (
-    <section aria-label={props.label} style={{ "padding-bottom": horizontal() ? undefined : `${WIDGET_ROW_HEIGHT}px` }}>
-      {saveError() && <p role="alert" class="mb-3 text-sm text-destructive">{saveError()}</p>}
-      <div
-        ref={(element) => {
-          containerRef.current = element
-        }}
-        class="widget-scroll-container board-scroll-row scrollbar-hidden max-sm:px-5"
-        data-overflow={overflow() ? "true" : undefined}
+    <section aria-label={props.label} data-board-overflow={overflow() ? "true" : undefined} style={{ "padding-bottom": props.viewport.horizontal ? undefined : `${WIDGET_ROW_HEIGHT}px` }}>
+      {order.error && <p role="alert" class="mb-3 text-sm text-destructive">{order.error}</p>}
+      <DndContext
+        kind="widget"
+        dropTargetRef={gridRef}
+        verticalScrollRef={props.viewport.verticalScrollRef}
+        horizontalScrollRef={props.viewport.editable && overflow() ? props.viewport : undefined}
+        onDragStart={onDragStart}
+        onDrag={onDrag}
+        onDrop={onDrop}
       >
-        <DndContext kind="widget" dropTargetRef={gridRef} verticalScrollRef={props.enabled ? scrollProgress.rootScrollContainerRef : undefined} horizontalScrollRef={props.enabled && overflow() ? containerRef : undefined} onDragStart={onDragStart} onDrag={onDrag} onDrop={onDrop}>
-          <div
-            ref={(element) => {
-              gridRef.current = element
+        <ol
+          ref={(element) => {
+            gridRef.current = element
+          }}
+          role="list"
+          class="widget-grid"
+          data-interacting={draggingId() || resizingId() ? "true" : undefined}
+          data-resizing={resizingId() ? "true" : undefined}
+          style={{ width: `${width()}px`, height: `${height()}px` }}
+        >
+          <For each={props.nodes} keyed={value => value.id}>
+            {(original) => {
+              const placed = () => byId().get(original().id)
+              const node = createMemo(() => placed()?.node ?? original())
+              const frame = createMemo(() => {
+                const preview = resizePreview()
+                return preview?.id === node().id ? preview : getWidgetSlotFrame(node())
+              })
+              return (
+                <BoardItem
+                  kind="widget"
+                  id={original().id}
+                  dragging={draggingId() === node().id}
+                  position={placed()?.position}
+                  count={props.nodes.length}
+                  class="widget-slot"
+                  style={{
+                    left: `${frame().left}px`,
+                    top: `${frame().top}px`,
+                    width: `${frame().width}px`,
+                    height: `${frame().height}px`,
+                  }}
+                  controls={props.viewport.editable && (["width", "height", "both"] as const).map(axis => (
+                    <button
+                      type="button"
+                      aria-label={axis === "both" ? i18n.t("resizeWidgetBoth") : axis === "width" ? i18n.t("resizeWidgetWidth") : i18n.t("resizeWidgetHeight")}
+                      class={`widget-resize-handle widget-resize-${axis}`}
+                      onPointerDown={event => startResize(event, node(), axis)}
+                      onPointerMove={moveResize}
+                      onPointerUp={endResize}
+                      onPointerCancel={endResize}
+                      onLostPointerCapture={endResize}
+                      onKeyDown={event => keyResize(event, node(), axis)}
+                    />
+                  ))}
+                >
+                  {slot => props.renderItem(node, slot)}
+                </BoardItem>
+              )
             }}
-            role="list"
-            class="widget-grid"
-            data-interacting={draggingId() || resizingId() ? "true" : undefined}
-            data-resizing={resizingId() ? "true" : undefined}
-            style={{ width: `${width()}px`, height: `${height()}px` }}
-          >
-            <For each={props.nodes} keyed={value => value.id}>
-              {(original) => {
-                // Scatter translates the inner wrapper. Observe the resting slot throughout entry.
-                const visibilityRef = { current: null as HTMLDivElement | null }
-                const node = createMemo(() => byId().get(original().id) ?? original())
-                const frame = createMemo(() => resizePreview()?.id === node().id ? resizePreview() : getWidgetSlotFrame(node()))
-                return (
-                  <div
-                    ref={(element) => {
-                      visibilityRef.current = element
-                    }}
-                    role="listitem"
-                    data-live-widget-id={original().id}
-                    aria-posinset={layout().indexOf(node()) + 1}
-                    aria-setsize={props.nodes.length}
-                    class="widget-slot"
-                    style={{
-                      left: `${frame()!.left}px`,
-                      top: `${frame()!.top}px`,
-                      width: `${frame()!.width}px`,
-                      height: `${frame()!.height}px`,
-                    }}
-                  >
-                    <div data-widget-transition class="board-card relative h-full">
-                      <div class={`h-full ${draggingId() === node().id ? "card-drag-placeholder" : ""}`}>
-                        {props.renderItem(node, visibilityRef)}
-                      </div>
-                      {props.enabled && (["width", "height", "both"] as const).map(axis => (<button type="button" aria-label={axis === "both" ? i18n.t("resizeWidgetBoth") : axis === "width" ? i18n.t("resizeWidgetWidth") : i18n.t("resizeWidgetHeight")} class={`widget-resize-handle widget-resize-${axis}`} onPointerDown={event => startResize(event, node(), axis)} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} onKeyDown={event => keyResize(event, node(), axis)} />))}
-                    </div>
-                  </div>
-                )
-              }}
-            </For>
-          </div>
-        </DndContext>
-      </div>
+          </For>
+        </ol>
+      </DndContext>
     </section>
   )
 }

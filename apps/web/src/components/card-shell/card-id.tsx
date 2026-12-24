@@ -1,14 +1,12 @@
+import type { BoardItemTarget } from "@/lib/board/board-item"
 import { Button } from "@newsnext/ui/components/button"
 import { createEffect, createSignal } from "solid-js"
 import { PhCheck } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { copyText } from "@/lib/clipboard"
 
-export function formatCardId(definitionId: string, cardId: string) {
-  return cardId.startsWith(`${definitionId}::`) ? cardId : `${definitionId}::${cardId}`
-}
-
-export function CardId(props: { id: string, widget?: boolean }) {
+export function CardId(props: { definitionId: string, target: BoardItemTarget }) {
+  const id = () => `${props.definitionId}::${props.target.id}`
   const i18n = useI18n()
   const [result, setResult] = createSignal<"cardIdCopied" | "copyCardIdFailed">()
   createEffect(result, (value) => {
@@ -20,15 +18,15 @@ export function CardId(props: { id: string, widget?: boolean }) {
   const copy = async () => {
     setResult(undefined)
     try {
-      await copyText(props.id)
+      await copyText(id())
       setResult("cardIdCopied")
     } catch {
       setResult("copyCardIdFailed")
     }
   }
   return (
-    <Button type="button" variant="ghost" size="sm" shape="row" title={props.id} aria-label={`${i18n.t(props.widget ? "copyWidgetId" : "copyCardId")} ${props.id}`} class="w-full min-w-0 cursor-pointer justify-between gap-2 px-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:text-foreground motion-safe:enabled:active:not-aria-[haspopup]:scale-100" onClick={copy}>
-      <code class="min-w-0 overflow-x-auto text-left text-xs leading-5 font-normal whitespace-nowrap tabular-nums">{props.id}</code>
+    <Button type="button" variant="ghost" size="sm" shape="row" title={id()} aria-label={`${i18n.t(props.target.kind === "widget" ? "copyWidgetId" : "copyCardId")} ${id()}`} class="w-full min-w-0 cursor-pointer justify-between gap-2 px-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:text-foreground motion-safe:enabled:active:not-aria-[haspopup]:scale-100" onClick={copy}>
+      <code class="min-w-0 overflow-x-auto text-left text-xs leading-5 font-normal whitespace-nowrap tabular-nums">{id()}</code>
       <span role="status" class="flex h-4 shrink-0 items-center">
         {result() === "copyCardIdFailed"
           ? <span class="text-destructive">{i18n.t("copyCardIdFailed")}</span>

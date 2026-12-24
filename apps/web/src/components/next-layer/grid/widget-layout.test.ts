@@ -1,8 +1,6 @@
-import type { WidgetDropTarget, WidgetGridNode } from "./widget-layout"
+import type { WidgetDropTarget } from "./widget-layout"
 import { describe, expect, it } from "bun:test"
-import { clampWidgetWidth, getClosestWidgetDropTarget, getMovedWidget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
-
-const cellSize = { width: WIDGET_COLUMN_WIDTH, height: WIDGET_ROW_HEIGHT }
+import { clampWidgetWidth, getClosestWidgetDropTarget, getResizedWidgetFrame, getResizedWidgetSize, getWidgetColumns, getWidgetDropTargets, getWidgetGridHeight, getWidgetGridLayout, getWidgetSlotFrame, WIDGET_COLUMN_WIDTH, WIDGET_GAP, WIDGET_ROW_HEIGHT } from "./widget-layout"
 
 describe("clampWidgetWidth", () => {
   it("clamps widths to two units while retaining half-card increments", () => {
@@ -15,7 +13,7 @@ describe("getWidgetGridLayout", () => {
     { id: "first", x: 6, y: 10, w: 2, h: 4 },
     { id: "second", x: 0, y: 0, w: 3, h: 2 },
     { id: "third", x: 7, y: 0, w: 1, h: 2 },
-  ] satisfies [WidgetGridNode, WidgetGridNode, WidgetGridNode]
+  ]
 
   it("pairs adjacent short Widgets in a card-high strip without changing saved sizes", () => {
     const widgets = [{ w: 2, h: 1 }, { w: 2, h: 1 }, { w: 4, h: 2 }, { w: 3, h: 1 }, { w: 2, h: 1 }, { w: 2, h: 4 }]
@@ -32,19 +30,15 @@ describe("getWidgetGridLayout", () => {
   })
 
   it("uses the same vertical pairing for horizontal drop previews", () => {
-    const widgets: WidgetGridNode[] = [{ id: "a", w: 2, h: 1 }, { id: "b", w: 4, h: 2 }, { id: "c", w: 2, h: 1 }]
+    const widgets = [{ id: "a", w: 2, h: 1 }, { id: "b", w: 4, h: 2 }, { id: "c", w: 2, h: 1 }]
     expect(getWidgetGridLayout("horizontal", widgets).map(node => node.x)).toEqual([0, 2, 6])
-    const targets = getWidgetDropTargets("horizontal", widgets, "c")
+    const targets = getWidgetDropTargets("horizontal", widgets, 2)
     expect(targets.map(({ x, y }) => [x, y])).toEqual([[6, 0], [0, 1], [0, 0]])
   })
 
   it("uses supplied order instead of old coordinates and never backfills gaps", () => {
     const before = structuredClone(nodes)
-    expect(getWidgetGridLayout(4, nodes)).toEqual([
-      { ...nodes[0], x: 0, y: 0 },
-      { ...nodes[1], x: 0, y: 4 },
-      { ...nodes[2], x: 3, y: 4 },
-    ])
+    expect(getWidgetGridLayout(4, nodes).map(({ x, y }) => [x, y])).toEqual([[0, 0], [0, 4], [3, 4]])
     expect(nodes).toEqual(before)
   })
 
@@ -60,39 +54,6 @@ describe("getWidgetGridLayout", () => {
   })
 })
 
-it("saves only the dragged placement and its anchor, even after repacking", () => {
-  const initial = [{ id: "a" }, { id: "b" }, { id: "c" }] as const
-  const [a, b, c] = initial
-  expect(getMovedWidget(initial, getWidgetGridLayout(4, [b, a, c]), "b")).toEqual({ liveWidgetId: "b", beforeId: "a" })
-  expect(getMovedWidget(initial, [b, c, a], "a")).toEqual({ liveWidgetId: "a", beforeId: null })
-  expect(getMovedWidget(initial, initial, "a")).toBeUndefined()
-  expect(getMovedWidget(initial, [a, c], "b")).toBeUndefined()
-})
-
-describe("widget insertion order", () => {
-  const original = getWidgetGridLayout(8, [
-    { id: "widget-a", w: 2, h: 4 },
-    { id: "widget-b", w: 4, h: 3 },
-    { id: "widget-c", w: 2, h: 6 },
-    { id: "widget-d", w: 2, h: 4 },
-  ])
-
-  it("inserts a dragged widget before its target without reordering peers", () => {
-    const ordered = getClosestWidgetDropTarget(getWidgetDropTargets(8, original, "widget-d"), { x: 2.5, y: 1 }, cellSize)!.layout
-    expect(ordered.map(node => node.id)).toEqual(["widget-a", "widget-d", "widget-b", "widget-c"])
-    const packed = getWidgetGridLayout(8, ordered)
-    expect(getMovedWidget(original, packed, "widget-d")).toEqual({ liveWidgetId: "widget-d", beforeId: "widget-b" })
-    expect(original.map(node => node.id)).toEqual(["widget-a", "widget-b", "widget-c", "widget-d"])
-  })
-
-  it("keeps the remaining order when inserting after a target or resizing", () => {
-    const ordered = getClosestWidgetDropTarget(getWidgetDropTargets(8, original, "widget-a"), { x: 4.1, y: 0 }, cellSize)!.layout
-    expect(ordered.map(node => node.id)).toEqual(["widget-b", "widget-a", "widget-c", "widget-d"])
-    const resized = ordered.map(node => node.id === "widget-b" ? { ...node, w: 2, h: 8 } : node)
-    expect(getWidgetGridLayout(4, resized).map(node => node.id)).toEqual(ordered.map(node => node.id))
-  })
-})
-
 describe("widget drop preview", () => {
   const source = [
     { id: "a", w: 2, h: 4 },
@@ -101,24 +62,34 @@ describe("widget drop preview", () => {
     { id: "d", w: 2, h: 4 },
   ]
 
-  it("selects the actual landing position of a wide card, including wrapping", () => {
-    const targets = getWidgetDropTargets(8, source, "wide")
-    const target = getClosestWidgetDropTarget(targets, { x: 4, y: 4 }, cellSize)!
-    expect(target.layout.map(node => node.id)).toEqual(["a", "c", "d", "wide"])
-    expect(target.layout.find(node => node.id === "wide")).toMatchObject({ x: 4, y: 4, w: 4 })
-    expect(getWidgetGridLayout(8, target.layout)).toEqual(target.layout)
+  it.each([4, 6, 8, "horizontal"] as const)("matches fully packing every insertion at %s columns", (columns) => {
+    for (const [from, item] of source.entries()) {
+      const targets = getWidgetDropTargets(columns, source, from)
+      expect(targets[0]?.index).toBe(from)
+      expect(new Set(targets.map(target => target.index)).size).toBe(source.length)
+      for (const { index, x, y } of targets) {
+        const order = source.filter(node => node !== item)
+        order.splice(index, 0, item)
+        expect(getWidgetGridLayout(columns, order)[index]).toMatchObject({ id: item.id, x, y })
+      }
+    }
+  })
+
+  it("selects the actual landing position of a wide card after wrapping", () => {
+    const targets = getWidgetDropTargets(8, source, 1)
+    expect(getClosestWidgetDropTarget(targets, { x: 4, y: 4 })).toEqual({ x: 4, y: 4, index: 3 })
   })
 
   it("uses pixel distance rather than treating rows and columns as equal units", () => {
-    const targets = [{ x: 0, y: 1, layout: [] }, { x: 1, y: 0, layout: [] }]
-    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 0 }, cellSize)).toBe(targets[1])
+    const targets = [{ x: 0, y: 1, index: 0 }, { x: 1, y: 0, index: 1 }]
+    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 0 })).toBe(targets[1])
   })
 
   it("preserves the existing slot when multiple orders have the same landing position", () => {
     const nodes = [{ id: "a", w: 1, h: 1 }, { id: "b", w: 1, h: 1 }, { id: "wide", w: 4, h: 1 }]
-    const targets = getWidgetDropTargets(4, nodes, "wide")
-    const target = getClosestWidgetDropTarget(targets, { x: 0, y: 1 }, cellSize)!
-    expect(target.layout.map(node => node.id)).toEqual(["a", "b", "wide"])
+    const targets = getWidgetDropTargets(4, nodes, 2)
+    const target = getClosestWidgetDropTarget(targets, { x: 0, y: 1 })!
+    expect(target.index).toBe(2)
     expect(targets).toHaveLength(nodes.length)
   })
 })
@@ -177,37 +148,36 @@ describe("fixed widget widths and resizing", () => {
 
 describe("stable widget drop selection", () => {
   it("holds the preview near a boundary and switches after a clear distance advantage", () => {
-    const targets = [{ x: 0, y: 0, layout: [] }, { x: 1, y: 0, layout: [] }] satisfies [WidgetDropTarget, WidgetDropTarget]
+    const targets = [{ x: 0, y: 0, index: 0 }, { x: 1, y: 0, index: 1 }] satisfies [WidgetDropTarget, WidgetDropTarget]
     let current: WidgetDropTarget | undefined = targets[0]
     for (const x of [105, 109, 104, 112]) {
-      current = getClosestWidgetDropTarget(targets, { x: x / 212, y: 0 }, cellSize, current)!
+      current = getClosestWidgetDropTarget(targets, { x: x / 212, y: 0 }, current)!
       expect(current).toBe(targets[0])
     }
-    current = getClosestWidgetDropTarget(targets, { x: 113 / 212, y: 0 }, cellSize, current)!
+    current = getClosestWidgetDropTarget(targets, { x: 113 / 212, y: 0 }, current)!
     expect(current).toBe(targets[1])
-    expect(getClosestWidgetDropTarget(targets, { x: 103 / 212, y: 0 }, cellSize, current)).toBe(current)
-    expect(getClosestWidgetDropTarget(targets, { x: 99 / 212, y: 0 }, cellSize, current)).toBe(targets[0])
+    expect(getClosestWidgetDropTarget(targets, { x: 103 / 212, y: 0 }, current)).toBe(current)
+    expect(getClosestWidgetDropTarget(targets, { x: 99 / 212, y: 0 }, current)).toBe(targets[0])
   })
 
   it("retains the active insertion when different orders share a landing position", () => {
     const nodes = [{ id: "a", w: 1, h: 1 }, { id: "b", w: 1, h: 1 }, { id: "wide", w: 4, h: 1 }]
-    const targets = getWidgetDropTargets(4, nodes, "wide")
-    expect(targets[1]!.layout.map(node => node.id)).toEqual(["a", "wide", "b"])
-    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 1 }, cellSize, targets[1])).toBe(targets[1])
+    const targets = getWidgetDropTargets(4, nodes, 2)
+    expect(targets[1]!.index).toBe(1)
+    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 1 }, targets[1])).toBe(targets[1])
   })
 
   it("prefers the smallest order change when entering overlapping candidates afresh", () => {
     const nodes = [...Array.from({ length: 8 }, (_, index) => ({ id: String(index), w: 1, h: 1 })), { id: "wide", w: 4, h: 1 }]
-    const targets = getWidgetDropTargets(4, nodes, "wide")
-    const target = getClosestWidgetDropTarget(targets, { x: 0, y: 1 }, cellSize)!
-    expect(target.layout.findIndex(node => node.id === "wide")).toBe(4)
-    expect(target.layout.filter(node => node.id !== "wide").map(node => node.id)).toEqual(nodes.slice(0, 8).map(node => node.id))
+    const targets = getWidgetDropTargets(4, nodes, 8)
+    const target = getClosestWidgetDropTarget(targets, { x: 0, y: 1 })!
+    expect(target.index).toBe(4)
   })
 
   it("ignores a stale preview after the column count changes", () => {
-    const stale = { x: 0, y: 0, layout: [] }
-    const targets = [{ x: 1, y: 0, layout: [] }]
-    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 0 }, cellSize, stale)).toBe(targets[0])
-    expect(getClosestWidgetDropTarget([], { x: 0, y: 0 }, cellSize, stale)).toBeUndefined()
+    const stale = { x: 0, y: 0, index: 0 }
+    const targets = [{ x: 1, y: 0, index: 0 }]
+    expect(getClosestWidgetDropTarget(targets, { x: 0, y: 0 }, stale)).toBe(targets[0])
+    expect(getClosestWidgetDropTarget([], { x: 0, y: 0 }, stale)).toBeUndefined()
   })
 })

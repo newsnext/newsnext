@@ -177,7 +177,7 @@ header .island-pill {
   }
 
   /* Keep incoming cards from widening the page and repainting the sticky header. */
-  [data-card-transition-state="entering"]:has([data-live-card-transition]) {
+  [data-card-transition-state="entering"]:has([data-board-kind="card"]) {
     @apply sm:overflow-x-clip;
   }
 
@@ -309,7 +309,7 @@ header .island-pill {
 }
 /* A responsive draft can wrap text differently. Switch images during travel
    so both sets of lines never show through each other. */
-[data-live-card-id][data-board-placement="to"] {
+[data-board-kind="card"][data-board-placement="to"] {
   view-transition-class: live-card;
 }
 ::view-transition-old(.live-card),
@@ -319,13 +319,9 @@ header .island-pill {
   animation-timing-function: step-end;
 }
 
-/* Widget positions share one ordered layout for dragging and responsive reflow. */
-.widget-scroll-container[data-overflow] {
+/* Wide grids must accept scrollLeft before both navigation endpoints are measured. */
+.board-scroll-row:has(> [data-board-overflow]) {
   overflow-x: auto;
-}
-/* Navigation owns motion until the entrance finishes; do not clip its path. */
-[data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-scroll-container {
-  @apply sm:overflow-visible;
 }
 [data-card-transition-state]:not([data-card-transition-state="entered"]) .widget-slot {
   transition: none;

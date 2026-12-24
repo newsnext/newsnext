@@ -1,46 +1,28 @@
-import type { FeedMetadata } from "@newsnext/sdk/models"
-import type { JSX } from "@solidjs/web"
+import type { BoardItemTarget } from "@/lib/board/board-item"
+import type { LiveCardViewModel } from "@/types/feed"
 import type { LiveCardProps } from "./index"
-import type { LiveCard as LiveCardModel } from "@/lib/feed"
-import type { FeedDescriptor } from "@/types/feed"
-import { cn } from "@newsnext/ui/lib/utils"
+import { isEqual } from "es-toolkit"
 import { createMemo } from "solid-js"
 import { useSortable } from "@/hooks/use-sortable"
-import { createLiveCard } from "@/lib/feed"
 import { LiveCard } from "./index"
 
-interface DraggableLiveCardProps {
-  boardId: string | null
-  descriptor: FeedDescriptor
-  resolvedMetadata?: FeedMetadata
-  dragging: boolean
-  liveCard: () => LiveCardModel
-  sortable?: boolean
-}
-interface SortableLiveCardProps extends Pick<LiveCardProps, "class" | "eager" | "feed" | "visibilityRef"> {
-  dragging?: boolean
-  sortable?: boolean
-}
-export function SortableLiveCard(props: SortableLiveCardProps): JSX.Element {
-  const id = createMemo(() => props.feed.id)
-  const sortable = useSortable(() => props.sortable === false ? undefined : { kind: "card", id: id() })
-  return (<LiveCard feed={props.feed} target={{ kind: "card", cardId: id() }} eager={props.eager} visibilityRef={props.visibilityRef} nodeRef={sortable.setNodeRef} dragHandleRef={props.sortable ?? true ? sortable.setHandleRef : undefined} class={cn(props.class, (props.dragging ?? false) && "card-drag-placeholder")} />)
+interface DraggableLiveCardProps extends Pick<LiveCardProps, "class" | "active" | "eager" | "visibilityRef"> {
+  feed: LiveCardViewModel & { boardId: string }
+  sortable: boolean
 }
 export function DraggableLiveCard(props: DraggableLiveCardProps) {
-  const visibilityRef = { current: null as HTMLLIElement | null }
-  const card = () => props.liveCard()
-  const feed = createMemo(() => createLiveCard(props.descriptor, card(), props.boardId, props.resolvedMetadata))
+  const target = createMemo<BoardItemTarget<"card">>(() => ({ kind: "card", id: props.feed.id, boardId: props.feed.boardId }), { equals: isEqual })
+  const sortable = useSortable(() => props.sortable ? target() : undefined)
   return (
-    <li
-      ref={(element) => {
-        visibilityRef.current = element
-      }}
-      data-live-card-id={card().cardId}
-      class="relative"
-    >
-      <div data-live-card-transition class="board-card">
-        <SortableLiveCard feed={feed()} sortable={props.sortable} dragging={props.dragging} visibilityRef={visibilityRef} />
-      </div>
-    </li>
+    <LiveCard
+      feed={props.feed}
+      target={target()}
+      active={props.active}
+      eager={props.eager}
+      visibilityRef={props.visibilityRef}
+      nodeRef={sortable.setNodeRef}
+      dragHandleRef={sortable.dragHandleRef}
+      class={props.class}
+    />
   )
 }

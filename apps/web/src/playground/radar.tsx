@@ -2,7 +2,7 @@ import type { RadarDeckCardProps, RadarDeckViewProps } from "@/components/radar/
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
 import { COLORS } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
-import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
+import { CardFrame } from "@/components/card-shell/card-frame"
 import { Input } from "@newsnext/ui/components/input"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, createSignal, For } from "solid-js"
@@ -34,41 +34,28 @@ const suggestions: ResolvedRadarSuggestion[] = names.map((name, index) => ({
 }))
 
 function SampleRadarCard(props: RadarDeckCardProps) {
-  const [flipped, setFlipped] = createSignal(false)
-  const [hasOpenedDetails, setHasOpenedDetails] = createSignal(false)
   const [items, setItems] = createSignal(sampleItems)
   const visibleItems = createMemo(() => items().slice(0, Number(props.feed.paramsValue?.limit ?? 6)))
-  const saveParameters = (params: Record<string, unknown>) => {
-    props.onPatchChange({ params })
-  }
   return (
     <div class={cn("select-none font-sans text-xs font-normal leading-4.5 tracking-normal text-foreground", props.class)}>
-      <FlipAnimate
-        rotate="y"
-        flipped={flipped()}
-        class={props.feed.source.color}
-        front={(
+      <CardFrame
+        color={props.feed.source.color}
+        front={face => (
           <LiveCardFront
             feed={props.feed}
             items={visibleItems()}
             isContentFetching={false}
             onRefresh={() => setItems(items => [...items.slice(1), items[0]!])}
-            onFlip={() => {
-              setHasOpenedDetails(true)
-              setFlipped(true)
-            }}
+            onFlip={face.flip}
           />
         )}
-        back={hasOpenedDetails() && (
+        back={face => (
           <LiveCardBack
             feed={props.feed}
-            target={{ kind: "draft" }}
-            active={flipped()}
+            target={{ kind: "draft", onPatchChange: props.onPatchChange }}
+            active={face.active}
             definitionMissing={false}
-            onSaveFeedParams={saveParameters}
-            onResetFeedParams={() => saveParameters({})}
-            onSaveFeedMeta={metadata => props.onPatchChange({ metadata })}
-            onFlip={() => setFlipped(false)}
+            onFlip={face.flip}
           />
         )}
       />

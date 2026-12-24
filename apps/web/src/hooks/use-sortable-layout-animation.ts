@@ -1,6 +1,6 @@
 import type { Accessor } from "solid-js"
 import { animateElement } from "@newsnext/ui/lib/animate"
-import { createEffect, createMemo } from "solid-js"
+import { createEffect, onSettled } from "solid-js"
 
 interface Position {
   x: number
@@ -11,14 +11,12 @@ interface Position {
 export function useSortableLayoutAnimation(listRef: {
   current: HTMLOListElement | null
 }, order: Accessor<readonly string[]>, enabled: Accessor<boolean>): void {
-  const orderKey = createMemo(() => JSON.stringify(order()))
-  const positionsRef = { current: new Map<HTMLElement, Position>() }
-  const animationsRef = { current: new Map<HTMLElement, Animation>() }
+  let previousPositions = new Map<HTMLElement, Position>()
+  const animations = new Map<HTMLElement, Animation>()
   const animateLayout = (columnChangesOnly: boolean, animate = enabled()) => {
     const list = listRef.current
     if (!list)
       return
-    const animations = animationsRef.current
     const positions = new Map<HTMLElement, Position>()
     const movements: {
       element: HTMLElement
@@ -28,14 +26,14 @@ export function useSortableLayoutAnimation(listRef: {
     let rowTop: number | undefined
     let column = 0
     // Batch geometry reads before cancelling or starting any animations.
-    for (const element of list.querySelectorAll<HTMLElement>("[data-live-card-id]")) {
+    for (const element of list.querySelectorAll<HTMLElement>("[data-board-item-id]")) {
       const x = element.offsetLeft
       const y = element.offsetTop
       column = y === rowTop ? column + 1 : 0
       rowTop = y
       const position = { x, y, column }
       positions.set(element, position)
-      const previous = positionsRef.current.get(element)
+      const previous = previousPositions.get(element)
       if (!animate || !previous)
         continue
       if (columnChangesOnly && previous.column === column)
@@ -48,7 +46,7 @@ export function useSortableLayoutAnimation(listRef: {
       if (Math.abs(deltaX) > 0.5 || Math.abs(deltaY) > 0.5)
         movements.push({ element, x: deltaX, y: deltaY })
     }
-    positionsRef.current = positions
+    previousPositions = positions
     if (movements.length === 0 && animate)
       return
     for (const animation of animations.values())
@@ -66,12 +64,11 @@ export function useSortableLayoutAnimation(listRef: {
       }
     }
   }
-  createEffect(() => [listRef, enabled(), orderKey()] as const, ([_listRef, currentEnabled, _orderKey]) => animateLayout(false, currentEnabled))
-  createEffect(() => [listRef] as const, ([currentListRef]) => {
-    const list = currentListRef.current
+  createEffect(() => [enabled(), order()] as const, ([active]) => animateLayout(false, active))
+  onSettled(() => {
+    const list = listRef.current
     if (!list)
       return
-    const animations = animationsRef.current
     // Resizing moves the grid immediately; animate only cards that change columns.
     const observer = new ResizeObserver(() => animateLayout(true))
     observer.observe(list)
@@ -80,7 +77,7 @@ export function useSortableLayoutAnimation(listRef: {
       for (const animation of animations.values())
         animation.cancel()
       animations.clear()
-      positionsRef.current.clear()
+      previousPositions.clear()
     }
   })
 }

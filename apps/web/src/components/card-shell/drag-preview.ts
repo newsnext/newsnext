@@ -3,6 +3,7 @@ import { monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/el
 import { disableNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/utils/disable-native-drag-preview"
 import { COLORS } from "@newsnext/shared/theme"
 import { animateElement, prefersReducedMotion } from "@newsnext/ui/lib/animate"
+import { getSortableTarget } from "@/lib/board/sortable-data"
 import { thumbnailSize } from "../card-thumbnail"
 
 export function canDragCardHeader({ input }: { input: { clientX: number, clientY: number } }): boolean {
@@ -50,9 +51,11 @@ export function animateCardPlacement(event: Pick<ElementEventBasePayload, "locat
 }
 
 export function generateCardDragPreview({ source, location, nativeSetDragImage }: ElementEventPayloadMap["onGenerateDragPreview"]) {
+  const target = getSortableTarget(source.data)
   const header = source.dragHandle
   const shell = header?.closest<HTMLElement>("[data-card-shell]")
-  if (!nativeSetDragImage || !header || !shell || !source.element.contains(shell)) return
+  if (!target || !nativeSetDragImage || !header || !shell || !source.element.contains(shell)) return
+  const { signal } = target
   disableNativeDragPreview({ nativeSetDragImage })
 
   const previous = document.querySelector<HTMLElement>("body > [data-card-drag-preview][data-placing]")
@@ -76,9 +79,12 @@ export function generateCardDragPreview({ source, location, nativeSetDragImage }
   document.body.append(preview)
   const stop = monitorForElements({
     onDrag: event => movePreview(preview, event.location.current.input),
-    onDrop() {
-      stop()
-      if (!preview.hasAttribute("data-placing")) preview.remove()
-    },
+    onDrop: cleanup,
   })
+  function cleanup() {
+    signal.removeEventListener("abort", cleanup)
+    stop()
+    if (!preview.hasAttribute("data-placing")) preview.remove()
+  }
+  signal.addEventListener("abort", cleanup, { once: true })
 }

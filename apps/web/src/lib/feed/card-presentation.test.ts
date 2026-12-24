@@ -31,6 +31,17 @@ describe("role-independent information allocation", () => {
     expect(plan.icon?.src).toBe("/tech")
     expect(informationText(plan.annotation)).toBe("Alice · Tech")
   })
+  it("keeps the card avatar and image ownership only when the card supplies the detail header", () => {
+    const widget = { ...card, avatarSeed: "clock", appOwnedIcon: true, icon: alice.icon, badge: "/badge" }
+    const own = createCardPresentation({ card: widget, item: { ...item, info: {} }, view: "detail" })
+    expect(own.header).toMatchObject({ name: "Latest", avatarSeed: "clock", icon: alice.icon, appOwnedIcon: true, badge: "/badge" })
+    const entity = createCardPresentation({ card: widget, item, view: "detail" })
+    expect(entity.header.name).toBe("Alice")
+    expect(entity.header.icon).toBe(alice.icon)
+    expect(entity.header.appOwnedIcon).toBeUndefined()
+    expect(entity.header.avatarSeed).toBeUndefined()
+    expect(entity.header.badge).toBeUndefined()
+  })
   it("supports multiple artists without conflating an album and a playlist sharing a cover", () => {
     const song: NewsItem = { title: ["Song"], url: "/song", info: { artists: [alice, { id: "test:user:bob", name: "Bob" }], album: { id: "test:album:1", name: "Album", icon: "/cover" }, duration: "03:42" } }
     const plan = createCardPresentation({ card: { badge: "/cover", title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }] }, item: song })

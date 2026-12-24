@@ -2,15 +2,15 @@ import { useParams, useSearch } from "@tanstack/solid-router"
 import { createEffect, createMemo } from "solid-js"
 import { BoardView } from "@/components/board-view"
 import { handleThemeSwitch } from "@/lib/appearance/theme"
-import { boards as storeBoards } from "@/store/board"
+import { applicationData } from "@/store/board"
 import { setCurrentBoardId as storeSetCurrentBoardId } from "@/store/settings"
 
 export function BoardIdComponent() {
   const routeParams = useParams({ from: "/board/$boardId" })
   const routeSearch = useSearch({ from: "/board/$boardId" })
-  const boards = storeBoards
   const setCurrentBoardId = storeSetCurrentBoardId
-  const board = createMemo(() => boards().find(board => board.id === routeParams().boardId))
+  const boardId = () => routeParams().boardId
+  const board = createMemo(() => applicationData().boards[boardId()])
   createEffect(() => ({ name: board()?.name, color: board()?.color }), ({ name, color }) => {
     document.title = name ? `NewsNext | ${name}` : "NewsNext"
     if (color)
@@ -19,7 +19,7 @@ export function BoardIdComponent() {
       document.title = "NewsNext"
     }
   })
-  createEffect(() => [routeParams().boardId, Boolean(board()), setCurrentBoardId] as const, ([currentBoardId, exists, currentSetCurrentBoardId]) => {
+  createEffect(() => [boardId(), Boolean(board()), setCurrentBoardId] as const, ([currentBoardId, exists, currentSetCurrentBoardId]) => {
     if (exists) {
       currentSetCurrentBoardId(currentBoardId)
     }
@@ -32,7 +32,7 @@ export function BoardIdComponent() {
               Board not found.
             </div>
           )
-        : <BoardView board={board()!} layer={routeSearch().layer ?? board()!.layer} />}
+        : <BoardView boardId={boardId()} layer={routeSearch().layer ?? board()!.layer} />}
     </>
   )
 }

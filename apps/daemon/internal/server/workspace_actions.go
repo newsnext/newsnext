@@ -1,7 +1,5 @@
 package server
 
-import "strings"
-
 func applyWorkspaceAction(state *State, name string, input Object, feeds map[string]Object) (any, error) {
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	result, err := mutateData(&state.Data, name, input, feeds)
@@ -48,12 +46,13 @@ func applyWorkspaceAction(state *State, name string, input Object, feeds map[str
 			result = append(result, widgetValue(boardID, id, state.Data.LiveWidgets[id]))
 		}
 		return result, nil
-	}
-	if strings.HasPrefix(name, "liveCard.") && name != "liveCard.delete" {
+	case "liveCard.move", "liveCard.configure", "liveCard.resetMetadata", "liveCard.resetParams":
 		return cardValue(cardID, state.Data.LiveCards[cardID]), nil
-	}
-	if strings.HasPrefix(name, "liveWidget.") && name != "liveWidget.delete" {
-		return widgetValue(findWidgetBoard(state.Data, widgetID), widgetID, state.Data.LiveWidgets[widgetID]), nil
+	case "liveWidget.move", "liveWidget.resize":
+		return widgetValue(boardID, widgetID, state.Data.LiveWidgets[widgetID]), nil
+	case "liveWidget.configure", "liveWidget.resetMetadata", "liveWidget.resetParams":
+		owner, _ := nextLayer.locate(state.Data, widgetID)
+		return widgetValue(owner, widgetID, state.Data.LiveWidgets[widgetID]), nil
 	}
 	return Object{}, nil
 }

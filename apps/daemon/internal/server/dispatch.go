@@ -424,7 +424,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return result, nil
 	case "liveWidget.get":
 		data := s.workspace.readData()
-		boardID := findWidgetBoard(data, widgetID)
+		boardID, _ := nextLayer.locate(data, widgetID)
 		if boardID == "" {
 			return nil, invalid("Widget is unavailable")
 		}

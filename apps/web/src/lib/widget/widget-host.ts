@@ -1,36 +1,34 @@
 /** Protocol between the Web host and sandboxed Widget views. */
 /** Host validates sender window/port; host helpers stay out of the SDK exports. */
-export const WIDGET_SDK_PORT = "newsnext.widget.sdk"
-export const WIDGET_STATUS_MESSAGE = "newsnext.widget.status"
-export const WIDGET_SIZE_MESSAGE = "newsnext.widget.size"
+const WIDGET_SDK_PORT = "newsnext.widget.sdk"
+const WIDGET_STATUS_MESSAGE = "newsnext.widget.status"
+const WIDGET_SIZE_MESSAGE = "newsnext.widget.size"
 /** Custom Widget views report their own empty or malformed status to the host. `message: null` clears it; the host renders it in the shared status layer. */
-export interface WidgetStatusMessage {
+interface WidgetStatusMessage {
   type: typeof WIDGET_STATUS_MESSAGE
   version: 1
   message: string | null
 }
 /** Custom Widget views report their content height so the host can size the iframe. Document must not scroll; the content panel owns scrolling. */
-export interface WidgetSizeMessage {
+interface WidgetSizeMessage {
   type: typeof WIDGET_SIZE_MESSAGE
   version: 1
   height: number
 }
 /** In-iframe SDK requests sent to the Web host over a MessagePort. */
-export interface WidgetSdkRequest {
+interface WidgetSdkRequest {
   type: typeof WIDGET_SDK_PORT
   version: 1
   request: Record<string, unknown>
-}
-/** Grid span of a Widget placement in half-LiveCard grid units, sent with data messages. */
-export interface WidgetLayoutSpan {
-  width: number
-  height: number
 }
 export function isWidgetSdkRequest(value: unknown): value is WidgetSdkRequest {
   return isRecord(value)
     && value.type === WIDGET_SDK_PORT
     && value.version === 1
     && isRecord(value.request)
+}
+export function isWidgetReady(value: unknown, type: "newsnext.widget.ready" | "newsnext.widget.theme.ready"): boolean {
+  return isRecord(value) && value.type === type && value.version === 1
 }
 export function isWidgetStatus(value: unknown): value is WidgetStatusMessage {
   return isRecord(value)

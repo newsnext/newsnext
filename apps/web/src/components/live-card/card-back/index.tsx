@@ -1,40 +1,27 @@
 import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
+import type { LiveCardTarget } from "../index"
 import type { LiveCardMetadata } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { createMemo, createSignal } from "solid-js"
-import { CardBackContent, CardShell } from "@newsnext/ui/components/card-shell"
-import { CardHeader, CardHeaderActionButton } from "@/components/card-shell/card-header"
-import { PhArrowCircleLeftDuotone } from "@/components/icons/ph"
+import { CardBackFace } from "@/components/card-shell/card-back-face"
 import { useFeedDefinition } from "@/hooks/use-feed-definition"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
-import { useFeedParams } from "@/hooks/use-feed-params"
 import { useI18n } from "@/hooks/use-i18n"
 import { applyFeedDescriptor } from "@/lib/feed"
-import { DeleteLiveCardButton, LiveCardBoardSelect } from "./actions"
-import { CardId, formatCardId } from "@/components/card-shell/card-id"
 import { LiveCardEditForm } from "./edit-form"
 
-export interface LiveCardBackProps {
+interface LiveCardBackProps {
   active: boolean
   definitionMissing: boolean
   feed: LiveCardViewModel
-  target: {
-    kind: "card"
-    cardId: string
-  } | {
-    kind: "draft"
-  }
-  onSaveFeedParams: (params: Record<string, unknown>) => Promise<void> | void
-  onResetFeedParams: () => Promise<void> | void
-  onResetFeedMeta?: () => Promise<void> | void
-  onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
+  target: LiveCardTarget
   onFlip: () => void
   dragHandleRef?: CardDragHandleRef
 }
 export function LiveCardBack(props: LiveCardBackProps) {
-  return <>{props.target.kind === "card" ? <SavedLiveCardBack {...props} /> : <LiveCardBackForm {...props} />}</>
+  return <>{props.target.kind === "card" ? <SavedLiveCardBack {...props} /> : <LiveCardBackForm {...props} definitionReady />}</>
 }
 function SavedLiveCardBack(props: LiveCardBackProps) {
   const i18n = useI18n()
@@ -60,78 +47,28 @@ function SavedLiveCardBack(props: LiveCardBackProps) {
     />
   )
 }
-function LiveCardBackForm(props: LiveCardBackProps & { definitionReady?: boolean, definitionState?: JSX.Element }) {
-  const i18n = useI18n()
-  const feed = createMemo(() => props.feed)
-  const parameters = useFeedParams({
-    get params() {
-      return feed().params
-    },
-    get initialValues() {
-      return props.feed.paramsValue
-    },
-  })
-  const saveParams = async () => {
-    const next = parameters.getDraftParams()
-    await props.onSaveFeedParams(next)
-    parameters.commitParams(next)
-  }
-  const resetParams = async () => {
-    await props.onResetFeedParams()
-    parameters.commitParams({})
-  }
-  const metadata = createMemo(() => props.feed.metadata)
-  const [previewMetadata, setPreviewMetadata] = createSignal<LiveCardMetadata | null>(null)
-  const previewBadge = createMemo(() => previewMetadata()?.badge ?? metadata().badge)
-  const previewHome = createMemo(() => previewMetadata()?.home ?? metadata().home)
-  const icon = useFeedIcon(feed)
-  const cardId = createMemo(() => props.target.kind === "card" ? formatCardId(feed().feedId, props.target.cardId) : undefined)
+function LiveCardBackForm(props: LiveCardBackProps & { definitionReady: boolean, definitionState?: JSX.Element }) {
+  const [preview, setPreview] = createSignal<Pick<LiveCardMetadata, "badge" | "home"> | null>(null)
+  const icon = useFeedIcon(() => props.feed)
   return (
-    <CardShell header={(
-      <CardHeader
-        badge={previewBadge()}
-        home={previewHome()}
-        icon={icon()}
-        appOwnedIcon={!feed().source.icon}
-        sourceTitle={feed().source.title}
-        heading={props.target.kind === "card" ? <LiveCardBoardSelect id={props.target.cardId} /> : <span class="text-base font-bold">{i18n.t("cardDisplay")}</span>}
-        dragHandleRef={props.dragHandleRef}
-        actions={(
-          <>
-            {props.target.kind === "card" && <DeleteLiveCardButton id={props.target.cardId} />}
-            <CardHeaderActionButton
-              aria-label={i18n.t("showLiveCardFront")}
-              onClick={(e) => {
-                e.stopPropagation()
-                props.onFlip()
-              }}
-            >
-              <PhArrowCircleLeftDuotone />
-            </CardHeaderActionButton>
-          </>
-        )}
-      />
-    )}
+    <CardBackFace
+      definitionId={props.feed.feedId}
+      target={props.target.kind === "card" ? props.target : undefined}
+      badge={preview()?.badge ?? props.feed.metadata.badge}
+      home={preview()?.home ?? props.feed.metadata.home}
+      icon={icon()}
+      appOwnedIcon={!props.feed.source.icon}
+      sourceTitle={props.feed.source.title}
+      dragHandleRef={props.dragHandleRef}
+      onFlip={props.onFlip}
     >
-      <CardBackContent footer={cardId() && <CardId id={cardId()!} />}>
-        <LiveCardEditForm
-          draft={props.target.kind === "draft"}
-          definitionReady={props.definitionReady}
-          definitionState={props.definitionState}
-          feed={feed()}
-          draftFeedParams={parameters.draftParams}
-          hasFeedParams={parameters.hasParams}
-          hasFeedParamChanges={parameters.isDirty}
-          feedParamValidation={parameters.validation}
-          onFeedParamChange={parameters.updateDraftParam}
-          onSaveFeedParams={saveParams}
-          onResetFeedParams={resetParams}
-          onDiscardFeedParams={parameters.discardDraftParams}
-          onSaveFeedMeta={props.onSaveFeedMeta}
-          onResetFeedMeta={props.onResetFeedMeta}
-          onPreviewMetadataChange={setPreviewMetadata}
-        />
-      </CardBackContent>
-    </CardShell>
+      <LiveCardEditForm
+        target={props.target}
+        definitionReady={props.definitionReady}
+        definitionState={props.definitionState}
+        feed={props.feed}
+        onPreviewMetadataChange={setPreview}
+      />
+    </CardBackFace>
   )
 }

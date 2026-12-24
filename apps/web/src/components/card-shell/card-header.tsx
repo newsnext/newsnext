@@ -1,4 +1,4 @@
-import type { FeedTitle } from "@newsnext/sdk/models"
+import type { CardHeaderIdentity } from "@/lib/feed/card-presentation"
 import type { ComponentProps, JSX } from "@solidjs/web"
 import { popupOffset } from "@newsnext/ui/lib/popup-style"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
@@ -7,18 +7,13 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, omit } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { createCardPresentation } from "@/lib/feed/card-presentation"
+import { getCardHeader } from "@/lib/feed/card-presentation"
 
 export type CardDragHandleRef = (node: HTMLDivElement | null) => void
-interface CardHeaderProps {
-  avatarSeed?: string
-  badge?: string
+export interface CardHeaderProps extends CardHeaderIdentity {
   desc?: string
   home?: string
-  icon?: string
-  appOwnedIcon?: boolean
   sourceTitle: string
-  title?: string | FeedTitle
   heading?: JSX.Element
   actions: JSX.Element
   dragHandleRef?: CardDragHandleRef
@@ -45,8 +40,8 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
       }
     }
   })
-  const presentation = createMemo(() => createCardPresentation({ card: { title: typeof props.title === "string" ? [props.title] : props.title?.length ? props.title : [props.sourceTitle], icon: props.icon, badge: props.badge } }))
-  const displayTitle = createMemo(() => presentation().header.name || props.sourceTitle)
+  const presentation = createMemo(() => getCardHeader(props))
+  const displayTitle = createMemo(() => presentation().name || props.sourceTitle)
   const headerTitle = createMemo(() => displayTitle() === props.sourceTitle ? props.sourceTitle : `${displayTitle()} · ${props.sourceTitle}`)
   const description = createMemo(() => props.desc?.trim())
   const isDraggable = createMemo(() => props.dragHandleRef !== undefined)
@@ -70,7 +65,7 @@ export function CardHeader(props: CardHeaderProps): JSX.Element {
             title={description() ? undefined : props.sourceTitle}
             onClick={props.home ? () => window.open(props.home, "_blank") : undefined}
           >
-            <FeedIcon avatarSeed={props.avatarSeed ?? props.sourceTitle} badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={props.appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
+            <FeedIcon avatarSeed={presentation().avatarSeed ?? props.sourceTitle} badge={presentation().badge} icon={presentation().icon} appOwnedIcon={presentation().appOwnedIcon} loading="eager" size="default" title={displayTitle()} />
           </HoverCardButton>
           {description() && (
             <HoverCardContent

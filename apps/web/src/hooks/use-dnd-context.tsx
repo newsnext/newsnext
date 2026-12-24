@@ -1,17 +1,17 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import type { ElementDragType, MonitorArgs } from "@atlaskit/pragmatic-drag-and-drop/types"
 import type { ParentProps } from "solid-js"
-import type { SortableKind } from "@/lib/board/sortable-data"
+import type { BoardItemKind } from "@/lib/board/board-item"
 import { autoScrollForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 import { dropTargetForElements, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/utils/combine"
-import { createEffect, createUniqueId, omit } from "solid-js"
+import { createEffect, createUniqueId } from "solid-js"
 import { isSortableData } from "@/lib/board"
 import { SortableContext } from "./use-sortable"
 
 type MonitorCallbacks = Pick<MonitorArgs<ElementDragType>, "onDragStart" | "onDrag" | "onDrop">
 type ContextProps = MonitorCallbacks & {
-  kind?: SortableKind
+  kind: BoardItemKind
   dropTargetRef?: {
     current: HTMLElement | null
   }
@@ -23,30 +23,18 @@ type ContextProps = MonitorCallbacks & {
   }
   scrollSpeed?: "standard" | "fast"
 }
-type MonitorCallbackArgs<Key extends keyof MonitorCallbacks> = Parameters<NonNullable<MonitorCallbacks[Key]>>[0]
 export function DndContext(props: ParentProps<ContextProps>) {
-  const rest = omit(props, "children", "dropTargetRef", "kind", "verticalScrollRef", "horizontalScrollRef", "scrollSpeed")
-  const cardId = createUniqueId()
-  // Read the latest callbacks when a drag event arrives.
-  const handleDragStart = (args: MonitorCallbackArgs<"onDragStart">) => {
-    rest.onDragStart?.(args)
-  }
-  const handleDrag = (args: MonitorCallbackArgs<"onDrag">) => {
-    rest.onDrag?.(args)
-  }
-  const handleDrop = (args: MonitorCallbackArgs<"onDrop">) => {
-    rest.onDrop?.(args)
-  }
-  createEffect(() => [props.dropTargetRef, props.horizontalScrollRef, cardId, props.kind, props.scrollSpeed, props.verticalScrollRef] as const, ([currentDropTargetRef, currentHorizontalScrollRef, currentCardId, currentKind, currentScrollSpeed, currentVerticalScrollRef]) => {
+  const contextId = createUniqueId()
+  createEffect(() => [props.dropTargetRef, props.horizontalScrollRef, props.kind, props.scrollSpeed, props.verticalScrollRef] as const, ([currentDropTargetRef, currentHorizontalScrollRef, currentKind, currentScrollSpeed, currentVerticalScrollRef]) => {
     const dropTarget = currentDropTargetRef?.current
     // A context only monitors its own drags (kind + context ID); cross-layer drops and scroll stay isolated.
-    const ownsDrag = (event: Pick<ElementEventBasePayload, "source">) => isSortableData(event.source.data, currentKind ?? "card")
-      && event.source.data.cardId === currentCardId
+    const ownsDrag = (event: Pick<ElementEventBasePayload, "source">) => isSortableData(event.source.data, currentKind)
+      && event.source.data.contextId === contextId
     const monitorCleanup = monitorForElements({
       canMonitor: ownsDrag,
-      onDragStart: handleDragStart,
-      onDrag: handleDrag,
-      onDrop: handleDrop,
+      onDragStart: event => props.onDragStart?.(event),
+      onDrag: event => props.onDrag?.(event),
+      onDrop: event => props.onDrop?.(event),
     })
     if (!dropTarget)
       return monitorCleanup
@@ -66,7 +54,7 @@ export function DndContext(props: ParentProps<ContextProps>) {
     }))
   })
   return (
-    <SortableContext value={cardId}>
+    <SortableContext value={contextId}>
       {props.children}
     </SortableContext>
   )

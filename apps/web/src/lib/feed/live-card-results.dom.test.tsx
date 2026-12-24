@@ -35,7 +35,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 function mountCard(client: QueryClient, active = () => true) {
-  const card = createLiveCard(feed, { cardId: "card", historyScopeId: "history", feedId: feed.id, source: feed.source, patch: {}, createdAt: 1 })
+  const card = createLiveCard({ cardId: "card", historyScopeId: "history", feedId: feed.id, source: feed.source, patch: {}, createdAt: 1 }, "board", { feed, metadata: feed.metadata })
   function Panel() {
     const documentVisible = useDocumentVisible()
     const query = useFeedQuery({ feed: card, cardId: "card", get active() {

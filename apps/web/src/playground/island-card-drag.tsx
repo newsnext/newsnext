@@ -35,10 +35,10 @@ const widgetBoards: BoardFolderModel[] = [
 ]
 
 function SampleCard() {
-  const sortable = useSortable(() => ({ kind: "card", id: "sample" }))
+  const sortable = useSortable(() => ({ kind: "card", boardId: "source", id: "sample" }))
   return (
     <div ref={sortable.setNodeRef} class="w-full max-w-100 select-none">
-      <CardDetailsSample state="Front" dragHandleRef={sortable.setHandleRef} />
+      <CardDetailsSample state="Front" dragHandleRef={sortable.dragHandleRef} />
     </div>
   )
 }
@@ -84,6 +84,7 @@ function CardDragIslandSample(props: { widgets?: boolean, destination?: CardDrop
         <div class="flex flex-col items-center gap-2 p-3">
           <output class="min-h-5 text-sm">{result() || "Drag the card header to a destination"}</output>
           <DndContext
+            kind="card"
             onDrag={event => setOver(getCardDropDestination(event))}
             onDrop={(event) => {
               const target = getCardDropDestination(event)

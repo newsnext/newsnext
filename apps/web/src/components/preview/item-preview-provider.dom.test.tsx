@@ -4,7 +4,7 @@ import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
 import { createSignal, flush, Show, useContext } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
-import { LiveCardIdentityContext, useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
+import { CardIdentityContext, useCardIdentity } from "@/components/card-shell/card-identity"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { WidgetPreviewBridge } from "@/components/next-layer/widget-preview-bridge"
 import { ItemPreviewProvider } from "./item-preview-provider"
@@ -16,10 +16,10 @@ vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }
 vi.mock("@/lib/feed/ranking-history", () => ({ fetchRankingHistory: mocks.ranking }))
 vi.mock("@/components/preview/item-preview", () => ({
   ItemPreview: (props: { item: NewsItem, pictureIndex: number, onPictureIndexChange: (index: number) => void, onOpen: () => void, rankingHistory?: unknown, currentPosition?: number }) => {
-    const identity = useLiveCardIdentity()
+    const identity = useCardIdentity()
     const images = useContext(ImageRequestContext)
     return (
-      <section data-preview data-position={props.currentPosition} data-url={props.item.url} data-color={identity.color} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
+      <section data-preview data-position={props.currentPosition} data-url={props.item.url} data-color={identity.color} data-title={identity.title[0]} data-icon={identity.icon} data-badge={identity.badge} data-owned={String(identity.appOwnedIcon)} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
         <span>{props.item.content?.text}</span>
         <button data-cycle onClick={() => props.onPictureIndexChange(props.pictureIndex + 1)}>Next picture</button>
         <button data-expand onClick={props.onOpen}>Expand</button>
@@ -61,13 +61,17 @@ function mount() {
     <ItemPreviewProvider>
       <input data-draft />
       <ImageRequestContext value={{ feedId: "test:feed" }}>
-        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+        <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
           <Show when={showRow()}><NewsItemLink item={rowItem()} previewItems={[rowItem(), second]} previewIndex={0} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }}>First</NewsItemLink></Show>
           <NewsItemLink item={second}>Second</NewsItemLink>
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </ImageRequestContext>
-      <WidgetPreviewBridge iframe={iframe} active={widgetActive()} revision={1000} queries={{ originals: { items: [{ value: widgetItem, feedId: "widget:feed", metadata: { title: ["Original feed"] } }] } }} title="Widget" color="purple" />
-      <WidgetPreviewBridge iframe={otherFrame} active revision={2000} queries={{}} title="Other Widget" color="green" />
+      <CardIdentityContext value={{ title: ["Widget"], color: "purple", icon: "/widget.svg", appOwnedIcon: true, badge: "/badge.png" }}>
+        <WidgetPreviewBridge iframe={iframe} active={widgetActive()} revision={1000} queries={{ originals: { items: [{ value: widgetItem, feedId: "widget:feed", metadata: { title: ["Original feed"] } }] } }} />
+      </CardIdentityContext>
+      <CardIdentityContext value={{ title: ["Other Widget"], color: "green" }}>
+        <WidgetPreviewBridge iframe={otherFrame} active revision={2000} queries={{}} />
+      </CardIdentityContext>
     </ItemPreviewProvider>
   ), root))
   flush()
@@ -98,7 +102,7 @@ it("uses one host when switching between LiveCard and Widget and retains unrelat
   send(iframe)
   expect(visibleHover()?.dataset.url).toBe(widgetItem.url)
   expect(document.querySelector("[data-slot=hover-card-content]")).toBe(surface)
-  expect(visibleHover()?.dataset.color).toBe("purple")
+  expect(visibleHover()?.dataset).toMatchObject({ color: "purple", title: "Original feed", icon: "/widget.svg", owned: "true", badge: "/badge.png" })
   expect(visibleHover()?.dataset.feed).toBe("widget:feed")
   expect(document.querySelectorAll("[data-slot=hover-card-content]")).toHaveLength(1)
   expect(listen.mock.calls.filter(([type]) => type === "message")).toHaveLength(1)

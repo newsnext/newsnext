@@ -32,9 +32,9 @@ function mount(initialCards = true) {
   const root = document.createElement("main")
   document.body.append(root)
   dispose = render(() => (
-    <ScatterCardLayer state={state()} ready itemSelector="article" timeline={timeline()} onEnterComplete={vi.fn()} onExitComplete={vi.fn()}>
-      <article />
-      <article />
+    <ScatterCardLayer state={state()} ready timeline={timeline()} onEnterComplete={vi.fn()} onExitComplete={vi.fn()}>
+      <article data-board-transition />
+      <article data-board-transition />
     </ScatterCardLayer>
   ), root)
   flush()
@@ -65,8 +65,8 @@ function mount(initialCards = true) {
       document.body.append(incoming)
       const cleanup = dispose
       const unmount = render(() => (
-        <ScatterCardLayer state="active" ready itemSelector="article" timeline={timeline()} onEnterComplete={vi.fn()} onExitComplete={vi.fn()}>
-          <article />
+        <ScatterCardLayer state="active" ready timeline={timeline()} onEnterComplete={vi.fn()} onExitComplete={vi.fn()}>
+          <article data-board-transition />
         </ScatterCardLayer>
       ), incoming)
       dispose = () => {

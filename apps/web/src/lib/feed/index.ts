@@ -1,6 +1,6 @@
 export { getNewsItemsPresentation, getTimelineItemTimes } from "./item-layout"
 export type { LiveCard, LiveCardMetadata, LiveCardPatch } from "./live-cards"
-export { applyFeedDescriptor, buildLiveCards, createFeedPlaceholder, createLiveCard, mergeLiveCardPatch } from "./live-cards"
+export { applyFeedDescriptor, buildCardSearchGroups, createLiveCard, mergeLiveCardPatch } from "./live-cards"
 export { FEED_QUERY_OFFSCREEN_RETENTION_MS, FEED_QUERY_PRELOAD_MARGIN, FEED_QUERY_REFETCH_INTERVAL_MS, FEED_QUERY_STALE_TIME_MS } from "./query-policy"
 export type { FeedLoadResponse, FeedLoadResult } from "./request"
 export { loadFeed } from "./request"

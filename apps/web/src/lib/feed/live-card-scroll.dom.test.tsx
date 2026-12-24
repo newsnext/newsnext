@@ -11,7 +11,7 @@ import { afterEach, expect, it, vi } from "bun:test"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedQuery } from "@/hooks/use-feed-query"
 import { loadProxyImage } from "@/lib/image"
-import { createFeedPlaceholder, createLiveCard } from "./live-cards"
+import { createLiveCard } from "./live-cards"
 
 const disposers: Array<() => void | Promise<void>> = []
 afterEach(async () => {
@@ -23,7 +23,7 @@ afterEach(async () => {
 
 it.each(["refresh", "image"])("fills a newly visible card from cache while abandoned HTTP %s requests are still slow", async (slowRequest) => {
   const source = { title: "Example", color: "blue" as const }
-  const feed = { ...createFeedPlaceholder("example:feed", source), version: 1 }
+  const feed = { id: "example:feed", source, version: 1, network: [], metadata: { title: [source.title] } }
   const refreshing = new Set<string>()
   const aborted = new Set<string>()
   const server = createServer(async (incoming, response) => {
@@ -74,7 +74,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
   disposers.push(() => client.clear())
   const [visible, setVisible] = createSignal("top")
   function Card(props: { id: string }) {
-    const card = createLiveCard(feed, { cardId: props.id, historyScopeId: "history", feedId: feed.id, source, patch: {}, createdAt: 1 })
+    const card = createLiveCard({ cardId: props.id, historyScopeId: "history", feedId: feed.id, source, patch: {}, createdAt: 1 }, "board", { feed, metadata: feed.metadata })
     const query = useFeedQuery({ feed: card, cardId: props.id, get active() {
       return visible() === (props.id === "bottom" ? "bottom" : "top")
     } })

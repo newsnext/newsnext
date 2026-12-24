@@ -101,7 +101,7 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
   await vi.waitFor(() => expect(add.disabled).toBe(false))
   add.click()
   await vi.waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
-  expect(onCreated.mock.calls[0]![0]).toEqual({ boardId: "main", layer: "now", id: "new-card", preview: preview() })
+  expect(onCreated.mock.calls[0]![0]).toEqual({ boardId: "main", kind: "card", id: "new-card", preview: preview() })
   expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "main", feedId: "demo:local", patch: { metadata: { title: ["Edited"], desc: "Custom" }, params: { limit: 5 } } })
 })
 

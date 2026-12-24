@@ -53,7 +53,7 @@ export function AddCardDialog(props: {
     const patch = drafts().get(feedId) ?? {}
     await create.run(async () => {
       const { cardId } = await createLiveCard({ boardId, feedId, patch })
-      await props.onCreated({ boardId, layer: "now", id: cardId, preview })
+      await props.onCreated({ boardId, kind: "card", id: cardId, preview })
     })
   }
   return (

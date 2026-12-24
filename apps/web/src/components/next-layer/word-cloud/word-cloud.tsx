@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { PlacedSprite } from "d3-cloud"
 import type { WordCloudRow } from "./word-cloud-data"
-import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
+import type { LiveWidgetLayout } from "@/lib/board"
 import { LRUCache } from "@newsnext/shared/memory-cache"
 import CloudLayout from "d3-cloud"
 import { createEffect, createSignal, deep, For, snapshot } from "solid-js"
@@ -33,7 +33,7 @@ function hashRows(rows: WordCloudRow[], width: number, height: number): number {
 }
 export default function WidgetWordCloud(props: {
   rows: WordCloudRow[]
-  layout: WidgetLayoutSpan
+  layout: LiveWidgetLayout
 }): JSX.Element {
   const i18n = useI18n()
   const containerRef = { current: null as HTMLDivElement | null }

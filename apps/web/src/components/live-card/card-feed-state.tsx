@@ -1,12 +1,10 @@
-import type { JSX } from "@solidjs/web"
 import { Button } from "@newsnext/ui/components/button"
 import { useProxiedImage } from "@newsnext/ui/hooks/use-proxied-image"
 import { createMemo } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { createCardPresentation } from "@/lib/feed/card-presentation"
-import { PhInfo } from "../icons/ph"
-import { useLiveCardIdentity } from "./live-card-identity-context"
+import { getCardHeader } from "@/lib/feed/card-presentation"
+import { useCardIdentity } from "@/components/card-shell/card-identity"
 
 interface FeedActionStateProps {
   disabled?: boolean
@@ -15,12 +13,12 @@ interface FeedActionStateProps {
   title: string
 }
 export function FeedActionState(props: FeedActionStateProps) {
-  const identity = useLiveCardIdentity()
-  const presentation = createMemo(() => createCardPresentation({ card: identity }))
+  const identity = useCardIdentity()
+  const header = createMemo(() => getCardHeader(identity))
   return (
     <div class="flex h-full min-h-56 items-center justify-center px-4 text-center">
       <Button type="button" disabled={props.disabled} variant="secondary" onClick={props.onClick} class="h-10 gap-2 bg-background/50 px-4 font-semibold shadow-sm" aria-label={props.title} title={props.title}>
-        <FeedIcon badge={presentation().header.badge} icon={presentation().header.icon} appOwnedIcon={identity.appOwnedIcon} title={presentation().header.name} />
+        <FeedIcon avatarSeed={header().avatarSeed} badge={header().badge} icon={header().icon} appOwnedIcon={header().appOwnedIcon} title={header().name} />
         {props.label}
       </Button>
     </div>
@@ -33,16 +31,14 @@ export function FeedErrorState(props: {
   const i18n = useI18n()
   return (<FeedActionState disabled={props.disabled} label={i18n.t("refresh")} onClick={props.onRefresh} title={i18n.t("refreshFeed")} />)
 }
-export function FeedStatusPattern(props: {
-  icon?: string
-  appOwned?: boolean
-}) {
-  const image = useProxiedImage(() => props.icon, { preload: true, get appOwned() {
-    return props.appOwned
+export function FeedStatusPattern() {
+  const identity = useCardIdentity()
+  const image = useProxiedImage(() => identity.icon, { preload: true, get appOwned() {
+    return identity.appOwnedIcon
   } })
   return (
     <>
-      {!props.icon
+      {!identity.icon
         ? null
         : (
             <div
@@ -56,19 +52,5 @@ export function FeedStatusPattern(props: {
             />
           )}
     </>
-  )
-}
-export function FeedStatusMessage(props: {
-  message: JSX.Element
-  action?: JSX.Element
-}) {
-  return (
-    <div role="alert" class="relative z-10 max-h-40 shrink-0 overflow-y-auto border-t border-foreground/10 bg-background/45 p-(--inset-panel)">
-      <div class="flex items-start justify-center gap-1 text-pretty text-xs leading-5 text-muted-foreground">
-        <PhInfo class="mt-1 size-[1em] shrink-0" />
-        <div class="min-w-0 flex-1 wrap-anywhere">{props.message}</div>
-      </div>
-      {props.action && <div class="mt-2 flex justify-end">{props.action}</div>}
-    </div>
   )
 }

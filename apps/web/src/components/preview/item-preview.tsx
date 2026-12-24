@@ -11,7 +11,7 @@ import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
 import { createMemo, createSignal, For, lazy, Loading, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
-import { useLiveCardIdentity } from "@/components/live-card/live-card-identity-context"
+import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { ZoomablePicture } from "@/components/live-card/zoomable-picture"
 import { useHotkeys } from "@/hooks/use-hotkeys"
@@ -74,10 +74,10 @@ interface ItemPreviewIdentityProps {
   presentation: ReturnType<typeof createCardPresentation>["header"]
 }
 function ItemPreviewIdentity(props: ItemPreviewIdentityProps): JSX.Element {
-  const identity = useLiveCardIdentity()
+  const identity = useCardIdentity()
   return (
     <div class={cn("flex min-w-0 w-full items-center gap-2", props.centered && "mx-auto max-w-3xl")}>
-      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} appOwnedIcon={identity.appOwnedIcon && props.presentation.icon === identity.icon} size="default" title={props.presentation.name} />
+      <FeedIcon color={identity.color} badge={props.presentation.badge} icon={props.presentation.icon} avatarSeed={props.presentation.avatarSeed} appOwnedIcon={props.presentation.appOwnedIcon} size="default" title={props.presentation.name} />
       <span class="min-w-0 truncate text-base font-medium">
         {props.presentation.name}
       </span>
@@ -235,7 +235,7 @@ interface ItemPreviewDialogProps extends PreviewContentProps {
 }
 export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
   const i18n = useI18n()
-  const identity = useLiveCardIdentity()
+  const identity = useCardIdentity()
   const presentation = createMemo(() => createCardPresentation({ item: props.item, card: identity, view: "detail" }))
   const originalLinkRef = { current: null as HTMLAnchorElement | null }
   const [dialogElement, setDialogElement] = createSignal<HTMLDivElement | null>(null)

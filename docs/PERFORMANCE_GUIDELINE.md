@@ -72,9 +72,20 @@ Restore data changed by an audit. Measure in the browsers affected by the change
   transport on exit; keep completed blobs and calibration. Re-entry resumes
   unfinished requests and the normal freshness policy. Cards and Widgets share
   the native IntersectionObserver hook; `retainForMs` controls DOM retention only.
-  A departing Now layer disables card requests immediately while its mounted
-  content finishes the exit animation. The entering layer can read snapshots
-  before its animation completes.
+  Both layers activate visible content after scroll restoration and disable
+  requests on departure while mounted content finishes the exit animation.
+  Entrance never waits for Feed or Widget snapshots. Custom Widget documents
+  own their message handlers and SDK bindings for the lifetime of the view
+  revision. Host-rendered presets need no iframe bridge.
+- Now and Search resolve each LiveCard from its Board placement and a summary
+  indexed by instance ID. Build search results within each Board and preserve
+  the saved order when sorting the results.
+- Measure Now rows once per drag and read the container offset as it scrolls.
+  For Widgets, probe each insertion before placing the next item. Retain only
+  its index and coordinates. Both layers build a new order when the target changes.
+- Read the current Board's placement order and sizes directly for the Widget
+  grid. Resolve the Board's LiveCards on demand for Widgets that use them.
+  Display metadata changes preserve the active document and query identity.
 - LiveCard and LiveWidget snapshots remain at full opacity during refresh. Board
   entrance already animates the card; do not add a second content fade that
   delays readable news while WebKit is compositing the entrance.
@@ -144,6 +155,8 @@ For a Board drag, send the moved ID and its destination anchor. For a Widget
 resize, send only the dimensions the gesture changed. The daemon applies both
 to the latest Board inside the workspace transaction. Discard a local preview
 when another update changes the order or dimensions used to measure it.
+For a full order or batch of Widget layouts, validate the IDs once against
+the saved layer before writing. Each ID must occur exactly once.
 
 TanStack Solid Query owns remote data. Cache one full result at `["card", cardId]`,
 read the saved snapshot before fresh content, retain it on refresh failure, and

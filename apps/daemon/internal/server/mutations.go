@@ -127,48 +127,6 @@ func mutateBoardData(data *ApplicationData, name string, input Object, feeds map
 	return Object{}, nil
 }
 
-func mutateLayerPlacement(data *ApplicationData, name string, input Object) (any, error) {
-	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
-	switch name {
-	case "nowLayer.setManualOrder", "nextLayer.setManualOrder":
-		board, err := requireBoard(*data, boardID)
-		if err != nil {
-			return nil, err
-		}
-		if name == "nowLayer.setManualOrder" {
-			order := stringArray(input["liveCards"])
-			if err := completeOrder(board.Now.LiveCards, order); err != nil {
-				return nil, err
-			}
-			board.Now.LiveCards = order
-		} else {
-			order := stringArray(input["liveWidgetIds"])
-			if err := completeOrder(board.Next.LiveWidgets, order); err != nil {
-				return nil, err
-			}
-			board.Next.LiveWidgets = order
-		}
-		data.Boards[boardID] = board
-	case "nowLayer.moveCard", "nextLayer.moveWidget":
-		board, err := requireBoard(*data, boardID)
-		if err != nil {
-			return nil, err
-		}
-		if name == "nowLayer.moveCard" {
-			board.Now.LiveCards, err = moveBefore(board.Now.LiveCards, cardID, text(input["beforeId"]))
-		} else {
-			board.Next.LiveWidgets, err = moveBefore(board.Next.LiveWidgets, widgetID, text(input["beforeId"]))
-		}
-		if err != nil {
-			return nil, err
-		}
-		data.Boards[boardID] = board
-	default:
-		return nil, unknownMutation(name)
-	}
-	return Object{}, nil
-}
-
 func mutateCardData(data *ApplicationData, name string, input Object, feeds map[string]Object) (any, error) {
 	boardID, cardID := text(input["boardId"]), text(input["cardId"])
 	switch name {
@@ -195,30 +153,11 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 		data.Boards[boardID] = board
 		return Object{"cardId": cardID}, nil
 	case "liveCard.move":
-		target, err := requireBoard(*data, boardID)
-		if err != nil {
+		return nowLayer.move(data, cardID, boardID)
+	case "liveCard.delete":
+		if err := nowLayer.detach(data, cardID); err != nil {
 			return nil, err
 		}
-		sourceID := findCardBoard(*data, cardID)
-		if sourceID == "" {
-			return nil, errors.New("LiveCard not found")
-		}
-		if sourceID == boardID {
-			return Object{}, nil
-		}
-		source := data.Boards[sourceID]
-		source.Now.LiveCards = slices.DeleteFunc(source.Now.LiveCards, func(id string) bool { return id == cardID })
-		data.Boards[sourceID] = source
-		target.Now.LiveCards = append([]string{cardID}, target.Now.LiveCards...)
-		data.Boards[boardID] = target
-	case "liveCard.delete":
-		sourceID := findCardBoard(*data, cardID)
-		if sourceID == "" {
-			return nil, errors.New("LiveCard not found")
-		}
-		source := data.Boards[sourceID]
-		source.Now.LiveCards = slices.DeleteFunc(source.Now.LiveCards, func(id string) bool { return id == cardID })
-		data.Boards[sourceID] = source
 		delete(data.LiveCards, cardID)
 	case "liveCard.configure", "liveCard.resetMetadata", "liveCard.resetParams":
 		card, ok := data.LiveCards[cardID]
@@ -286,30 +225,11 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		data.Boards[boardID] = board
 		return Object{"liveWidgetId": widgetID}, nil
 	case "liveWidget.move":
-		target, err := requireBoard(*data, boardID)
-		if err != nil {
+		return nextLayer.move(data, widgetID, boardID)
+	case "liveWidget.delete":
+		if err := nextLayer.detach(data, widgetID); err != nil {
 			return nil, err
 		}
-		sourceID := findWidgetBoard(*data, widgetID)
-		if sourceID == "" {
-			return nil, errors.New("Widget not found")
-		}
-		if sourceID == boardID {
-			return Object{}, nil
-		}
-		source := data.Boards[sourceID]
-		source.Next.LiveWidgets = slices.DeleteFunc(source.Next.LiveWidgets, func(id string) bool { return id == widgetID })
-		data.Boards[sourceID] = source
-		target.Next.LiveWidgets = append([]string{widgetID}, target.Next.LiveWidgets...)
-		data.Boards[boardID] = target
-	case "liveWidget.delete":
-		sourceID := findWidgetBoard(*data, widgetID)
-		if sourceID == "" {
-			return nil, errors.New("Widget not found")
-		}
-		source := data.Boards[sourceID]
-		source.Next.LiveWidgets = slices.DeleteFunc(source.Next.LiveWidgets, func(id string) bool { return id == widgetID })
-		data.Boards[sourceID] = source
 		delete(data.LiveWidgets, widgetID)
 	case "liveWidget.configure", "liveWidget.resetMetadata", "liveWidget.resetParams":
 		widget, ok := data.LiveWidgets[widgetID]
@@ -326,29 +246,27 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		} else {
 			patch := object(input["patch"])
 			for _, key := range []string{"metadata", "params"} {
-				if value, ok := patch[key]; ok {
-					if value == nil {
-						delete(widget.Patch, key)
+				value, ok := patch[key]
+				if !ok {
+					continue
+				}
+				if value == nil {
+					delete(widget.Patch, key)
+					continue
+				}
+				fields := object(widget.Patch[key])
+				maps.Copy(fields, object(value))
+				widget.Patch[key] = fields
+				if key == "params" {
+					maps.DeleteFunc(fields, func(_ string, setting any) bool { return setting == nil })
+				} else if title, ok := fields["title"].(string); ok {
+					if title = strings.TrimSpace(title); title == "" {
+						delete(fields, "title")
 					} else {
-						fields := merge(object(widget.Patch[key]), object(value))
-						widget.Patch[key] = fields
-						if key == "params" {
-							maps.DeleteFunc(fields, func(_ string, setting any) bool { return setting == nil })
-						} else {
-							metadata := fields
-							if title, ok := metadata["title"].(string); ok {
-								title = strings.TrimSpace(title)
-								if title == "" {
-									delete(metadata, "title")
-								} else {
-									metadata["title"] = title
-								}
-							}
-						}
+						fields["title"] = title
 					}
 				}
 			}
-
 		}
 		data.LiveWidgets[widgetID] = widget
 	case "liveWidget.resize":
@@ -372,21 +290,19 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		if err != nil {
 			return nil, err
 		}
-		order := []string{}
-		for _, entry := range array(input["liveWidgets"]) {
-			order = append(order, text(object(entry)["liveWidgetId"]))
+		entries := array(input["liveWidgets"])
+		order := make([]string, len(entries))
+		for i, entry := range entries {
+			order[i] = text(object(entry)["liveWidgetId"])
 		}
+		// A complete permutation proves membership for every layout before any writes.
 		if err := completeOrder(board.Next.LiveWidgets, order); err != nil {
 			return nil, err
 		}
 		board.Next.LiveWidgets = order
 		data.Boards[boardID] = board
-		for _, layout := range array(input["liveWidgets"]) {
-			entry := object(layout)
-			id := text(entry["liveWidgetId"])
-			if findWidgetBoard(*data, id) != boardID {
-				return nil, invalid("Widget is not in this Board")
-			}
+		for i, id := range order {
+			entry := object(entries[i])
 			widget := data.LiveWidgets[id]
 			widget.Layout.Width = int(number(entry["width"]))
 			widget.Layout.Height = int(number(entry["height"]))
@@ -396,27 +312,4 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		return nil, unknownMutation(name)
 	}
 	return Object{}, nil
-}
-
-// Resolve the anchor against this transaction's Board. Validate both IDs before
-// changing the slice so a stale drag cannot remove or resurrect a placement.
-func moveBefore(order []string, itemID, beforeID string) ([]string, error) {
-	from := slices.Index(order, itemID)
-	if from < 0 {
-		return nil, invalid("Dragged item is no longer in this Board")
-	}
-	to := len(order)
-	if beforeID != "" {
-		to = slices.Index(order, beforeID)
-		if to < 0 {
-			return nil, invalid("Drop target is no longer in this Board")
-		}
-	}
-	if from < to {
-		to--
-	}
-	if from == to {
-		return order, nil
-	}
-	return slices.Insert(slices.Delete(order, from, from+1), to, itemID), nil
 }

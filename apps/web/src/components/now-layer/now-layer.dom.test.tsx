@@ -55,20 +55,23 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const [active, setActive] = createSignal(true)
+  const [entered, setEntered] = createSignal(false)
+  const onLayoutReady = vi.fn()
   const root = document.createElement("div")
   document.body.append(root)
   const dispose = render(() => (
     <QueryClientProvider client={client}>
       <ScrollProgressContext value={{ rootScrollContainer: null, rootScrollContainerRef: { current: null } }}>
-        <NowLayer boardId="board" active={active()} viewReady={false} />
+        <NowLayer boardId="board" active={active()} entered={entered()} onLayoutReady={onLayoutReady} />
       </ScrollProgressContext>
     </QueryClientProvider>
   ), root)
   try {
-    const flip = "[data-live-card-id=removed] button[aria-label=showLiveCardDetails]"
+    const flip = "[data-board-item-id=removed] button[aria-label=showLiveCardDetails]"
     await snapshotRequested.promise
-    const reservedSlot = root.querySelector("[data-live-card-id=removed]")
-    expect(reservedSlot).not.toBeNull()
+    const reservedSlot = root.querySelector("[data-board-item-id=removed]")
+    expect(reservedSlot?.querySelector("[data-board-transition]")).toBeTruthy()
+    expect(onLayoutReady).toHaveBeenCalledOnce()
     expect(root.querySelector(flip)).toBeNull()
     pendingSnapshot.resolve(Response.json({ result: {
       cardId: "removed",
@@ -80,29 +83,39 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
       content: { fetchedAt: 1, feedVersion: 1, params: {}, items: [] },
     } }))
     await vi.waitFor(() => expect(root.querySelector(flip)).toBeTruthy())
-    expect(root.querySelector("[data-live-card-id=removed]")).toBe(reservedSlot)
+    expect(root.querySelector("[data-board-item-id=removed]")).toBe(reservedSlot)
     const refreshSignal = await refreshRequested.promise
     const flipButton = root.querySelector<HTMLButtonElement>(flip)!
-    setActive(false)
+    const draggable = () => reservedSlot?.querySelector("[draggable=true]")
+    expect(draggable()).toBeNull()
+    setEntered(true)
     flush()
+    expect(draggable()?.contains(flipButton)).toBe(true)
+    setActive(false)
+    setEntered(false)
+    flush()
+    expect(draggable()).toBeNull()
     expect(refreshSignal.aborted).toBe(true)
     expect(root.querySelector(flip)).toBe(flipButton)
     expect(reservedSlot?.textContent).toContain("Saved card")
     setActive(true)
+    setEntered(true)
     flush()
     flipButton.click()
-    const remove = "[data-live-card-id=removed] button[aria-label=deleteLiveCard]"
+    const remove = "[data-board-item-id=removed] button[aria-label=deleteLiveCard]"
     await vi.waitFor(() => expect(root.querySelector(remove)).toBeTruthy())
     const button = root.querySelector<HTMLButtonElement>(remove)!
-    const retained = root.querySelector("[data-live-card-id=retained]")
+    expect(draggable()?.contains(button)).toBe(true)
+    expect(reservedSlot?.querySelectorAll("[data-card-header][role=group]")).toHaveLength(1)
+    const retained = root.querySelector("[data-board-item-id=retained]")
     button.click()
     await vi.waitFor(() => expect(button.dataset.confirmation).toBe("armed"))
     button.click()
-    await vi.waitFor(() => expect(root.querySelector("[data-live-card-id=removed]")).toBeNull())
+    await vi.waitFor(() => expect(root.querySelector("[data-board-item-id=removed]")).toBeNull())
     daemonEvents.dispatchEvent(new CustomEvent("state", { detail: initial }))
     flush()
-    expect(root.querySelector("[data-live-card-id=removed]")).toBeNull()
-    expect(root.querySelector("[data-live-card-id=retained]")).toBe(retained)
+    expect(root.querySelector("[data-board-item-id=removed]")).toBeNull()
+    expect(root.querySelector("[data-board-item-id=retained]")).toBe(retained)
     const requests = rpc.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as { method: string, params: unknown })
     expect(requests.filter(request => request.method === "app.state")).toHaveLength(1)
     expect(requests).toContainEqual({ method: "app.action", params: { name: "liveCard.delete", input: { cardId: "removed" } } })
@@ -111,7 +124,7 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
     const replacement = { ...updated, revision: 2, data: createApplicationDataFixture({ boardId: "other" }) }
     daemonEvents.dispatchEvent(new CustomEvent("state", { detail: replacement }))
     flush()
-    expect(root.querySelector("[data-live-card-id=retained]")).toBeNull()
+    expect(root.querySelector("[data-board-item-id=retained]")).toBeNull()
     expect(root.textContent).toBe("")
   } finally {
     dispose()

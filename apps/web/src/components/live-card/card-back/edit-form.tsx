@@ -1,33 +1,55 @@
 import type { JSX } from "@solidjs/web"
-import type { ParameterSettingsProps } from "@/components/card-shell/settings/parameter-settings"
-import type { LiveCardMetadata } from "@/lib/feed"
+import type { LiveCardMetadata, LiveCardPatch } from "@/lib/feed"
 import type { LiveCardViewModel } from "@/types/feed"
+import type { LiveCardTarget } from "../index"
 import { feedText } from "@newsnext/sdk/models"
 import { createMemo } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { actions } from "@/lib/actions"
 import { FeedNetworkDetails } from "../feed-network-details"
 
-export interface LiveCardEditFormProps extends Omit<ParameterSettingsProps, "params"> {
-  draft: boolean
-  definitionReady?: boolean
+interface LiveCardEditFormProps {
+  target: LiveCardTarget
+  definitionReady: boolean
   definitionState?: JSX.Element
   feed: LiveCardViewModel
-  onResetFeedMeta?: () => Promise<void> | void
-  onSaveFeedMeta: (meta: LiveCardMetadata) => Promise<void> | void
-  onPreviewMetadataChange?: (meta: LiveCardMetadata | null) => void
+  onPreviewMetadataChange?: (meta: Pick<LiveCardMetadata, "badge" | "home"> | null) => void
 }
 export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
-  const feed = createMemo(() => props.feed)
+  const save = async (patch: LiveCardPatch) => {
+    const target = props.target
+    if (target.kind === "draft") return target.onPatchChange(patch)
+    await actions.liveCard.configure({ cardId: target.id, patch })
+  }
+  const resetParams = async () => {
+    const target = props.target
+    if (target.kind === "draft") return target.onPatchChange({ params: {} })
+    if (Object.keys(props.feed.paramsValue ?? {}).length)
+      await actions.liveCard.resetParams({ cardId: target.id })
+  }
+  const resetMetadata = createMemo(() => {
+    const target = props.target
+    if (target.kind === "card")
+      return async () => {
+        await actions.liveCard.resetMetadata({ cardId: target.id })
+      }
+  })
   return (
     <>
       {props.definitionState}
-      {props.definitionReady !== false && (
-        <ParameterSettings params={feed().params} draftFeedParams={props.draftFeedParams} hasFeedParams={props.hasFeedParams} hasFeedParamChanges={props.hasFeedParamChanges} feedParamValidation={props.feedParamValidation} onFeedParamChange={props.onFeedParamChange} onSaveFeedParams={props.onSaveFeedParams} onResetFeedParams={props.onResetFeedParams} onDiscardFeedParams={props.onDiscardFeedParams} />
+      {props.definitionReady && (
+        <ParameterSettings params={props.feed.params} initialValues={props.feed.paramsValue} onSave={params => save({ params })} onReset={resetParams} />
       )}
-      <CardMetadataSettings metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || feed().source.title }} onSave={metadata => props.onSaveFeedMeta({ ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] })} onReset={props.onResetFeedMeta} onPreviewMetadataChange={metadata => props.onPreviewMetadataChange?.(metadata ? { ...metadata, title: metadata.title === undefined ? undefined : [metadata.title] } : null)} enableCustomColor={false} />
-      {props.definitionReady !== false && (
-        <FeedNetworkDetails feed={props.feed} initiallyOpen={props.draft} />
+      <CardMetadataSettings
+        metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || props.feed.source.title }}
+        onSave={({ title, ...fields }) => save({ metadata: title === undefined ? fields : { ...fields, title: [title] } })}
+        onReset={resetMetadata()}
+        onPreviewMetadataChange={props.onPreviewMetadataChange}
+        enableCustomColor={false}
+      />
+      {props.definitionReady && (
+        <FeedNetworkDetails feed={props.feed} initiallyOpen={props.target.kind === "draft"} />
       )}
     </>
   )

@@ -210,12 +210,19 @@ it("fits wide previews into a single mobile column and dismisses without creatin
 
 it("moves just the clicked preview into the matching placement after resetting scroll", async () => {
   const { root } = await openPicker()
-  const active = root.appendChild(document.createElement("div"))
+  const board = root.appendChild(document.createElement("div"))
+  board.dataset.boardId = "main"
+  const active = board.appendChild(document.createElement("div"))
   active.dataset.activeLayer = ""
   const existing = active.appendChild(document.createElement("div"))
-  existing.dataset.liveWidgetId = "existing"
+  existing.dataset.boardKind = "card"
+  existing.dataset.boardItemId = "added"
   const added = active.appendChild(document.createElement("div"))
-  added.dataset.liveWidgetId = "added"
+  added.dataset.boardKind = "widget"
+  added.dataset.boardItemId = "added"
+  const other = board.cloneNode(true) as HTMLElement
+  other.dataset.boardId = "other"
+  board.before(other)
   root.scrollTop = 480
   const finished = Promise.withResolvers<void>()
   const start = vi.fn((_options: { update: () => void }) => ({ finished: finished.promise }))
@@ -228,6 +235,7 @@ it("moves just the clicked preview into the matching placement after resetting s
   button.click()
   await vi.waitFor(() => expect(start).toHaveBeenCalledOnce())
   expect(document.querySelector("[data-board-placement=\"from\"]")).toBe(button.previousElementSibling)
+  expect(other.querySelector("[data-board-placement]")).toBeNull()
   expect(added.dataset.boardPlacement).toBe("pending")
   expect(root.scrollTop).toBe(480)
   start.mock.calls[0]![0].update()

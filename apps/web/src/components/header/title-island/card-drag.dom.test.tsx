@@ -21,8 +21,8 @@ let monitor: {
 }
 let enterTrash: (event: { source: { data: object } }) => void
 vi.mock("@/components/next-layer/catalog/widget-appearance", () => ({ readWidgetAppearanceSnapshots: () => ({ prices: { color: "amber" } }) }))
-vi.mock("@/store/board", () => ({ boards: () => boards, moveLiveCard, deleteLiveCard }))
-vi.mock("@/lib/actions", () => ({ actions: { liveWidget: { move: moveWidget, delete: deleteWidget } } }))
+vi.mock("@/store/board", () => ({ boards: () => boards }))
+vi.mock("@/lib/actions", () => ({ actions: { liveCard: { move: moveLiveCard, delete: deleteLiveCard }, liveWidget: { move: moveWidget, delete: deleteWidget } } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@atlaskit/pragmatic-drag-and-drop-auto-scroll/element", () => ({ autoScrollForElements: () => () => {} }))
 vi.mock("@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter", () => ({
@@ -66,7 +66,7 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
   try {
     flush()
     await resolve(() => undefined)
-    const card = { source: { data: getSortableData({ id: "one", cardId: "one" }) } }
+    const card = { source: { data: getSortableData({ id: "one", kind: "card", boardId: "from" }, "row", new AbortController().signal) } }
     monitor.onDragStart(card)
     flush()
     expect(root.querySelectorAll("[data-board-folder]")).toHaveLength(1)
@@ -135,8 +135,8 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     flush()
     monitor.onDrop(over(root.querySelector("[data-card-trash]")!, { kind: "trash" }))
     flush()
-    expect(deleteLiveCard).toHaveBeenCalledWith("one")
-    const widget = { source: { data: getSortableData({ id: "widget", kind: "widget", cardId: "", boardId: "from", liveWidgetId: "widget" }) } }
+    expect(deleteLiveCard).toHaveBeenCalledWith({ cardId: "one" })
+    const widget = { source: { data: getSortableData({ id: "widget", kind: "widget", boardId: "from" }, "grid", new AbortController().signal) } }
     monitor.onDragStart(widget)
     flush()
     const widgetFolder = root.querySelector("[data-board-folder]")!

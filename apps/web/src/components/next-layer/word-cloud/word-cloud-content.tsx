@@ -1,13 +1,13 @@
 import type { JSX } from "@solidjs/web"
 import type { WordCloudRow } from "./word-cloud-data"
-import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
+import type { LiveWidgetLayout } from "@/lib/board"
 import { For, lazy, Loading } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 
 const WidgetWordCloud = lazy(() => import("./word-cloud"))
 export function WidgetWordCloudContent(props: {
   rows: WordCloudRow[]
-  layout: WidgetLayoutSpan
+  layout: LiveWidgetLayout
 }): JSX.Element {
   const i18n = useI18n()
   return (

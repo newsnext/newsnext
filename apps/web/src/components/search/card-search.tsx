@@ -8,7 +8,7 @@ import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
-import { createCardPresentation } from "@/lib/feed/card-presentation"
+import { getCardHeader } from "@/lib/feed/card-presentation"
 
 type SearchItem = FeedDescriptor | LiveCardViewModel
 
@@ -56,14 +56,12 @@ function CardSearchItem(props: {
   const card = () => "feedId" in props.item ? props.item : undefined
   const header = createMemo(() => {
     const title = !card() && props.item.name ? [props.item.name] : props.item.metadata.title
-    return createCardPresentation({
-      card: {
-        title: title?.length ? title : [source().title],
-        collection: card()?.feedMetadata,
-        icon: icon(),
-        badge: card()?.metadata.badge,
-      },
-    }).header
+    return getCardHeader({
+      title: title?.length ? title : source().title,
+      icon: icon(),
+      badge: card()?.metadata.badge,
+      appOwnedIcon: !source().icon,
+    })
   })
   const command = createMemo(() => {
     const item = props.item
@@ -95,7 +93,7 @@ function CardSearchItem(props: {
           color={source().color}
           title={card() ? header().name : source().title}
           icon={header().icon}
-          appOwnedIcon={!source().icon}
+          appOwnedIcon={header().appOwnedIcon}
           badge={header().badge}
           loading={card() ? undefined : "lazy"}
         />

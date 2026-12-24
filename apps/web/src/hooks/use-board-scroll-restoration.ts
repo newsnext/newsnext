@@ -1,24 +1,28 @@
 import type { BoardLayer } from "@/lib/board"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
-import { createEffect, createMemo, createSignal } from "solid-js"
+import { createEffect, createMemo } from "solid-js"
 import { persistedSettings } from "@/store/settings"
 
 const positionPrefix = "newsnext:board-scroll:"
 const positionKey = (boardId: string, layer: BoardLayer) => `${positionPrefix}${JSON.stringify([boardId, layer])}`
 
+export interface BoardVisit {
+  readonly boardId: string
+  readonly layer: BoardLayer
+}
+
 interface BoardScrollRestorationOptions {
-  boardId: string
-  layer: BoardLayer
-  viewKey: string
-  contentReady: boolean
-  onReady?: (viewKey: string) => void
+  visit: BoardVisit
+  canRestore: boolean
+  restored: boolean
+  onReady: (visit: BoardVisit) => void
 }
 function layerViewport(root: HTMLElement) {
   return root.querySelector<HTMLElement>("[data-active-layer] .board-scroll-row")
 }
 function applyPosition(root: HTMLElement, left: number, top: number) {
   const row = layerViewport(root)
-  root.scrollTo({ behavior: "instant", left: row ? 0 : left, top })
+  root.scrollTo({ behavior: "instant", left: 0, top })
   row?.scrollTo({ behavior: "instant", left })
 }
 export function resetBoardScrollPosition(boardId: string, layer: BoardLayer, activeRoot: HTMLElement | null) {
@@ -59,36 +63,32 @@ function clearPositions() {
 
 export function useBoardScrollRestoration(options: BoardScrollRestorationOptions) {
   const scroll = useScrollProgressContext()
-  const [readyViewKey, setReadyViewKey] = createSignal<string>()
-  const ready = createMemo(() => readyViewKey() === options.viewKey)
-  const storageKey = createMemo(() => positionKey(options.boardId, options.layer))
+  const storageKey = createMemo(() => positionKey(options.visit.boardId, options.visit.layer))
   const remember = () => persistedSettings().appearance.rememberBoardScrollPosition
 
   // Restore once after the outgoing view is pinned. Toggling memory must not move this view.
-  createEffect(() => [options.contentReady, scroll.rootScrollContainer, storageKey(), options.viewKey, options.onReady] as const, ([contentReady, root, key, viewKey, onReady]) => {
-    if (!contentReady || !root) return
+  createEffect(() => [options.canRestore, scroll.rootScrollContainer, storageKey(), options.visit, options.onReady] as const, ([canRestore, root, key, visit, onReady]) => {
+    if (!canRestore || !root) return
     const frame = window.requestAnimationFrame(() => {
       const [left, top] = remember() ? readPosition(key) : [0, 0]
       applyPosition(root, left, top)
-      setReadyViewKey(viewKey)
-      onReady?.(viewKey)
+      onReady(visit)
     })
     return () => window.cancelAnimationFrame(frame)
   })
 
   createEffect(() => {
     const enabled = remember()
-    const root = enabled && ready() ? scroll.rootScrollContainer : null
+    const root = enabled && options.restored ? scroll.rootScrollContainer : null
     return { enabled, root, key: root && storageKey() }
   }, ({ enabled, root, key }) => {
     if (!enabled) return clearPositions()
     if (!root || !key) return
     const row = layerViewport(root)
-    const horizontal = row ?? root
-    let left = horizontal.scrollLeft
+    let left = row?.scrollLeft ?? 0
     let top = root.scrollTop
     const capture = () => {
-      left = horizontal.scrollLeft
+      left = row?.scrollLeft ?? 0
       top = root.scrollTop
     }
     const save = () => {
@@ -109,5 +109,4 @@ export function useBoardScrollRestoration(options: BoardScrollRestorationOptions
       save()
     }
   })
-  return ready
 }

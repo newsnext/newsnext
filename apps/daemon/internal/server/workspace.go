@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 
@@ -333,44 +332,6 @@ func boardValue(data ApplicationData, id string) Object {
 	out["nowLayer"] = Object{"liveCards": cards}
 	out["nextLayer"] = Object{"liveWidgets": widgets}
 	return out
-}
-func findCardBoard(data ApplicationData, id string) string {
-	for _, boardID := range data.BoardOrder {
-		if slices.Contains(data.Boards[boardID].Now.LiveCards, id) {
-			return boardID
-		}
-	}
-	return ""
-}
-func findWidgetBoard(data ApplicationData, id string) string {
-	for _, boardID := range data.BoardOrder {
-		if slices.Contains(data.Boards[boardID].Next.LiveWidgets, id) {
-			return boardID
-		}
-	}
-	return ""
-}
-func completeOrder(before, after []string) error {
-	if len(before) != len(after) {
-		return invalid("Order must include every entry")
-	}
-	seen := map[string]bool{}
-	for _, id := range after {
-		if seen[id] || !slices.Contains(before, id) {
-			return invalid("Order must include every entry once")
-		}
-		seen[id] = true
-	}
-	return nil
-}
-func merge(target, patch Object) Object {
-	if target == nil {
-		target = Object{}
-	}
-	for key, value := range patch {
-		target[key] = value
-	}
-	return target
 }
 func requireBoard(data ApplicationData, id string) (Board, error) {
 	board, ok := data.Boards[id]

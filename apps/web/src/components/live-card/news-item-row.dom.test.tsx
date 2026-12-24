@@ -6,7 +6,7 @@ import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
-import { LiveCardIdentityContext } from "./live-card-identity-context"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { NewsItemLink } from "./news-item-row"
 
 const markItemRead = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
@@ -34,7 +34,7 @@ async function mountItem() {
   const items: NewsItem[] = [{ id: "article-one", url: "https://example.com/one", title: [{ name: "One" }] }, { id: "article-two", url: "https://example.com/two", title: [{ name: "Two" }] }]
   const root = document.createElement("div")
   document.body.append(root)
-  dispose = render(() => <ItemPreviewProvider><ImageRequestContext value={{ feedId: "test:feed" }}><LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}><NewsItemLink item={items[0]!} previewItems={items} previewIndex={0}>One</NewsItemLink></LiveCardIdentityContext></ImageRequestContext></ItemPreviewProvider>, root)
+  dispose = render(() => <ItemPreviewProvider><ImageRequestContext value={{ feedId: "test:feed" }}><CardIdentityContext value={{ title: ["Feed"], color: "blue" }}><NewsItemLink item={items[0]!} previewItems={items} previewIndex={0}>One</NewsItemLink></CardIdentityContext></ImageRequestContext></ItemPreviewProvider>, root)
   await settle()
   return { root, link: root.querySelector("a")!, items }
 }

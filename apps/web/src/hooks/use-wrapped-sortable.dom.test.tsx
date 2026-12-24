@@ -8,11 +8,12 @@ import { useWrappedSortable } from "./use-wrapped-sortable"
 function dragCard() {
   const list = document.createElement("ol")
   list.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100)
+  const [editable, setEditable] = createSignal(true)
   const [cardIds, setCardIds] = createSignal(["a", "b", "c"])
   const onMoveCard = vi.fn(async () => {})
   for (const [index, cardId] of cardIds().entries()) {
     const element = document.createElement("li")
-    element.dataset.liveCardId = cardId
+    element.dataset.boardItemId = cardId
     element.getBoundingClientRect = () => new DOMRect(index * 100, 0, 100, 100)
     list.append(element)
   }
@@ -21,21 +22,23 @@ function dragCard() {
     dropTargets: [{ element: list, data: {}, dropEffect: "move" as const, isActiveDueToStickiness: false }],
   }
   const event: ElementEventBasePayload = {
-    source: { element: list.lastElementChild as HTMLElement, dragHandle: null, data: getSortableData({ cardId: "c", id: "c" }) },
+    source: { element: list.lastElementChild as HTMLElement, dragHandle: null, data: getSortableData({ kind: "card", boardId: "source", id: "c" }, "row", new AbortController().signal) },
     location: { current: location, initial: location, previous: location },
   }
   const { sortable, dispose } = createRoot(dispose => ({
     sortable: useWrappedSortable({ get cardIds() {
       return cardIds()
-    }, onMoveCard }),
+    }, get editable() {
+      return editable()
+    }, failure: () => "Failed to move card", onMoveCard }),
     dispose,
   }))
   sortable.listRef.current = list
-  sortable.onDragStart()
+  sortable.onDragStart(event)
   sortable.onDrag(event)
   flush()
   expect(sortable.orderedCardIds).toEqual(["a", "c", "b"])
-  return { sortable, dispose, event, onMoveCard, setCardIds }
+  return { sortable, dispose, event, onMoveCard, setCardIds, setEditable }
 }
 
 it("sends one card and an anchor, then releases the preview to the latest Board order", async () => {
@@ -60,4 +63,27 @@ it("discards a stale drag if another window adds a card or removes the source or
     expect(onMoveCard).not.toHaveBeenCalled()
     expect(sortable.orderedCardIds).toEqual(updated)
   }
+})
+
+it("drops the preview when its Board starts leaving, even if the pointer is released inside the list", () => {
+  const { sortable, dispose, event, onMoveCard, setEditable } = dragCard()
+  onTestFinished(dispose)
+  expect(sortable.draggingId).toBe("c")
+  setEditable(false)
+  flush()
+  expect(sortable.draggingId).toBeUndefined()
+  expect(sortable.orderedCardIds).toEqual(["a", "b", "c"])
+  sortable.onDrop(event)
+  expect(onMoveCard).not.toHaveBeenCalled()
+})
+
+it("rolls back a rejected card move and reports the failure", async () => {
+  const { sortable, dispose, event, onMoveCard } = dragCard()
+  onTestFinished(dispose)
+  onMoveCard.mockRejectedValueOnce(new Error("Move failed"))
+  sortable.onDrop(event)
+  await Promise.resolve()
+  flush()
+  expect(sortable.error).toBe("Move failed")
+  expect(sortable.orderedCardIds).toEqual(["a", "b", "c"])
 })

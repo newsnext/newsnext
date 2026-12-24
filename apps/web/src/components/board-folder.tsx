@@ -1,5 +1,4 @@
-import type { Board } from "@/lib/board"
-import type { WidgetLayoutSpan } from "@/lib/widget/widget-host"
+import type { Board, LiveWidgetLayout } from "@/lib/board"
 import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo, For } from "solid-js"
@@ -7,7 +6,7 @@ import { thumbnailRows, thumbnailScale, thumbnailSize } from "./card-thumbnail"
 import { clampWidgetWidth, getWidgetGridLayout, getWidgetSlotFrame } from "./next-layer/grid/widget-layout"
 import "./board-folder.css"
 
-export type BoardFolderItem = Board["color"] | { color: Board["color"], layout: WidgetLayoutSpan }
+export type BoardFolderItem = Board["color"] | { color: Board["color"], layout: LiveWidgetLayout }
 export type BoardFolderModel = Pick<Board, "id" | "name" | "color"> & {
   total: number
   preview: BoardFolderItem[]
@@ -42,7 +41,7 @@ function itemColor(item: BoardFolderItem) {
 function widgetFrames(items: BoardFolderItem[]) {
   const nodes = items.map((item) => {
     const { width, height } = typeof item === "string" ? { width: 2, height: 2 } : item.layout
-    return { x: 0, y: 0, w: clampWidgetWidth(width), h: Math.min(thumbnailRows, height) }
+    return { w: clampWidgetWidth(width), h: Math.min(thumbnailRows, height) }
   })
   const frames = getWidgetGridLayout(8, nodes).map(node => ({
     ...getWidgetSlotFrame(node),

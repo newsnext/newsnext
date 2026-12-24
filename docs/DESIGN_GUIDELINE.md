@@ -296,6 +296,14 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Custom iframe scroll containers use `p-4` (16px); their HTML adds no outer spacing.
   Desktop card height
   `h-125` (500px); Radar-type surfaces may define their own.
+- LiveCards and LiveWidgets share `CardFrame`, `CardFrontFace` and
+  `CardBackFace`. Mount details on the first flip, retain edits across flips
+  and give the drag handle to the visible face. The `live-card` Widget preset
+  and LiveCards share `CardNewsList` for scrolling and item presentation.
+- Use the same kind, Board ID and instance ID for moving and deleting a saved
+  item from its back or the Island. Keep these actions out of drafts and picker
+  previews. Parameter edits stay local until save succeeds. A Widget's card
+  selection is independent of its ordinary parameter edits and resets.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
 - When the feed scroller fills the panel, inherit the panel radius on the
   scroller itself. Keep its edge straight where it meets an inline status row.
@@ -398,6 +406,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   `CardMetadataSettings`: Title/Description/Home/Badge both, + Color for
   Widgets only. Display overrides never change source identity; permissions
   and data diagnostics belong to adapter content.
+- `CardFrontFace` supplies the header, news rows and iframe preview bridge
+  with the same title, color, icon, badge and fallback avatar. A detail
+  header for a specific entity uses that entity's own name and image.
 
 ### Next Layer surfaces
 
@@ -421,13 +432,13 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   without changing saved sizes. Otherwise center complete columns up to 4 cards;
   horizontal scroll when widest widget can't fit. Cells 212×262 incl. gutter;
   `2×1` = 400×238 after gutter. Width ≥2 and height ≥1; never backfill gaps.
-- Drag: snapshot order + grab offset at start; precompute packed result per
-  insertion, others keep relative order. Follow nearest dragged-card position;
-  switch only when another candidate is >12px closer; ties keep current
-  preview (else smallest change from original). Leaving grid (incl. trash)
-  restores original immediately, unsaved; re-entry resolves fresh preview.
-  Dragged slot = subdued placeholder. Valid drop commits preview; outside
-  cancels. Resize reflows without saving.
+- At drag start, capture the order and grab offset. Compute each insertion
+  point while packing the other Widgets in their original order. Follow the
+  nearest landing position. Switch only when another candidate is more than
+  12px closer. Ties keep the current preview or the smallest order change.
+  Leaving the grid restores the original order immediately. Re-entry starts a
+  fresh preview. Keep the dragged slot subdued. Only a valid drop commits
+  the preview. Viewport resizing reflows the grid without saving.
 - Resize: right/bottom/corner handles, pointer capture, edges track cursor at
   pixel precision without slot transition (never lags). Clamp to manifest
   minimums, two-card width, grid right edge, max rows; neighbors still until
@@ -436,10 +447,23 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   immediately. Transitions off only for navigation/pointer-resize/reduced
   motion. Dimensions change, order doesn't. Escape/cancel restores sizes.
   Honor the shared two-unit minimum width and manifest minimums.
-- Preserve iframe identity across geometry changes; disable pointer events during
-  drag/resize. Scatter runs on the inner `data-widget-transition` wrapper, with
-  slot transitions off through pending/entrance/exit and initial measurement.
-  Navigation allows overflow; settled layouts scroll horizontally only as needed.
+- Both layers use a stationary `BoardItem` slot for measurement, visibility
+  and sorting. Match the active slot by Board ID, item kind and instance ID
+  from `BoardItemTarget`. Scatter moves its inner `data-board-transition`
+  wrapper. Each drag context monitors its own kind and context ID.
+- Keep a single horizontal `LayerViewport` throughout each visit, including
+  loading, error and empty states. Enable sorting, resizing and slot transitions
+  after entrance and disable them on departure. Next also requires a live
+  daemon connection for sorting and resizing. Disconnecting cancels the
+  gesture while retaining the grid. Navigation allows overflow. Settled
+  layouts scroll horizontally only as needed.
+- Both layouts use `useBoardLayoutDraft` for previews and pending saves.
+  Discard a gesture on departure or when the saved order or sizes change.
+  A late save response cannot replace a newer preview or its error.
+- When a drag source becomes unavailable, cancel the floating preview and
+  Island targets together. Ignore a late native drop even after reconnecting.
+- Preserve iframe identity across geometry changes and disable pointer events
+  during drag and resize.
 - Now Layer keeps intrinsic centered card layout inside Next Layer's max width
   (≤ four-column row). Shared board container owns responsive insets; both
   layers fill below responsive header. Shared root viewport; no own vertical
@@ -460,15 +484,17 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   including Back/Forward, uses that preference. Layer controls/settings update
   it without adding history entries. Scroll positions are session-local per
   Board+Layer, restored after the incoming view mounts, not on route completion.
-- Board/Layer navigation transitions directly between complete views. Snapshot
-  departing Board+Layer, with a distinct Widget grid and visit key; rapid returns
-  never share live content between views. Keep at most one outgoing view, pinned
-  at its viewport position and inert until disposal. Incoming stays inert until
-  scroll restoration settles; interrupted setup must not blank the screen.
-- Restore root scroll the frame after mount. Next Layer is ready after manifests
-  and grid mount, including empty/error states. Apply starting styles before reveal
-  and resume sortable measurements after motion. Pin outgoing before restoring
-  incoming, then start both from one document-timeline timestamp.
+- Each Board or layer visit owns a distinct view. Use the same visit object
+  for the keyed layout, scroll restoration and animation callbacks. A rapid
+  return creates a fresh view even when the departing Board and layer match.
+  Keep at most one outgoing view, pinned at its viewport position and inert
+  until disposal. Keep the incoming view inert until scroll restoration settles.
+  Preserve the departure if another navigation interrupts setup.
+- Pin the outgoing view before restoring the incoming one. Restore vertical
+  and horizontal scroll together on the frame after the Now row mounts or the
+  Next catalog and grid measurement settle. Empty and error states also signal
+  readiness. Apply starting styles before reveal and start both views from one
+  document-timeline timestamp.
 - Both phases run top-to-bottom, left-to-right within rows, with 15ms stagger per
   card; entrance starts 180ms after departure. Both last 480ms with
   `cubic-bezier(0.4, 0, 0.2, 1)`. Left cards move left, right cards move right,

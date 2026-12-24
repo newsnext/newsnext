@@ -102,3 +102,97 @@ func TestPlacementIntentsMergeAgainstCurrentBoard(t *testing.T) {
 		})
 	}
 }
+
+func TestBoardItemPlacement(t *testing.T) {
+	for _, item := range []struct{ action, key, missing string }{
+		{"liveCard", "cardId", "LiveCard not found"},
+		{"liveWidget", "liveWidgetId", "Widget not found"},
+	} {
+		t.Run(item.action, func(t *testing.T) {
+			data := newApplicationData("Source")
+			source := data.BoardOrder[0]
+			data.BoardOrder = append(data.BoardOrder, "target")
+			for boardID, ids := range map[string][]string{source: {"first", "shared", "last"}, "target": {"existing"}} {
+				board := data.Boards[boardID]
+				board.Now.LiveCards, board.Next.LiveWidgets = slices.Clone(ids), slices.Clone(ids)
+				data.Boards[boardID] = board
+				for _, id := range ids {
+					data.LiveCards[id] = Card{FeedID: "test:feed"}
+					data.LiveWidgets[id] = Widget{WidgetID: "test"}
+				}
+			}
+			run := func(action, boardID, wantError string) {
+				t.Helper()
+				input := Object{item.key: "shared"}
+				if boardID != "" {
+					input["boardId"] = boardID
+				}
+				before := canonical(data)
+				_, err := mutateData(&data, item.action+"."+action, input, nil)
+				if wantError == "" {
+					if err != nil {
+						t.Fatal(err)
+					}
+				} else if err == nil || err.Error() != wantError || before != canonical(data) {
+					t.Fatalf("%s: expected %q and unchanged data, got %v, %s", action, wantError, err, raw(data))
+				}
+			}
+			initial := clone(data)
+			run("move", source, "")
+			if canonical(data) != canonical(initial) {
+				t.Fatal("moving to the current Board changed the order")
+			}
+			run("move", "gone", "Board 'gone' not found")
+			run("move", "target", "")
+			from, to := initial.Boards[source], initial.Boards["target"]
+			if item.key == "cardId" {
+				from.Now.LiveCards, to.Now.LiveCards = []string{"first", "last"}, []string{"shared", "existing"}
+			} else {
+				from.Next.LiveWidgets, to.Next.LiveWidgets = []string{"first", "last"}, []string{"shared", "existing"}
+			}
+			initial.Boards[source], initial.Boards["target"] = from, to
+			if canonical(data) != canonical(initial) {
+				t.Fatalf("move must prepend only the requested kind: %s", raw(data))
+			}
+			run("delete", "", "")
+			if item.key == "cardId" {
+				delete(initial.LiveCards, "shared")
+				to.Now.LiveCards = []string{"existing"}
+			} else {
+				delete(initial.LiveWidgets, "shared")
+				to.Next.LiveWidgets = []string{"existing"}
+			}
+			initial.Boards["target"] = to
+			if canonical(data) != canonical(initial) {
+				t.Fatalf("delete must preserve the other kind with the same ID: %s", raw(data))
+			}
+			run("move", source, item.missing)
+			run("delete", "", item.missing)
+		})
+	}
+}
+
+func TestWidgetLayoutOrder(t *testing.T) {
+	data := newApplicationData("Source")
+	boardID := data.BoardOrder[0]
+	board := data.Boards[boardID]
+	board.Next.LiveWidgets = []string{"one", "two"}
+	data.Boards[boardID] = board
+	board.Next.LiveWidgets = []string{"other"}
+	data.Boards["target"] = board
+	data.BoardOrder = append(data.BoardOrder, "target")
+	for _, id := range []string{"one", "two", "other"} {
+		data.LiveWidgets[id] = Widget{WidgetID: "test"}
+	}
+	for _, ids := range [][]string{{"one"}, {"two", "two"}, {"two", "other"}, {"one", "missing"}} {
+		var entries []any
+		for _, id := range ids {
+			entries = append(entries, Object{"liveWidgetId": id, "width": 4, "height": 2})
+		}
+		before := canonical(data)
+		_, err := mutateData(&data, "liveWidget.setLayouts", Object{"boardId": boardID, "liveWidgets": entries}, nil)
+		if err == nil || before != canonical(data) {
+			t.Fatalf("invalid order %v changed the workspace or was accepted: %v", ids, err)
+		}
+	}
+}

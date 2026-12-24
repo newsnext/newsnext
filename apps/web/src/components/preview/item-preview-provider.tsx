@@ -1,13 +1,13 @@
 import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
-import type { LiveCardIdentity } from "@/components/live-card/live-card-identity-context"
+import type { CardDisplayIdentity } from "@/components/card-shell/card-identity"
 import type { RankingHistoryData, RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { PreviewRecord } from "@/lib/preview/preview-entry"
 import type { NewsItem } from "@/types/feed"
 import { HoverCard, HoverCardContent } from "@newsnext/ui/components/hover-card"
 import { createContext, createEffect, createMemo, createSignal, deep, onSettled, useContext } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-preview"
 import { RelativeTime } from "@/hooks/use-relative-time"
 import { fetchRankingHistory } from "@/lib/feed/ranking-history"
@@ -15,10 +15,10 @@ import { createPreviewEntryResolver } from "@/lib/preview/preview-entry"
 import { itemReadIdentity } from "@/lib/read-items"
 import { useMarkItemRead } from "@/store/read-items"
 
-export interface PreviewRect { x: number, y: number, width: number, height: number }
-export interface ItemPreviewRequest {
+interface PreviewRect { x: number, y: number, width: number, height: number }
+interface ItemPreviewRequest {
   record: PreviewRecord
-  identity: LiveCardIdentity
+  identity: CardDisplayIdentity
   source: HTMLElement
   items?: NewsItem[]
   index?: number
@@ -81,12 +81,15 @@ export function ItemPreviewProvider(props: ParentProps) {
     closeTimer = undefined
   }
   const item = createMemo<NewsItem>(() => record()?.item ?? { title: [""], url: "" })
-  const identity = {
+  const identity: CardDisplayIdentity = {
     get title() {
       return record()?.metadata?.title ?? displayedSelection()?.request.identity.title ?? []
     },
     get color() {
       return displayedSelection()?.request.identity.color ?? "red" as const
+    },
+    get avatarSeed() {
+      return record()?.metadata ? undefined : displayedSelection()?.request.identity.avatarSeed
     },
     get icon() {
       return record()?.metadata?.icon ?? displayedSelection()?.request.identity.icon
@@ -297,7 +300,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     <ItemPreviewContext value={controller}>
       {props.children}
       <FeedImageProvider feedId={record()?.feedId} active={open() || expanded()}>
-        <LiveCardIdentityContext value={identity}>
+        <CardIdentityContext value={identity}>
           <HoverCard
             open={open()}
             onOpenChange={(value) => {
@@ -324,7 +327,7 @@ export function ItemPreviewProvider(props: ParentProps) {
               onClose={() => setExpanded(false)}
             />
           )}
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </FeedImageProvider>
     </ItemPreviewContext>
   )

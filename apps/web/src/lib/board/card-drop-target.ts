@@ -1,5 +1,5 @@
 import type { ElementEventBasePayload } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
-import { isDropWithin } from "./drop-target"
+import { getDropPosition } from "./drop-target"
 
 const cardDropTargetKey = Symbol("card-drop-target")
 export type CardDropDestination = { kind: "board", boardId: string } | { kind: "trash" }
@@ -10,7 +10,7 @@ export function getCardDropTargetData(destination: CardDropDestination): Record<
 
 export function getCardDropDestination(event: Pick<ElementEventBasePayload, "location">): CardDropDestination | undefined {
   for (const target of event.location.current.dropTargets) {
-    if (target.data[cardDropTargetKey] !== true || !isDropWithin(event, target.element))
+    if (target.data[cardDropTargetKey] !== true || !getDropPosition(event, target.element))
       continue
     if (target.data.kind === "trash")
       return { kind: "trash" }

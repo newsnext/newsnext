@@ -1,34 +1,30 @@
 import { expect, it } from "bun:test"
 import { getSortableData, getSortableTarget, isSortableData } from "./sortable-data"
 
-it("isolates Widget sorting from LiveCard drop targets", () => {
-  const widget = getSortableData({ id: "widget-weather", cardId: "grid", kind: "widget" })
-  const card = getSortableData({ id: "weather", cardId: "board" })
-  expect(isSortableData(widget)).toBe(false)
+it("separates the drag context from the instance even when both kinds have the same ID", () => {
+  const drag = new AbortController()
+  const widget = getSortableData({ kind: "widget", id: "weather", boardId: "source" }, "grid", drag.signal)
+  const card = getSortableData({ kind: "card", boardId: "source", id: "weather" }, "row", new AbortController().signal)
+  expect(isSortableData(widget, "card")).toBe(false)
   expect(isSortableData(widget, "widget")).toBe(true)
-  expect(isSortableData(card)).toBe(true)
+  expect(isSortableData(card, "card")).toBe(true)
   expect(isSortableData(card, "widget")).toBe(false)
-  expect(isSortableData({ id: "weather", cardId: "board", kind: "card" })).toBe(false)
-})
-
-it("resolves action targets without confusing grid IDs with Widget IDs", () => {
-  expect(getSortableTarget(getSortableData({ id: "weather", cardId: "board" })))
-    .toEqual({ kind: "card", cardId: "weather" })
-  expect(getSortableTarget(getSortableData({
-    id: "widget-weather",
-    cardId: "grid",
-    kind: "widget",
-    boardId: "original-board",
-    liveWidgetId: "weather",
-  }))).toEqual({ kind: "widget", boardId: "original-board", liveWidgetId: "weather" })
-})
-
-it("rejects unscoped or malformed Widget targets", () => {
-  const widget = getSortableData({ id: "widget-weather", cardId: "grid", kind: "widget" })
+  expect(getSortableTarget(card)).toMatchObject({ kind: "card", boardId: "source", id: "weather" })
+  expect(getSortableTarget(widget)).toMatchObject({ kind: "widget", boardId: "source", id: "weather" })
+  drag.abort()
+  expect(isSortableData(widget, "widget")).toBe(false)
   expect(getSortableTarget(widget)).toBeUndefined()
+  expect(isSortableData(card, "card")).toBe(true)
+})
+
+it("rejects unscoped, malformed and unrelated drags", () => {
+  const widget = getSortableData({ kind: "widget", id: "weather", boardId: "source" }, "grid", new AbortController().signal)
+  const card = getSortableData({ kind: "card", id: "weather", boardId: "source" }, "row", new AbortController().signal)
   for (const invalid of [undefined, "", 42, null]) {
-    expect(getSortableTarget({ ...widget, boardId: invalid, liveWidgetId: "weather" })).toBeUndefined()
-    expect(getSortableTarget({ ...widget, boardId: "board", liveWidgetId: invalid })).toBeUndefined()
+    expect(getSortableTarget({ ...card, boardId: invalid })).toBeUndefined()
+    expect(getSortableTarget({ ...widget, boardId: invalid })).toBeUndefined()
+    expect(getSortableTarget({ ...widget, id: invalid })).toBeUndefined()
+    expect(getSortableTarget({ ...widget, contextId: invalid })).toBeUndefined()
   }
-  expect(getSortableTarget({ id: "weather", cardId: "board", kind: "card" })).toBeUndefined()
+  expect(getSortableTarget({ id: "weather", boardId: "source", contextId: "row", kind: "card" })).toBeUndefined()
 })

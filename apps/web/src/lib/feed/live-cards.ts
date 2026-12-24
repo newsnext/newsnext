@@ -1,4 +1,4 @@
-import type { FeedMetadata, LiveCard, LiveCardPatch, LiveCardSummary } from "@newsnext/sdk/models"
+import type { Board, FeedMetadata, LiveCard, LiveCardPatch, LiveCardSummary } from "@newsnext/sdk/models"
 import type { FeedDescriptor, LiveCardViewModel } from "@/types/feed"
 import { resolveLiveCardMetadata } from "@newsnext/application/feed/live-cards"
 import { LIVE_CARD_METADATA_KEYS } from "@newsnext/sdk/models"
@@ -6,9 +6,10 @@ import { pick } from "es-toolkit"
 
 export { mergeLiveCardPatch } from "@newsnext/application/feed/live-cards"
 export type { LiveCard, LiveCardMetadata, LiveCardPatch } from "@newsnext/sdk/models"
-export function applyLiveCardPatch(liveCard: Omit<LiveCardViewModel, "metadata" | "feedMetadata"> & {
+export function applyLiveCardPatch<BoardId extends string | null>(liveCard: Omit<LiveCardViewModel, "metadata" | "feedMetadata" | "boardId"> & {
+  boardId: BoardId
   metadata: FeedMetadata
-}, patch: LiveCardPatch, resolvedMetadata?: FeedMetadata): LiveCardViewModel {
+}, patch: LiveCardPatch, resolvedMetadata?: FeedMetadata): LiveCardViewModel & { boardId: BoardId } {
   const metadata = pick(patch.metadata ?? {}, LIVE_CARD_METADATA_KEYS)
   return {
     ...liveCard,
@@ -35,55 +36,28 @@ export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: Fee
     ...resolveLiveCardMetadata({ defaults: resolvedMetadata, overrides: liveCard.metadataValue }),
   }
 }
-export function createLiveCard(feed: FeedDescriptor, card: LiveCard, boardId: string | null = null, resolvedMetadata?: FeedMetadata): LiveCardViewModel {
+// Keep the saved source visible even when its definition is unavailable.
+export function createLiveCard(card: LiveCard, boardId: string, summary?: Pick<LiveCardSummary, "feed" | "metadata">) {
   return applyLiveCardPatch({
-    ...feed,
+    source: card.source,
+    version: 0,
+    network: [],
+    ...summary?.feed,
+    metadata: summary?.metadata ?? {},
     id: card.cardId,
     feedId: card.feedId,
     boardId,
     createdAt: card.createdAt,
     cardDefaults: card.metadata,
-  }, card.patch, resolvedMetadata)
+  }, card.patch, summary?.metadata)
 }
-export function createFeedPlaceholder(feedId: string, source: FeedDescriptor["source"]): FeedDescriptor {
-  return {
-    id: feedId,
-    version: 0,
-    network: [],
-    metadata: { title: [source.title] },
-    source,
-  }
-}
-export function resolveCardDescriptor(card: LiveCard, summary: LiveCardSummary | undefined): FeedDescriptor {
-  return { ...createFeedPlaceholder(card.feedId, card.source), ...summary?.feed, metadata: summary?.metadata ?? {} }
-}
-export function buildLiveCards(options: {
-  summaries?: readonly LiveCardSummary[]
-  liveCards: LiveCard[]
-  boardId: string | null
-  boardCardIds?: readonly string[]
-}): LiveCardViewModel[] {
-  const liveCardGroups = new Map<string, LiveCard[]>()
-  const visibleIds = options.boardCardIds ? new Set(options.boardCardIds) : undefined
-  options.liveCards.forEach((card) => {
-    if (visibleIds && !visibleIds.has(card.cardId)) {
-      return
-    }
-    const currentLiveCards = liveCardGroups.get(card.feedId) ?? []
-    currentLiveCards.push(card)
-    liveCardGroups.set(card.feedId, currentLiveCards)
-  })
-  const summariesByCardId = new Map(options.summaries?.map(summary => [summary.cardId, summary]))
-  const ordered = [...liveCardGroups.entries()].sort(([a], [b]) => a.localeCompare(b))
-  return ordered.flatMap(([_feedId, cards]) => {
-    // Missing definition: keep the card with a generic placeholder so it
-    // explains itself instead of disappearing. Appearance snapshots upgrade
-    // this placeholder once the load result arrives.
-    return cards
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .map((card) => {
-        const summary = summariesByCardId.get(card.cardId)
-        return createLiveCard(resolveCardDescriptor(card, summary), card, options.boardId, summary?.metadata)
-      })
+
+export function buildCardSearchGroups(boards: readonly Pick<Board, "id" | "name" | "nowLayer">[], summaries: ReadonlyMap<string, LiveCardSummary>) {
+  return boards.flatMap(({ id, name, nowLayer }) => {
+    if (!nowLayer.liveCards.length) return []
+    const items = [...nowLayer.liveCards]
+      .sort((a, b) => a.feedId.localeCompare(b.feedId) || a.createdAt - b.createdAt)
+      .map(card => createLiveCard(card, id, summaries.get(card.cardId)))
+    return [{ id, name, items }]
   })
 }

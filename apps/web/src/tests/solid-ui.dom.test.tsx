@@ -23,13 +23,13 @@ import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-
 import { ParamField } from "@/components/card-shell/settings/param-field"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { CardId, formatCardId } from "@/components/card-shell/card-id"
+import { CardId } from "@/components/card-shell/card-id"
 import { LiveCardEditForm } from "@/components/live-card/card-back/edit-form"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
 import { FeedNetworkDetails } from "@/components/live-card/feed-network-details"
-import { LiveCardIdentityContext } from "@/components/live-card/live-card-identity-context"
+import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { WidgetDataStatus } from "@/components/next-layer/widget-data-status"
@@ -89,9 +89,9 @@ describe("solid presentation contracts", () => {
   it("opens the global item modal from hover and restores the source link on Escape", async () => {
     const root = mount(() => (
       <Context>
-        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+        <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
           <NewsItemLink item={{ title: ["Article"], url: "https://example.com/article", content: { text: "Full article body" } }}>Article</NewsItemLink>
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </Context>
     ))
     await settle()
@@ -128,9 +128,9 @@ describe("solid presentation contracts", () => {
     const rankingHistory = { cardId: "card", feedVersion: 1, params: {} }
     const root = mount(() => (
       <Context>
-        <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+        <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
           <For each={items}>{(item, index) => <NewsItemLink item={item} previewIndex={index()} rankingHistory={rankingHistory}>{item.title}</NewsItemLink>}</For>
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </Context>
     ))
     await settle()
@@ -177,12 +177,12 @@ describe("solid presentation contracts", () => {
     const [title, setTitle] = createSignal("First collection")
     const root = mount(() => (
       <Context>
-        <LiveCardIdentityContext value={{ get title() {
+        <CardIdentityContext value={{ get title() {
           return [title()]
         }, color: "blue" }}
         >
           <FeedErrorState onRefresh={() => {}} />
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </Context>
     ))
     await settle()
@@ -196,11 +196,11 @@ describe("solid presentation contracts", () => {
     const items = [{ url: "https://example.com/first", title: ["First"], mark: { src: "https://example.com/mark.png" } }, { url: "https://example.com/second", title: ["Second"], content: { markdown: "**Second body**" } }]
     mount(() => (
       <Context>
-        <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
+        <CardIdentityContext value={{ title: ["Feed"], color: "red" }}>
           <FeedMarkScaleProvider items={items} feedKey="feed">
             <ItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
           </FeedMarkScaleProvider>
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </Context>
     ))
     await settle()
@@ -257,9 +257,9 @@ describe("solid presentation contracts", () => {
     const [history, setHistory] = createSignal<import("@/lib/feed/ranking-history").RankingHistoryData>()
     mount(() => (
       <Context>
-        <LiveCardIdentityContext value={{ title: ["Feed"], color: "red" }}>
+        <CardIdentityContext value={{ title: ["Feed"], color: "red" }}>
           <ItemPreviewDialog open item={{ url: "https://example.com/ranked", title: ["Ranked"] }} rankingHistory={history()} currentPosition={2} index={0} onIndexChange={() => {}} onClose={() => {}} />
-        </LiveCardIdentityContext>
+        </CardIdentityContext>
       </Context>
     ))
     await settle()
@@ -360,7 +360,7 @@ describe("solid presentation contracts", () => {
     const root = mount(() => (
       <Context>
         <LiveCardEditForm
-          draft={false}
+          target={{ kind: "card", id: "saved", boardId: "board" }}
           definitionReady
           feed={{
             id: "saved", boardId: "board", feedId: "test:latest", version: 1,
@@ -368,15 +368,6 @@ describe("solid presentation contracts", () => {
             metadata: { title: ["Latest"] }, feedMetadata: {}, network: [],
             params: { limit: { type: "number", title: "Limit", default: 5 } },
           }}
-          draftFeedParams={{ limit: 5 }}
-          hasFeedParams
-          hasFeedParamChanges={false}
-          feedParamValidation={{ errors: {}, valid: true }}
-          onFeedParamChange={vi.fn()}
-          onSaveFeedParams={vi.fn()}
-          onResetFeedParams={vi.fn()}
-          onDiscardFeedParams={vi.fn()}
-          onSaveFeedMeta={vi.fn()}
         />
       </Context>
     ))
@@ -396,10 +387,9 @@ describe("solid presentation contracts", () => {
     expect(root.textContent).not.toContain("Description")
   })
   it("keeps the Widget title and ID available when its data details are collapsed", async () => {
-    const id = formatCardId("clock", "placed")
     const root = mount(() => (
       <Context>
-        <CardBackContent footer={<CardId widget id={id} />}>
+        <CardBackContent footer={<CardId definitionId="clock" target={{ kind: "widget", boardId: "board", id: "placed" }} />}>
           <CardMetadataSettings metadata={{ title: "Clock", color: "slate" }} displayTitle="Widget display" onSave={vi.fn()} />
           <WidgetDataStatus hasData={false} loading={false} files={[]} cardCount={3} />
         </CardBackContent>
@@ -434,13 +424,11 @@ describe("solid presentation contracts", () => {
   it("copies the complete saved card ID and confirms the copy", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined)
     onTestFinished(() => write.mockRestore())
-    const id = formatCardId("github:trending", "axDypYW04tyMOrlo")
-    expect(id).toBe("github:trending::axDypYW04tyMOrlo")
-    expect(formatCardId("github:trending", id)).toBe(id)
+    const id = "github:trending::axDypYW04tyMOrlo"
     const root = mount(() => (
       <Context>
         <CardHeader sourceTitle="GitHub" title="Trending" heading={<span>Work</span>} actions={null} />
-        <footer><CardId id={id} /></footer>
+        <footer><CardId definitionId="github:trending" target={{ kind: "card", boardId: "board", id: "axDypYW04tyMOrlo" }} /></footer>
       </Context>
     ))
     await settle()
@@ -529,6 +517,33 @@ describe("solid presentation contracts", () => {
       naturalWidth.mockRestore()
     }
   })
+  it("switches the shared item list between timeline, ranking and plain rows", async () => {
+    const [type, setType] = createSignal<"ranking" | "list">()
+    const items = [{ url: "https://example.com/entry", title: ["Entry"], publishedAt: Date.now() - 60000 }]
+    const scroller = document.createElement("div")
+    document.body.append(scroller)
+    Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
+    const root = mount(() => (
+      <Context>
+        <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+          <LiveCardItems items={items} presentationType={type()} scrollElement={scroller} />
+        </CardIdentityContext>
+      </Context>
+    ))
+    const rail = () => root.querySelector("svg path[stroke='var(--timeline-rail-color)']")
+    await vi.waitFor(() => expect(rail()).not.toBeNull())
+    setType("ranking")
+    await settle()
+    expect(rail()).toBeNull()
+    expect(root.querySelector("[data-news-item]")?.textContent).toContain("1Entry")
+    setType("list")
+    await settle()
+    expect(rail()).toBeNull()
+    expect(root.querySelector("[data-news-item]")?.textContent).toStartWith("Entry")
+    setType(undefined)
+    await settle()
+    expect(rail()).not.toBeNull()
+  })
   it("retains loaded item images when fresh Feed records reuse their URLs", async () => {
     const record = (id: string, likes: number) => ({ url: `https://example.com/${id}`, title: [id], info: { author: { name: id, icon: `https://example.com/${id}.png` } }, mark: { src: "https://example.com/mark.png" }, stats: { likes } })
     const [items, setItems] = createSignal([record("alice", 1), record("bob", 2)])
@@ -539,11 +554,11 @@ describe("solid presentation contracts", () => {
     const root = mount(() => (
       <Context>
         <ImageProxyContext value={proxy}>
-          <LiveCardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
+          <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
             <FeedMarkScaleProvider items={items()} feedKey="feed">
               <LiveCardItems items={items()} scrollElement={scroller} presentationType="list" />
             </FeedMarkScaleProvider>
-          </LiveCardIdentityContext>
+          </CardIdentityContext>
         </ImageProxyContext>
       </Context>
     ))
@@ -921,22 +936,7 @@ describe("solid presentation contracts", () => {
   it("keeps parameter input nodes and focus while validation and draft values change", async () => {
     const schema = { limit: { type: "number" as const, title: "Limit", default: 5, min: 0 } }
     function Form() {
-      const model = useFeedParams({ params: schema, initialValues: { limit: 5 } })
-      return (
-        <ParameterSettings
-          params={schema}
-          draftFeedParams={model.draftParams}
-          hasFeedParams={model.hasParams}
-          hasFeedParamChanges={model.isDirty}
-          feedParamValidation={model.validation}
-          onFeedParamChange={model.updateDraftParam}
-          onSaveFeedParams={() => {
-          }}
-          onResetFeedParams={() => {
-          }}
-          onDiscardFeedParams={model.discardDraftParams}
-        />
-      )
+      return <ParameterSettings params={schema} initialValues={{ limit: 5 }} onSave={vi.fn()} onReset={vi.fn()} />
     }
     const root = mount(() => <Context><Form /></Context>)
     await settle()
