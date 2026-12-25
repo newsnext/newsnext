@@ -373,7 +373,7 @@ func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 		t.Helper()
 		select {
 		case event := <-events:
-			if event.Name != "widget.changed" || canonical(event.Payload) != canonical(Object{"widgetId": "example", "inputKey": "9d73114e90492e2d"}) {
+			if event.Name != "widget.changed" || canonical(event.Payload) != canonical(Object{"widgetId": "example", "inputKey": widgetInputKey([]string{}, Object{}, "")}) {
 				t.Fatalf("Unexpected status event: %v", event)
 			}
 		default:

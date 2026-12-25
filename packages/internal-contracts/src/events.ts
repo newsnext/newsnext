@@ -97,13 +97,13 @@ const browserChangedEvent = defineEventContract({
 })
 
 const browserOfflineEvent = defineEventContract({
-  description: "The selected browser disconnected and no replacement became available.",
+  description: "The default browser disconnected.",
   name: "browser.offline",
   payload: EmptyObject,
 })
 
 const browserSelectionChangedEvent = defineEventContract({
-  description: "The browser used by Feed execution changed; refresh browser-dependent data.",
+  description: "The default browser changed. Refresh data that follows the default.",
   name: "browser.selectionChanged",
   payload: EmptyObject,
 })

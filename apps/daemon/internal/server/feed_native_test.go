@@ -412,7 +412,7 @@ func TestSourceNativeTransport(t *testing.T) {
 			}
 			result := jsonValue(value)
 			fetches := array(result["fetches"])
-			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["browserId"] != nil || object(fetches[0])["complete"] != true {
+			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["browserConnectionId"] != nil || object(fetches[0])["complete"] != true {
 				t.Fatalf("Native Source did not complete without a browser: %s", raw(result))
 			}
 			feed["network"] = testNetwork(upstream.URL, networkExtensionFetch)

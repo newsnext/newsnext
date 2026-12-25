@@ -8,17 +8,23 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
+	"newsnext/server/runtime/browser"
 )
 
-var browsers = []string{"chrome", "chromium", "edge", "firefox", "ego-lite", "dia", "arc", "quark"}
-var macBrowsers = map[string]string{"chrome": "Google/Chrome", "chromium": "Chromium", "edge": "Microsoft Edge", "firefox": "Mozilla", "ego-lite": "Citro Labs/ego lite", "dia": "Dia/User Data", "arc": "Arc/User Data", "quark": "Quark"}
-var linuxBrowsers = map[string]string{"chrome": ".config/google-chrome", "chromium": ".config/chromium", "edge": ".config/microsoft-edge", "firefox": ".mozilla"}
-var registryBrowsers = map[string]string{"chrome": `Google\Chrome`, "chromium": "Chromium", "edge": `Microsoft\Edge`, "firefox": "Mozilla"}
+func presetBrowserIDs() []string {
+	var ids []string
+	for _, item := range browser.Presets(runtime.GOOS, "") {
+		ids = append(ids, item.ID)
+	}
+	return ids
+}
 
 type nativeHostManifest struct {
 	Name       string   `json:"name"`
@@ -28,72 +34,107 @@ type nativeHostManifest struct {
 	Extensions []string `json:"allowed_extensions"`
 }
 
-func (m nativeHostManifest) authorized(browser string, production bool) bool {
+func (m nativeHostManifest) authorized(family string, production bool) bool {
 	identity := contracts.Identity(production)
 	allowed := m.Origins
 	expected := "chrome-extension://" + identity.Extension.ID + "/"
-	if browser == "firefox" {
+	if family == browser.Firefox {
 		allowed = m.Extensions
 		expected = identity.FirefoxExtensionID
 	}
-	for _, origin := range allowed {
-		if origin == expected {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(allowed, expected)
 }
 
-func registeredBrowsers(production bool, platform, home string) ([]string, error) {
-	selected := []string{}
-	for _, browser := range browsers {
-		path, err := manifestPath(browser, production, platform, home)
-		if err != nil {
-			continue // This browser is not supported on the current platform.
+func manifestPath(b browser.Browser, production bool) (string, error) {
+	if b.Location == "" {
+		return "", fmt.Errorf("%s is unsupported on %s", b.ID, runtime.GOOS)
+	}
+	file := contracts.Identity(production).NativeHost + ".json"
+	if runtime.GOOS == "windows" {
+		base := os.Getenv("LOCALAPPDATA")
+		if base == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+			base = filepath.Join(home, "AppData/Local")
 		}
-		data, err := os.ReadFile(path)
-		if os.IsNotExist(err) {
-			continue
+		// Browsers that read the same registry value must point to one
+		// manifest, including when refreshing an existing registration.
+		id := b.ID
+		switch strings.ToLower(b.Location) {
+		case `google\chrome`:
+			id = "chrome"
+		case "mozilla":
+			id = "firefox"
 		}
+		return filepath.Join(base, "NewsNext", "NativeMessagingHosts", id, file), nil
+	}
+	return filepath.Join(b.HostDirectory(runtime.GOOS), file), nil
+}
+
+type hostTarget struct {
+	path, family, registry string
+}
+
+func hostTargets(c configuration, a arguments) ([]hostTarget, error) {
+	if family := a.Values["current-dir"]; family != "" {
+		cwd, err := os.Getwd()
 		if err != nil {
 			return nil, err
 		}
-		var value nativeHostManifest
-		// Missing executables are repairable. Unrecognized manifests stay intact.
-		if json.Unmarshal(data, &value) == nil && value.Name == contracts.Identity(production).NativeHost && value.Type == "stdio" && value.authorized(browser, production) {
-			selected = append(selected, browser)
-		}
+		return []hostTarget{{path: filepath.Join(cwd, contracts.Identity(c.Production).NativeHost+".json"), family: strings.TrimSuffix(family, "-based")}}, nil
 	}
-	return selected, nil
+	refresh := a.Flags["registered"]
+	if !refresh && len(a.Positionals) == 0 {
+		return nil, errors.New("Choose a browser or use --current-dir")
+	}
+	catalog, err := browser.Catalog(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	if !refresh {
+		var selected []browser.Browser
+		for _, id := range a.Positionals {
+			i := slices.IndexFunc(catalog, func(b browser.Browser) bool { return b.ID == id })
+			if i < 0 {
+				return nil, fmt.Errorf("Unknown browser: %s", id)
+			}
+			selected = append(selected, catalog[i])
+		}
+		catalog = selected
+	}
+	var targets []hostTarget
+	seen := map[string]bool{}
+	for _, b := range catalog {
+		path, err := manifestPath(b, c.Production)
+		if err != nil {
+			return nil, err
+		}
+		// Related browsers can use the same Native Messaging directory.
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		if refresh {
+			data, err := os.ReadFile(path)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			var value nativeHostManifest
+			// A moved launcher is repairable. Leave unrelated manifests alone.
+			if json.Unmarshal(data, &value) != nil || value.Name != contracts.Identity(c.Production).NativeHost || value.Type != "stdio" || !value.authorized(b.Family, c.Production) {
+				continue
+			}
+		}
+		targets = append(targets, hostTarget{path, b.Family, b.Location})
+	}
+	return targets, nil
 }
 
-func manifestPath(browser string, production bool, platform, home string) (string, error) {
-	hostName := contracts.Identity(production).NativeHost
-	switch platform {
-	case "darwin":
-		return filepath.Join(home, "Library/Application Support", macBrowsers[browser], "NativeMessagingHosts", hostName+".json"), nil
-	case "linux":
-		base := linuxBrowsers[browser]
-		if base == "" {
-			return "", fmt.Errorf("%s is unsupported on Linux", browser)
-		}
-		directory := "NativeMessagingHosts"
-		if browser == "firefox" {
-			directory = "native-messaging-hosts"
-		}
-		return filepath.Join(home, base, directory, hostName+".json"), nil
-	case "windows":
-		if registryBrowsers[browser] == "" {
-			return "", fmt.Errorf("%s is unsupported on Windows", browser)
-		}
-		base := os.Getenv("LOCALAPPDATA")
-		if base == "" {
-			base = filepath.Join(home, "AppData/Local")
-		}
-		return filepath.Join(base, "NewsNext", "NativeMessagingHosts", browser, hostName+".json"), nil
-	}
-	return "", fmt.Errorf("Native Messaging is unsupported on %s", platform)
-}
 func nativeManifest(path string, firefox, production bool) map[string]any {
 	identity := contracts.Identity(production)
 	hostName := identity.NativeHost
@@ -105,71 +146,11 @@ func nativeManifest(path string, firefox, production bool) map[string]any {
 	}
 	return value
 }
-func atomicFile(path string, data []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".newsnext-*")
-	if err != nil {
-		return err
-	}
-	temporary := file.Name()
-	defer os.Remove(temporary)
-	if err = file.Chmod(mode); err == nil {
-		_, err = file.Write(data)
-	}
-	closeErr := file.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(temporary, path)
-}
 
 func installNative(c configuration, a arguments) (map[string]any, error) {
-	name := contracts.Identity(c.Production).NativeHost
-	selected := []string{}
-	seen := map[string]bool{}
-	for _, browser := range a.Positionals {
-		if _, exists := macBrowsers[browser]; !exists {
-			return nil, fmt.Errorf("Unknown browser: %s", browser)
-		}
-		if !seen[browser] {
-			selected = append(selected, browser)
-			seen[browser] = true
-		}
-	}
-	family := a.Values["current-dir"]
-	if len(selected) == 0 && family == "" && !a.Flags["registered"] {
-		return nil, errors.New("Choose a browser or use --current-dir")
-	}
-	home, err := os.UserHomeDir()
+	targets, err := hostTargets(c, a)
 	if err != nil {
 		return nil, err
-	}
-	if a.Flags["registered"] {
-		selected, err = registeredBrowsers(c.Production, runtime.GOOS, home)
-		if err != nil {
-			return nil, err
-		}
-	}
-	paths := []string{}
-	if family != "" {
-		cwd, err := os.Getwd()
-		if err != nil {
-			return nil, err
-		}
-		paths = append(paths, filepath.Join(cwd, name+".json"))
-	} else {
-		for _, browser := range selected {
-			path, err := manifestPath(browser, c.Production, runtime.GOOS, home)
-			if err != nil {
-				return nil, err
-			}
-			paths = append(paths, path)
-		}
 	}
 	// A source-checkout client discovers the matching running App without starting it.
 	if c.Resources == "" {
@@ -193,35 +174,34 @@ func installNative(c configuration, a arguments) (map[string]any, error) {
 	if info, err := os.Stat(launcher); err != nil || info.IsDir() || (runtime.GOOS != "windows" && info.Mode()&0o111 == 0) {
 		return nil, errors.New("The App's Native Messaging executable is missing; rebuild the App")
 	}
-	for index, path := range paths {
-		firefox := family == "firefox-based" || (family == "" && selected[index] == "firefox")
-		data, err := json.MarshalIndent(nativeManifest(launcher, firefox, c.Production), "", "  ")
+	paths := make([]string, 0, len(targets))
+	for _, target := range targets {
+		data, err := json.MarshalIndent(nativeManifest(launcher, target.family == browser.Firefox, c.Production), "", "  ")
 		if err != nil {
 			return nil, err
 		}
-		if err := atomicFile(path, append(data, '\n'), 0o600); err != nil {
+		if err := browser.WriteFile(target.path, append(data, '\n')); err != nil {
 			return nil, err
 		}
-		if runtime.GOOS == "windows" && family == "" {
-			command := exec.Command("reg.exe", "ADD", `HKCU\Software\`+registryBrowsers[selected[index]]+`\NativeMessagingHosts\`+name, "/ve", "/t", "REG_SZ", "/d", path, "/f")
+		if runtime.GOOS == "windows" && target.registry != "" {
+			name := contracts.Identity(c.Production).NativeHost
+			command := exec.Command("reg.exe", "ADD", `HKCU\Software\`+target.registry+`\NativeMessagingHosts\`+name, "/ve", "/t", "REG_SZ", "/d", target.path, "/f")
 			if output, err := command.CombinedOutput(); err != nil {
 				return nil, fmt.Errorf("reg.exe: %s: %w", output, err)
 			}
 		}
+		paths = append(paths, target.path)
 	}
 	return map[string]any{"launcher": launcher, "manifests": paths}, nil
 }
-func registration(browser string, production bool) (map[string]any, error) {
+
+func registration(b browser.Browser, production bool) (map[string]any, error) {
 	name := contracts.Identity(production).NativeHost
-	home, err := os.UserHomeDir()
+	path, err := manifestPath(b, production)
 	if err != nil {
 		return nil, err
 	}
-	path, err := manifestPath(browser, production, runtime.GOOS, home)
-	if err != nil {
-		return nil, err
-	}
-	result := map[string]any{"browser": browser, "path": path, "present": false, "valid": false}
+	result := map[string]any{"browser": b.ID, "path": path, "present": false, "valid": false}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		result["present"] = !os.IsNotExist(err)
@@ -236,7 +216,7 @@ func registration(browser string, production bool) (map[string]any, error) {
 	}
 	stat, err := os.Stat(value.Path)
 	exists := err == nil && !stat.IsDir() && (runtime.GOOS == "windows" || stat.Mode()&0o111 != 0)
-	authorized := value.authorized(browser, production)
+	authorized := value.authorized(b.Family, production)
 	result["name"] = value.Name
 	result["executable"] = value.Path
 	result["executableExists"] = exists

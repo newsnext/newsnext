@@ -48,7 +48,7 @@ func TestSecretFeedCanLoadDirectMediaWithoutGivingItsLoaderDirectAccess(t *testi
 		response.Header.Set("Content-Type", "image/png")
 		return response, nil
 	})
-	if result, transport, err := app.loadImage(ctx, mediaURL, feedID); err != nil || transport != networkDirect || string(result.body) != "image" {
+	if result, transport, err := app.loadImage(ctx, mediaURL, feedID, ""); err != nil || transport != networkDirect || string(result.body) != "image" {
 		t.Fatalf("Public media failed without a connected browser: %s, %v", transport, err)
 	}
 	if available, requiresBrowser := app.collectionFeed(Card{FeedID: feedID}); !available || !requiresBrowser {
@@ -348,7 +348,7 @@ func TestSourceSecretChangesKeepTheirExecutionBrowser(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			lease := app.browsers.Capture()
+			lease := app.browsers.Capture("")
 			done := make(chan error, 1)
 			go func() {
 				_, err := app.executeFeed(ctx, source.execution("feed"), Object{}, lease, nil)

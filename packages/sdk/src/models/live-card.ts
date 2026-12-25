@@ -5,6 +5,8 @@ import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 
 export interface LiveCard {
+  /** Saved browser connection for extension requests. Omit to follow the default. */
+  browserConnectionId?: string
   cardId: string
   /** Stable history namespace, independent of the selected browser. */
   historyScopeId: string

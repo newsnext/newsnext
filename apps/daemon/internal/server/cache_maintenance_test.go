@@ -25,7 +25,7 @@ func TestCacheMaintenancePreservesOfflineSnapshotsAndPrunesOrphans(t *testing.T)
 		if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", cardIDs: []string{id}}); err != nil {
 			t.Fatal(err)
 		}
-		key, _, err := widgetCacheKey(*data, "example", manifest, []string{id}, Object{})
+		key, _, err := widgetCacheKey(*data, "example", "", manifest, []string{id}, Object{})
 		if err != nil {
 			t.Fatal(err)
 		}

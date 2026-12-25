@@ -59,15 +59,16 @@ func widgetSource(ctx context.Context, directory string, manifest Object, ref st
 	return source, nil
 }
 
-func (i *widgets) loadWidget(ctx context.Context, directory string, manifest, params, scopeInput Object) (script.Result, error) {
+func (i *widgets) loadWidget(ctx context.Context, directory string, manifest, params, scopeInput Object, lease *BrowserLease) (script.Result, error) {
 	source, err := widgetSource(ctx, directory, manifest, text(object(manifest["loader"])["load"]))
 	if err != nil {
 		return script.Result{}, err
 	}
-	var lease *BrowserLease
-	if i.app.browsers != nil {
-		lease = i.app.browsers.Capture()
-	}
+	defer func() {
+		if lease != nil && lease.Used.Load() {
+			i.noteBrowserUse(text(scopeInput["widgetId"]))
+		}
+	}()
 	scope := &widgetFeeds{directory: directory, lease: lease, dependencies: map[string]string{}}
 	ctx = context.WithValue(ctx, widgetFeedsKey{}, scope)
 	return runSourceLoader(i.app, ctx, source.execution("data"), params, lease, nil, scopeInput, func(output script.Result) (script.Result, error) {

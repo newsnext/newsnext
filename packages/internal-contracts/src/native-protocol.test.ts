@@ -1,18 +1,19 @@
 import { describe, expect, it } from "bun:test"
 import { browserOperationSchema, nativeHelloSchema, parseHostMessage, parseNativeValue, PROTOCOL_VERSION } from "./native-protocol"
 
-const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: "worker", browser: "chrome", extensionVersion: "1.0" } } as const
+const hello = { type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { installationId: "install", browser: "chrome", extensionVersion: "1.0" } } as const
 
 describe("native wire validation", () => {
   it("accepts browser identity without Workspace and rejects obsolete registration payloads", () => {
     expect(parseNativeValue(nativeHelloSchema, hello)).toEqual(hello)
+    expect(() => parseNativeValue(nativeHelloSchema, { ...hello, browser: { id: "old", browser: "chrome", extensionVersion: "1.0" } })).toThrow()
     expect(() => parseNativeValue(nativeHelloSchema, { ...hello, workspace: {} })).toThrow()
     expect(() => parseNativeValue(nativeHelloSchema, { ...hello, browser: { ...hello.browser, extensionVersion: null } })).toThrow()
     expect(parseHostMessage({ type: "ready", protocolVersion: PROTOCOL_VERSION, daemonVersion: "1.0", url: "http://127.0.0.1:1234", ticket: "ticket" }).type).toBe("ready")
   })
 
   it("only accepts browser environment operations", () => {
-    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar", "browser.identify"] as const) {
+    for (const name of ["browser.fetch", "browser.rules", "browser.secrets", "browser.radar"] as const) {
       expect(parseNativeValue(browserOperationSchema, { name, input: {} }).name).toBe(name)
     }
     for (const value of [{ name: "board.list", input: {} }, { name: "feed.load", input: {} }, { name: "developer.runFeed", input: {} }, { name: "browser.fetch", input: null }, { type: "action.execute", id: "old", name: "browser.fetch", input: {} }]) {

@@ -68,6 +68,8 @@ describe("parseWidgetCatalog", () => {
 
   it("parses the data flag and rejects invalid or missing data fields", () => {
     expect(parseWidgetCatalog([custom], SERVER_URL)[0]?.hasData).toBe(true)
+    expect(parseWidgetCatalog([custom], SERVER_URL)[0]?.usesBrowser).toBeUndefined()
+    expect(parseWidgetCatalog([{ ...custom, usesBrowser: true }], SERVER_URL)[0]?.usesBrowser).toBe(true)
     expect(parseWidgetCatalog([{ ...custom, hasData: false }], SERVER_URL)[0]?.hasData).toBe(false)
     for (const hasData of ["yes", undefined])
       expect(() => parseWidgetCatalog([{ ...custom, hasData }], SERVER_URL)).toThrow("Invalid Widget data flag")

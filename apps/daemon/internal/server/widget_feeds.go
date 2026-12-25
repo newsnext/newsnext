@@ -91,7 +91,7 @@ func (s *Server) loadWidgetFeed(ctx context.Context, scope *widgetFeeds, id stri
 	// A nested call owns its usage flag, but cannot switch browser sessions.
 	var lease *BrowserLease
 	if parent := scope.lease; parent != nil && execution.mayUseBrowser() {
-		lease = &BrowserLease{ID: parent.ID, Revision: parent.Revision, client: parent.client, Context: parent.Context}
+		lease = &BrowserLease{pinned: parent.pinned, ID: parent.ID, Revision: parent.Revision, client: parent.client, Context: parent.Context}
 		defer func() {
 			if lease.Used.Load() {
 				parent.Used.Store(true)

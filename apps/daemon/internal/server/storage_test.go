@@ -71,7 +71,7 @@ func TestStorageCommitsIndependentChanges(t *testing.T) {
 	}
 	if state, err := w.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
 		config.Web.Port = 7555
-		config.Browser = browserSelection{Browser: Object{"id": "browser"}, Revision: "browser-revision"}
+		config.Browser = browserSelection{DefaultID: "browser", Connections: []browserConnection{{ID: "browser", InstallationID: "install", Browser: "chrome", Name: "Personal"}}, Revision: "browser-revision"}
 		return nil
 	}); err != nil || state.Revision != 1 {
 		t.Fatal("private configuration changed revision", err)

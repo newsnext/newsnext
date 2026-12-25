@@ -125,7 +125,7 @@ export interface Status {
   pid: number
   startedAt: number
   browsers: BrowserConnectionsStatus["browsers"]
-  selectedBrowserId: string | null
+  defaultBrowserConnectionId: string | null
   /** Number of configured local Sources. */
   sourceCount: number
   /** Effective local paths reported by the running Server. */

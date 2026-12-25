@@ -164,7 +164,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     const current = displayedSelection()
     const next = current?.request.items?.[nextIndex]
     if (!current || !next) return
-    const resolved = resolveEntry({ value: next, feedId: current.request.record.feedId })
+    const resolved = resolveEntry({ value: next, feedId: current.request.record.feedId, browserConnectionId: current.request.record.browserConnectionId })
     if (!resolved) return
     setRecord(resolved)
     setIndex(nextIndex)
@@ -299,7 +299,7 @@ export function ItemPreviewProvider(props: ParentProps) {
   return (
     <ItemPreviewContext value={controller}>
       {props.children}
-      <FeedImageProvider feedId={record()?.feedId} active={open() || expanded()}>
+      <FeedImageProvider feedId={record()?.feedId} browserConnectionId={record()?.browserConnectionId} active={open() || expanded()}>
         <CardIdentityContext value={identity}>
           <HoverCard
             open={open()}

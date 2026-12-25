@@ -127,7 +127,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 		var input struct {
 			Method string `json:"method"`
 			Params struct {
-				ID      string `json:"browserId"`
+				ID      string `json:"browserConnectionId"`
 				Enabled bool   `json:"enabled"`
 				LAN     bool   `json:"lanAccess"`
 			} `json:"params"`
@@ -179,7 +179,7 @@ func TestBrowserSessionTracksEventsSelectionAndListenerRecoveryWithoutWindows(t 
 				fmt.Fprint(w, `{"error":{"message":"Browser disconnected"}}`)
 			} else {
 				// Deliberately stale: the event stream has already confirmed a newer selection.
-				json.NewEncoder(w).Encode(settingsObject{"result": settingsObject{"selectedBrowserId": input.Params.ID}})
+				json.NewEncoder(w).Encode(settingsObject{"result": settingsObject{"defaultBrowserConnectionId": input.Params.ID}})
 			}
 		default:
 			t.Errorf("unexpected browser RPC: %s", input.Method)

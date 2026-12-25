@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/solid-query"
 import { createMemo } from "solid-js"
 import { getLiveCardInputKey } from "@/lib/feed/live-card-presentation"
 import { isLiveCardReadResult } from "@/lib/feed/live-card-results"
-import { createFeedQueryTarget } from "@/lib/feed/query-target"
+import type { FeedQueryTarget } from "@/lib/feed/query-target"
 import { getFeedErrorCode, getLoginUrlFromError } from "./feed-error"
 import { cardResult, findFeedSnapshot, getFeedQueryOptions } from "./feed-query"
 import { useLiveData } from "./use-live-data"
@@ -18,13 +18,16 @@ export interface UseFeedQueryOptions {
 }
 export function useFeedQuery(options: UseFeedQueryOptions) {
   const queryClient = useQueryClient()
-  const target = createMemo(() => options.cardId
-    ? { cardId: options.cardId }
-    : createFeedQueryTarget(options.feed.feedId, options.feed, options.feed.paramsValue))
+  const target = createMemo<FeedQueryTarget>(() => {
+    if (options.cardId) return { cardId: options.cardId }
+    const { feedId, browserConnectionId, version, paramsValue } = options.feed
+    return { feedId, browserConnectionId, version, params: paramsValue ?? {} }
+  })
   const query = useLiveData(client => getFeedQueryOptions(target(), client), {
     active: () => options.active && (options.cardId !== undefined || options.feed.version > 0),
-    identity: () => options.cardId ?? options.feed.feedId,
+    identity: () => JSON.stringify([options.cardId ?? options.feed.feedId, options.feed.browserConnectionId]),
     inputKey: () => options.cardId && getLiveCardInputKey({
+      browserConnectionId: options.feed.browserConnectionId,
       feedId: options.feed.feedId,
       patch: { params: options.feed.paramsValue },
       metadata: options.feed.cardDefaults,
@@ -32,9 +35,10 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
   })
   const cardState = createMemo(() => cardResult(query.data))
   const response = createMemo(() => isLiveCardReadResult(query.data) ? undefined : query.data)
-  const draftResult = createMemo(() => options.cardId
-    ? undefined
-    : response()?.result ?? findFeedSnapshot(queryClient, options.feed.feedId, options.feed.paramsValue))
+  const draftResult = createMemo(() => {
+    const current = target()
+    if (!("cardId" in current)) return response()?.result ?? findFeedSnapshot(queryClient, current)
+  })
   const descriptor = createMemo(() => {
     const state = cardState()
     return state?.feed

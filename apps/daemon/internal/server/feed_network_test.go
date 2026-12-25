@@ -225,10 +225,10 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.networkFetch(feedID, source.Feeds[feedID].network, app.browsers.Capture(), nil, false, nil)(request, requestpolicy.Options{}); err == nil || !strings.Contains(err.Error(), "has no network rule") {
+	if _, err := app.networkFetch(feedID, source.Feeds[feedID].network, app.browsers.Capture(""), nil, false, nil)(request, requestpolicy.Options{}); err == nil || !strings.Contains(err.Error(), "has no network rule") {
 		t.Fatalf("Loader could use an image proxy route: %v", err)
 	}
-	if _, _, err := app.loadImage(ctx, imageURL, feedID); err != nil {
+	if _, _, err := app.loadImage(ctx, imageURL, feedID, ""); err != nil {
 		t.Fatal(err)
 	}
 	const unmatchedURL = "https://cdn.images.example/elsewhere.png"
@@ -241,7 +241,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		return response, nil
 	})
 	for _, address := range []string{unmatchedURL, "https://api.example/private"} {
-		if result, transport, err := app.loadImage(ctx, address, feedID); err != nil || transport != networkDirect || string(result.body) != "direct image" {
+		if result, transport, err := app.loadImage(ctx, address, feedID, ""); err != nil || transport != networkDirect || string(result.body) != "direct image" {
 			t.Fatalf("Image without a proxy rule should load directly: %s, %s, %v", address, transport, err)
 		}
 	}
@@ -273,10 +273,10 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	trace := array(jsonValue(result)["fetches"])
-	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionFetch || object(trace[0])["browserId"] != "scoped" {
+	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionFetch || object(trace[0])["browserConnectionId"] != "scoped" {
 		t.Fatalf("Tab diagnostics lost the transport or browser: %s", raw(trace))
 	}
-	if _, transport, err := app.loadImage(ctx, "https://api.example/tab/photo.png", feedID); err != nil || transport != networkExtensionFetch {
+	if _, transport, err := app.loadImage(ctx, "https://api.example/tab/photo.png", feedID, ""); err != nil || transport != networkExtensionFetch {
 		t.Fatalf("Tab image did not use the matching rule: %s, %v", transport, err)
 	}
 	for _, wantHeader := range []bool{true, false} {
@@ -306,7 +306,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		t.Fatalf("Unexpected render operation: %s", raw(op))
 	}
 	trace = array(jsonValue(rendered)["fetches"])
-	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionRender || object(trace[0])["browserId"] != "scoped" {
+	if len(trace) != 1 || object(trace[0])["transport"] != networkExtensionRender || object(trace[0])["browserConnectionId"] != "scoped" {
 		t.Fatalf("Unexpected render trace: %s", raw(trace))
 	}
 }

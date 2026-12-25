@@ -1,23 +1,23 @@
 import type { FeedLoadResponse, FeedLoadResult, LiveCardReadResult } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
-import type { FeedQueryTarget } from "@/lib/feed/query-target"
+import type { DraftFeedQueryTarget, FeedQueryTarget } from "@/lib/feed/query-target"
 import { hashKey } from "@tanstack/solid-query"
 import { actions } from "@/lib/actions"
 import { loadFeed } from "@/lib/feed"
 import { setLiveCardPresentation, shareLiveCardResult } from "@/lib/feed/live-card-presentation"
 import { isLiveCardDefinitionMissing, isLiveCardReadResult } from "@/lib/feed/live-card-results"
-import { createFeedQueryTarget, FEED_QUERY_KEY, getFeedQueryKey } from "@/lib/feed/query-target"
+import { FEED_QUERY_KEY, getFeedQueryKey } from "@/lib/feed/query-target"
 import { liveDataQueryOptions } from "./use-live-data"
 
 type Result = FeedLoadResponse | LiveCardReadResult
 
-export function findFeedSnapshot(client: QueryClient, feedId: string, params?: Record<string, unknown>): FeedLoadResult | undefined {
-  for (const [key, response] of client.getQueriesData<FeedLoadResponse>({ queryKey: [...FEED_QUERY_KEY, feedId] })) {
+export function findFeedSnapshot(client: QueryClient, target: DraftFeedQueryTarget): FeedLoadResult | undefined {
+  const { feedId, browserConnectionId } = target
+  for (const [key, response] of client.getQueriesData<FeedLoadResponse>({ queryKey: [...FEED_QUERY_KEY, feedId, browserConnectionId] })) {
     const result = response?.result
     if (result?.feed?.id !== feedId) continue
     // Match the submitted parameters, which can differ from the normalized response.
-    const target = createFeedQueryTarget(feedId, result.feed, params)
-    if (hashKey(key) === hashKey(getFeedQueryKey(target))) return result
+    if (hashKey(key) === hashKey(getFeedQueryKey({ ...target, version: result.feed.version }))) return result
   }
 }
 
@@ -29,7 +29,7 @@ export function getFeedQueryOptions(target: FeedQueryTarget, queryClient: QueryC
   const queryKey = getFeedQueryKey(target)
   const interval = 5 * 60_000
   if (!("cardId" in target))
-    return liveDataQueryOptions<Result>(queryClient, { queryKey, interval, load: signal => loadFeed(target.feedId, target.params, signal) })
+    return liveDataQueryOptions<Result>(queryClient, { queryKey, interval, load: signal => loadFeed(target, signal) })
 
   const { cardId } = target
   return liveDataQueryOptions<Result>(queryClient, {

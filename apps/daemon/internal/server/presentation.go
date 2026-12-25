@@ -173,6 +173,9 @@ func readonlyCardLoad(ctx context.Context, loads map[string]cardSnapshot, id str
 
 func cardInputKey(card Card) string {
 	input := Object{"feedId": card.FeedID, "params": object(card.Patch["params"])}
+	if card.BrowserConnectionID != "" {
+		input["browserConnectionId"] = card.BrowserConnectionID
+	}
 	if card.Metadata != nil {
 		input["metadata"] = card.Metadata
 	}

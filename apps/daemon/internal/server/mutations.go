@@ -144,7 +144,11 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 		source := clone(object(feed["source"]))
 		// The Feed retains its execution base URL. Cards persist only display identity.
 		delete(source, "baseUrl")
-		card := Card{HistoryScopeID: "daemon", FeedID: feedID, Source: source, Patch: clone(object(input["patch"])), CreatedAt: now()}
+		card := Card{BrowserConnectionID: text(input["browserConnectionId"]), HistoryScopeID: "daemon", FeedID: feedID, Source: source, Patch: clone(object(input["patch"])), CreatedAt: now()}
+		// The initial binding separates accounts. Later transport changes retain this history.
+		if card.BrowserConnectionID != "" {
+			card.HistoryScopeID = "browser:" + card.BrowserConnectionID
+		}
 		if metadata, ok := input["metadata"]; ok {
 			card.Metadata = clone(object(metadata))
 		}
@@ -172,6 +176,9 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 			}
 			card.Patch["params"] = Object{}
 		} else {
+			if browser, ok := input["browserConnectionId"]; ok {
+				card.BrowserConnectionID = text(browser)
+			}
 			before := canonical(object(card.Patch["params"]))
 			patch := object(input["patch"])
 			next := Object{}
@@ -210,7 +217,7 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 			return nil, err
 		}
 		widgetID = id()
-		widget := Widget{CreatedAt: now(), WidgetID: text(input["widgetId"])}
+		widget := Widget{BrowserConnectionID: text(input["browserConnectionId"]), CreatedAt: now(), WidgetID: text(input["widgetId"])}
 		size := object(input["size"])
 		widget.Layout.Width = int(number(size["width"]))
 		widget.Layout.Height = int(number(size["height"]))
@@ -244,6 +251,9 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 		} else if name == "liveWidget.resetParams" {
 			widget.Patch["params"] = Object{}
 		} else {
+			if browser, ok := input["browserConnectionId"]; ok {
+				widget.BrowserConnectionID = text(browser)
+			}
 			patch := object(input["patch"])
 			for _, key := range []string{"metadata", "params"} {
 				value, ok := patch[key]

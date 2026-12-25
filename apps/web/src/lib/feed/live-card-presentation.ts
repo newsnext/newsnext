@@ -27,8 +27,8 @@ export function createLiveCardPresentationSelector() {
   }
 }
 
-export function getLiveCardInputKey(card: Pick<StoredLiveCard, "feedId" | "patch" | "metadata">): string {
-  return hashKey([{ feedId: card.feedId, params: card.patch.params ?? {}, metadata: card.metadata }])
+export function getLiveCardInputKey(card: Pick<StoredLiveCard, "browserConnectionId" | "feedId" | "patch" | "metadata">): string {
+  return hashKey([{ browserConnectionId: card.browserConnectionId, feedId: card.feedId, params: card.patch.params ?? {}, metadata: card.metadata }])
 }
 /** Reads and pushed updates carry the same daemon-ordered presentation. */
 export function shareLiveCardResult<T extends LiveCardSummary>(previous: T | undefined, incoming: T): T {

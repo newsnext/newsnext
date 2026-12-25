@@ -56,7 +56,7 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			current := clone(data)
 			edit(current)
-			if validateData(current) == nil || validateDataChanges(data, current) == nil {
+			if validateData(current) == nil || validateDataChanges(data, current, nil) == nil {
 				t.Fatalf("accepted %s during load or mutation", name)
 			}
 		})

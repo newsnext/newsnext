@@ -40,7 +40,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: 
         return daemonWidget({ method, key, value, name, input, widgetId, liveWidgetId }, controller.signal)
       }
       const scoped = method === "widgets.data" || method === "widgets.readSnapshot"
-      return daemonWidget(scoped ? { ...request, widgetId } : request, controller.signal)
+      return daemonWidget(scoped ? { ...request, widgetId, liveWidgetId } : request, controller.signal)
     }
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (!isWidgetSdkControl(event.data) || event.data.type === "cancel") {

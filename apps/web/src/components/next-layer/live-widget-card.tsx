@@ -29,6 +29,7 @@ interface LiveWidgetCardProps {
   cards: Board["nowLayer"]["liveCards"]
   /** Only a saved placement owns storage, drag handles and an editable back. */
   target?: BoardItemTarget<"widget">
+  browserConnectionId?: string
   patch?: WidgetPatch
   sortable?: boolean
   visibilityRef: BoardSlotRef
@@ -69,6 +70,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const dataQuery = useWidgetData(() => ({
     widgetId: frame.widget.id,
     liveWidgetId: target?.id,
+    browserConnectionId: frame.browserConnectionId,
     cardIds: cardIds(),
     dataRevision: frame.widget.dataRevision,
     params: resolvedParams(),
@@ -150,7 +152,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
           >
             {frame.widget.view?.preset === "live-card"
               ? (
-                  <FeedImageProvider active={active()}>
+                  <FeedImageProvider active={active()} browserConnectionId={frame.browserConnectionId}>
                     <CardNewsList
                       feedKey={target?.id ?? frame.widget.id}
                       fetching={dataQuery.isFetching}

@@ -61,7 +61,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
   const i18n = useI18n()
   const renderModel = props.renderModel
   return (
-    <FeedImageProvider feedId={renderModel.feed.feedId} active={props.active}>
+    <FeedImageProvider feedId={renderModel.feed.feedId} browserConnectionId={renderModel.feed.browserConnectionId} active={props.active}>
       <CardFrame
         color={renderModel.feed.source.color}
         dragHandleRef={props.dragHandleRef}
@@ -81,9 +81,11 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             feedErrorMessage={renderModel.feedErrorMessage}
             feedLoginUrl={renderModel.feedLoginUrl}
             feedRecovery={renderModel.isBrowserUnavailable
-              ? (isLoopbackDaemon()
+              ? props.target.kind === "card" && renderModel.feed.browserConnectionId
+                ? <Button variant="secondary" size="sm" onClick={face.flip}>{i18n.t("switchBrowserExtension")}</Button>
+                : isLoopbackDaemon()
                   ? <Button variant="secondary" size="sm" onClick={() => void openSettings("browser")}>{i18n.t("openOptions")}</Button>
-                  : <span class="text-xs text-muted-foreground">{i18n.t("settingsOnHost")}</span>)
+                  : <span class="text-xs text-muted-foreground">{i18n.t("settingsOnHost")}</span>
               : undefined}
             onRefresh={() => void renderModel.refetch()}
             onFlip={face.flip}

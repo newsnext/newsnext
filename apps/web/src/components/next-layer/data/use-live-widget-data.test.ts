@@ -21,9 +21,22 @@ afterAll(() => vi.unstubAllGlobals())
 
 describe("widget visibility refresh", () => {
   it("matches daemon notification keys for normalized parameters and unordered card IDs", () => {
-    expect(widgetInputKey(input)).toBe("9d73114e90492e2d")
     const params = { 2: ["a", "b"], ok: true, 10: "中文😀", n: 1e-6 }
-    expect(widgetInputKey({ cardIds: ["b", "a", "a"], params })).toBe("cb4ebd6fda98d2de")
+    const scope = { cardIds: ["b", "a", "a"], params }
+    expect(widgetInputKey(scope)).toBe("ca56bc64511a4a94")
+    expect(widgetInputKey({ ...scope, browserConnectionId: "work" })).toBe("e807c45205df790d")
+  })
+
+  it("separates browser-specific data, snapshots and notifications", () => {
+    const client = new QueryClient()
+    const work = { ...input, browserConnectionId: "work" }
+    const personal = { ...input, browserConnectionId: "personal" }
+    const a = getWidgetDataQueryOptions(work, client)
+    const b = getWidgetDataQueryOptions(personal, client)
+    expect(a.queryKey).not.toEqual(b.queryKey)
+    expect(a.snapshotKey).not.toEqual(b.snapshotKey)
+    expect(widgetInputKey(work)).not.toEqual(widgetInputKey(personal))
+    expect(widgetInputKey(work)).not.toEqual(widgetInputKey(input))
   })
 
   it("shares results across equivalent scope order without changing the input", () => {

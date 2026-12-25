@@ -19,6 +19,7 @@ import (
 	"newsnext/cli/internal/ipc"
 	"newsnext/cli/internal/nativehost"
 	daemonruntime "newsnext/server/runtime"
+	"newsnext/server/runtime/browser"
 )
 
 func Run() {
@@ -39,7 +40,7 @@ func Run() {
 		}
 		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer cancel()
-		_ = nativehost.Run(ctx, config.Endpoint, os.Stdin, os.Stdout)
+		_ = nativehost.Run(ctx, config.Endpoint, config.Root, os.Stdin, os.Stdout)
 		return
 	}
 	args, err := parseArguments(os.Args[1:])
@@ -105,7 +106,7 @@ func printJSON(output io.Writer, value any, pretty bool) error {
 }
 func run(parent context.Context, a arguments, c configuration, input io.Reader, output, diagnostics io.Writer) (int, error) {
 	if a.Command == "native-host" {
-		return 0, nativehost.Run(parent, c.Endpoint, input, output)
+		return 0, nativehost.Run(parent, c.Endpoint, c.Root, input, output)
 	}
 	if a.Command == "log" {
 		return 0, runLogs(parent, a, c, output)
@@ -243,10 +244,14 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			daemon = map[string]any{"connected": false, "error": statusErr.Error()}
 		}
 		hosts := []any{}
-		for _, browser := range browsers {
+		catalog, err := browser.Catalog(c.Root)
+		if err != nil {
+			return 0, err
+		}
+		for _, browser := range catalog {
 			value, err := registration(browser, c.Production)
 			if err != nil {
-				value = map[string]any{"browser": browser, "supported": false, "error": err.Error()}
+				return 0, err
 			}
 			hosts = append(hosts, value)
 		}

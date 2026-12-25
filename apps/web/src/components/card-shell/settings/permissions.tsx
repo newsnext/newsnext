@@ -1,8 +1,10 @@
 import type { FeedDescriptor, FeedNetworkRule } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
+import type { BoardItemTarget } from "@/lib/board/board-item"
 import { createMemo } from "solid-js"
 import { PhCaretDown } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
+import { CardBrowserSelect } from "./browser-select"
 
 const transportLabels = {
   "direct": "networkDirect",
@@ -27,25 +29,34 @@ function originRows(origins: string[]): PermissionRow[] {
   return [...new Set(origins)].map(origin => ({ origin }))
 }
 
-export function FeedNetworkDetails(props: {
+type CardPermissionsProps = {
   feed: FeedDescriptor
+  target?: BoardItemTarget<"card">
   initiallyOpen?: boolean
-}): JSX.Element {
+} | {
+  feed?: never
+  target: BoardItemTarget<"widget">
+  initiallyOpen?: never
+}
+
+export function CardPermissions(props: CardPermissionsProps): JSX.Element {
   const i18n = useI18n()
   const groups = createMemo(() => {
-    const { network, imageProxy = [], secrets = [] } = props.feed
+    const { network = [], imageProxy = [], secrets = [] } = props.feed ?? {}
+    const routes = [...network, ...imageProxy]
+    const usesBrowser = props.target?.kind === "widget" || secrets.length > 0 || routes.some(rule => rule.transport === "extension.fetch" || rule.transport === "extension.render")
     return [
-      { label: i18n.t("networkTargets"), rows: routeRows(network) },
+      { label: i18n.t("networkTargets"), rows: routeRows(network), browserTarget: usesBrowser ? props.target : undefined },
       { label: i18n.t("imageProxy"), rows: routeRows(imageProxy) },
       {
         label: i18n.t("cookies"),
         rows: originRows([
           ...secrets.filter(secret => secret.type === "cookie").map(secret => secret.origin),
-          ...[...network, ...imageProxy].filter(route => route.transport === "extension.render" || route.credentials === "include").map(originOf),
+          ...routes.filter(route => route.transport === "extension.render" || route.credentials === "include").map(originOf),
         ]),
       },
       { label: i18n.t("localStorageAccess"), rows: originRows(secrets.filter(secret => secret.type === "localStorage").map(secret => secret.origin)) },
-    ].filter(group => group.rows.length)
+    ].filter(group => group.rows.length || group.browserTarget)
   })
   return (
     <>
@@ -66,8 +77,11 @@ export function FeedNetworkDetails(props: {
               <dl class="space-y-2 pb-2">
                 {groups().map(group => (
                   <div class="space-y-1">
-                    <dt class="text-xs font-medium text-muted-foreground">{group.label}</dt>
-                    <dd>
+                    <dt class="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                      {group.label}
+                      {group.browserTarget && <CardBrowserSelect target={group.browserTarget} />}
+                    </dt>
+                    <dd hidden={!group.rows.length}>
                       <ul class="divide-y divide-foreground/5 curve-row clip-squircle bg-foreground/5 px-2">
                         {group.rows.map(({ origin, route }) => (
                           <li class="flex items-start justify-between gap-3 py-1 text-[0.8125rem] leading-5">

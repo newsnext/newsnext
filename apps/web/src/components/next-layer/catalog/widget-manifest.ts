@@ -20,6 +20,7 @@ export interface LocalWidgetManifest {
   /** False when there is no loader; the shell hides refresh. */
   hasData: boolean
   usesBoard?: boolean
+  usesBrowser?: boolean
   on?: WidgetTriggers
   /** Manifest dimensions in half-LiveCard units. */
   height: number
@@ -100,6 +101,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       viewRevision,
       hasData,
       ...(candidate.usesBoard === true ? { usesBoard: true } : {}),
+      ...(candidate.usesBrowser === true ? { usesBrowser: true } : {}),
       on: candidate.on as WidgetTriggers | undefined,
       color: candidate.color,
       height: candidate.height,

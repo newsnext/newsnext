@@ -129,9 +129,6 @@ func TestNativeManifestIdentity(t *testing.T) {
 	if !reflect.DeepEqual(dev["allowed_origins"], []string{"chrome-extension://fffbhllnihbpeaamlkppjajalnnaoloh/"}) {
 		t.Fatal(dev)
 	}
-	if _, err := manifestPath("arc", false, "linux", "/user"); err == nil {
-		t.Fatal("unsupported browser accepted")
-	}
 }
 
 func TestNativeHostNeverLaunchesApp(t *testing.T) {
@@ -144,7 +141,7 @@ func TestNativeHostNeverLaunchesApp(t *testing.T) {
 			}
 			c := configuration{Root: root, Endpoint: endpoint, Resources: root, Logs: filepath.Join(root, "logs"), Production: production, Build: buildManifest{Framework: "mygo", Production: production, Launcher: "must-not-launch"}}
 			var input, output bytes.Buffer
-			if err := ipc.WriteFrame(&input, map[string]any{"type": "hello", "protocolVersion": contracts.Data.ProtocolVersion, "browser": map[string]any{"id": "offline", "browser": "Test", "extensionVersion": "1"}}, ipc.MaxFrame); err != nil {
+			if err := ipc.WriteFrame(&input, map[string]any{"type": "hello", "protocolVersion": contracts.Data.ProtocolVersion, "browser": map[string]any{"installationId": "offline", "browser": "Test", "extensionVersion": "1"}}, ipc.MaxFrame); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)

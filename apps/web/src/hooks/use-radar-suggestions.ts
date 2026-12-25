@@ -1,3 +1,4 @@
+import type { BrowserConnection } from "@newsnext/sdk/models"
 import type { ApplicationState } from "@newsnext/application/transport"
 import type { RadarRequest } from "@/hooks/use-radar-launch"
 import type { ResolvedRadarSuggestion } from "@/lib/radar"
@@ -6,6 +7,8 @@ import { actions } from "@/lib/actions"
 import { daemonCall, daemonRequest } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
 import { daemonState } from "@/store/daemon-state"
+
+export type RadarConnection = BrowserConnection & { renameTicket?: string, multipleProfiles?: boolean }
 
 export function useRadarSuggestions(request: RadarRequest) {
   const suggestionsQuery = displayQuery(() => ({
@@ -18,16 +21,16 @@ export function useRadarSuggestions(request: RadarRequest) {
       daemonState.receive(state)
       if ("feedUrl" in request) {
         const feed = await actions.feed.get({ feedId: RSS_FEED_ID }, { signal })
-        return [{
+        return { connection: null, suggestions: [{
           id: "rss:subscription",
           ruleId: "rss-subscription",
           kind: "rss",
           feedId: feed.id,
           feed,
           patch: { params: { url: request.feedUrl } },
-        }] satisfies ResolvedRadarSuggestion[]
+        }] satisfies ResolvedRadarSuggestion[] }
       }
-      return daemonRequest<ResolvedRadarSuggestion[]>("/api/radar", request, { signal })
+      return daemonRequest<{ suggestions: ResolvedRadarSuggestion[], connection: RadarConnection }>("/api/radar", request, { signal })
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -35,7 +38,10 @@ export function useRadarSuggestions(request: RadarRequest) {
   }))
   return {
     get suggestions() {
-      return suggestionsQuery.data
+      return suggestionsQuery.data?.suggestions
+    },
+    get connection() {
+      return suggestionsQuery.data?.connection
     },
     get error() {
       return suggestionsQuery.error?.message

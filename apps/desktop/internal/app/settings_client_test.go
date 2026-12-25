@@ -112,6 +112,7 @@ func TestNativeSettingsNavigation(t *testing.T) {
 	a := settingsTest(t)
 	s := newNativeSettings(a)
 	s.app.settingsLoaded.Set(true)
+	s.connections.Set(settingsConnections{browserLoaded: true})
 
 	a.settings = s
 	var state settingsSnapshot
@@ -131,7 +132,7 @@ func TestNativeSettingsNavigation(t *testing.T) {
 		{"appearance", []string{"appIcon", "typography"}},
 		{"shortcuts", []string{"keyboardShortcutsDescription"}},
 		{"webAccess", []string{"webAccessEnabled", "webPort"}},
-		{"browser", []string{"browsers", "installExtension", "detectedBrowsers"}},
+		{"browser", []string{"connectBrowser", "connectBrowserHelp"}},
 		{"data", []string{"manualTransfer", "configurationFolder", "clearData"}},
 		{"developer", []string{"commandLineTool", "consoleTitle", "logs", "networkProxy", "proxyMode"}},
 		{"about", []string{"appTagline"}},
@@ -141,14 +142,7 @@ func TestNativeSettingsNavigation(t *testing.T) {
 			t.Fatal(err)
 		}
 		tester.Frame()
-		if tab.id == "browser" {
-			for _, name := range []string{"Chrome", "Firefox", "Edge"} {
-				if !tester.HasText(name) {
-					t.Fatalf("missing extension store %s", name)
-				}
-			}
-		}
-		for id, key := range map[string]string{"webAccess": "webAccessEnabled", "developer": "proxyMode", "browser": "browsers"} {
+		for id, key := range map[string]string{"webAccess": "webAccessEnabled", "developer": "proxyMode", "browser": "connectBrowser"} {
 			if tab.id != id && tester.HasText(settingsText(key)) {
 				t.Fatalf("%s leaked into %s", key, tab.id)
 			}

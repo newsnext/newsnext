@@ -13,6 +13,7 @@ interface WidgetDataInput {
   params: Record<string, unknown>
   widgetId: string
   liveWidgetId?: string
+  browserConnectionId?: string
   cardIds: string[]
   dataRevision: string
   on?: WidgetTriggers
@@ -21,12 +22,12 @@ interface WidgetDataInput {
 const sortedCards = (ids: string[]) => [...new Set(ids)].sort()
 
 // Match the daemon's FNV-1a notification hint. Cache identity always uses the full inputs.
-export function widgetInputKey({ cardIds, params }: Pick<WidgetDataInput, "cardIds" | "params">) {
+export function widgetInputKey({ cardIds, params, browserConnectionId }: Pick<WidgetDataInput, "cardIds" | "params" | "browserConnectionId">) {
   const entries = Object.keys(params).sort().map((name) => {
     const value = params[name]
     return [name, typeof value === "number" ? String(value) : value]
   })
-  const bytes = new TextEncoder().encode(JSON.stringify([sortedCards(cardIds), entries]))
+  const bytes = new TextEncoder().encode(JSON.stringify([sortedCards(cardIds), entries, browserConnectionId ?? ""]))
   let hash = 0xcbf29ce484222325n
   for (const byte of bytes)
     hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n)
@@ -39,14 +40,14 @@ function newestWidgetData(previous: WidgetDataResult | null | undefined, incomin
 }
 
 export function getWidgetDataQueryOptions(input: WidgetDataInput, client: QueryClient) {
-  const { widgetId, liveWidgetId, params, dataRevision } = input
+  const { widgetId, liveWidgetId, browserConnectionId, params, dataRevision } = input
   const cardIds = sortedCards(input.cardIds)
   const request = { widgetId, cardIds, params }
   let entering = true
   return liveDataQueryOptions<WidgetDataResult | null>(client, {
-    queryKey: ["live-widget", widgetId, cardIds, dataRevision, params],
+    queryKey: ["live-widget", widgetId, browserConnectionId, cardIds, dataRevision, params],
     // Only the display cache survives an executable revision.
-    snapshotKey: ["live-widget-snapshot", widgetId, cardIds, params],
+    snapshotKey: ["live-widget-snapshot", widgetId, browserConnectionId, cardIds, params],
     interval: widgetVisibleInterval(input.on),
     needsSnapshot: () => entering,
     readSnapshot: (signal) => {
@@ -65,7 +66,7 @@ export function getWidgetDataQueryOptions(input: WidgetDataInput, client: QueryC
 export function useWidgetData(input: Accessor<WidgetDataInput>, active: Accessor<boolean>) {
   const query = useLiveData(client => getWidgetDataQueryOptions(input(), client), {
     active,
-    identity: () => input().widgetId,
+    identity: () => JSON.stringify([input().widgetId, input().browserConnectionId]),
   })
   const key = createMemo(() => widgetInputKey(input()), { lazy: true })
   useDaemonEvent("widget.changed", ({ widgetId, inputKey }) => {

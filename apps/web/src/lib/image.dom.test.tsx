@@ -46,6 +46,16 @@ function mountImage(transport = "direct") {
   return { image, setMounted, setActive, setRevision, fetchImage, revoke, onError }
 }
 
+it("separates pending and cached images by extension", async () => {
+  const { fetchImage } = mountImage("extension.fetch")
+  const load = (browser: string) => loadProxyImage(src, new AbortController().signal, feedId, browser)
+  const [first, second] = await Promise.all([load("work"), load("personal")])
+  expect(first).not.toBe(second)
+  expect(await load("work")).toBe(first)
+  expect(fetchImage).toHaveBeenCalledTimes(2)
+  expect(fetchImage).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ body: JSON.stringify({ url: src, feedId, browserConnectionId: "work" }) }))
+})
+
 it("uses a fresh proxy blob on remount without waiting for another original failure", async () => {
   const { image, setMounted, setActive, fetchImage, revoke } = mountImage()
   expect(image().src).toBe(src)

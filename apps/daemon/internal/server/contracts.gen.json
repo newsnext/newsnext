@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 53,
+  "protocolVersion": 54,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",
@@ -143,6 +143,10 @@
                 "feedId"
               ],
               "properties": {
+                "browserConnectionId": {
+                  "type": "string",
+                  "minLength": 1
+                },
                 "metadata": {
                   "type": "object",
                   "properties": {
@@ -471,6 +475,10 @@
                         "historyScopeId"
                       ],
                       "properties": {
+                        "browserConnectionId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
                         "cardId": {
                           "type": "string",
                           "minLength": 1
@@ -775,6 +783,10 @@
                         "widgetId"
                       ],
                       "properties": {
+                        "browserConnectionId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0
@@ -991,6 +1003,10 @@
                         "historyScopeId"
                       ],
                       "properties": {
+                        "browserConnectionId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
                         "cardId": {
                           "type": "string",
                           "minLength": 1
@@ -1295,6 +1311,10 @@
                         "widgetId"
                       ],
                       "properties": {
+                        "browserConnectionId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
                         "createdAt": {
                           "type": "integer",
                           "minimum": 0
@@ -1551,6 +1571,10 @@
                     "historyScopeId"
                   ],
                   "properties": {
+                    "browserConnectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "cardId": {
                       "type": "string",
                       "minLength": 1
@@ -1855,6 +1879,10 @@
                     "widgetId"
                   ],
                   "properties": {
+                    "browserConnectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": 0
@@ -2104,6 +2132,10 @@
             "boardId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "createdAt": {
               "type": "integer",
               "minimum": 0
@@ -2334,6 +2366,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -2449,6 +2485,10 @@
             "minLength": 1,
             "description": "Board identifier. Board names are not unique: resolve with board.list first."
           },
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "size": {
             "type": "object",
             "properties": {
@@ -2490,6 +2530,10 @@
               "boardId"
             ],
             "properties": {
+              "browserConnectionId": {
+                "type": "string",
+                "minLength": 1
+              },
               "createdAt": {
                 "type": "integer",
                 "minimum": 0
@@ -2624,6 +2668,10 @@
             "widgetId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "createdAt": {
               "type": "integer",
               "minimum": 0
@@ -2777,6 +2825,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -2936,6 +2988,10 @@
             "boardId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "createdAt": {
               "type": "integer",
               "minimum": 0
@@ -3046,6 +3102,18 @@
           "patch"
         ],
         "properties": {
+          "browserConnectionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved connection ID from client.status().browsers. Set null to follow the default connection."
+          },
           "liveWidgetId": {
             "type": "string",
             "minLength": 1,
@@ -3136,6 +3204,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -3262,6 +3334,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -3388,6 +3464,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -3514,6 +3594,10 @@
           "boardId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "createdAt": {
             "type": "integer",
             "minimum": 0
@@ -3647,6 +3731,10 @@
           "historyScopeId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "cardId": {
             "type": "string",
             "minLength": 1
@@ -3948,6 +4036,10 @@
             "minLength": 1,
             "description": "Board identifier. Board names are not unique: resolve with board.list first."
           },
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "metadata": {
             "type": "object",
             "properties": {
@@ -4199,6 +4291,10 @@
               "historyScopeId"
             ],
             "properties": {
+              "browserConnectionId": {
+                "type": "string",
+                "minLength": 1
+              },
               "cardId": {
                 "type": "string",
                 "minLength": 1
@@ -4497,6 +4593,18 @@
           "patch"
         ],
         "properties": {
+          "browserConnectionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved connection ID from client.status().browsers. Set null to follow the default connection."
+          },
           "cardId": {
             "type": "string",
             "minLength": 1,
@@ -4581,6 +4689,10 @@
           "historyScopeId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "cardId": {
             "type": "string",
             "minLength": 1
@@ -4894,6 +5006,10 @@
           "historyScopeId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "cardId": {
             "type": "string",
             "minLength": 1
@@ -5207,6 +5323,10 @@
           "historyScopeId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "cardId": {
             "type": "string",
             "minLength": 1
@@ -5569,7 +5689,7 @@
     {
       "name": "feed.get",
       "kind": "query",
-      "description": "Get one available Feed descriptor.",
+      "description": "Get one available Feed descriptor. Supply params for RSS to include the subscription's matching extension rule.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -5580,6 +5700,12 @@
             "type": "string",
             "minLength": 1,
             "description": "Qualified Feed ID (e.g. \"x:list\")."
+          },
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
           }
         },
         "additionalProperties": false
@@ -5684,6 +5810,10 @@
                       "historyScopeId"
                     ],
                     "properties": {
+                      "browserConnectionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "cardId": {
                         "type": "string",
                         "minLength": 1
@@ -5988,6 +6118,10 @@
                       "widgetId"
                     ],
                     "properties": {
+                      "browserConnectionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "createdAt": {
                         "type": "integer",
                         "minimum": 0
@@ -6192,6 +6326,10 @@
                     "historyScopeId"
                   ],
                   "properties": {
+                    "browserConnectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "cardId": {
                       "type": "string",
                       "minLength": 1
@@ -6496,6 +6634,10 @@
                     "widgetId"
                   ],
                   "properties": {
+                    "browserConnectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "createdAt": {
                       "type": "integer",
                       "minimum": 0
@@ -6628,6 +6770,10 @@
             "historyScopeId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "cardId": {
               "type": "string",
               "minLength": 1
@@ -6935,6 +7081,10 @@
             "historyScopeId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "cardId": {
               "type": "string",
               "minLength": 1
@@ -7249,6 +7399,10 @@
           "historyScopeId"
         ],
         "properties": {
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "cardId": {
             "type": "string",
             "minLength": 1
@@ -7554,6 +7708,10 @@
             "boardId"
           ],
           "properties": {
+            "browserConnectionId": {
+              "type": "string",
+              "minLength": 1
+            },
             "createdAt": {
               "type": "integer",
               "minimum": 0
@@ -8006,6 +8164,10 @@
             "type": "string",
             "minLength": 1
           },
+          "browserConnectionId": {
+            "type": "string",
+            "minLength": 1
+          },
           "feedId": {
             "type": "string",
             "minLength": 1
@@ -8143,6 +8305,9 @@
           ],
           "properties": {
             "usesBoard": {
+              "type": "boolean"
+            },
+            "usesBrowser": {
               "type": "boolean"
             },
             "icon": {
@@ -14553,12 +14718,12 @@
         "browser": {
           "type": "object",
           "required": [
-            "id",
+            "installationId",
             "browser",
             "extensionVersion"
           ],
           "properties": {
-            "id": {
+            "installationId": {
               "type": "string",
               "minLength": 1
             },
@@ -14600,10 +14765,6 @@
             {
               "type": "string",
               "const": "browser.radar"
-            },
-            {
-              "type": "string",
-              "const": "browser.identify"
             }
           ]
         },
@@ -15180,27 +15341,60 @@
     "rpc.app.selectBrowser": {
       "type": "object",
       "required": [
-        "browserId"
+        "browserConnectionId"
       ],
       "properties": {
-        "browserId": {
+        "browserConnectionId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.renameBrowserConnection": {
+      "type": "object",
+      "required": [
+        "browserConnectionId",
+        "name"
+      ],
+      "properties": {
+        "browserConnectionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
           "type": "string"
         }
       },
       "additionalProperties": false
     },
-    "rpc.app.identifyBrowser": {
+    "rpc.app.removeBrowserConnection": {
       "type": "object",
       "required": [
-        "origin",
-        "challenge"
+        "browserConnectionId"
       ],
       "properties": {
-        "origin": {
-          "type": "string"
+        "browserConnectionId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.app.relinkBrowserConnection": {
+      "type": "object",
+      "required": [
+        "browserConnectionId",
+        "replacementId"
+      ],
+      "properties": {
+        "browserConnectionId": {
+          "type": "string",
+          "minLength": 1
         },
-        "challenge": {
-          "type": "string"
+        "replacementId": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false
@@ -15364,6 +15558,10 @@
           "type": "string",
           "minLength": 1
         },
+        "liveWidgetId": {
+          "type": "string",
+          "minLength": 1
+        },
         "cardIds": {
           "type": "array",
           "items": {
@@ -15398,6 +15596,10 @@
       ],
       "properties": {
         "widgetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "liveWidgetId": {
           "type": "string",
           "minLength": 1
         },

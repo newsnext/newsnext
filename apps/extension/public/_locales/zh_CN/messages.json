@@ -7,5 +7,8 @@
   },
   "openNewsNext": {
     "message": "打开 NewsNext"
+  },
+  "connectProfile": {
+    "message": "请打开 NewsNext → 设置 → 浏览器集成，连接当前用户配置。"
   }
 }

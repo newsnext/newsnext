@@ -6,8 +6,8 @@ import { feedText } from "@newsnext/sdk/models"
 import { createMemo } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { CardPermissions } from "@/components/card-shell/settings/permissions"
 import { actions } from "@/lib/actions"
-import { FeedNetworkDetails } from "../feed-network-details"
 
 interface LiveCardEditFormProps {
   target: LiveCardTarget
@@ -49,7 +49,7 @@ export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
         enableCustomColor={false}
       />
       {props.definitionReady && (
-        <FeedNetworkDetails feed={props.feed} initiallyOpen={props.target.kind === "draft"} />
+        <CardPermissions feed={props.feed} target={props.target.kind === "card" ? props.target : undefined} initiallyOpen={props.target.kind === "draft"} />
       )}
     </>
   )

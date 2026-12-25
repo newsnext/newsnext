@@ -105,7 +105,7 @@ export async function checkFailure({url, code}, ctx) {
 					ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 					defer cancel()
 					calls.Store(0)
-					fetch := app.networkFetch("retry:test", rules, app.browsers.Capture(), nil, false, nil)
+					fetch := app.networkFetch("retry:test", rules, app.browsers.Capture(""), nil, false, nil)
 					if method == "url" {
 						open, err := compileLoaderInput(Object{"url": address, "fetchOptions": test.options}, "", nil)
 						if err != nil {
@@ -156,7 +156,7 @@ export async function checkFailure({url, code}, ctx) {
 				ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 				defer cancel()
 				calls.Store(0)
-				fetch := app.networkFetch("retry:test", rules, app.browsers.Capture(), nil, false, nil)
+				fetch := app.networkFetch("retry:test", rules, app.browsers.Capture(""), nil, false, nil)
 				url := base + test.route + "/" + test.code
 				if method == "url" {
 					_, err := fetchLoaderInput(ctx, url, Object{"retry": 1}, fetch)

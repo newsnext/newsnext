@@ -6,12 +6,13 @@ export interface ImageProxyResult {
   browserDependent: boolean
 }
 interface ImageProxy {
-  (src: string, signal: AbortSignal, feedId?: string): Promise<ImageProxyResult>
-  cached?: (src: string, feedId?: string) => ImageProxyResult | undefined
+  (src: string, signal: AbortSignal, feedId?: string, browserConnectionId?: string): Promise<ImageProxyResult>
+  cached?: (src: string, feedId?: string, browserConnectionId?: string) => ImageProxyResult | undefined
 }
 export const ImageProxyContext = createContext<ImageProxy | null>(null)
-export const ImageRequestContext = createContext<{ feedId?: string, revision?: number, active?: boolean }>({})
+export const ImageRequestContext = createContext<{ feedId?: string, browserConnectionId?: string, revision?: number, active?: boolean }>({})
 interface ImageRequest {
+  browserConnectionId?: string
   feedId?: string
   revision?: number
   source: string
@@ -46,8 +47,8 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
     }
   })
   const [state, setState] = createSignal<ImageState>((previous) => {
-    const current = { source: source(), feedId: options.appOwned ? undefined : scope.feedId, revision: scope.revision }
-    const sameSource = previous?.source === current.source && previous.feedId === current.feedId
+    const current = { source: source(), feedId: options.appOwned ? undefined : scope.feedId, browserConnectionId: options.appOwned ? undefined : scope.browserConnectionId, revision: scope.revision }
+    const sameSource = previous?.source === current.source && previous.feedId === current.feedId && previous.browserConnectionId === current.browserConnectionId
     if (sameSource && (previous.proxySrc ? previous.browserDependent === false : !previous.originalFailed || previous.pending))
       return { ...previous, ...current }
     const originalFailed = Boolean(sameSource && previous.originalFailed)
@@ -57,7 +58,7 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
     const { request, pending, loaded, originalFailed, proxySrc, cacheFailed } = state()
     const active = scope.active !== false
     const cached = active && !loaded && !originalFailed && !proxySrc && !cacheFailed
-      ? proxy?.cached?.(request.source, request.feedId)
+      ? proxy?.cached?.(request.source, request.feedId, request.browserConnectionId)
       : undefined
     return { request, pending, active, cached }
   }, {
@@ -91,7 +92,7 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
     if (url)
       URL.revokeObjectURL(url)
   })
-  createEffect(attempt, ({ request: { source, feedId, revision }, pending, active, cached }) => {
+  createEffect(attempt, ({ request: { source, feedId, browserConnectionId, revision }, pending, active, cached }) => {
     if (cached)
       return applyProxyImage(cached)
     if (!active || !pending || !proxy)
@@ -100,10 +101,10 @@ export function useProxiedImage(src: Accessor<string | undefined>, options: Prox
     const retryForCurrentBrowser = (): boolean => {
       if (revision === scope.revision)
         return false
-      setState(current => ({ ...current, request: { source: current.source, feedId: current.feedId, revision: current.revision }, pending: true }))
+      setState(current => ({ ...current, request: { source: current.source, feedId: current.feedId, browserConnectionId: current.browserConnectionId, revision: current.revision }, pending: true }))
       return true
     }
-    void proxy(source, controller.signal, feedId).then((result) => {
+    void proxy(source, controller.signal, feedId, browserConnectionId).then((result) => {
       if (controller.signal.aborted)
         return
       if (result.browserDependent && retryForCurrentBrowser())

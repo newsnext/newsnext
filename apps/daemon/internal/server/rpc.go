@@ -42,7 +42,7 @@ type Peer struct {
 	mu, writeMu   sync.Mutex
 	pending       map[string]chan rpcReply
 	inbound       map[string]context.CancelFunc
-	browserID     string
+	connectionID  string
 	desktopToken  string
 	handler       func(context.Context, string, json.RawMessage, *Peer) (any, error)
 	register      func(*Peer, Object) error
@@ -144,12 +144,12 @@ func (p *Peer) read() {
 			return
 		}
 		if frame["type"] != "rpc" {
-			if p.BrowserID() != "" || p.register == nil || p.register(p, frame) != nil {
+			if p.BrowserConnectionID() != "" || p.register == nil || p.register(p, frame) != nil {
 				return
 			}
 			continue
 		}
-		if p.BrowserID() != "" {
+		if p.BrowserConnectionID() != "" {
 			return
 		} // Native Messaging authenticates only.
 		var envelope rpcEnvelope
@@ -247,4 +247,4 @@ func Call(ctx context.Context, endpoint, method string, params any) (json.RawMes
 	return peer.Call(ctx, method, params)
 }
 
-func (p *Peer) BrowserID() string { p.mu.Lock(); defer p.mu.Unlock(); return p.browserID }
+func (p *Peer) BrowserConnectionID() string { p.mu.Lock(); defer p.mu.Unlock(); return p.connectionID }

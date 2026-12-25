@@ -86,7 +86,7 @@ function CardSearchItem(props: {
       onHighlightChange={props.onHighlightChange}
       keywords={command().keywords}
     >
-      <FeedImageProvider feedId={card()?.feedId ?? props.item.id}>
+      <FeedImageProvider feedId={card()?.feedId ?? props.item.id} browserConnectionId={card()?.browserConnectionId}>
         <FeedIcon
           class="shrink-0"
           size="sm"

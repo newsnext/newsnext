@@ -52,7 +52,7 @@ func TestBrowserRuleRevisionRemainsStableThroughHeaders(t *testing.T) {
 		t.Fatal("First request did not start")
 	}
 	go fetch("https://second.test/b", testBrowserRulePlan(2))
-	state := &app.browsers.Capture().client.rules
+	state := &app.browsers.Capture("").client.rules
 	deadline := time.Now().Add(time.Second)
 	for {
 		state.mu.Lock()

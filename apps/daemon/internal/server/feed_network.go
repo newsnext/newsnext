@@ -22,16 +22,16 @@ const (
 
 type feedNetworkRule struct {
 	Host        string   `json:"host"`
-	Scheme      string   `json:"scheme"`
-	Path        string   `json:"path"`
-	PathPrefix  string   `json:"pathPrefix"`
-	Methods     []string `json:"methods"`
-	Transport   string   `json:"transport"`
-	Context     string   `json:"context"`
-	WaitFor     string   `json:"waitFor"`
-	Credentials string   `json:"credentials"`
+	Scheme      string   `json:"scheme,omitempty"`
+	Path        string   `json:"path,omitempty"`
+	PathPrefix  string   `json:"pathPrefix,omitempty"`
+	Methods     []string `json:"methods,omitempty"`
+	Transport   string   `json:"transport,omitempty"`
+	Context     string   `json:"context,omitempty"`
+	WaitFor     string   `json:"waitFor,omitempty"`
+	Credentials string   `json:"credentials,omitempty"`
 	// Only imageProxy entries carry headers. Feed network rules select the transport.
-	Headers map[string]string `json:"headers"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 func networkHost(address *url.URL) string {

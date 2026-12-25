@@ -85,9 +85,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 ### Images and inline content
 
 - Icons, badges, fields, previews and Markdown share `ProxiedImage`. Reuse a fresh
-  proxy image from the page cache for the same daemon, Feed and URL. On a miss,
+  proxy image from the page cache for the same daemon, Feed, browser binding and URL. On a miss,
   load the original URL first and call the daemon image proxy on failure.
-  Feed-owned images pass their Feed ID so the daemon can apply matching network
+  Feed-owned images pass their Feed ID and browser binding so the daemon can apply matching network
   rules. The proxy defaults to `direct` and uses the selected extension when a
   matching rule requests it. Direct proxy loading works without an extension and
   keeps loaded images visible across browser changes; browser-backed images are
@@ -327,9 +327,14 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Keep previous items readable with an inline error and retry/login action;
   reserve space for the message instead of covering items. Retain the failure
   through retries and clear it when a load succeeds.
-- A missing selected browser opens Browser integration for a loopback daemon
-  and directs remote users to Settings on the host. Browser selection is
-  application-wide.
+- When a pinned extension disconnects, offer to flip the card to its picker.
+  For an unavailable default, open Browser integration on loopback or direct
+  remote users to Settings on the host. For saved cards and Widgets that use
+  an extension, put the picker on the right of the Network heading inside
+  expanded Permissions. Keep the collapsed summary text-only. Check the
+  matching subscription rule for RSS. Allow following the default or pinning
+  a saved connection. Show its name, falling back to a short ID for unnamed
+  profiles of the same browser. Keep offline bindings visible until changed.
 - The collapsed island shows the Board icon in `currentColor`. Use the
   six-column `ThemeSelector` in the Board dialog to edit its color.
 - Widgets: separate inline `CardColorSelector` (swatch at rest, compact
@@ -680,7 +685,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   slider tracks 18%. Full ink is reserved for interaction emphasis. Reuse these
   roles instead of adding nearby per-control values. Window, glass, reflection,
   shadow and accent opacity remain separate material settings.
-- Language, silent startup, startup Board, icon source and browser selection use
+- Language, silent startup, startup Board and icon source use
   the shared native picker. Closed triggers are 180×26px with neutral surfaces,
   regular 13px labels and 13px corners. Opening replaces the trigger with its
   selected option inside a 188px panel with 4px insets and 17px corners; do not
@@ -727,7 +732,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Closing Settings cancels pending test delivery. Store per-device overrides in
   `notifications.json` outside shared Workspace settings; default choices come
   from each declaration. The browser connection emits an offline event when the
-  selected extension disconnects. Keep that selection until the user changes it,
+  default extension disconnects. Keep that selection until the user changes it,
   even when another extension is connected or connects later.
   The desktop delivers one notification for that transition. Automatic
   collection pauses authored Feeds while offline and reports Feed failures
@@ -767,13 +772,43 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   entry, tray About entry and `/settings/about` open this same native tab. Version
   information and update controls appear only here. About remains readable
   while shared settings load or a daemon request is pending.
-- Browser integration keeps live extension selection separate from the platform's
-  supported browsers. Check local installation and Native Messaging manifests
-  on entry and on request. Chromium extensions can report the same browser name.
-  Always show Chrome, Firefox and Edge installation buttons with their
-  [Browser Logos](https://github.com/alrra/browser-logos) icons. Disable each
-  until its store URL is set. List only detected supported browsers below,
-  using the system application list and system icons.
+- Browser integration shows one full-width row per saved connection.
+  Show the system icon, name and a trailing chevron. Inset row hover fills
+  by 4px. Match the chevron alignment and row height for manual browser setup.
+  Mark only the saved default and offline connections. Explain the default
+  in its tooltip. Clicking a row toggles its controls immediately below it
+  and closes any other open row or setup. Keep the connection name field
+  and Set as default action together. While editing, replace that action
+  with Cancel and Save. Cancel discards the draft and keeps the row open.
+  Show diagnostics beside the browser name in the expanded row’s tooltip.
+- Reconnect waits for the original profile. Restoring a connection after
+  reinstalling the extension requires choosing a replacement from an inline
+  list and confirming it. Confirm removal in place. Both operations require
+  an offline connection. If there are other saved connections, require
+  a different default before confirming removal of the current default.
+- Place a compact Add connection disclosure below the saved connections.
+  Show Rescan at the opposite end of the same row while expanded. Use quiet
+  text actions for secondary controls. Expand the list inline on first use.
+  Keep saved connections visible. Only offer browsers without a saved connection
+  in the list, followed by Other browser for manual setup. Clicking a browser
+  toggles setup directly below it and closes any other setup. Closing the
+  list clears the choice. Align controls with the browser name and keep
+  them in view. Saving a new custom browser selects it for setup.
+  Register the host with the bundled CLI and start waiting only after Connect.
+  Show the Chrome, Edge and Firefox stores
+  ([Browser Logos](https://github.com/alrra/browser-logos)) and GitHub Releases
+  once at the top of the page. Disable stores without a listing.
+  Profiles of the same browser share a host. When Add connection is open with
+  saved connections and no browser selected, show a short note about automatic
+  connection after installing the extension in another profile.
+  Collapse the list when a new profile connects, unless the user is editing
+  or setting up another browser. Reconnecting a saved profile leaves it open.
+  Keep custom browser editing available on offline connections. Offer inline
+  retry and diagnostics. Add and edit custom browsers inline. Use a segmented
+  control for Chromium or Firefox and an editable configuration folder or
+  Windows user registry key. Open a system file picker only when choosing
+  an app or folder. Editing or removing a custom browser leaves its extensions
+  and existing connections intact.
 - Web access contains the Web and LAN switches, addresses and validated port
   changes. Respect read-only and environment-owned host/port
   settings. Copy addresses directly and show inline feedback beside the address
@@ -897,6 +932,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Radar dialog
 
+- Show the originating connection below the deck and let the user rename
+  that connection in place. Leave externally opened RSS subscriptions unbound.
 - Radar uses a transparent launcher panel on desktop. Keep the
   hidden accessible title/description and opaque card backgrounds. Leave the space above
   the cards clear at rest and during horizontal swipes. Reveal the Board strip

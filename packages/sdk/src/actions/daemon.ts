@@ -98,6 +98,7 @@ const feedLoadAction = defineActionContract({
   params: Type.Object({
     params: Type.Optional(RecordValue),
     requestId: Type.Optional(Identifier),
+    browserConnectionId: Type.Optional(Identifier),
     feedId: Identifier,
   }, { additionalProperties: false }),
   result: FeedLoadResponseResult,

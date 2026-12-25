@@ -42,6 +42,17 @@ func (w *Workspace) widgetValues(instance, definition string) (Widget, Object, s
 	return clone(widget), values, revision, nil
 }
 
+// A shared run may still be valid for other placements after this one switches.
+func (w *Workspace) checkWidgetBrowser(instance, definition, connectionID string) error {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	current, exists := w.state.Data.LiveWidgets[instance]
+	if !exists || current.WidgetID != definition || current.BrowserConnectionID != connectionID {
+		return fail("WIDGET_CONFLICT", "Widget instance changed")
+	}
+	return nil
+}
+
 // A revision covers the entire instance so an action may atomically update multiple keys.
 func (w *Workspace) saveWidgetValues(ctx context.Context, instance string, widget Widget, revision string, values Object, keys []string) error {
 	if err := validateWidgetStorage(values); err != nil {
@@ -53,7 +64,7 @@ func (w *Workspace) saveWidgetValues(ctx context.Context, instance string, widge
 		return fail("READ_ONLY", "Workspace is read-only")
 	}
 	current, exists := w.state.Data.LiveWidgets[instance]
-	if !exists || current.WidgetID != widget.WidgetID || current.CreatedAt != widget.CreatedAt || canonical(current.Patch["params"]) != canonical(widget.Patch["params"]) {
+	if !exists || current.WidgetID != widget.WidgetID || current.BrowserConnectionID != widget.BrowserConnectionID || current.CreatedAt != widget.CreatedAt || canonical(current.Patch["params"]) != canonical(widget.Patch["params"]) {
 		return fail("WIDGET_CONFLICT", "Widget instance changed")
 	}
 	var result sql.Result

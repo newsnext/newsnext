@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,22 +11,22 @@ import (
 )
 
 type browserClient struct {
-	rules   browserRuleState
-	info    Object
-	peer    *Peer
-	session *browserSession
-	ready   bool
+	revision     string
+	rules        browserRuleState
+	connection   browserConnection
+	renameTicket string
+	renameUntil  int64
+	peer         *Peer
+	session      *browserSession
+	ready        bool
 }
 
 type BrowserLease struct {
+	pinned       bool
 	ID, Revision string
 	client       *browserClient
 	Context      context.Context
 	Used         atomic.Bool
-}
-type browserSelection struct {
-	Browser  Object `json:"browser"`
-	Revision string `json:"revision"`
 }
 type browsers struct {
 	app             *Server
@@ -43,9 +42,6 @@ type browsers struct {
 	events          *eventBus
 	closed          bool
 	workspace       *Workspace
-
-	online       context.Context
-	cancelOnline context.CancelFunc
 }
 
 func newBrowsers(config Config, events *eventBus, workspace *Workspace) *browsers {
@@ -53,72 +49,10 @@ func newBrowsers(config Config, events *eventBus, workspace *Workspace) *browser
 	return &browsers{tickets: map[string]*browserClient{}, tokens: map[string]*browserClient{}, clients: map[string]*browserClient{}, selection: workspace.browserSelection(), ctx: ctx, cancel: cancel, config: config, events: events, workspace: workspace}
 }
 func (b *browsers) status() Object { b.mu.Lock(); defer b.mu.Unlock(); return b.statusLocked() }
-func (b *browsers) statusLocked() Object {
-	items := []any{}
-	for _, client := range b.clients {
-		value := clone(client.info)
-		value["connected"] = client.ready
-		items = append(items, value)
-	}
-	selected := text(b.selection.Browser["id"])
-	if selected != "" && b.clients[selected] == nil {
-		value := clone(b.selection.Browser)
-		value["connected"] = false
-		items = append(items, value)
-	}
-	sort.Slice(items, func(i, j int) bool { return text(object(items[i])["id"]) < text(object(items[j])["id"]) })
-	var selectedID any
-	if selected != "" {
-		selectedID = selected
-	}
-	return Object{"browsers": items, "selectedBrowserId": selectedID, "revision": b.selection.Revision, "readonly": b.config.Readonly}
-}
-func (b *browsers) selectLocked(info Object) error {
-	changed := text(b.selection.Browser["id"]) != text(info["id"])
-	selection := b.selection
-	if changed {
-		selection = browserSelection{Browser: clone(info), Revision: id()}
-	}
-	if changed && !b.config.Readonly {
-		if _, err := b.workspace.updateConfig(func(config *persistedConfig, _ ApplicationData) error {
-			config.Browser = selection
-			return nil
-		}); err != nil {
-			return err
-		}
-	}
-	b.cancel()
-	b.ctx, b.cancel = context.WithCancel(context.Background())
-	b.selection = selection
-	// A new connection invalidates credential-dependent work, not the user's choice.
-	b.sessionRevision = id()
-	if b.online == nil {
-		b.online, b.cancelOnline = context.WithCancel(context.Background())
-	}
-	if changed {
-		b.events.publish(Event{Name: "browser.selectionChanged", Payload: Object{}})
-	}
-	return nil
-}
-func (b *browsers) Select(id string) (Object, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.config.Readonly {
-		return nil, fail("READ_ONLY", "Browser selection is read-only")
-	}
-	client := b.clients[id]
-	if client == nil || !client.ready {
-		return nil, fail("BROWSER_DISCONNECTED", "Connect this browser before selecting it")
-	}
-	if text(b.selection.Browser["id"]) != id {
-		if err := b.selectLocked(client.info); err != nil {
-			return nil, err
-		}
-		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
-	}
-	return b.statusLocked(), nil
-}
 func (b *browsers) register(peer *Peer, input Object) error {
+	return b.registerInstallation(peer, input, id())
+}
+func (b *browsers) registerInstallation(peer *Peer, input Object, connectionID string) error {
 	if err := validate("browserRegister", input); err != nil {
 		return err
 	}
@@ -135,18 +69,31 @@ func (b *browsers) register(peer *Peer, input Object) error {
 		return err
 	}
 	info := object(input["browser"])
-	browserID := text(info["id"])
-	sessionCtx, cancel := context.WithCancel(peer.ctx)
-	client := &browserClient{info: clone(info), peer: peer, session: &browserSession{ctx: sessionCtx, cancel: cancel, token: credential, ticket: ticket, expiresAt: now() + 30000, commands: make(chan Object, 64), pending: map[string]*browserRequest{}}}
-	// The extension clears session rules before registering this connection.
-	client.rules.revision = fingerprint("browser-rules", []any{})
+	installationID := text(info["installationId"])
 	b.mu.Lock()
-	if b.closed || b.clients[browserID] != nil {
+	for _, saved := range b.selection.Connections {
+		if saved.InstallationID == installationID {
+			connectionID = saved.ID
+			break
+		}
+	}
+	// Parallel native handshakes may precede the first successful HTTP stream.
+	for _, pending := range b.clients {
+		if pending.connection.InstallationID == installationID {
+			b.mu.Unlock()
+			return fail("BROWSER_ALREADY_CONNECTED", "Extension installation is already connected")
+		}
+	}
+	if b.closed || b.clients[connectionID] != nil {
 		b.mu.Unlock()
-		cancel()
 		return fail("BROWSER_ALREADY_CONNECTED", "Browser is already connected")
 	}
-	b.clients[browserID] = client
+	c := browserConnection{ID: connectionID, InstallationID: installationID, Browser: text(info["browser"]), ExtensionVersion: text(info["extensionVersion"])}
+	sessionCtx, cancel := context.WithCancel(peer.ctx)
+	client := &browserClient{revision: id(), connection: c, peer: peer, session: &browserSession{ctx: sessionCtx, cancel: cancel, token: credential, ticket: ticket, expiresAt: now() + 30000, commands: make(chan Object, 64), pending: map[string]*browserRequest{}}}
+	// The extension clears session rules before registering this connection.
+	client.rules.revision = emptyBrowserRulePlan.revision
+	b.clients[connectionID] = client
 	b.tickets[ticket] = client
 	peer.mu.Lock()
 	if peer.ctx.Err() != nil {
@@ -155,7 +102,7 @@ func (b *browsers) register(peer *Peer, input Object) error {
 		b.disconnect(client)
 		return fail("BROWSER_DISCONNECTED", "Browser disconnected")
 	}
-	peer.browserID = browserID
+	peer.connectionID = connectionID
 	peer.onClose = func() { b.disconnect(client) }
 	peer.mu.Unlock()
 	b.mu.Unlock()
@@ -182,48 +129,69 @@ func (b *browsers) disconnect(client *browserClient) {
 	client.session.close()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	browserID := text(client.info["id"])
-	if b.clients[browserID] != client {
+	connectionID := client.connection.ID
+	if b.clients[connectionID] != client {
 		return
 	}
-	delete(b.clients, browserID)
+	delete(b.clients, connectionID)
 	delete(b.tickets, client.session.ticket)
 	delete(b.tokens, client.session.token)
 	if b.closed {
 		return
 	}
-	if browserID == text(b.selection.Browser["id"]) {
+	if connectionID == b.selection.DefaultID {
 		b.cancel()
-		if b.endAvailabilityLocked() {
+		if client.ready {
 			b.events.publish(Event{Name: "browser.offline", Payload: Object{}})
 		}
 	}
 	b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 }
 
-func (b *browsers) endAvailabilityLocked() bool {
-	if b.online == nil {
-		return false
+func (b *browsers) readyClientLocked(id string) *browserClient {
+	client := b.clients[id]
+	if b.closed || client == nil || !client.ready || client.session.ctx.Err() != nil {
+		return nil
 	}
-	b.cancelOnline()
-	b.online, b.cancelOnline = nil, nil
-	return true
+	return client
 }
 
-// onlineContext ends when the selected browser disconnects.
-func (b *browsers) onlineContext() context.Context {
+// A pinned extension remains available even if the default is offline.
+func (b *browsers) onlineContext(connectionID string) context.Context {
 	if b == nil {
 		return nil
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.online
+	if connectionID == "" {
+		connectionID = b.selection.DefaultID
+	}
+	if client := b.readyClientLocked(connectionID); client != nil {
+		return client.session.ctx
+	}
+	return nil
 }
-func (b *browsers) Capture() *BrowserLease {
+
+func (c *browserClient) lease() *BrowserLease {
+	return &BrowserLease{ID: c.connection.ID, pinned: true, client: c, Revision: c.revision, Context: c.session.ctx}
+}
+
+// Default leases end when the choice changes. Explicit leases belong to one
+// connection, even when it happens to be the current default.
+func (b *browsers) Capture(connectionID string) *BrowserLease {
+	if b == nil {
+		return nil
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	id := text(b.selection.Browser["id"])
-	return &BrowserLease{ID: id, Revision: b.sessionRevision, client: b.clients[id], Context: b.ctx}
+	if connectionID != "" {
+		if client := b.readyClientLocked(connectionID); client != nil {
+			return client.lease()
+		}
+		return &BrowserLease{ID: connectionID, pinned: true, Context: context.Background()}
+	}
+	id := b.selection.DefaultID
+	return &BrowserLease{ID: id, Revision: b.sessionRevision, client: b.readyClientLocked(id), Context: b.ctx}
 }
 func (b *browsers) Assert(lease *BrowserLease) error {
 	b.mu.Lock()
@@ -231,64 +199,44 @@ func (b *browsers) Assert(lease *BrowserLease) error {
 	return b.assertLocked(lease)
 }
 func (b *browsers) assertLocked(lease *BrowserLease) error {
-	if b.sessionRevision != lease.Revision {
+	if !lease.pinned && b.sessionRevision != lease.Revision {
 		return fail("BROWSER_CHANGED", "The selected browser changed; retry this request")
 	}
-	if lease.client == nil || b.clients[lease.ID] != lease.client || !lease.client.ready {
+	if lease.client == nil || b.readyClientLocked(lease.ID) != lease.client {
 		return fail("BROWSER_DISCONNECTED", "The browser is not connected")
 	}
 	return nil
 }
-func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLease, target string) (json.RawMessage, error) {
+func (b *browsers) Execute(ctx context.Context, request Object, lease *BrowserLease) (json.RawMessage, error) {
 	if request["name"] == "browser.fetch" {
 		return nil, invalid("Fetch requires the streamed HTTP transport")
 	}
 	if err := validate("browserOperation", request); err != nil {
 		return nil, err
 	}
-	b.mu.Lock()
-	var client *browserClient
-	if lease != nil {
-		lease.Used.Store(true)
-		if b.sessionRevision != lease.Revision {
-			b.mu.Unlock()
-			return nil, fail("BROWSER_CHANGED", "The selected browser changed; retry this request")
-		}
-		if lease.ID == "" {
-			b.mu.Unlock()
-			return nil, fail("BROWSER_NOT_SELECTED", "Connect a browser extension to continue")
-		}
-		client = lease.client
-	} else {
-		client = b.clients[target]
-	}
-	if client == nil || !client.ready || b.clients[text(client.info["id"])] != client {
-		b.mu.Unlock()
+	if lease == nil {
 		return nil, fail("BROWSER_DISCONNECTED", "The browser is not connected")
 	}
-	b.mu.Unlock()
-	if lease != nil {
-		merged, cancel := context.WithCancel(ctx)
-		defer cancel()
-		stop := context.AfterFunc(lease.Context, cancel)
-		defer stop()
-		ctx = merged
+	lease.Used.Store(true)
+	if lease.ID == "" {
+		return nil, fail("BROWSER_NOT_SELECTED", "Connect a browser extension to continue")
 	}
-	result, err := client.session.call(ctx, request)
-	if lease != nil {
-		if changed := b.Assert(lease); changed != nil {
-			return nil, changed
-		}
+	if err := b.Assert(lease); err != nil {
+		return nil, err
 	}
-	if err != nil && client.peer.ctx.Err() != nil {
-		return nil, fail("BROWSER_DISCONNECTED", "The browser disconnected")
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(lease.Context, cancel)
+	defer stop()
+	result, err := lease.client.session.call(ctx, request)
+	if changed := b.Assert(lease); changed != nil {
+		return nil, changed
 	}
 	return result, err
 }
 func (b *browsers) close() {
 	b.mu.Lock()
 	b.closed = true
-	b.endAvailabilityLocked()
 	b.cancel()
 	clients := []*Peer{}
 	for _, client := range b.clients {

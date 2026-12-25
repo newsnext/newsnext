@@ -5,6 +5,7 @@ import type { LocalWidgetManifest } from "./catalog/widget-manifest"
 import { createSignal, For } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
+import { CardPermissions } from "@/components/card-shell/settings/permissions"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { actions } from "@/lib/actions"
@@ -87,6 +88,7 @@ export function WidgetEditForm(props: WidgetEditFormProps) {
         onReset={() => save({ metadata: null })}
         onSave={metadata => save({ metadata })}
       />
+      {props.widget.usesBrowser && <CardPermissions target={props.target} />}
     </>
   )
 }

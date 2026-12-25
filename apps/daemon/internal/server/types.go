@@ -279,17 +279,19 @@ type Board struct {
 	} `json:"nextLayer"`
 }
 type Card struct {
-	HistoryScopeID string `json:"historyScopeId"`
-	FeedID         string `json:"feedId"`
-	Source         Object `json:"source"`
-	Metadata       Object `json:"metadata,omitempty"`
-	Patch          Object `json:"patch"`
-	CreatedAt      int64  `json:"createdAt"`
+	BrowserConnectionID string `json:"browserConnectionId,omitempty"`
+	HistoryScopeID      string `json:"historyScopeId"`
+	FeedID              string `json:"feedId"`
+	Source              Object `json:"source"`
+	Metadata            Object `json:"metadata,omitempty"`
+	Patch               Object `json:"patch"`
+	CreatedAt           int64  `json:"createdAt"`
 }
 type Widget struct {
-	Patch     Object `json:"patch,omitempty"`
-	CreatedAt int64  `json:"createdAt"`
-	Layout    struct {
+	BrowserConnectionID string `json:"browserConnectionId,omitempty"`
+	Patch               Object `json:"patch,omitempty"`
+	CreatedAt           int64  `json:"createdAt"`
+	Layout              struct {
 		Height int `json:"height"`
 		Width  int `json:"width"`
 	} `json:"layout"`

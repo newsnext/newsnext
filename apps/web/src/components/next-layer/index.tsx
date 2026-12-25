@@ -75,6 +75,7 @@ export function NextLayer(props: BoardLayoutProps) {
               <LiveWidgetCard
                 widget={widget()!}
                 target={target}
+                browserConnectionId={placement()?.browserConnectionId}
                 patch={placement()?.patch}
                 cards={cards()}
                 visibilityRef={visibilityRef}

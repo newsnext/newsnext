@@ -14,10 +14,16 @@ interface ImageAnalysis {
   finished: boolean
 }
 const feedScaleCache = new LRUCache<string, number | ImageAnalysis>({ max: FEED_CACHE_LIMIT })
-export function getSemanticImageScale(src: string, feedKey: string, feedId?: string, revision?: number, signal?: AbortSignal): Promise<number> {
+interface ImageScaleOptions {
+  feedId?: string
+  browserConnectionId?: string
+  revision?: number
+  signal?: AbortSignal
+}
+export function getSemanticImageScale(src: string, feedKey: string, { feedId, browserConnectionId, revision, signal }: ImageScaleOptions = {}): Promise<number> {
   if (signal?.aborted)
     return Promise.reject(signal.reason)
-  const key = JSON.stringify([feedKey, src, feedId, revision])
+  const key = JSON.stringify([feedKey, src, feedId, revision, browserConnectionId])
   const cached = feedScaleCache.get(key)
   if (typeof cached === "number")
     return Promise.resolve(cached)
@@ -26,7 +32,7 @@ export function getSemanticImageScale(src: string, feedKey: string, feedId?: str
     const controller = new AbortController()
     const result = Promise.withResolvers<number>()
     const analysis: ImageAnalysis = { controller, waiters: 0, finished: false, result: result.promise }
-    void analyzeFeedImage(src, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), feedId).then((scale) => {
+    void analyzeFeedImage(src, AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), feedId, browserConnectionId).then((scale) => {
       analysis.finished = true
       if (feedScaleCache.get(key) === analysis && !controller.signal.aborted)
         feedScaleCache.set(key, scale)
@@ -71,8 +77,8 @@ export function getSemanticImageScale(src: string, feedKey: string, feedId?: str
     })
   })
 }
-async function analyzeFeedImage(src: string, signal: AbortSignal, feedId?: string): Promise<number> {
-  const { blob } = await loadProxyImage(src, signal, feedId)
+async function analyzeFeedImage(src: string, signal: AbortSignal, feedId?: string, browserConnectionId?: string): Promise<number> {
+  const { blob } = await loadProxyImage(src, signal, feedId, browserConnectionId)
   signal.throwIfAborted()
   if (!blob.type.startsWith("image/") || blob.size > MAX_IMAGE_BYTES)
     throw new Error("Image cannot be analyzed")

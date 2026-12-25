@@ -74,12 +74,13 @@ func nextWidgetSchedule(entry Object, after time.Time) time.Time {
 }
 
 type widgetTarget struct {
-	id     string
-	cards  []string
-	params Object
-	on     Object
-	key    string
-	watch  []string
+	connectionID string
+	id           string
+	cards        []string
+	params       Object
+	on           Object
+	key          string
+	watch        []string
 }
 type widgetJob struct {
 	next    []time.Time
@@ -150,7 +151,7 @@ func (i *widgets) pendingDataChanges(ctx context.Context) (map[string]bool, erro
 		i.mu.RLock()
 		manifest := i.definitions[target.id]
 		i.mu.RUnlock()
-		key, _, err := widgetCacheKey(data, target.id, manifest, target.cards, target.params)
+		key, _, err := widgetCacheKey(data, target.id, target.connectionID, manifest, target.cards, target.params)
 		if err != nil {
 			// The target may reference a removed input. Its normal execution reports that error.
 			pending[target.key] = true
@@ -192,7 +193,7 @@ func (i *widgets) targets() []widgetTarget {
 	i.mu.RUnlock()
 	data, stateRevision := i.app.workspace.readDataRevision()
 	targets := map[string]widgetTarget{}
-	add := func(id string, manifest Object, cards []string, overrides Object) {
+	add := func(id, connectionID string, manifest Object, cards []string, overrides Object) {
 		on := object(manifest["on"])
 		if manifest["loader"] == nil || (len(array(on["schedule"])) == 0 && on["data_changed"] == nil) {
 			return
@@ -223,8 +224,8 @@ func (i *widgets) targets() []widgetTarget {
 		}
 		slices.Sort(watch)
 		watch = slices.Compact(watch)
-		key := id + ":" + fingerprint("widget-target", []any{widgetDataIdentity(manifest), manifest["on"], cards, params, watch})
-		targets[key] = widgetTarget{id, cards, params, on, key, watch}
+		key := id + ":" + fingerprint("widget-target", []any{widgetDataIdentity(manifest), manifest["on"], cards, params, watch, connectionID})
+		targets[key] = widgetTarget{connectionID: connectionID, id: id, cards: cards, params: params, on: on, key: key, watch: watch}
 	}
 	placed := map[string]bool{}
 	for _, boardID := range data.BoardOrder {
@@ -237,12 +238,12 @@ func (i *widgets) targets() []widgetTarget {
 				continue
 			}
 			cards := widgetCards(manifest, board)
-			add(instance.WidgetID, manifest, cards, object(instance.Patch["params"]))
+			add(instance.WidgetID, instance.BrowserConnectionID, manifest, cards, object(instance.Patch["params"]))
 		}
 	}
 	for id, manifest := range definitions {
 		if !placed[id] {
-			add(id, manifest, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
+			add(id, "", manifest, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
 		}
 	}
 	result := []widgetTarget{}
@@ -321,7 +322,7 @@ func (s *widgetScheduler) tick(at time.Time) {
 		go func(target widgetTarget) {
 			defer cancel()
 			defer s.workers.Done()
-			_, err := s.widgets.execute(execution, widgetDataRequest{widgetID: target.id, cardIDs: target.cards, params: target.params, trigger: trigger})
+			_, err := s.widgets.execute(execution, widgetDataRequest{widgetID: target.id, connectionID: target.connectionID, cardIDs: target.cards, params: target.params, trigger: trigger})
 			if err != nil && s.widgets.app.ctx.Err() == nil {
 				s.widgets.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s (%s): %v", target.id, trigger, err))
 			}

@@ -60,7 +60,7 @@ export async function verifyBackground(app: string, production = false): Promise
       void diagnostics.catch(ready.reject)
       void frames.catch(ready.reject)
       void host.exited.then(code => ready.reject(new Error(`Host exited (${code}): ${stderr}`)))
-      host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
+      host.stdin.write(encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { installationId: randomUUID(), browser: "desktop-verification", extensionVersion: "1.0.0" } }))
       host.stdin.flush()
       try {
         await ready.promise

@@ -1,6 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/solid-query"
 import type { ParentProps } from "solid-js"
-import { RSS_FEED_ID } from "@newsnext/application/feed/builtin-rss"
 import { hashKey } from "@tanstack/solid-query"
 import { createEffect, createSignal } from "solid-js"
 import { PreviewProvider } from "@/components/preview-provider"
@@ -24,21 +23,22 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
     setImageRevision(value => value + 1)
   }
   useDaemonEvent("browser.changed", () => {
+    invalidateImages()
     void props.queryClient.invalidateQueries({ queryKey: ["app-connection"], exact: true })
   })
-  useDaemonEvent("browser.offline", invalidateImages)
   useDaemonEvent("browser.selectionChanged", () => {
-    invalidateImages()
     const liveCards = storeApplicationData().liveCards
     const feeds = {
-      predicate: ({ queryKey }: { queryKey: QueryKey }) => queryKey[0] === "feed" && queryKey[1] !== RSS_FEED_ID,
+      predicate: ({ queryKey: [kind, , browserConnectionId] }: { queryKey: QueryKey }) => kind === "feed" && !browserConnectionId,
     }
-    const cards = {
-      predicate: ({ queryKey }: { queryKey: QueryKey }) => queryKey[0] === "card" && liveCards[String(queryKey[1])]?.feedId !== RSS_FEED_ID,
+    const placements = {
+      predicate: ({ queryKey: [kind, id, browserConnectionId] }: { queryKey: QueryKey }) => kind === "card"
+        ? !liveCards[String(id)]?.browserConnectionId
+        : kind === "live-widget" && !browserConnectionId,
     }
     const refresh = async () => {
-      await Promise.all([props.queryClient.cancelQueries(feeds), props.queryClient.cancelQueries(cards)])
-      await Promise.all([props.queryClient.resetQueries(feeds), props.queryClient.invalidateQueries(cards)])
+      await Promise.all([props.queryClient.cancelQueries(feeds), props.queryClient.cancelQueries(placements)])
+      await Promise.all([props.queryClient.resetQueries(feeds), props.queryClient.invalidateQueries(placements)])
     }
     void refresh()
   })

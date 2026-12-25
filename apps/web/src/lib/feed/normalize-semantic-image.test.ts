@@ -92,12 +92,14 @@ describe("semantic image analysis cache", () => {
   })
 
   it("passes the Feed ID and partitions calibration by browser revision", async () => {
-    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 1)
-    expect(loadProxyImage).toHaveBeenCalledWith("https://example.com/image.png", expect.any(AbortSignal), "images:cached")
-    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 1)
+    await getSemanticImageScale("https://example.com/image.png", "card", { feedId: "images:cached", revision: 1 })
+    expect(loadProxyImage).toHaveBeenCalledWith("https://example.com/image.png", expect.any(AbortSignal), "images:cached", undefined)
+    await getSemanticImageScale("https://example.com/image.png", "card", { feedId: "images:cached", revision: 1 })
     expect(loadProxyImage).toHaveBeenCalledOnce()
-    await getSemanticImageScale("https://example.com/image.png", "card", "images:cached", 2)
-    expect(loadProxyImage).toHaveBeenCalledTimes(2)
+    await getSemanticImageScale("https://example.com/image.png", "card", { feedId: "images:cached", revision: 2 })
+    await getSemanticImageScale("https://example.com/image.png", "card", { feedId: "images:cached", revision: 2, browserConnectionId: "work" })
+    expect(loadProxyImage).toHaveBeenCalledTimes(3)
+    expect(loadProxyImage).toHaveBeenLastCalledWith("https://example.com/image.png", expect.any(AbortSignal), "images:cached", "work")
   })
 
   it("retries after an analysis failure", async () => {
@@ -117,7 +119,7 @@ describe("semantic image analysis cache", () => {
       })
     })
     const caller = new AbortController()
-    const first = getSemanticImageScale("https://example.com/shared.png", "feed", undefined, undefined, caller.signal)
+    const first = getSemanticImageScale("https://example.com/shared.png", "feed", { signal: caller.signal })
     const second = getSemanticImageScale("https://example.com/shared.png", "feed")
     caller.abort()
     await expect(first).rejects.toMatchObject({ name: "AbortError" })
@@ -134,7 +136,7 @@ describe("semantic image analysis cache", () => {
       return new Promise((_resolve, reject) => currentSignal.addEventListener("abort", () => reject(currentSignal.reason), { once: true }))
     })
     const caller = new AbortController()
-    const pending = getSemanticImageScale("https://example.com/abandoned.png", "feed", undefined, undefined, caller.signal)
+    const pending = getSemanticImageScale("https://example.com/abandoned.png", "feed", { signal: caller.signal })
     caller.abort()
     await expect(pending).rejects.toMatchObject({ name: "AbortError" })
     expect(signal.aborted).toBe(true)

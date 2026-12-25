@@ -68,24 +68,24 @@ func TestBrowserOfflineReportsLossOfConnectionWithoutWaitingForCollection(t *tes
 	}
 
 	first := connect("first")
-	online := app.browsers.onlineContext()
+	online := app.browsers.onlineContext("")
 	second := connect("second")
 	connect("unselected").Close()
 	expectEvents(browserEvents{changed: 4, selection: 1})
 	choice := app.browsers.status()["revision"]
 	first.Close()
 	expectEvents(browserEvents{changed: 1, offline: 1})
-	if app.browsers.onlineContext() != nil || online.Err() == nil {
+	if app.browsers.onlineContext("") != nil || online.Err() == nil {
 		t.Fatal("Selected browser disconnect did not cancel availability")
 	}
 	connect("third")
 	expectEvents(browserEvents{changed: 1})
-	if status := app.browsers.status(); status["selectedBrowserId"] != "first" || status["revision"] != choice || app.browsers.onlineContext() != nil {
+	if status := app.browsers.status(); status["defaultBrowserConnectionId"] != "first" || status["revision"] != choice || app.browsers.onlineContext("") != nil {
 		t.Fatalf("Another browser replaced the offline selection: %v", status)
 	}
 	reconnected := connect("first")
 	expectEvents(browserEvents{changed: 1})
-	if app.browsers.onlineContext() == nil || app.browsers.status()["revision"] != choice {
+	if app.browsers.onlineContext("") == nil || app.browsers.status()["revision"] != choice {
 		t.Fatal("Reconnection did not restore the saved selection")
 	}
 	reconnected.Close()
@@ -94,7 +94,7 @@ func TestBrowserOfflineReportsLossOfConnectionWithoutWaitingForCollection(t *tes
 		t.Fatal(err)
 	}
 	expectEvents(browserEvents{changed: 1, selection: 1})
-	if app.browsers.onlineContext() == nil {
+	if app.browsers.onlineContext("") == nil {
 		t.Fatal("Manual selection did not restore availability")
 	}
 	connect("first").Close()
@@ -213,7 +213,7 @@ func TestBrowserBinaryStreamingAndQueue(t *testing.T) {
 func TestBrowserChunkBackpressureAndLimits(t *testing.T) {
 	app := browserTestApp(t)
 	browser := connectTestBrowser(t, app, "one", func(ctx context.Context, _ string, _ Object) (any, error) { <-ctx.Done(); return nil, ctx.Err() })
-	session := app.browsers.Capture().client.session
+	session := app.browsers.Capture("").client.session
 	id, operation, err := session.begin(context.Background(), Object{"name": "browser.fetch", "input": Object{}}, nil, true)
 	if err != nil {
 		t.Fatal(err)
@@ -330,7 +330,7 @@ func TestBrowserSharesWebPortAndReauthenticates(t *testing.T) {
 	app := browserTestApp(t)
 	first := connectTestBrowser(t, app, "one", nil)
 	selection := app.workspace.browserSelection().Revision
-	lease := app.browsers.Capture()
+	lease := app.browsers.Capture("")
 	events, cancel := app.Subscribe()
 	defer cancel()
 	if first.url != app.web.localURL() || len(app.web.listeners) != 1 {
@@ -354,7 +354,7 @@ func TestBrowserSharesWebPortAndReauthenticates(t *testing.T) {
 	if app.workspace.browserSelection().Revision != selection || app.browsers.status()["revision"] != selection {
 		t.Fatal("Reconnecting the same browser changed the saved selection")
 	}
-	if lease.Context.Err() == nil || app.browsers.Assert(lease) == nil || app.browsers.Capture().Revision == lease.Revision {
+	if lease.Context.Err() == nil || app.browsers.Assert(lease) == nil || app.browsers.Capture("").Revision == lease.Revision {
 		t.Fatal("Old browser work survived a new session")
 	}
 	for len(events) > 0 {
@@ -422,7 +422,7 @@ func TestFetchDiagnosticsRedaction(t *testing.T) {
 	diagnostics := &fetchDiagnostics{}
 	request, _ := http.NewRequest("GET", "https://example.test/start?api_key=secret", nil)
 	request.Header.Set("Authorization", "Bearer secret")
-	lease := app.browsers.Capture()
+	lease := app.browsers.Capture("")
 	response, err := traceFetch(request, networkExtensionFetch, lease.ID, diagnostics, func(request *http.Request) (*http.Response, error) {
 		return app.browsers.fetch(request, lease, app.networkQueue, browserFetchOptions{})
 	})
@@ -502,7 +502,7 @@ func TestBrowserDisconnectCancelsQueuedFetch(t *testing.T) {
 func TestBrowserRequestBodyIsSingleUseAndBounded(t *testing.T) {
 	app := browserTestApp(t)
 	browser := connectTestBrowser(t, app, "one", func(ctx context.Context, _ string, _ Object) (any, error) { <-ctx.Done(); return nil, ctx.Err() })
-	session := app.browsers.Capture().client.session
+	session := app.browsers.Capture("").client.session
 	for _, large := range []bool{false, true} {
 		bytes := []byte{0, 255, 128}
 		if large {

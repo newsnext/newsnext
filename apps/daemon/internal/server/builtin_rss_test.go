@@ -69,6 +69,9 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	}
 	for _, card := range state.Data.LiveCards {
 		address := text(object(card.Patch["params"])["url"])
+		if card.BrowserConnectionID != "" {
+			t.Fatal("OPML imports must follow the default extension")
+		}
 		if card.FeedID != rssFeedID || (address != "https://example.test/feed" && address != "https://example.test/untitled") {
 			t.Fatalf("OPML import lost the RSS identity or URL: %s", raw(card))
 		}
@@ -176,7 +179,7 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
 	}
 	fetches := object(result)["fetches"].([]Object)
-	if len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["complete"] != true || object(fetches[0])["browserId"] != nil {
+	if len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["complete"] != true || object(fetches[0])["browserConnectionId"] != nil {
 		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
 	}
 	beforeRequests := requests.Load()
@@ -286,6 +289,16 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	ctx := t.Context()
 	const endpoint = "https://forum.test/forum.php?mod=rss&fid=563&auth=0"
 	params := Object{"url": endpoint}
+	routes := func(url string) []any {
+		descriptor := bindingAction(t, app, "feed.get", Object{"feedId": rssFeedID, "params": Object{"url": url}})
+		return array(jsonValueForSchema(descriptor["network"]))
+	}
+	if network := routes(endpoint); len(network) != 1 || object(network[0])["transport"] != "extension.fetch" || object(network[0])["credentials"] != "include" {
+		t.Fatalf("Missing subscription permissions: %s", raw(network))
+	}
+	if len(routes("https://forum.test/other")) != 0 || len(routes("invalid")) != 0 {
+		t.Fatal("Only matching subscriptions should show extension permissions")
+	}
 	if _, required := app.collectionFeed(Card{FeedID: rssFeedID, Patch: Object{"params": params}}); !required {
 		t.Fatal("Credentialed subscription should pause when offline")
 	}
@@ -330,6 +343,18 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	if err == nil || errorValue(err).Code == "FEED_LOGIN_REQUIRED" {
 		t.Fatalf("Plain text error misidentified as login page: %v", err)
 	}
+	board := app.workspace.Read().Data.BoardOrder[0]
+	bindingAction(t, app, "board.update", Object{"boardId": board, "autoCollection": Object{"enabled": false, "intervalMs": 60000}})
+	created := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": params}})
+	card := Object{"cardId": created["cardId"]}
+	assertSubscription := func(url string) {
+		t.Helper()
+		state := bindingAction(t, app, "liveCard.load", card)
+		if !strings.Contains(string(raw(state["content"])), url) {
+			t.Fatalf("RSS expected %s, got %s", url, raw(state["content"]))
+		}
+	}
+	assertSubscription("https://forum.test/post")
 	connectTestBrowser(t, app, "other-browser", func(_ context.Context, name string, input Object) (any, error) {
 		if name != "browser.fetch" || input["url"] != endpoint {
 			return nil, fmt.Errorf("Unexpected second browser fetch")
@@ -343,6 +368,9 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	if err != nil || len(load.Result.Items) != 1 || !strings.Contains(string(load.Result.Items[0]), "https://forum.test/other") {
 		t.Fatalf("RSS reused a different browser's cache: %s %v", raw(load), err)
 	}
+	assertSubscription("https://forum.test/other")
+	bindingAction(t, app, "liveCard.configure", Object{"cardId": created["cardId"], "browserConnectionId": "forum-browser", "patch": Object{}})
+	assertSubscription("https://forum.test/post")
 }
 
 func TestRSSConfigRejectsInvalidRules(t *testing.T) {

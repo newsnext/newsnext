@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/solid-query"
 import { describe, expect, it } from "bun:test"
-import { createFeedQueryTarget, getFeedQueryKey } from "@/lib/feed/query-target"
+import { getFeedQueryKey } from "@/lib/feed/query-target"
 import { findFeedSnapshot } from "./feed-query"
 
 describe("Feed query keys", () => {
@@ -14,6 +14,7 @@ describe("Feed query keys", () => {
     expect(getFeedQueryKey(target)).toEqual([
       "feed",
       "github:trending",
+      undefined,
       3,
       { range: "daily" },
     ])
@@ -29,43 +30,54 @@ const feed = {
   id: "test:feed",
   version: 3,
   network: [],
-  metadata: { title: "Test feed" },
+  metadata: { title: ["Test feed"] },
   source: { color: "blue", title: "Test" },
 } as const
 
+const draft = { feedId: feed.id, version: feed.version, params: {} }
+
 describe("findFeedSnapshot", () => {
+  it("isolates draft previews by extension", () => {
+    const client = new QueryClient()
+    const work = { ...draft, browserConnectionId: "work" }
+    const result = { feed, items: [] }
+    client.setQueryData(getFeedQueryKey(work), { result })
+    expect(findFeedSnapshot(client, work)).toEqual(result)
+    expect(findFeedSnapshot(client, { ...draft, browserConnectionId: "personal" })).toBeUndefined()
+    expect(findFeedSnapshot(client, draft)).toBeUndefined()
+    client.clear()
+  })
+
   it("resolves the presentation snapshot for an unavailable Feed", () => {
     const queryClient = new QueryClient()
-    const target = createFeedQueryTarget(feed.id, feed, {})
     const result = { items: [], feed }
     queryClient.getQueryCache().build(
       queryClient,
       queryClient.defaultQueryOptions({
-        queryKey: getFeedQueryKey({ ...target, version: 2 }),
+        queryKey: getFeedQueryKey({ ...draft, version: 2 }),
       }),
     )
-    queryClient.setQueryData(getFeedQueryKey(target), { result })
+    queryClient.setQueryData(getFeedQueryKey(draft), { result })
 
-    expect(findFeedSnapshot(queryClient, feed.id, {})).toEqual<typeof result>(result)
-    expect(findFeedSnapshot(queryClient, "other:feed", {})).toBeUndefined()
+    expect(findFeedSnapshot(queryClient, draft)).toEqual<typeof result>(result)
+    expect(findFeedSnapshot(queryClient, { ...draft, feedId: "other:feed" })).toBeUndefined()
   })
 
   it("ignores invalid snapshot results that have no Feed snapshot", () => {
     const queryClient = new QueryClient()
-    const target = createFeedQueryTarget(feed.id, feed, {})
-    queryClient.setQueryData(getFeedQueryKey(target), { result: { items: [] } })
+    queryClient.setQueryData(getFeedQueryKey(draft), { result: { items: [] } })
 
-    expect(findFeedSnapshot(queryClient, feed.id, {})).toBeUndefined()
+    expect(findFeedSnapshot(queryClient, draft)).toBeUndefined()
   })
 
   it("matches the submitted draft even when the daemon normalizes its parameters", () => {
     const queryClient = new QueryClient()
     const params = { page: "02" }
     const result = { items: [], feed }
-    const target = createFeedQueryTarget(feed.id, feed, params)
+    const target = { ...draft, params }
     queryClient.setQueryData(getFeedQueryKey(target), { result, params: { page: 2 } })
 
-    expect(findFeedSnapshot(queryClient, feed.id, params)).toEqual<typeof result>(result)
-    expect(findFeedSnapshot(queryClient, feed.id, { page: 2 })).toBeUndefined()
+    expect(findFeedSnapshot(queryClient, target)).toEqual<typeof result>(result)
+    expect(findFeedSnapshot(queryClient, { ...draft, params: { page: 2 } })).toBeUndefined()
   })
 })

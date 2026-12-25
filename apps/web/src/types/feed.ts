@@ -10,6 +10,7 @@ export type LiveCardViewModel = Omit<FeedDescriptor, "id" | "metadata"> & {
   metadata: LiveCardMetadata
   id: string
   feedId: string
+  browserConnectionId?: string
   boardId: string | null
   createdAt?: number
   cardDefaults?: FeedDescriptor["metadata"]

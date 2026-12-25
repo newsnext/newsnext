@@ -177,7 +177,7 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if err := validateDataChanges(w.state.Data, next.Data); err != nil {
+	if err := validateDataChanges(w.state.Data, next.Data, &next.Browser); err != nil {
 		return nil, err
 	}
 	next.Revision++
@@ -263,12 +263,16 @@ func newApplicationData(name string) ApplicationData {
 }
 
 func validateData(data ApplicationData) error {
-	return validateDataChanges(ApplicationData{}, data)
+	return validateDataChanges(ApplicationData{}, data, nil)
 }
 
 // previous has already passed validation. Relationships still need a full
 // pass, but an identical Board projection has already passed its schema.
-func validateDataChanges(previous, data ApplicationData) error {
+func validateDataChanges(previous, data ApplicationData, connections *browserSelection) error {
+	// Reject stale picker submissions racing with removal or a profile relink.
+	unavailable := func(connectionID, previousID string) bool {
+		return connections != nil && connectionID != "" && connectionID != previousID && connections.index(connectionID) < 0
+	}
 	if data.Version != applicationDataVersion || len(data.BoardOrder) == 0 || data.Boards == nil || data.LiveCards == nil || data.LiveWidgets == nil {
 		return fail("WORKSPACE_INVALID_DATA", "Invalid Application data format")
 	}
@@ -285,6 +289,9 @@ func validateDataChanges(previous, data ApplicationData) error {
 			if !ok || cards[cardID] || card.Patch == nil || card.Source == nil || card.HistoryScopeID == "" {
 				return fail("WORKSPACE_INVALID_DATA", "Invalid LiveCard placement")
 			}
+			if unavailable(card.BrowserConnectionID, previous.LiveCards[cardID].BrowserConnectionID) {
+				return invalid("Unknown browser connection")
+			}
 			cards[cardID] = true
 			changed = changed || !reflect.DeepEqual(previous.LiveCards[cardID], card)
 		}
@@ -292,6 +299,9 @@ func validateDataChanges(previous, data ApplicationData) error {
 			widget, ok := data.LiveWidgets[widgetID]
 			if !ok || widgets[widgetID] {
 				return fail("WORKSPACE_INVALID_DATA", "Invalid Widget placement")
+			}
+			if unavailable(widget.BrowserConnectionID, previous.LiveWidgets[widgetID].BrowserConnectionID) {
+				return invalid("Unknown browser connection")
 			}
 			widgets[widgetID] = true
 			changed = changed || !reflect.DeepEqual(previous.LiveWidgets[widgetID], widget)

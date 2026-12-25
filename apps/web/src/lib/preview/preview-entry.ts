@@ -5,6 +5,7 @@ export interface PreviewRecord {
   item: NewsItem
   metadata?: FeedMetadata
   feedId?: string
+  browserConnectionId?: string
 }
 
 /** One normalization contract for every preview entry, owned by the global host. */
@@ -27,6 +28,7 @@ export function createPreviewEntryResolver() {
         : undefined
       const record: PreviewRecord = {
         item,
+        browserConnectionId: typeof entry.browserConnectionId === "string" ? entry.browserConnectionId : undefined,
         feedId: typeof entry.feedId === "string" ? entry.feedId : undefined,
         metadata: metadata && identity
           ? {

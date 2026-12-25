@@ -270,10 +270,8 @@ func (c *collector) start() (failure error) {
 				switch event.Name {
 				case "browser.selectionChanged":
 					c.rescheduleFeeds(true)
-					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "browser.changed":
-					// Reconnection can resume due work without changing selection.
-				case "browser.offline":
+					// Every connection can change the availability of a pinned stream.
 					c.app.events.publish(Event{Name: "collection.changed", Payload: Object{}})
 				case "source.catalogChanged":
 					c.rescheduleFeeds(false)
@@ -299,7 +297,7 @@ func (c *collector) rescheduleFeeds(browserOnly bool) {
 			continue
 		}
 		if browserOnly {
-			if _, requiresBrowser := c.app.collectionFeed(card); !requiresBrowser {
+			if _, requiresBrowser := c.app.collectionFeed(card); card.BrowserConnectionID != "" || !requiresBrowser && !p.waitBrowser {
 				continue
 			}
 		}
@@ -321,6 +319,16 @@ func (c *collector) streamKey(request string) string {
 	}
 	return request
 }
+
+// History normalization is independent of transport. Schedule separate work
+// when two cards with a common history use different browser sessions.
+func collectionKey(stream, connectionID string) string {
+	if connectionID == "" {
+		return stream
+	}
+	return fingerprint("browser-collection", []any{stream, connectionID})
+}
+
 func (c *collector) groups() map[string][]scopedCard {
 	if c.requestKeys == nil || c.cardsRevision != c.app.workspace.revision() {
 		data, revision := c.app.workspace.readDataRevision()
@@ -352,7 +360,7 @@ func (c *collector) groups() map[string][]scopedCard {
 	requests := map[string]bool{}
 	for _, card := range c.cards {
 		request := c.requestKeys[card.ID]
-		key := c.streamKey(request)
+		key := collectionKey(c.streamKey(request), card.Card.BrowserConnectionID)
 		requests[request] = true
 		groups[key] = append(groups[key], card)
 	}
@@ -403,7 +411,6 @@ func (c *collector) tick() time.Duration {
 	}
 	c.mu.Lock()
 	groups := c.groups()
-	online := c.app.browsers.onlineContext()
 	current := now()
 	next := current + 60000 // Recheck wall-clock deadlines during cache maintenance.
 	keys := []string{}
@@ -414,7 +421,7 @@ func (c *collector) tick() time.Duration {
 		}
 		if p := c.policies[key]; p != nil {
 			c.configurePolicy(p, interval)
-			if p.waitBrowser && online == nil {
+			if p.waitBrowser && c.app.browsers.onlineContext(cards[0].Card.BrowserConnectionID) == nil {
 				continue
 			}
 			if p.Next > current {
@@ -426,7 +433,7 @@ func (c *collector) tick() time.Duration {
 			continue
 		}
 		available, requiresBrowser := c.app.collectionFeed(cards[0].Card)
-		if available && (!requiresBrowser || online != nil) {
+		if available && (!requiresBrowser || c.app.browsers.onlineContext(cards[0].Card.BrowserConnectionID) != nil) {
 			keys = append(keys, key)
 		}
 	}
@@ -452,7 +459,7 @@ func (c *collector) tick() time.Duration {
 			c.probes[card.ID] = now()
 			c.active[key] = true
 			c.workers.Add(1)
-			go c.collect(card, key, online)
+			go c.collect(card, key, c.app.browsers.onlineContext(card.Card.BrowserConnectionID))
 			break
 		}
 	}
@@ -574,6 +581,7 @@ func (c *collector) collect(card scopedCard, key string, connection context.Cont
 			c.bindings[request] = resolved
 			c.grouped = nil
 		}
+		resolved = collectionKey(resolved, card.Card.BrowserConnectionID)
 		p := c.policies[resolved]
 		if p == nil {
 			p = newPolicy()
@@ -653,7 +661,6 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	streams := []any{}
-	online := c.app.browsers.onlineContext() != nil
 	for _, key := range keys {
 		cards := groups[key]
 		card := cards[0].Card
@@ -670,7 +677,7 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 			activity = "due"
 		}
 		_, requiresBrowser := c.app.collectionFeed(card)
-		if !online && (requiresBrowser || p.waitBrowser) || c.interval(cards) == 0 && !c.active[key] {
+		if (requiresBrowser || p.waitBrowser) && c.app.browsers.onlineContext(card.BrowserConnectionID) == nil || c.interval(cards) == 0 && !c.active[key] {
 			activity = "paused"
 		}
 		ids := []string{}
@@ -678,10 +685,11 @@ func (c *collector) Status(ctx context.Context) (any, error) {
 			ids = append(ids, card.ID)
 		}
 		slices.Sort(ids)
-		resolved := c.bindings[c.requestKeys[cards[0].ID]] != ""
+		dataset := c.bindings[c.requestKeys[cards[0].ID]]
+		resolved := dataset != ""
 		var count any
 		if resolved {
-			count = counts[key]
+			count = counts[dataset]
 		}
 		streams = append(streams, Object{"streamId": key, "feedId": card.FeedID, "historyScopeId": card.HistoryScopeID, "cardIds": ids, "resolved": resolved, "observationCount": count, "activity": activity, "policy": p.status()})
 	}

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
 import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
-import { eventually, fixture, write } from "@newsnext/tooling/daemon/dev/test-fixtures"
+import { browser, eventually, fixture, write } from "@newsnext/tooling/daemon/dev/test-fixtures"
 import { expect, it, onTestFinished } from "bun:test"
 
 const entrypoint = fileURLToPath(new URL(`../../../apps/cli/dist/newsnext${process.platform === "win32" ? ".exe" : ""}`, import.meta.url))
@@ -187,6 +187,28 @@ it("uses the server default when widget create omits --preset", async () => {
 it("uses the built-in SDK through eval", async () => {
   await fixture(async ({ root, endpoint }) => {
     expect(await cli(root, ["--ipc-name", basename(endpoint), "eval", "return await client.history.datasetPage({limit: 1})"])).toStrictEqual({ datasets: [], hasMore: false })
+  })
+})
+
+it("keeps CLI cards following the default unless the caller specifies a browser", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    const { peer } = await browser(endpoint, "first")
+    try {
+      const result = await cli<{ defaultId: string, bindings: (string | null)[] }>(root, ["--ipc-name", basename(endpoint), "eval", `
+        const { board, liveCard } = client.actions
+        const { boardId } = await board.create({ name: "RSS", autoCollection: { enabled: false, intervalMs: 60000 } })
+        const input = { boardId, feedId: "rss:feed", patch: {} }
+        await liveCard.create(input)
+        const { defaultBrowserConnectionId } = await client.status()
+        await liveCard.create({ ...input, browserConnectionId: defaultBrowserConnectionId })
+        const stored = await board.get({ boardId })
+        return { defaultId: (await client.status()).defaultBrowserConnectionId, bindings: stored.nowLayer.liveCards.map(card => card.browserConnectionId ?? null) }
+      `])
+      expect(result).toEqual({ defaultId: expect.any(String), bindings: [result.defaultId, null] })
+      expect(result.defaultId).not.toBe("first")
+    } finally {
+      peer.destroy()
+    }
   })
 })
 

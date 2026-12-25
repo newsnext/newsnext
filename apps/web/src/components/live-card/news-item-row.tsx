@@ -32,7 +32,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const itemRead = useItemRead(readIdentity)
   const owner = {}
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
-  const entry = createMemo(() => ({ value: props.item, feedId: images.feedId }))
+  const entry = createMemo(() => ({ value: props.item, feedId: images.feedId, browserConnectionId: images.browserConnectionId }))
   const itemLinkRef = { current: null as HTMLAnchorElement | null }
   const request = () => {
     const record = preview.resolve(entry())

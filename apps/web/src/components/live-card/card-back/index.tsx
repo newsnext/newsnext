@@ -25,7 +25,7 @@ export function LiveCardBack(props: LiveCardBackProps) {
 }
 function SavedLiveCardBack(props: LiveCardBackProps) {
   const i18n = useI18n()
-  const definition = useFeedDefinition(() => props.feed.feedId, () => props.active && !props.definitionMissing)
+  const definition = useFeedDefinition(() => props.feed.feedId, () => props.active && !props.definitionMissing, () => props.feed.paramsValue)
   const feed = createMemo(() => definition.data
     ? applyFeedDescriptor(props.feed, definition.data, props.feed.feedMetadata)
     : props.feed)

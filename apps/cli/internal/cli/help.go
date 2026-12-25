@@ -63,7 +63,7 @@ func commandTree(development bool) *cobra.Command {
 	create.Flags().String("preset", "", "Preset `name`: "+widgetPresetChoices())
 	create.Flags().Bool("force", false, "Overwrite existing files")
 	validate := add(widget, "validate [id]", "Validate Widget manifests", "Omit the ID to check all Widgets. Does not run data scripts.\nExits with code 1 if any manifest is invalid.", "newsnext widget validate\nnewsnext widget validate digest", cobra.MaximumNArgs(1))
-	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(browsers, ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host ego-lite", cobra.ArbitraryArgs)
+	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(presetBrowserIDs(), ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host brave zen", cobra.ArbitraryArgs)
 	install.Flags().String("current-dir", "", "Write a host manifest here for `family`: chromium-based or firefox-based")
 	install.Flags().Bool("registered", false, "Refresh existing NewsNext browser registrations")
 	native := add(root, "native-host", "", "", "", cobra.NoArgs)

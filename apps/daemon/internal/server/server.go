@@ -309,7 +309,7 @@ func (s *Server) requestStop(explicit bool) {
 	}
 }
 func (s *Server) rpc(ctx context.Context, method string, input json.RawMessage, peer *Peer) (any, error) {
-	if peer.BrowserID() != "" {
+	if peer.BrowserConnectionID() != "" {
 		return nil, fail("FORBIDDEN", "Browser RPC method is not allowed")
 	}
 	params := Object{}

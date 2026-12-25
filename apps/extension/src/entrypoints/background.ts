@@ -9,7 +9,6 @@ import { defineBackground } from "wxt/utils/define-background"
 import { BrowserFetchError } from "../browser/fetch-error"
 import { BrowserHttpConnection } from "../browser/http-connection"
 import { localWebURL } from "../browser/loopback-address"
-import { identifyBrowserPage } from "../browser/page-identity"
 import { RadarBadge } from "../browser/radar-badge"
 import { configureRequestRules } from "../browser/request-rules"
 import { accessSourceSecrets } from "../browser/source-secrets"
@@ -82,15 +81,16 @@ async function initializeConnection(): Promise<void> {
       connection.disconnect()
     })
   })
-  const stored = await browser.storage.local.get("browserId")
+  let { installationId } = await browser.storage.local.get("installationId")
   if (port !== connection)
     return
-  const browserId = typeof stored.browserId === "string" ? stored.browserId : crypto.randomUUID()
-  if (typeof stored.browserId !== "string")
-    await browser.storage.local.set({ browserId })
-  if (port !== connection)
-    return
-  connection.postMessage({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { id: browserId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
+  if (typeof installationId !== "string" || !installationId) {
+    installationId = crypto.randomUUID()
+    await browser.storage.local.set({ installationId })
+    if (port !== connection)
+      return
+  }
+  connection.postMessage({ type: "hello", protocolVersion: PROTOCOL_VERSION, browser: { installationId, browser: import.meta.env.BROWSER, extensionVersion: browser.runtime.getManifest().version } })
 }
 async function receive(connection: Port, raw: unknown): Promise<void> {
   if (port !== connection) return
@@ -151,8 +151,6 @@ async function receiveCommand(transport: BrowserHttpConnection, message: Browser
   }
 }
 async function execute(name: string, input: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
-  if (name === "browser.identify")
-    return identifyBrowserPage(input, signal)
   if (name === "browser.rules") {
     await configureRequestRules(input.rules as Parameters<typeof configureRequestRules>[0])
     return null
@@ -186,7 +184,7 @@ async function openNewsNext(): Promise<void> {
 }
 async function reportActionError(error: unknown, tabId?: number): Promise<void> {
   console.error(error)
-  await browser.action.setTitle({ tabId, title: `${String(error)}. Open NewsNext and try again.` })
+  await browser.action.setTitle({ tabId, title: http ? String(error) : browser.i18n.getMessage("connectProfile") })
   await browser.action.setBadgeText({ tabId, text: "!" })
 }
 export default defineBackground(() => {

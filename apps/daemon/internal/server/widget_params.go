@@ -47,7 +47,7 @@ func widgetCards(manifest Object, board Board) []string {
 
 // Match the Web host's widgetInputKey without broadcasting parameter values.
 // This is only a notification hint. Snapshot reads always resolve the full scope.
-func widgetInputKey(cards []string, params Object) string {
+func widgetInputKey(cards []string, params Object, connectionID string) string {
 	entries := make([]any, 0, len(params))
 	for _, name := range slices.Sorted(maps.Keys(params)) {
 		value := params[name]
@@ -57,7 +57,7 @@ func widgetInputKey(cards []string, params Object) string {
 		entries = append(entries, []any{name, value})
 	}
 	hash := fnv.New64a()
-	hash.Write([]byte(canonical([]any{cards, entries})))
+	hash.Write([]byte(canonical([]any{cards, entries, connectionID})))
 	return fmt.Sprintf("%016x", hash.Sum64())
 }
 

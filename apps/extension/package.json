@@ -9,7 +9,6 @@
     "typecheck": "bun run --bun wxt prepare && bun check"
   },
   "dependencies": {
-    "@newsnext/application": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*",
     "@newsnext/sdk": "workspace:*",
     "@newsnext/source-engine": "workspace:*",

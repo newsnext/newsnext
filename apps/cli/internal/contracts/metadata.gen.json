@@ -1,6 +1,6 @@
 {
   "version": "1.0.0-alpha.2",
-  "protocolVersion": 53,
+  "protocolVersion": 54,
   "environments": {
     "development": {
       "desktopName": "NewsNext Dev",

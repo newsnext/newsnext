@@ -6,12 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/MoeForge/moego/json"
 	"newsnext/cli/internal/contracts"
 	"newsnext/cli/internal/ipc"
+	"newsnext/server/runtime/browser"
 )
 
 // Write emits a browser Native Messaging frame, including startup errors.
@@ -32,8 +36,54 @@ func parseHello(data []byte) (contracts.Hello, error) {
 	return value, nil
 }
 
+// The app name is a display hint. The server resolves each installation to a saved connection.
+func browserName(reported, parent string, custom []browser.Browser) string {
+	family := reported
+	if reported == "chrome" {
+		family = browser.Chromium
+	}
+	app := parent
+	if bundle, _, ok := strings.Cut(parent, ".app/Contents/"); ok {
+		app = bundle + ".app"
+	}
+	// Compare applications rather than executable names. Different browsers
+	// can ship an executable named chrome or firefox, even in the same family.
+	if len(custom) != 0 && filepath.IsAbs(app) {
+		parentInfo, _ := os.Stat(app)
+		for _, b := range custom {
+			if b.Family != family {
+				continue
+			}
+			if b.App == app {
+				return b.ID
+			}
+			if parentInfo != nil {
+				if other, err := os.Stat(b.App); err == nil && os.SameFile(parentInfo, other) {
+					return b.ID
+				}
+			}
+		}
+	}
+	name := strings.ToLower(filepath.Base(app))
+	name = strings.TrimSuffix(strings.TrimSuffix(name, ".exe"), ".app")
+	// Opera GX on Windows can launch the host from Opera GX/<version>/opera.exe.
+	if family == browser.Chromium && name == "opera" {
+		dir := filepath.Dir(app)
+		for range 2 {
+			if b := browser.Identify(filepath.Base(dir)); b.ID == "opera-gx" {
+				return b.ID
+			}
+			dir = filepath.Dir(dir)
+		}
+	}
+	if b := browser.Identify(name); b.ID != "" && b.Family == family {
+		return b.ID
+	}
+	return reported
+}
+
 // Run authenticates a browser against an existing daemon without launching services.
-func Run(ctx context.Context, endpoint string, input io.Reader, output io.Writer) error {
+func Run(ctx context.Context, endpoint, root string, input io.Reader, output io.Writer) error {
 	var writing sync.Mutex
 	send := func(value any) error {
 		writing.Lock()
@@ -52,6 +102,8 @@ func Run(ctx context.Context, endpoint string, input io.Reader, output io.Writer
 		if *hello.ProtocolVersion != contracts.Data.ProtocolVersion {
 			return &ipc.RemoteError{Message: "Unsupported protocol version; reload the NewsNext browser extension and App", Data: map[string]any{"code": "PROTOCOL_INCOMPATIBLE"}}
 		}
+		custom, _ := browser.Load(root)
+		*hello.Browser.Browser = browserName(*hello.Browser.Browser, parentPath(), custom)
 		startup, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		if _, err := ipc.Wait(startup, endpoint); err != nil {

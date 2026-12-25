@@ -41,7 +41,7 @@ func (b *testBrowser) upload(path, content string, body io.Reader, headers http.
 	request.Header.Set("Authorization", "Bearer "+b.token)
 	return http.DefaultClient.Do(request)
 }
-func connectTestBrowser(t *testing.T, app *Server, browserID string, handler func(context.Context, string, Object) (any, error)) *testBrowser {
+func connectTestBrowser(t *testing.T, app *Server, connectionID string, handler func(context.Context, string, Object) (any, error)) *testBrowser {
 	t.Helper()
 	host, remote := net.Pipe()
 	serverPeer, peer := newPeer(host), newPeer(remote)
@@ -50,11 +50,13 @@ func connectTestBrowser(t *testing.T, app *Server, browserID string, handler fun
 	t.Cleanup(func() { cancel(); peer.Close(); serverPeer.Close() })
 	peer.closedHook = cancel
 	ready := make(chan Object, 1)
-	serverPeer.register = app.browsers.register
+	serverPeer.register = func(peer *Peer, input Object) error {
+		return app.browsers.registerInstallation(peer, input, connectionID)
+	}
 	peer.register = func(_ *Peer, input Object) error { ready <- input; return nil }
 	go serverPeer.read()
 	go peer.read()
-	if err := peer.Send(Object{"type": "register", "protocolVersion": contracts.ProtocolVersion, "browser": Object{"id": browserID, "browser": "Test", "extensionVersion": "1"}}); err != nil {
+	if err := peer.Send(Object{"type": "register", "protocolVersion": contracts.ProtocolVersion, "browser": Object{"installationId": "installation-" + connectionID, "browser": "Test", "extensionVersion": "1"}}); err != nil {
 		t.Fatal(err)
 	}
 	select {

@@ -51,7 +51,6 @@
       "name": "@newsnext/extension",
       "version": "1.0.0-alpha.2",
       "dependencies": {
-        "@newsnext/application": "workspace:*",
         "@newsnext/internal-contracts": "workspace:*",
         "@newsnext/sdk": "workspace:*",
         "@newsnext/source-engine": "workspace:*",

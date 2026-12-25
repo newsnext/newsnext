@@ -1356,40 +1356,448 @@ func (msgs Messages) Browser() string {
 	return Catalog.Format(msgs.locale, "browser", nil)
 }
 
-// Browsers says "Extension connection"
+// AddConnection says "Add connection"
 // in the language the app shows.
-func Browsers() string {
-	return Catalog.Say("browsers", nil)
+func AddConnection() string {
+	return Catalog.Say("addConnection", nil)
 }
 
-// Browsers says "Extension connection"
+// AddConnection says "Add connection"
 // in the language of msgs.
-func (msgs Messages) Browsers() string {
-	return Catalog.Format(msgs.locale, "browsers", nil)
+func (msgs Messages) AddConnection() string {
+	return Catalog.Format(msgs.locale, "addConnection", nil)
 }
 
-// DetectedBrowsers says "Detected browsers"
+// Back says "Back"
 // in the language the app shows.
-func DetectedBrowsers() string {
-	return Catalog.Say("detectedBrowsers", nil)
+func Back() string {
+	return Catalog.Say("back", nil)
 }
 
-// DetectedBrowsers says "Detected browsers"
+// Back says "Back"
 // in the language of msgs.
-func (msgs Messages) DetectedBrowsers() string {
-	return Catalog.Format(msgs.locale, "detectedBrowsers", nil)
+func (msgs Messages) Back() string {
+	return Catalog.Format(msgs.locale, "back", nil)
 }
 
-// NoDetectedBrowsers says "No supported browsers detected."
+// ConnectionNameHint says "e.g. Work"
 // in the language the app shows.
-func NoDetectedBrowsers() string {
-	return Catalog.Say("noDetectedBrowsers", nil)
+func ConnectionNameHint() string {
+	return Catalog.Say("connectionNameHint", nil)
 }
 
-// NoDetectedBrowsers says "No supported browsers detected."
+// ConnectionNameHint says "e.g. Work"
 // in the language of msgs.
-func (msgs Messages) NoDetectedBrowsers() string {
-	return Catalog.Format(msgs.locale, "noDetectedBrowsers", nil)
+func (msgs Messages) ConnectionNameHint() string {
+	return Catalog.Format(msgs.locale, "connectionNameHint", nil)
+}
+
+// ReconnectHelp says "Open the original browser profile and check that the NewsNext extension is enabled."
+// in the language the app shows.
+func ReconnectHelp() string {
+	return Catalog.Say("reconnectHelp", nil)
+}
+
+// ReconnectHelp says "Open the original browser profile and check that the NewsNext extension is enabled."
+// in the language of msgs.
+func (msgs Messages) ReconnectHelp() string {
+	return Catalog.Format(msgs.locale, "reconnectHelp", nil)
+}
+
+// ManageConnection says "Manage connection"
+// in the language the app shows.
+func ManageConnection() string {
+	return Catalog.Say("manageConnection", nil)
+}
+
+// ManageConnection says "Manage connection"
+// in the language of msgs.
+func (msgs Messages) ManageConnection() string {
+	return Catalog.Format(msgs.locale, "manageConnection", nil)
+}
+
+// ConnectionName says "Connection name"
+// in the language the app shows.
+func ConnectionName() string {
+	return Catalog.Say("connectionName", nil)
+}
+
+// ConnectionName says "Connection name"
+// in the language of msgs.
+func (msgs Messages) ConnectionName() string {
+	return Catalog.Format(msgs.locale, "connectionName", nil)
+}
+
+// ChooseReplacement says "Choose the new connection"
+// in the language the app shows.
+func ChooseReplacement() string {
+	return Catalog.Say("chooseReplacement", nil)
+}
+
+// ChooseReplacement says "Choose the new connection"
+// in the language of msgs.
+func (msgs Messages) ChooseReplacement() string {
+	return Catalog.Format(msgs.locale, "chooseReplacement", nil)
+}
+
+// RelinkConnection says "Restore links"
+// in the language the app shows.
+func RelinkConnection() string {
+	return Catalog.Say("relinkConnection", nil)
+}
+
+// RelinkConnection says "Restore links"
+// in the language of msgs.
+func (msgs Messages) RelinkConnection() string {
+	return Catalog.Format(msgs.locale, "relinkConnection", nil)
+}
+
+// RelinkHint says "Link your cards and widgets to the new connection after reinstalling the extension."
+// in the language the app shows.
+func RelinkHint() string {
+	return Catalog.Say("relinkHint", nil)
+}
+
+// RelinkHint says "Link your cards and widgets to the new connection after reinstalling the extension."
+// in the language of msgs.
+func (msgs Messages) RelinkHint() string {
+	return Catalog.Format(msgs.locale, "relinkHint", nil)
+}
+
+// ConfirmRelink says "Merge connections"
+// in the language the app shows.
+func ConfirmRelink() string {
+	return Catalog.Say("confirmRelink", nil)
+}
+
+// ConfirmRelink says "Merge connections"
+// in the language of msgs.
+func (msgs Messages) ConfirmRelink() string {
+	return Catalog.Format(msgs.locale, "confirmRelink", nil)
+}
+
+// RelinkHelp says "After reinstalling the extension, enable it in the same browser. Once the new connection appears, you can link your c…"
+// in the language the app shows.
+func RelinkHelp() string {
+	return Catalog.Say("relinkHelp", nil)
+}
+
+// RelinkHelp says "After reinstalling the extension, enable it in the same browser. Once the new connection appears, you can link your c…"
+// in the language of msgs.
+func (msgs Messages) RelinkHelp() string {
+	return Catalog.Format(msgs.locale, "relinkHelp", nil)
+}
+
+// ConfirmRelinkHelp says "Check the signed-in account before merging. Your existing cards and widgets will use the selected connection’s acco…"
+// in the language the app shows.
+func ConfirmRelinkHelp() string {
+	return Catalog.Say("confirmRelinkHelp", nil)
+}
+
+// ConfirmRelinkHelp says "Check the signed-in account before merging. Your existing cards and widgets will use the selected connection’s acco…"
+// in the language of msgs.
+func (msgs Messages) ConfirmRelinkHelp() string {
+	return Catalog.Format(msgs.locale, "confirmRelinkHelp", nil)
+}
+
+// DisconnectBeforeRemoval says "To remove this connection, disable the NewsNext extension in this profile first."
+// in the language the app shows.
+func DisconnectBeforeRemoval() string {
+	return Catalog.Say("disconnectBeforeRemoval", nil)
+}
+
+// DisconnectBeforeRemoval says "To remove this connection, disable the NewsNext extension in this profile first."
+// in the language of msgs.
+func (msgs Messages) DisconnectBeforeRemoval() string {
+	return Catalog.Format(msgs.locale, "disconnectBeforeRemoval", nil)
+}
+
+// RemoveConnection says "Remove connection"
+// in the language the app shows.
+func RemoveConnection() string {
+	return Catalog.Say("removeConnection", nil)
+}
+
+// RemoveConnection says "Remove connection"
+// in the language of msgs.
+func (msgs Messages) RemoveConnection() string {
+	return Catalog.Format(msgs.locale, "removeConnection", nil)
+}
+
+// RemoveConnectionHelp says "Switch any cards or widgets using this connection to another one first. The extension will stay installed."
+// in the language the app shows.
+func RemoveConnectionHelp() string {
+	return Catalog.Say("removeConnectionHelp", nil)
+}
+
+// RemoveConnectionHelp says "Switch any cards or widgets using this connection to another one first. The extension will stay installed."
+// in the language of msgs.
+func (msgs Messages) RemoveConnectionHelp() string {
+	return Catalog.Format(msgs.locale, "removeConnectionHelp", nil)
+}
+
+// ChangeDefaultBeforeRemoval says "Set another connection as the default before removing this one."
+// in the language the app shows.
+func ChangeDefaultBeforeRemoval() string {
+	return Catalog.Say("changeDefaultBeforeRemoval", nil)
+}
+
+// ChangeDefaultBeforeRemoval says "Set another connection as the default before removing this one."
+// in the language of msgs.
+func (msgs Messages) ChangeDefaultBeforeRemoval() string {
+	return Catalog.Format(msgs.locale, "changeDefaultBeforeRemoval", nil)
+}
+
+// InstallInProfile says "Other profiles in the same browser connect when you install the extension."
+// in the language the app shows.
+func InstallInProfile() string {
+	return Catalog.Say("installInProfile", nil)
+}
+
+// InstallInProfile says "Other profiles in the same browser connect when you install the extension."
+// in the language of msgs.
+func (msgs Messages) InstallInProfile() string {
+	return Catalog.Format(msgs.locale, "installInProfile", nil)
+}
+
+// AddBrowser says "Other browser"
+// in the language the app shows.
+func AddBrowser() string {
+	return Catalog.Say("addBrowser", nil)
+}
+
+// AddBrowser says "Other browser"
+// in the language of msgs.
+func (msgs Messages) AddBrowser() string {
+	return Catalog.Format(msgs.locale, "addBrowser", nil)
+}
+
+// EditBrowser says "Edit browser"
+// in the language the app shows.
+func EditBrowser() string {
+	return Catalog.Say("editBrowser", nil)
+}
+
+// EditBrowser says "Edit browser"
+// in the language of msgs.
+func (msgs Messages) EditBrowser() string {
+	return Catalog.Format(msgs.locale, "editBrowser", nil)
+}
+
+// BrowserApplication says "Application"
+// in the language the app shows.
+func BrowserApplication() string {
+	return Catalog.Say("browserApplication", nil)
+}
+
+// BrowserApplication says "Application"
+// in the language of msgs.
+func (msgs Messages) BrowserApplication() string {
+	return Catalog.Format(msgs.locale, "browserApplication", nil)
+}
+
+// ChooseBrowser says "Choose app…"
+// in the language the app shows.
+func ChooseBrowser() string {
+	return Catalog.Say("chooseBrowser", nil)
+}
+
+// ChooseBrowser says "Choose app…"
+// in the language of msgs.
+func (msgs Messages) ChooseBrowser() string {
+	return Catalog.Format(msgs.locale, "chooseBrowser", nil)
+}
+
+// BrowserName says "Browser name"
+// in the language the app shows.
+func BrowserName() string {
+	return Catalog.Say("browserName", nil)
+}
+
+// BrowserName says "Browser name"
+// in the language of msgs.
+func (msgs Messages) BrowserName() string {
+	return Catalog.Format(msgs.locale, "browserName", nil)
+}
+
+// BrowserFamily says "Browser type"
+// in the language the app shows.
+func BrowserFamily() string {
+	return Catalog.Say("browserFamily", nil)
+}
+
+// BrowserFamily says "Browser type"
+// in the language of msgs.
+func (msgs Messages) BrowserFamily() string {
+	return Catalog.Format(msgs.locale, "browserFamily", nil)
+}
+
+// BrowserDirectory says "Config folder"
+// in the language the app shows.
+func BrowserDirectory() string {
+	return Catalog.Say("browserDirectory", nil)
+}
+
+// BrowserDirectory says "Config folder"
+// in the language of msgs.
+func (msgs Messages) BrowserDirectory() string {
+	return Catalog.Format(msgs.locale, "browserDirectory", nil)
+}
+
+// BrowserRegistry says "Registry key under HKCU\\Software"
+// in the language the app shows.
+func BrowserRegistry() string {
+	return Catalog.Say("browserRegistry", nil)
+}
+
+// BrowserRegistry says "Registry key under HKCU\\Software"
+// in the language of msgs.
+func (msgs Messages) BrowserRegistry() string {
+	return Catalog.Format(msgs.locale, "browserRegistry", nil)
+}
+
+// ChooseDirectory says "Choose…"
+// in the language the app shows.
+func ChooseDirectory() string {
+	return Catalog.Say("chooseDirectory", nil)
+}
+
+// ChooseDirectory says "Choose…"
+// in the language of msgs.
+func (msgs Messages) ChooseDirectory() string {
+	return Catalog.Format(msgs.locale, "chooseDirectory", nil)
+}
+
+// BrowserDuplicate says "This browser is already listed or its name is taken."
+// in the language the app shows.
+func BrowserDuplicate() string {
+	return Catalog.Say("browserDuplicate", nil)
+}
+
+// BrowserDuplicate says "This browser is already listed or its name is taken."
+// in the language of msgs.
+func (msgs Messages) BrowserDuplicate() string {
+	return Catalog.Format(msgs.locale, "browserDuplicate", nil)
+}
+
+// BrowserInvalid says "Check the browser name and configuration path."
+// in the language the app shows.
+func BrowserInvalid() string {
+	return Catalog.Say("browserInvalid", nil)
+}
+
+// BrowserInvalid says "Check the browser name and configuration path."
+// in the language of msgs.
+func (msgs Messages) BrowserInvalid() string {
+	return Catalog.Format(msgs.locale, "browserInvalid", nil)
+}
+
+// SaveBrowser says "Save"
+// in the language the app shows.
+func SaveBrowser() string {
+	return Catalog.Say("saveBrowser", nil)
+}
+
+// SaveBrowser says "Save"
+// in the language of msgs.
+func (msgs Messages) SaveBrowser() string {
+	return Catalog.Format(msgs.locale, "saveBrowser", nil)
+}
+
+// RemoveBrowser says "Remove"
+// in the language the app shows.
+func RemoveBrowser() string {
+	return Catalog.Say("removeBrowser", nil)
+}
+
+// RemoveBrowser says "Remove"
+// in the language of msgs.
+func (msgs Messages) RemoveBrowser() string {
+	return Catalog.Format(msgs.locale, "removeBrowser", nil)
+}
+
+// ConfirmRemoveBrowser says "Confirm removal"
+// in the language the app shows.
+func ConfirmRemoveBrowser() string {
+	return Catalog.Say("confirmRemoveBrowser", nil)
+}
+
+// ConfirmRemoveBrowser says "Confirm removal"
+// in the language of msgs.
+func (msgs Messages) ConfirmRemoveBrowser() string {
+	return Catalog.Format(msgs.locale, "confirmRemoveBrowser", nil)
+}
+
+// RemoveBrowserHelp says "Only the custom settings will be removed. The extension and existing connections will stay in place."
+// in the language the app shows.
+func RemoveBrowserHelp() string {
+	return Catalog.Say("removeBrowserHelp", nil)
+}
+
+// RemoveBrowserHelp says "Only the custom settings will be removed. The extension and existing connections will stay in place."
+// in the language of msgs.
+func (msgs Messages) RemoveBrowserHelp() string {
+	return Catalog.Format(msgs.locale, "removeBrowserHelp", nil)
+}
+
+// ConnectBrowser says "Choose a browser"
+// in the language the app shows.
+func ConnectBrowser() string {
+	return Catalog.Say("connectBrowser", nil)
+}
+
+// ConnectBrowser says "Choose a browser"
+// in the language of msgs.
+func (msgs Messages) ConnectBrowser() string {
+	return Catalog.Format(msgs.locale, "connectBrowser", nil)
+}
+
+// ConnectBrowserHelp says "Read pages that require sign-in and add cards from the web with Radar."
+// in the language the app shows.
+func ConnectBrowserHelp() string {
+	return Catalog.Say("connectBrowserHelp", nil)
+}
+
+// ConnectBrowserHelp says "Read pages that require sign-in and add cards from the web with Radar."
+// in the language of msgs.
+func (msgs Messages) ConnectBrowserHelp() string {
+	return Catalog.Format(msgs.locale, "connectBrowserHelp", nil)
+}
+
+// BrowserConnect says "Connect"
+// in the language the app shows.
+func BrowserConnect() string {
+	return Catalog.Say("browserConnect", nil)
+}
+
+// BrowserConnect says "Connect"
+// in the language of msgs.
+func (msgs Messages) BrowserConnect() string {
+	return Catalog.Format(msgs.locale, "browserConnect", nil)
+}
+
+// BrowserConfiguring says "Setting up the connection…"
+// in the language the app shows.
+func BrowserConfiguring() string {
+	return Catalog.Say("browserConfiguring", nil)
+}
+
+// BrowserConfiguring says "Setting up the connection…"
+// in the language of msgs.
+func (msgs Messages) BrowserConfiguring() string {
+	return Catalog.Format(msgs.locale, "browserConfiguring", nil)
+}
+
+// BrowserSetupFailed says "Setup failed"
+// in the language the app shows.
+func BrowserSetupFailed() string {
+	return Catalog.Say("browserSetupFailed", nil)
+}
+
+// BrowserSetupFailed says "Setup failed"
+// in the language of msgs.
+func (msgs Messages) BrowserSetupFailed() string {
+	return Catalog.Format(msgs.locale, "browserSetupFailed", nil)
 }
 
 // InstallExtension says "Install extension"
@@ -1404,6 +1812,162 @@ func (msgs Messages) InstallExtension() string {
 	return Catalog.Format(msgs.locale, "installExtension", nil)
 }
 
+// ConnectAfterInstall says "Enable the NewsNext extension to connect."
+// in the language the app shows.
+func ConnectAfterInstall() string {
+	return Catalog.Say("connectAfterInstall", nil)
+}
+
+// ConnectAfterInstall says "Enable the NewsNext extension to connect."
+// in the language of msgs.
+func (msgs Messages) ConnectAfterInstall() string {
+	return Catalog.Format(msgs.locale, "connectAfterInstall", nil)
+}
+
+// ExtensionStore says "{browser} store"
+// in the language the app shows.
+func ExtensionStore(browser string) string {
+	return Catalog.Say("extensionStore", map[string]any{"browser": browser})
+}
+
+// ExtensionStore says "{browser} store"
+// in the language of msgs.
+func (msgs Messages) ExtensionStore(browser string) string {
+	return Catalog.Format(msgs.locale, "extensionStore", map[string]any{"browser": browser})
+}
+
+// ExtensionPackageHint says "View extension packages on GitHub."
+// in the language the app shows.
+func ExtensionPackageHint() string {
+	return Catalog.Say("extensionPackageHint", nil)
+}
+
+// ExtensionPackageHint says "View extension packages on GitHub."
+// in the language of msgs.
+func (msgs Messages) ExtensionPackageHint() string {
+	return Catalog.Format(msgs.locale, "extensionPackageHint", nil)
+}
+
+// ExtensionStoreUnavailable says "The store link isn’t available yet."
+// in the language the app shows.
+func ExtensionStoreUnavailable() string {
+	return Catalog.Say("extensionStoreUnavailable", nil)
+}
+
+// ExtensionStoreUnavailable says "The store link isn’t available yet."
+// in the language of msgs.
+func (msgs Messages) ExtensionStoreUnavailable() string {
+	return Catalog.Format(msgs.locale, "extensionStoreUnavailable", nil)
+}
+
+// BrowserWaiting says "Waiting for the extension…"
+// in the language the app shows.
+func BrowserWaiting() string {
+	return Catalog.Say("browserWaiting", nil)
+}
+
+// BrowserWaiting says "Waiting for the extension…"
+// in the language of msgs.
+func (msgs Messages) BrowserWaiting() string {
+	return Catalog.Format(msgs.locale, "browserWaiting", nil)
+}
+
+// ReconnectBrowser says "Reconnect"
+// in the language the app shows.
+func ReconnectBrowser() string {
+	return Catalog.Say("reconnectBrowser", nil)
+}
+
+// ReconnectBrowser says "Reconnect"
+// in the language of msgs.
+func (msgs Messages) ReconnectBrowser() string {
+	return Catalog.Format(msgs.locale, "reconnectBrowser", nil)
+}
+
+// BrowserDiagnostics says "Troubleshoot connection"
+// in the language the app shows.
+func BrowserDiagnostics() string {
+	return Catalog.Say("browserDiagnostics", nil)
+}
+
+// BrowserDiagnostics says "Troubleshoot connection"
+// in the language of msgs.
+func (msgs Messages) BrowserDiagnostics() string {
+	return Catalog.Format(msgs.locale, "browserDiagnostics", nil)
+}
+
+// BrowserCheckExtension says "Open the browser and check that the {name} extension is installed and enabled."
+// in the language the app shows.
+func BrowserCheckExtension(name string) string {
+	return Catalog.Say("browserCheckExtension", map[string]any{"name": name})
+}
+
+// BrowserCheckExtension says "Open the browser and check that the {name} extension is installed and enabled."
+// in the language of msgs.
+func (msgs Messages) BrowserCheckExtension(name string) string {
+	return Catalog.Format(msgs.locale, "browserCheckExtension", map[string]any{"name": name})
+}
+
+// BrowserDefault says "Default"
+// in the language the app shows.
+func BrowserDefault() string {
+	return Catalog.Say("browserDefault", nil)
+}
+
+// BrowserDefault says "Default"
+// in the language of msgs.
+func (msgs Messages) BrowserDefault() string {
+	return Catalog.Format(msgs.locale, "browserDefault", nil)
+}
+
+// BrowserDefaultOffline says "Default · Offline"
+// in the language the app shows.
+func BrowserDefaultOffline() string {
+	return Catalog.Say("browserDefaultOffline", nil)
+}
+
+// BrowserDefaultOffline says "Default · Offline"
+// in the language of msgs.
+func (msgs Messages) BrowserDefaultOffline() string {
+	return Catalog.Format(msgs.locale, "browserDefaultOffline", nil)
+}
+
+// SetDefaultBrowser says "Set as default"
+// in the language the app shows.
+func SetDefaultBrowser() string {
+	return Catalog.Say("setDefaultBrowser", nil)
+}
+
+// SetDefaultBrowser says "Set as default"
+// in the language of msgs.
+func (msgs Messages) SetDefaultBrowser() string {
+	return Catalog.Format(msgs.locale, "setDefaultBrowser", nil)
+}
+
+// BrowserDefaultHelp says "Cards and widgets use the default connection unless you choose one. Cards added through Radar keep their original con…"
+// in the language the app shows.
+func BrowserDefaultHelp() string {
+	return Catalog.Say("browserDefaultHelp", nil)
+}
+
+// BrowserDefaultHelp says "Cards and widgets use the default connection unless you choose one. Cards added through Radar keep their original con…"
+// in the language of msgs.
+func (msgs Messages) BrowserDefaultHelp() string {
+	return Catalog.Format(msgs.locale, "browserDefaultHelp", nil)
+}
+
+// NoDetectedBrowsers says "No browsers found. Select Other browser to add one manually."
+// in the language the app shows.
+func NoDetectedBrowsers() string {
+	return Catalog.Say("noDetectedBrowsers", nil)
+}
+
+// NoDetectedBrowsers says "No browsers found. Select Other browser to add one manually."
+// in the language of msgs.
+func (msgs Messages) NoDetectedBrowsers() string {
+	return Catalog.Format(msgs.locale, "noDetectedBrowsers", nil)
+}
+
 // BrowserRecheck says "Check again"
 // in the language the app shows.
 func BrowserRecheck() string {
@@ -1414,42 +1978,6 @@ func BrowserRecheck() string {
 // in the language of msgs.
 func (msgs Messages) BrowserRecheck() string {
 	return Catalog.Format(msgs.locale, "browserRecheck", nil)
-}
-
-// BridgeValid says "Bridge configured"
-// in the language the app shows.
-func BridgeValid() string {
-	return Catalog.Say("bridgeValid", nil)
-}
-
-// BridgeValid says "Bridge configured"
-// in the language of msgs.
-func (msgs Messages) BridgeValid() string {
-	return Catalog.Format(msgs.locale, "bridgeValid", nil)
-}
-
-// BridgeMissing says "Bridge not configured"
-// in the language the app shows.
-func BridgeMissing() string {
-	return Catalog.Say("bridgeMissing", nil)
-}
-
-// BridgeMissing says "Bridge not configured"
-// in the language of msgs.
-func (msgs Messages) BridgeMissing() string {
-	return Catalog.Format(msgs.locale, "bridgeMissing", nil)
-}
-
-// BridgeInvalid says "Invalid bridge"
-// in the language the app shows.
-func BridgeInvalid() string {
-	return Catalog.Say("bridgeInvalid", nil)
-}
-
-// BridgeInvalid says "Invalid bridge"
-// in the language of msgs.
-func (msgs Messages) BridgeInvalid() string {
-	return Catalog.Format(msgs.locale, "bridgeInvalid", nil)
 }
 
 // NoConnectedBrowsers says "No browser extensions connected."
@@ -1464,25 +1992,13 @@ func (msgs Messages) NoConnectedBrowsers() string {
 	return Catalog.Format(msgs.locale, "noConnectedBrowsers", nil)
 }
 
-// UsingBrowser says "Browser to use"
-// in the language the app shows.
-func UsingBrowser() string {
-	return Catalog.Say("usingBrowser", nil)
-}
-
-// UsingBrowser says "Browser to use"
-// in the language of msgs.
-func (msgs Messages) UsingBrowser() string {
-	return Catalog.Format(msgs.locale, "usingBrowser", nil)
-}
-
-// BrowserDisconnected says "Disconnected"
+// BrowserDisconnected says "Offline"
 // in the language the app shows.
 func BrowserDisconnected() string {
 	return Catalog.Say("browserDisconnected", nil)
 }
 
-// BrowserDisconnected says "Disconnected"
+// BrowserDisconnected says "Offline"
 // in the language of msgs.
 func (msgs Messages) BrowserDisconnected() string {
 	return Catalog.Format(msgs.locale, "browserDisconnected", nil)
@@ -1500,13 +2016,13 @@ func (msgs Messages) BrowserConnected() string {
 	return Catalog.Format(msgs.locale, "browserConnected", nil)
 }
 
-// BrowserExtensionStatus says "Browser extension: {status}"
+// BrowserExtensionStatus says "Default connection: {status}"
 // in the language the app shows.
 func BrowserExtensionStatus(status string) string {
 	return Catalog.Say("browserExtensionStatus", map[string]any{"status": status})
 }
 
-// BrowserExtensionStatus says "Browser extension: {status}"
+// BrowserExtensionStatus says "Default connection: {status}"
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionStatus(status string) string {
 	return Catalog.Format(msgs.locale, "browserExtensionStatus", map[string]any{"status": status})
@@ -3072,37 +3588,37 @@ func (msgs Messages) CollectionFailedBody(feed string) string {
 	return Catalog.Format(msgs.locale, "collectionFailedBody", map[string]any{"feed": feed})
 }
 
-// BrowserExtensionOfflineTitle says "Browser extension offline"
+// BrowserExtensionOfflineTitle says "Default browser connection offline"
 // in the language the app shows.
 func BrowserExtensionOfflineTitle() string {
 	return Catalog.Say("browserExtensionOfflineTitle", nil)
 }
 
-// BrowserExtensionOfflineTitle says "Browser extension offline"
+// BrowserExtensionOfflineTitle says "Default browser connection offline"
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionOfflineTitle() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineTitle", nil)
 }
 
-// BrowserExtensionOfflineBody says "Reconnect the selected extension or choose another browser to resume browser requests."
+// BrowserExtensionOfflineBody says "Open the original profile or choose another default in Browser integration."
 // in the language the app shows.
 func BrowserExtensionOfflineBody() string {
 	return Catalog.Say("browserExtensionOfflineBody", nil)
 }
 
-// BrowserExtensionOfflineBody says "Reconnect the selected extension or choose another browser to resume browser requests."
+// BrowserExtensionOfflineBody says "Open the original profile or choose another default in Browser integration."
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionOfflineBody() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineBody", nil)
 }
 
-// BrowserExtensionOfflineDescription says "Notify when the selected browser extension disconnects."
+// BrowserExtensionOfflineDescription says "Notify when the default browser connection goes offline."
 // in the language the app shows.
 func BrowserExtensionOfflineDescription() string {
 	return Catalog.Say("browserExtensionOfflineDescription", nil)
 }
 
-// BrowserExtensionOfflineDescription says "Notify when the selected browser extension disconnects."
+// BrowserExtensionOfflineDescription says "Notify when the default browser connection goes offline."
 // in the language of msgs.
 func (msgs Messages) BrowserExtensionOfflineDescription() string {
 	return Catalog.Format(msgs.locale, "browserExtensionOfflineDescription", nil)

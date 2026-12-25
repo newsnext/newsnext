@@ -13,7 +13,8 @@ import (
 // is persisted even below 50 items so history is consulted only once per input.
 type cardSnapshot struct {
 	Load
-	TimelineInitialized bool `json:"timelineInitialized,omitempty"`
+	BrowserConnectionID string `json:"browserConnectionId,omitempty"`
+	TimelineInitialized bool   `json:"timelineInitialized,omitempty"`
 }
 
 func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, load Load) (Load, error) {

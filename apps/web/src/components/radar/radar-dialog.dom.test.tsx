@@ -20,7 +20,7 @@ vi.mock("./radar-deck", () => ({ RadarDeck: (props: { suggestions: unknown[], on
 let dispose: () => void
 let client: QueryClient
 const ticket = "x".repeat(43)
-const response = (result: unknown[]) => Response.json({ result })
+const response = (suggestions: unknown[]) => Response.json({ result: { connection: { id: "test", browser: "chrome", extensionVersion: "1" }, suggestions } })
 async function settle() {
   flush()
   await resolve(() => undefined)
@@ -144,4 +144,31 @@ it("skips the exit delay with reduced motion", async () => {
   await vi.waitFor(() => expect(document.querySelector("[data-radar-deck] button")?.textContent).toBe("Create 1"))
   document.querySelector<HTMLButtonElement>("[data-radar-deck] button")!.click()
   expect(mocks.close).toHaveBeenCalledExactlyOnceWith()
+})
+
+it("names the issuing profile without repeating discovery or changing the default", async () => {
+  const connection = { id: "work-id", browser: "chrome", extensionVersion: "1" }
+  mocks.fetch.mockResolvedValueOnce(Response.json({ result: { connection: { ...connection, renameTicket: "rename-only" }, suggestions: [{ id: "suggestion" }] } }))
+  await openRadar(ticket)
+  const button = () => document.querySelector<HTMLButtonElement>("button[title=\"renameConnection\"]")
+  await vi.waitFor(async () => {
+    await settle()
+    expect(button()?.textContent).toContain("Chrome")
+  })
+  button()!.click()
+  await settle()
+  const field = document.querySelector<HTMLInputElement>("input[name=\"name\"]")!
+  field.value = "Work"
+  field.dispatchEvent(new Event("input", { bubbles: true }))
+  await settle()
+  mocks.fetch.mockResolvedValueOnce(Response.json({ result: { ...connection, name: "Work" } }))
+  field.form!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }))
+  await vi.waitFor(async () => {
+    await settle()
+    expect(button()?.textContent).toBe("Chrome · Work")
+  })
+  expect(mocks.fetch).toHaveBeenLastCalledWith("/api/radar", expect.objectContaining({
+    body: JSON.stringify({ browserConnectionId: "work-id", renameTicket: "rename-only", name: "Work" }),
+  }))
+  expect(mocks.close).not.toHaveBeenCalled()
 })

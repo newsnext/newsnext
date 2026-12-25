@@ -232,6 +232,13 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		if widgetUsesBoard(manifest) {
 			entry["usesBoard"] = true
 		}
+		for _, route := range array(manifest["network"]) {
+			rule := feedNetworkRule{Transport: text(object(route)["transport"])}
+			if rule.usesBrowser() {
+				entry["usesBrowser"] = true
+				break
+			}
+		}
 		if icon := text(manifest["icon"]); icon != "" {
 			entry["icon"] = "/widgets/" + id + "/" + icon
 		}
@@ -249,6 +256,19 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		entries = append(entries, entry)
 	}
 	i.mu.Lock()
+	// Nested Feeds and Plugins can require an extension without a Widget network rule.
+	// Keep observed usage only while the same loader and dependencies are installed.
+	browserRevisions := map[string]string{}
+	for _, prior := range i.entries {
+		if prior["usesBrowser"] == true {
+			browserRevisions[text(prior["id"])] = text(prior["dataRevision"])
+		}
+	}
+	for _, entry := range entries {
+		if browserRevisions[text(entry["id"])] == entry["dataRevision"] {
+			entry["usesBrowser"] = true
+		}
+	}
 	changed := canonical(i.entries) != canonical(entries)
 	if changed || canonical(i.definitions) != canonical(definitions) {
 		i.revision++
@@ -271,6 +291,21 @@ func (i *widgets) Refresh(ctx context.Context) error {
 	}
 	return nil
 }
+func (i *widgets) noteBrowserUse(id string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for _, entry := range i.entries {
+		if entry["id"] != id {
+			continue
+		}
+		if entry["usesBrowser"] != true {
+			entry["usesBrowser"] = true
+			i.app.events.publish(Event{Name: "daemon.statusChanged", Payload: Object{}})
+		}
+		return
+	}
+}
+
 func (i *widgets) Entries() []Object { i.mu.RLock(); defer i.mu.RUnlock(); return clone(i.entries) }
 func (i *widgets) ViewFile(id, name string) (string, error) {
 	i.mu.RLock()
@@ -382,9 +417,11 @@ func materializeWidgetItems(value any) (Object, error) {
 }
 
 type widgetCacheScope struct {
-	ObservedThrough int64    `json:"observedThrough,omitempty"`
-	CardIDs         []string `json:"cardIds"`
-	Params          Object   `json:"params"`
+	BrowserConnectionID string   `json:"browserConnectionId,omitempty"`
+	BrowserRevision     string   `json:"browserRevision,omitempty"`
+	ObservedThrough     int64    `json:"observedThrough,omitempty"`
+	CardIDs             []string `json:"cardIds"`
+	Params              Object   `json:"params"`
 }
 
 type widgetExecution struct {
@@ -398,7 +435,7 @@ func (i *widgets) cardChangeRevision(ctx context.Context) (int64, error) {
 	return revision, err
 }
 
-func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []string, params Object) (string, map[string][]scopedCard, error) {
+func widgetCacheKey(data ApplicationData, id, connectionID string, manifest Object, cardIDs []string, params Object) (string, map[string][]scopedCard, error) {
 	cards := []scopedCard{}
 	for _, id := range cardIDs {
 		card, ok := data.LiveCards[id]
@@ -434,13 +471,15 @@ func widgetCacheKey(data ApplicationData, id string, manifest Object, cardIDs []
 		}
 		scopeValues[name] = values
 	}
-	key := id + ":" + fingerprint("widget-data", widgetDataIdentity(manifest)) + ":" + fingerprint("widget-scope", []any{scopeValues, cardIDs, params})
+	scope := []any{scopeValues, cardIDs, params, connectionID}
+	key := id + ":" + fingerprint("widget-data", widgetDataIdentity(manifest)) + ":" + fingerprint("widget-scope", scope)
 	return key, scopes, nil
 }
 
 type widgetDataRequest struct {
 	// A saved placement supplies the definition, Board scope and overrides together.
 	liveWidgetID string
+	connectionID string
 	widgetID     string
 	cardIDs      []string
 	params       Object
@@ -453,12 +492,19 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	id, cardIDs, overrides := request.widgetID, request.cardIDs, request.params
 	var boardID string
 	if instance := request.liveWidgetID; instance != "" {
-		boardID, _ = nextLayer.locate(workspace, instance)
-		if boardID == "" {
+		placement, ok := workspace.LiveWidgets[instance]
+		if !ok || id != "" && placement.WidgetID != id {
 			return nil, invalid("Widget is unavailable")
 		}
-		placement := workspace.LiveWidgets[instance]
-		id, overrides = placement.WidgetID, object(placement.Patch["params"])
+		request.connectionID = placement.BrowserConnectionID
+		// Frame SDK calls supply explicit inputs but inherit the hosting placement's extension.
+		if id == "" {
+			boardID, _ = nextLayer.locate(workspace, instance)
+			if boardID == "" {
+				return nil, invalid("Widget is unavailable")
+			}
+			id, overrides = placement.WidgetID, object(placement.Patch["params"])
+		}
 	}
 	directory := i.directory(id)
 	manifest, err := i.manifest(directory)
@@ -482,16 +528,21 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	if err != nil {
 		return nil, err
 	}
-	key, scopes, err := widgetCacheKey(workspace, id, manifest, cardIDs, params)
+	key, scopes, err := widgetCacheKey(workspace, id, request.connectionID, manifest, cardIDs, params)
 	if err != nil {
 		return nil, err
 	}
-	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs", key + ":failure"}, true)
+	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs", key + ":failure", key + ":scope"}, true)
 	if err != nil {
 		return nil, err
 	}
 	cached, hasCache := cache[key]
+	var previousScope widgetCacheScope
+	json.Unmarshal(cache[key+":scope"].Value, &previousScope)
 	readSnapshot := func(errors []any) (any, error) {
+		if previousScope.BrowserRevision != "" {
+			i.noteBrowserUse(id)
+		}
 		var data any
 		if err := json.Unmarshal(cached.Value, &data); err != nil {
 			return nil, err
@@ -513,6 +564,11 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 		return readSnapshot(errors)
 	}
+	var lease *BrowserLease
+	if object(manifest["loader"])["type"] == "custom" {
+		lease = i.app.browsers.Capture(request.connectionID)
+	}
+	currentSession := previousScope.BrowserRevision == "" || (lease != nil && previousScope.BrowserRevision == lease.Revision && i.app.browsers.Assert(lease) == nil)
 	previous := map[string]string{}
 	json.Unmarshal(cache[key+":inputs"].Value, &previous)
 	files := widgetDataFiles(manifest)
@@ -528,11 +584,11 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		duration, _ := widgetInterval(value)
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
-	if trigger == "visible" && hasCache && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
+	if trigger == "visible" && hasCache && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
 		return readSnapshot([]any{})
 	}
 	notify := func() {
-		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params)}})
+		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params, request.connectionID)}})
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
@@ -588,7 +644,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		if loader["type"] == "custom" {
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
 			defer cancel()
-			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}})
+			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}}, lease)
 			if err != nil {
 				return nil, err
 			}
@@ -624,9 +680,16 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if encoded == nil {
 					encoded = raw(data)
 				}
+				scope := widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: request.connectionID}
+				if lease != nil && lease.Used.Load() {
+					if err := i.app.browsers.Assert(lease); err != nil {
+						return nil, err
+					}
+					scope.BrowserRevision = lease.Revision
+				}
 				entries := map[string]json.RawMessage{
 					key: encoded, key + ":inputs": raw(inputs),
-					key + ":scope": raw(widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough}),
+					key + ":scope": raw(scope),
 				}
 				if failed {
 					entries[key+":failure"] = raw(false)
@@ -660,6 +723,9 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 	}
 	workKey := key + ":" + fingerprint("widget-inputs", inputs)
+	if lease != nil {
+		workKey += ":" + lease.Revision
+	}
 	result, err := i.running.do(ctx, i.app.ctx, workKey, run)
 	if result != nil && result.observedThrough < requiredThrough {
 		// The joined run started before the change. Once it finishes, any new
@@ -675,6 +741,11 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			}
 		}
 		return nil, err
+	}
+	if request.liveWidgetID != "" {
+		if err := i.app.workspace.checkWidgetBrowser(request.liveWidgetID, id, request.connectionID); err != nil {
+			return nil, err
+		}
 	}
 	return result.value, nil
 }

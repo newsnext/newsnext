@@ -17,8 +17,8 @@ const images = new LRUCache<string, ImageProxyResult>({
 })
 const pending = new Map<string, ImageRequest>()
 
-function imageKey(src: string, feedId?: string): string {
-  return JSON.stringify([getDaemonBackend(), feedId, src])
+function imageKey(src: string, feedId?: string, browserConnectionId?: string): string {
+  return JSON.stringify([getDaemonBackend(), feedId, browserConnectionId, src])
 }
 
 export function invalidateProxyImages(): void {
@@ -26,9 +26,9 @@ export function invalidateProxyImages(): void {
   pending.clear()
 }
 
-export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: string): Promise<ImageProxyResult> {
+export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: string, browserConnectionId?: string): Promise<ImageProxyResult> {
   signal.throwIfAborted()
-  const key = imageKey(src, feedId)
+  const key = imageKey(src, feedId, browserConnectionId)
   const cached = images.get(key)
   if (cached)
     return cached
@@ -43,7 +43,7 @@ export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: 
       result: daemonFetch("/api/image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: src, feedId }),
+        body: JSON.stringify({ url: src, feedId, browserConnectionId }),
         signal: controller.signal,
       }).then(async (response) => {
         if (!response.ok)
@@ -104,4 +104,4 @@ export async function loadProxyImage(src: string, signal: AbortSignal, feedId?: 
   })
 }
 
-loadProxyImage.cached = (src: string, feedId?: string) => /^https?:\/\//i.test(src) ? images.get(imageKey(src, feedId)) : undefined
+loadProxyImage.cached = (src: string, feedId?: string, browserConnectionId?: string) => /^https?:\/\//i.test(src) ? images.get(imageKey(src, feedId, browserConnectionId)) : undefined

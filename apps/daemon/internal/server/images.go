@@ -16,8 +16,8 @@ const nativeImageTimeout = 5 * time.Second
 
 var imageRequestPolicy = requestPolicy{concurrency: 6}
 
-func (s *Server) image(response http.ResponseWriter, request *http.Request, address, feedID string) error {
-	result, transport, err := s.loadImage(request.Context(), address, feedID)
+func (s *Server) image(response http.ResponseWriter, request *http.Request, address, feedID, connectionID string) error {
+	result, transport, err := s.loadImage(request.Context(), address, feedID, connectionID)
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func (s *Server) image(response http.ResponseWriter, request *http.Request, addr
 	return err
 }
 
-func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageResult, string, error) {
+func (s *Server) loadImage(ctx context.Context, address, feedID, connectionID string) (imageResult, string, error) {
 	if len(address) > 8192 {
 		return imageResult{}, "", invalid("Invalid image URL")
 	}
@@ -74,7 +74,7 @@ func (s *Server) loadImage(ctx context.Context, address, feedID string) (imageRe
 	keyParts := []any{address, transport, rule.Context, rule.Credentials, rule.Headers}
 	var lease *BrowserLease
 	if rule.usesBrowser() {
-		lease = s.browsers.Capture()
+		lease = s.browsers.Capture(connectionID)
 		if err := s.browsers.Assert(lease); err != nil {
 			return imageResult{}, "", err
 		}

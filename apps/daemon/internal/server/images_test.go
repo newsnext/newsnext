@@ -25,7 +25,7 @@ func rejectNativeImages(app *Server) *atomic.Int32 {
 
 func TestImageRejectsInvalidURLs(t *testing.T) {
 	for _, address := range []string{"https://user:secret@image.example.test/a.png", "file:///tmp/a.png", "data:image/png;base64,AA=="} {
-		err := (&Server{}).image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), address, "")
+		err := (&Server{}).image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), address, "", "")
 		if err == nil || errorValue(err).Code != "INVALID_PARAMS" {
 			t.Fatalf("Invalid image URL accepted: %q, %v", address, err)
 		}
@@ -151,7 +151,7 @@ func TestImageWithBrowserCredentialsSkipsReusableCaches(t *testing.T) {
 	for i := range 2 {
 		generation.Store(int32(i))
 		response := httptest.NewRecorder()
-		if err := app.image(response, httptest.NewRequest(http.MethodPost, "/", nil), "https://example.test/avatar.png", "images:cached"); err != nil {
+		if err := app.image(response, httptest.NewRequest(http.MethodPost, "/", nil), "https://example.test/avatar.png", "images:cached", ""); err != nil {
 			t.Fatal(err)
 		}
 		if response.Body.String() != strconv.Itoa(i) || response.Header().Get("X-NewsNext-Image-Cache-Ms") != "" {
@@ -211,7 +211,7 @@ func TestImageResolvesRulesWithoutFeedExecutionAndScopesCache(t *testing.T) {
 	load := func() {
 		t.Helper()
 		response := httptest.NewRecorder()
-		if err := app.image(response, httptest.NewRequest(http.MethodPost, "/", nil), "https://example.test/avatar.png", "images:cached"); err != nil {
+		if err := app.image(response, httptest.NewRequest(http.MethodPost, "/", nil), "https://example.test/avatar.png", "images:cached", ""); err != nil {
 			t.Fatal(err)
 		}
 		if response.Body.String() != "image" || response.Header().Get("Cache-Control") != "no-store" {
@@ -236,7 +236,7 @@ func TestImageResolvesRulesWithoutFeedExecutionAndScopesCache(t *testing.T) {
 	if fetches.Load() != 3 || updates.Load() != 3 {
 		t.Fatal("Browser switch reused cached image or rules")
 	}
-	app.browsers.Capture().client.peer.Close()
+	app.browsers.Capture("").client.peer.Close()
 	connectTestBrowser(t, app, "two", handler)
 	if _, err := app.browsers.Select("two"); err != nil {
 		t.Fatal(err)
@@ -280,7 +280,7 @@ func TestImageCoalescesRequestsAndCancelsOnBrowserSwitch(t *testing.T) {
 	})
 	connectTestBrowser(t, app, "two", func(context.Context, string, Object) (any, error) { return nil, nil })
 	load := func(address string, done chan error) {
-		done <- app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), address, "images:cached")
+		done <- app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), address, "images:cached", "")
 	}
 	done := make(chan error, 2)
 	go load("https://example.test/a.png", done)
@@ -356,7 +356,7 @@ func TestImageRejectsUpstreamFailuresAndOversize(t *testing.T) {
 		return response, nil
 	})
 	for _, host := range []string{"status", "html", "large"} {
-		if err := app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), "https://"+host+".test/a.png", ""); err == nil {
+		if err := app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), "https://"+host+".test/a.png", "", ""); err == nil {
 			t.Fatal("Invalid image accepted", host)
 		}
 	}

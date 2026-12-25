@@ -62,7 +62,7 @@ func (b *browsers) acquireRules(ctx context.Context, lease *BrowserLease, plan b
 				}
 			}
 			r.mu.Unlock()
-			_, err := b.Execute(ctx, Object{"name": "browser.rules", "input": Object{"rules": plan.rules}}, lease, "")
+			_, err := b.Execute(ctx, Object{"name": "browser.rules", "input": Object{"rules": plan.rules}}, lease)
 			r.mu.Lock()
 			r.updating = false
 			r.revision = plan.revision

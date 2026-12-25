@@ -27,7 +27,7 @@ function FeedIconImage(props: {
   loading?: FeedIconProps["loading"]
 }): JSX.Element {
   const imageScope = useContext(ImageRequestContext)
-  const source = createMemo(() => [props.icon, props.appOwned ? undefined : imageScope.feedId, imageScope.revision])
+  const source = createMemo(() => [props.icon, props.appOwned ? undefined : imageScope.feedId, props.appOwned ? undefined : imageScope.browserConnectionId, imageScope.revision])
   const [failed, setFailed] = createSignal(() => {
     source()
     return false

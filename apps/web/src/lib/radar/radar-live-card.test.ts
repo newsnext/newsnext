@@ -40,6 +40,14 @@ describe("shared collection metadata across Radar and loading", () => {
     return { suggestion: suggestions[0]! }
   }
 
+  it("keeps the issuing extension through preview, edits and creation", () => {
+    const { suggestion } = fixture()
+    const bound = { ...suggestion, browserConnectionId: "work" }
+    const draft = { params: { owner: "other" } }
+    expect(createRadarLiveCardInput(bound, draft).browserConnectionId).toBe("work")
+    expect(applyFeedDescriptor(createRadarLiveCard(bound, draft), suggestion.feed).browserConnectionId).toBe("work")
+  })
+
   it("stores only discovered defaults and drops them if the draft target changes", () => {
     const { suggestion } = fixture()
     const metadata = { title: ["Discovered"] }

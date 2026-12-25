@@ -123,12 +123,12 @@ func TestSummaryPreservesInvalidWidgetDetails(t *testing.T) {
 }
 
 func TestStatusSummaryDistinguishesBrowserStates(t *testing.T) {
-	value := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":3,"paths":{"config":"/server-config","sources":"/server-sources","widgets":"/server-widgets"},"browsers":[{"id":"selected","browser":"chrome","extensionVersion":"1.0","connected":true},{"id":"offline","browser":"firefox","connected":false}],"selectedBrowserId":"selected"}`)
+	value := json.RawMessage(`{"pid":42,"daemonVersion":"1.0.0","sourceCount":3,"paths":{"config":"/server-config","sources":"/server-sources","widgets":"/server-widgets"},"browsers":[{"id":"selected","browser":"chrome","extensionVersion":"1.0","connected":true},{"id":"offline","browser":"firefox","connected":false}],"defaultBrowserConnectionId":"selected"}`)
 	var output bytes.Buffer
 	if err := printSummary(&output, "status", value, configuration{Production: true, Root: "/cli-config"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"production", "1 connected", "connected, selected", "disconnected", "Disabled", "/server-config", "/server-sources", "/server-widgets", "3 local"} {
+	for _, text := range []string{"production", "1 connected", "connected, default", "disconnected", "Disabled", "/server-config", "/server-sources", "/server-widgets", "3 local"} {
 		if !strings.Contains(output.String(), text) {
 			t.Errorf("missing %q in status: %s", text, &output)
 		}

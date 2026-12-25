@@ -281,7 +281,9 @@ of specific Bun releases and canary revisions.
   the optional network rules in the configuration root’s `rss.json` at startup.
   Select network rules per URL. Default RSS uses unthrottled native HTTP. Only
   browser-routed subscriptions depend on browser selection for collection and caching.
-  Preserve Source/Feed IDs and `historyScopeId`; browser selection is application-wide.
+  Preserve Source/Feed IDs and `historyScopeId` when changing a card's transport.
+  New extension-bound cards start with a history scope for their originating
+  browser. Group collection policies by both stream and browser binding.
 - Discover Sources at startup and resolve definitions on demand, with one shared
   initialization per Source. Snapshot/summary reads must never enter a VM; omitted
   snapshot `definition` means unresolved, while `null` means unavailable. Full
@@ -414,7 +416,7 @@ of specific Bun releases and canary revisions.
   Write single cache entries in autocommit mode so the driver can group
   concurrent commits. Write related cache entries in one explicit transaction.
   Current versions are storage 1, application data 15, SQLite 26
-  and Native Messaging 50.
+  and Native Messaging 54.
 - Each Source, Widget and eval execution gets a fresh cancellable moejs VM with 256 MiB and four
   baseline concurrent slots. Each execution running longer than one second lends
   one temporary slot until it finishes, capped at eight running VMs total. Queue
@@ -679,23 +681,40 @@ of specific Bun releases and canary revisions.
 - The daemon serves the application over HTTP. Web access and LAN binding
   follow the configured listener. Keep the native Settings credential scoped to
   the owning process and loopback, including when browser access is disabled.
-  Require that session for HTTP settings, browser selection, listener management,
+  Require that session for HTTP settings, browser connection management, listener management,
   reset, daemon diagnostics and `developer.runFeed` with a supplied manifest.
   Web clients may run installed Feeds. LAN Board access is
   intended for trusted networks. Keep desktop credentials and Radar tickets out
   of URLs, persistent storage and Widget frames.
-- Browser identity uses a per-document challenge with exact top-level HTTP(S)
-  origin checks, separate from selected-browser identity. Capture the selected
-  browser per execution and reject stale results after switching. Reconnecting
-  the selected browser rotates the execution session without changing the saved
-  selection or forcing a refresh of all browser-dependent Feeds.
+- Multiple profiles of one browser can connect concurrently. The extension
+  sends its local installation UUID as `installationId` during authentication.
+  Assign a separate daemon-owned connection ID and save the mapping and optional name
+  on successful HTTP connection. List saved connections even while offline.
+  Never expose installation UUIDs as application connection IDs.
+  `defaultBrowserConnectionId`
+  is the saved default. LiveCards and LiveWidgets can override it with
+  `browserConnectionId`. A null override in a configure Action restores the default.
+  Radar previews and cards created through Radar inherit the issuing extension
+  from the ticket. Other creation paths, including RSS, OPML and CLI, leave
+  the binding unset unless explicitly supplied. Resolve the current default
+  at execution time for unbound instances.
+  Capture one session per execution, including nested Feed and Plugin calls.
+  Keep pinned sessions independent of default changes. Pause disconnected
+  bindings until the same extension reconnects. Reject stale results after
+  switching and rotate the session on reconnect without changing the binding.
+  Only a confirmed relink from desktop Settings can replace the installation
+  for an offline connection. Consume an unused online connection of the same
+  browser and retire its session. Preserve the original ID, name and bindings.
+  Removal requires an offline, unused connection. Check for references while
+  holding the Workspace lock.
 - Deliver Radar launches only to the authenticated desktop event stream.
   Reuse a separate MyGo Panel on the active desktop of the display under
   the pointer. Show it without activating or moving the main
   window. Hide on blur, dismissal or successful creation. Release the panel
   after five hidden minutes and cancel release on reuse. Load `/radar.html`
   without the main Router, Board preload or a second event stream. Read fresh
-  state before consuming each discovery ticket. Pass the scoped ticket to the
+  state before consuming each discovery ticket. Radar can rename its issuing
+  connection with a separate short-lived, session-scoped grant. Pass the scoped ticket to the
   matching origin after the panel is ready. Require a connected desktop and
   revoke undelivered tickets. Never open a browser tab for extension Radar.
   Use the requesting extension to inspect the source tab. Accept only a scoped

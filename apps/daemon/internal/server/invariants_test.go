@@ -334,7 +334,8 @@ func TestBrowserRadarRequiresTicket(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	desktop, _ := openApplicationStream(t, ctx, app, http.Header{"Authorization": {"Bearer native"}})
-	_, err = app.browserRPC(t.Context(), "browser.openRadar", "originating-browser", Object{"tabId": 7, "url": "https://example.test/"})
+	issuer := connectAccount(t, app, "originating-browser", "work")
+	_, err = app.browserRPC(t.Context(), "browser.openRadar", issuer.client, Object{"tabId": 7, "url": "https://example.test/"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,6 +360,17 @@ func TestBrowserRadarRequiresTicket(t *testing.T) {
 	}
 	if response := invoke(app.URL(), loopback, input); response.Code < 400 {
 		t.Fatalf("A completed ticket was reusable: %d", response.Code)
+	}
+	// A second launch must stay with its issuing session even if the same
+	// installation reconnects before the panel consumes its ticket.
+	if _, err := app.browserRPC(t.Context(), "browser.openRadar", issuer.client, Object{"tabId": 8, "url": "https://example.test/"}); err != nil {
+		t.Fatal(err)
+	}
+	stale := object(desktop("radar.open").Payload)
+	issuer.client.peer.Close()
+	connectAccount(t, app, issuer.ID, "new")
+	if response := invoke(app.URL(), loopback, Object{"ticket": stale["ticket"]}); !strings.Contains(response.Body.String(), "BROWSER_DISCONNECTED") {
+		t.Fatalf("stale Radar ticket: %d %s", response.Code, response.Body)
 	}
 	if response := invoke(app.URL(), loopback, Object{"feedUrl": "https://example.test/feed"}); response.Code != 400 {
 		t.Fatalf("Direct RSS subscription returned %d", response.Code)
@@ -460,13 +472,13 @@ func TestBrowserSelectionCancelsCapturedExecution(t *testing.T) {
 	one := connectTestBrowser(t, app, "one", handler)
 	connectTestBrowser(t, app, "two", handler)
 	manager := app.browsers
-	if manager.status()["selectedBrowserId"] != "one" {
+	if manager.status()["defaultBrowserConnectionId"] != "one" {
 		t.Fatal("New browser replaced selection")
 	}
-	lease := manager.Capture()
+	lease := manager.Capture("")
 	finished := make(chan error, 1)
 	go func() {
-		_, err := manager.Execute(context.Background(), Object{"name": "browser.rules", "input": Object{"rules": []any{}}}, lease, "")
+		_, err := manager.Execute(context.Background(), Object{"name": "browser.rules", "input": Object{"rules": []any{}}}, lease)
 		finished <- err
 	}()
 	for !lease.Used.Load() {
@@ -484,7 +496,7 @@ func TestBrowserSelectionCancelsCapturedExecution(t *testing.T) {
 		t.Fatal("Selection did not cancel execution")
 	}
 	one.peer.Close()
-	if manager.status()["selectedBrowserId"] != "two" {
+	if manager.status()["defaultBrowserConnectionId"] != "two" {
 		t.Fatal("Unselected disconnect changed selection")
 	}
 }

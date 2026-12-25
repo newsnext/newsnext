@@ -16,7 +16,7 @@ const object = <T extends TProperties>(properties: T) => Type.Object(properties,
 const empty = object({})
 const action = object({ name: text, input: record })
 export const widgetCreatePresets = ["live-card", "data-only", "word-cloud", "custom", "view-only"] as const
-const widgetInput = { widgetId: id, cardIds: Type.Optional(strings), params: Type.Optional(record) }
+const widgetInput = { widgetId: id, liveWidgetId: Type.Optional(id), cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
 const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_READ_ITEM_BATCH }) })
@@ -85,8 +85,10 @@ export const rpcInputSchemas = {
   "app.invalidateFeedRequests": empty,
   "app.action": action,
   "app.patchSettings": object({ patch: record }),
-  "app.selectBrowser": object({ browserId: text }),
-  "app.identifyBrowser": object({ origin: text, challenge: text }),
+  "app.selectBrowser": object({ browserConnectionId: id }),
+  "app.renameBrowserConnection": object({ browserConnectionId: id, name: text }),
+  "app.removeBrowserConnection": object({ browserConnectionId: id }),
+  "app.relinkBrowserConnection": object({ browserConnectionId: id, replacementId: id }),
   "app.checkWebPort": object({ port }),
   "app.updateWebAccess": object({ lanAccess: Type.Boolean(), enabled: Type.Optional(Type.Boolean()), port: Type.Optional(port) }),
   "app.ranking": object({ cardId: text, id: Type.Optional(id), url: text, feedVersion: version, params: record }),

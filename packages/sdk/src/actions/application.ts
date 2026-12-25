@@ -33,7 +33,12 @@ const LiveCardPatchSchema = Type.Unsafe<LiveCardPatch>(strictObject({
   params: Type.Optional(RecordValue),
 }))
 
+const BrowserConnectionOverride = Type.Optional(Type.Union([Identifier, Type.Null()], {
+  description: "Saved connection ID from client.status().browsers. Set null to follow the default connection.",
+}))
+
 const LiveCardCreationParams = Type.Object({
+  browserConnectionId: Type.Optional(Identifier),
   metadata: Type.Optional(FeedMetadataSchema),
   patch: LiveCardPatchSchema,
   feedId: FeedIdParam,
@@ -52,6 +57,7 @@ const SourceIdentityResult = strictObject({
 })
 
 const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
+  browserConnectionId: Type.Optional(Identifier),
   cardId: Identifier,
   createdAt: Type.Number(),
   metadata: Type.Optional(FeedMetadataSchema),
@@ -82,6 +88,7 @@ const LiveWidgetLayoutResult = strictObject({
 })
 
 const LiveWidgetFields = {
+  browserConnectionId: Type.Optional(Identifier),
   createdAt: Type.Integer({ minimum: 0 }),
   layout: LiveWidgetLayoutResult,
   liveWidgetId: Identifier,
@@ -243,6 +250,7 @@ const liveWidgetCreateAction = defineActionContract({
   description: "Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query.",
   params: Type.Object({
     boardId: BoardIdParam,
+    browserConnectionId: Type.Optional(Identifier),
     size: WidgetInstallSizeParams,
     widgetId: WidgetIdParam,
   }, { additionalProperties: false }),
@@ -288,6 +296,7 @@ const liveWidgetConfigureAction = defineActionContract({
   kind: "mutation",
   description: "Merge sparse overrides into a LiveWidget. Null resets a section to widget.json defaults. Returns the updated placement.",
   params: Type.Object({
+    browserConnectionId: BrowserConnectionOverride,
     liveWidgetId: LiveWidgetIdParam,
     patch: Type.Object({
       params: Type.Optional(Type.Union([Type.Null(), Type.Record(Type.String(), Type.Unknown())])),
@@ -366,9 +375,7 @@ const liveCardCreateAction = defineActionContract({
   description: "Create a configured LiveCard in one Board. Use metadata for card-specific Feed defaults and patch.metadata for personal overrides. Returns the created LiveCard.",
   params: Type.Object({
     boardId: BoardIdParam,
-    metadata: Type.Optional(FeedMetadataSchema),
-    patch: LiveCardPatchSchema,
-    feedId: FeedIdParam,
+    ...LiveCardCreationParams.properties,
   }, { additionalProperties: false }),
   result: LiveCardCreatedResult,
 })
@@ -378,6 +385,7 @@ const liveCardConfigureAction = defineActionContract({
   kind: "mutation",
   description: "Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query.",
   params: Type.Object({
+    browserConnectionId: BrowserConnectionOverride,
     cardId: CardIdParam,
     patch: LiveCardPatchSchema,
   }, { additionalProperties: false }),
@@ -435,8 +443,8 @@ const feedListAction = defineActionContract({
 const feedGetAction = defineActionContract({
   name: "feed.get",
   kind: "query",
-  description: "Get one available Feed descriptor.",
-  params: Type.Object({ feedId: FeedIdParam }, { additionalProperties: false }),
+  description: "Get one available Feed descriptor. Supply params for RSS to include the subscription's matching extension rule.",
+  params: Type.Object({ feedId: FeedIdParam, params: Type.Optional(RecordValue) }, { additionalProperties: false }),
   result: typedObjectResult<FeedDescriptor>(),
 })
 

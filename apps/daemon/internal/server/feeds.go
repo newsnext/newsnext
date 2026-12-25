@@ -54,7 +54,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	if !execution.mayUseBrowser() {
 		lease = nil
 	} else if lease == nil {
-		lease = s.browsers.Capture()
+		lease = s.browsers.Capture("")
 	}
 	params, err := normalizeFeedParams(ctx, feed, requested)
 	if err != nil {
@@ -255,7 +255,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 		if len(tabURLs) > 0 {
 			input["tabUrls"] = tabURLs
 		}
-		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": input}, lease, "")
+		data, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": input}, lease)
 		if err != nil {
 			return err
 		}
@@ -350,7 +350,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 			if len(accepted) == 0 {
 				return nil, nil
 			}
-			_, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions, "updates": accepted}}, lease, "")
+			_, err := s.browsers.Execute(ctx, Object{"name": "browser.secrets", "input": Object{"scope": secretID, "definitions": definitions, "updates": accepted}}, lease)
 			return nil, scriptHostError(err)
 		}
 	}
@@ -366,7 +366,11 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 			case "actions.list", "actions.execute":
 				ctx = context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
 			case "cache.getMany", "cache.putMany":
-				request["namespace"] = "widget-" + fingerprint("widget-cache", []any{source.ID, request["namespace"]})
+				scope := []any{source.ID, request["namespace"]}
+				if lease != nil && lease.pinned {
+					scope = append(scope, lease.ID)
+				}
+				request["namespace"] = "widget-" + fingerprint("widget-cache", scope)
 			default:
 				return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable to Widgets"))
 			}
@@ -460,7 +464,7 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution, maxAge int64) (Load, Object, error) {
 	var lease *BrowserLease
 	if execution.mayUseBrowser() {
-		lease = s.browsers.Capture()
+		lease = s.browsers.Capture(card.BrowserConnectionID)
 	}
 	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease, maxAge)
 	if err != nil {
@@ -507,6 +511,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		return Load{}, nil, err
 	}
 	var previous *Load
+	var previousConnectionID string
 	initialized := false
 	if saved, ok := entries[cardID]; ok {
 		matches, err := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
@@ -515,6 +520,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		}
 		if matches {
 			previous = &saved.Load
+			previousConnectionID = saved.BrowserConnectionID
 			initialized = saved.TimelineInitialized
 		}
 	}
@@ -524,11 +530,16 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	}
 	if retained != nil && (previous == nil || retained.LoadedAt > previous.LoadedAt || retained.LoadedAt == previous.LoadedAt && retained.FetchedAt > previous.FetchedAt) {
 		previous = retained
+		previousConnectionID = s.readonlyCardLoads[cardID].BrowserConnectionID
 		initialized = s.readonlyCardLoads[cardID].TimelineInitialized
 	}
 	observation := load
-	// A cache hit can update LoadedAt without collecting newer data.
-	superseded := previous != nil && previous.FetchedAt > load.FetchedAt
+	var connectionID string
+	if lease != nil && lease.Used.Load() {
+		connectionID = lease.ID
+	}
+	// A newer snapshot from another browser cannot supersede this account's cache hit.
+	superseded := previous != nil && previousConnectionID == connectionID && previous.FetchedAt > load.FetchedAt
 	if superseded {
 		load = *previous
 	}
@@ -548,7 +559,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
-	snapshot := cardSnapshot{Load: display, TimelineInitialized: kind == "timeline"}
+	snapshot := cardSnapshot{Load: display, BrowserConnectionID: connectionID, TimelineInitialized: kind == "timeline"}
 	if s.Config.Readonly {
 		if lease != nil && lease.Used.Load() {
 			s.browsers.mu.Lock()
@@ -677,7 +688,7 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	}
 	var lease *BrowserLease
 	if execution.mayUseBrowser() {
-		lease = s.browsers.Capture()
+		lease = s.browsers.Capture("")
 	}
 	load, err := s.executeFeed(ctx, execution, params, lease, traces)
 	if err != nil {

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { NewsItem } from "@/types/feed"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
+import { isEqual } from "es-toolkit"
 import { createContext, createEffect, createMemo, createSignal, useContext } from "solid-js"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 
@@ -11,9 +12,10 @@ export function FeedMarkScaleProvider(props: { items: readonly NewsItem[], feedK
   const target = createMemo(() => ({
     feedKey: props.feedKey,
     feedId: imageScope.feedId,
+    browserConnectionId: imageScope.browserConnectionId,
     revision: imageScope.revision,
     src: props.items.find(item => item.mark)?.mark?.src,
-  }), { equals: (previous, next) => previous.feedKey === next.feedKey && previous.src === next.src && previous.feedId === next.feedId && previous.revision === next.revision })
+  }), { equals: isEqual })
   const [result, setResult] = createSignal<{ target: ReturnType<typeof target>, scale: number }>()
   createEffect(() => ({ target: target(), active: imageScope.active !== false }), ({ target: current, active }) => {
     if (!active || !current.src)
@@ -23,7 +25,8 @@ export function FeedMarkScaleProvider(props: { items: readonly NewsItem[], feedK
       if (!controller.signal.aborted)
         setResult({ target: current, scale })
     }
-    void getSemanticImageScale(current.src, current.feedKey, current.feedId, current.revision, controller.signal).then(settle, () => settle(1))
+    const { src, feedKey, ...scope } = current
+    void getSemanticImageScale(src, feedKey, { ...scope, signal: controller.signal }).then(settle, () => settle(1))
     return () => controller.abort()
   })
   const calibration = {

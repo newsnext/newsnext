@@ -40,6 +40,8 @@ export interface WidgetPatch {
 
 /** Configured carrier and view of a Widget. `widgetId` names the definition; edits target `liveWidgetId` only. */
 export interface LiveWidget {
+  /** Saved browser connection for extension requests. Omit to follow the default. */
+  browserConnectionId?: string
   liveWidgetId: string
   patch?: WidgetPatch
   createdAt: number

@@ -13,6 +13,7 @@ export const currentBoard = () => {
 }
 export const createLiveCard = (input: {
   boardId: string
+  browserConnectionId?: string
   metadata?: LiveCard["metadata"]
   patch: LiveCardPatch
   feedId: string

@@ -215,12 +215,12 @@ func TestLoaderExecSourceAndWidget(t *testing.T) {
 		t.Fatal(err)
 	}
 	widget := Object{"title": "Example", "color": "blue", "loader": loader, "exec": rule}
-	result, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{})
+	result, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture(""))
 	if err != nil || !strings.Contains(string(result.Value), `"ran"`) {
 		t.Fatal(string(result.Value), err)
 	}
 	delete(widget, "exec")
-	if _, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}); err == nil || errorValue(err).Code != "FORBIDDEN" {
+	if _, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture("")); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal(err)
 	}
 }

@@ -5,15 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/MoeForge/moego/json"
-	"github.com/MoeForge/moego/regexp"
 	"newsnext/server/internal/requestpolicy"
 	"newsnext/server/internal/script"
 )
@@ -156,7 +153,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		return Object{"stdout": output.Stdout, "stderr": output.Stderr}, nil
 	case "widgets.data", "widgets.readSnapshot":
 		return s.widgets.execute(ctx, widgetDataRequest{
-			widgetID: text(input["widgetId"]), cardIDs: stringArray(input["cardIds"]), params: object(input["params"]),
+			widgetID: text(input["widgetId"]), liveWidgetID: text(input["liveWidgetId"]), cardIDs: stringArray(input["cardIds"]), params: object(input["params"]),
 			snapshot: method == "widgets.readSnapshot", trigger: text(input["trigger"]),
 		})
 	case "widgets.list":
@@ -264,10 +261,12 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return s.patchSettings(object(input["patch"]))
 	case "app.connection":
 		return s.browsers.status(), nil
+	case "app.renameBrowserConnection":
+		return s.browsers.rename(text(input["browserConnectionId"]), text(input["name"]), "")
+	case "app.removeBrowserConnection", "app.relinkBrowserConnection":
+		return s.browsers.manage(method, text(input["browserConnectionId"]), text(input["replacementId"]))
 	case "app.selectBrowser":
-		return s.browsers.Select(text(input["browserId"]))
-	case "app.identifyBrowser":
-		return s.identifyBrowser(ctx, input)
+		return s.browsers.Select(text(input["browserConnectionId"]))
 	case "app.webAccess":
 		settings := s.web.settings()
 		settings["proxy"] = s.workspace.networkProxy()
@@ -286,40 +285,6 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	default:
 		return nil, fail("METHOD_NOT_FOUND", "Unknown application method")
 	}
-}
-
-var browserIdentityChallenge = regexp.MustCompile(`^[a-f0-9]{32}$`)
-
-func (s *Server) identifyBrowser(ctx context.Context, input Object) (any, error) {
-	challenge, origin := text(input["challenge"]), text(input["origin"])
-	parsed, err := url.Parse(origin)
-	if !browserIdentityChallenge.MatchString(challenge) || err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || origin != parsed.Scheme+"://"+parsed.Host {
-		return nil, invalid("Invalid browser identity request")
-	}
-	s.browsers.mu.Lock()
-	ids := []string{}
-	for id := range s.browsers.clients {
-		ids = append(ids, id)
-	}
-	s.browsers.mu.Unlock()
-	matches := make(chan string, len(ids))
-	var requests sync.WaitGroup
-	for _, id := range ids {
-		requests.Go(func() {
-			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			defer cancel()
-			result, err := s.browsers.Execute(ctx, Object{"name": "browser.identify", "input": input}, nil, id)
-			if err == nil && string(result) == "true" {
-				matches <- id
-			}
-		})
-	}
-	requests.Wait()
-	close(matches)
-	if len(matches) == 1 {
-		return <-matches, nil
-	}
-	return nil, nil
 }
 
 func (s *Server) Action(ctx context.Context, name string, input Object) (any, error) {
@@ -442,6 +407,12 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		if feed == nil {
 			return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 		}
+		// Invalid or unmatched URLs must still expose the editable RSS parameters.
+		if input["feedId"] == rssFeedID && input["params"] != nil {
+			if rule, _ := s.rssBrowserRule(object(input["params"])); rule != nil {
+				feed["network"] = []any{rule}
+			}
+		}
 		return feed, nil
 	case "source.list", "source.get":
 		if name == "source.get" {
@@ -481,7 +452,11 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
 			return s.loadWidgetFeed(ctx, scope, text(input["feedId"]), object(input["params"]))
 		}
-		return s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), nil)
+		var lease *BrowserLease
+		if connectionID := text(input["browserConnectionId"]); connectionID != "" {
+			lease = s.browsers.Capture(connectionID)
+		}
+		return s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), lease)
 	case "feed.cancel":
 		s.loadMu.Lock()
 		cancel := s.loadControllers[text(input["requestId"])]

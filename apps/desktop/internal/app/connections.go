@@ -3,41 +3,60 @@ package app
 import (
 	"context"
 	"errors"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/egoist/mygo"
+	"newsnext/server/runtime/browser"
 )
 
 var keepBackgroundRunning = mygo.Power.KeepRunning
 
 type browserConnection struct {
-	ID        string `json:"id"`
-	Browser   string `json:"browser"`
-	Connected bool   `json:"connected"`
+	ID               string `json:"id"`
+	Browser          string `json:"browser"`
+	Name             string `json:"name"`
+	ExtensionVersion string `json:"extensionVersion"`
+	Connected        bool   `json:"connected"`
 }
 
 type browserConnections struct {
-	Selected string              `json:"selectedBrowserId"`
+	Selected string              `json:"defaultBrowserConnectionId"`
 	Readonly bool                `json:"readonly"`
 	Browsers []browserConnection `json:"browsers"`
 }
 
-func (s browserConnections) label(browser browserConnection) string {
-	label := browser.Browser
-	if label == "" {
-		label = "Browser"
-	} else {
-		label = strings.ToUpper(label[:1]) + label[1:]
-	}
-	duplicates := 0
-	for _, other := range s.Browsers {
-		if other.Browser == browser.Browser {
-			duplicates++
+func (b browserConnections) connected(id string) bool {
+	for _, item := range b.Browsers {
+		if item.ID == id && item.Connected {
+			return true
 		}
 	}
-	if duplicates > 1 {
-		label += " · " + browser.ID[:min(8, len(browser.ID))]
+	return false
+}
+
+func browserDisplayName(label string) string {
+	if label == "" {
+		label = "Browser"
+	} else if b := browser.Identify(label); b.ID != "" && b.ID != "chrome" && b.ID != "edge" {
+		label = b.Name
+	} else {
+		first, size := utf8.DecodeRuneInString(label)
+		label = string(unicode.ToUpper(first)) + label[size:]
+	}
+	return label
+}
+
+func (s browserConnections) label(profile browserConnection) string {
+	label := browserDisplayName(profile.Browser)
+	if profile.Name != "" {
+		return label + " · " + profile.Name
+	}
+	for _, other := range s.Browsers {
+		if other.Browser == profile.Browser && other.ID != profile.ID {
+			return label + " · " + profile.ID[:min(8, len(profile.ID))]
+		}
 	}
 	return label
 }
@@ -257,17 +276,15 @@ func (a *desktopApp) connectionEvents(s *nativeConnectionsSession, b *backend) {
 
 func (a *desktopApp) selectBrowser(id string) {
 	s := a.connections
-	if a.quitting || a.backendState != "ready" || s == nil || !s.browserLoaded || s.browserBusy || s.browsers.Readonly || s.browsers.Selected == id {
+	if s == nil || s.browsers.Selected == id || !s.browsers.connected(id) {
 		return
 	}
-	connected := false
-	for _, browser := range s.browsers.Browsers {
-		if browser.ID == id && browser.Connected {
-			connected = true
-			break
-		}
-	}
-	if !connected {
+	a.changeBrowserConnection("app.selectBrowser", settingsObject{"browserConnectionId": id})
+}
+
+func (a *desktopApp) changeBrowserConnection(method string, params settingsObject) {
+	s := a.connections
+	if a.quitting || a.backendState != "ready" || s == nil || !s.browserLoaded || s.browserBusy || s.browsers.Readonly {
 		return
 	}
 	s.browserBusy, s.browserError = true, ""
@@ -276,7 +293,7 @@ func (a *desktopApp) selectBrowser(id string) {
 	go func() {
 		// The event subscription supplies the confirmed result, avoiding a late
 		// mutation response overwriting a newer connection/selection event.
-		err := rpc.call(s.ctx, "app.selectBrowser", settingsObject{"browserId": id}, nil)
+		err := rpc.call(s.ctx, method, params, nil)
 		appMain(func() {
 			if s.ctx.Err() != nil || a.connections != s {
 				return

@@ -165,7 +165,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	if err != nil || loaded == nil || canonical(read("two")) != canonical(loaded) {
 		t.Fatalf("Equivalent placements should share a snapshot: %v %v", loaded, err)
 	}
-	key := widgetInputKey([]string{"a", "b"}, Object{"cards": []string{"a", "b"}, "limit": float64(3)})
+	key := widgetInputKey([]string{"a", "b"}, Object{"cards": []string{"a", "b"}, "limit": float64(3)}, "")
 	select {
 	case event := <-events:
 		if event.Name != "widget.changed" || canonical(event.Payload) != canonical(Object{"widgetId": "example", "inputKey": key}) {
@@ -211,7 +211,9 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 func TestWidgetNotificationKey(t *testing.T) {
 	// Shared with the Web test, including numeric property names and non-ASCII text.
 	values := Object{"2": []string{"a", "b"}, "ok": true, "10": "中文😀", "n": 1e-6}
-	if key := widgetInputKey([]string{"a", "b"}, values); key != "cb4ebd6fda98d2de" {
-		t.Fatal(key)
+	for connectionID, want := range map[string]string{"": "ca56bc64511a4a94", "work": "e807c45205df790d"} {
+		if key := widgetInputKey([]string{"a", "b"}, values, connectionID); key != want {
+			t.Fatalf("browser %q: got %s, want %s", connectionID, key, want)
+		}
 	}
 }

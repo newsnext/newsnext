@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/MoeForge/moego/json"
+	catalog "newsnext/server/runtime/browser"
 )
 
 func nativeRegistrationFixture(t *testing.T) (string, configuration) {
@@ -38,11 +39,17 @@ func TestRefreshRegisteredNativeHosts(t *testing.T) {
 	registered := map[string]string{}
 	write := func(browser string, production bool, data []byte) string {
 		t.Helper()
-		path, err := manifestPath(browser, production, runtime.GOOS, home)
+		var item catalog.Browser
+		for _, b := range catalog.Presets(runtime.GOOS, home) {
+			if b.ID == browser {
+				item = b
+			}
+		}
+		path, err := manifestPath(item, production)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := atomicFile(path, data, 0o600); err != nil {
+		if err := catalog.WriteFile(path, data); err != nil {
 			t.Fatal(err)
 		}
 		return path
@@ -103,6 +110,117 @@ func TestRegisteredBrowserSelectionArguments(t *testing.T) {
 	for _, argv := range [][]string{{"install-native-host", "--registered", "chrome"}, {"install-native-host", "--registered", "--current-dir", "chromium-based"}} {
 		if _, err := parseArguments(argv); err == nil {
 			t.Fatalf("accepted conflicting registration selection: %v", argv)
+		}
+	}
+}
+
+func TestCustomBrowserRegistration(t *testing.T) {
+	home, c := nativeRegistrationFixture(t)
+	c.Root = filepath.Join(home, "dev")
+	list := []catalog.Browser{
+		{Name: "Test Chromium", App: filepath.Join(home, "first"), Family: catalog.Chromium, Location: filepath.Join(home, "test data")},
+		{Name: "Test Firefox", App: filepath.Join(home, "second"), Family: catalog.Firefox, Location: filepath.Join(home, "firefox data")},
+	}
+	if err := catalog.Save(c.Root, list); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) []string {
+		t.Helper()
+		a, err := parseArguments(append([]string{"install-native-host"}, args...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := installNative(c, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result["manifests"].([]string)
+	}
+	if got := run("--registered"); len(got) != 0 {
+		t.Fatalf("save caused implicit registration: %v", got)
+	}
+	for i, b := range list {
+		hosts := "NativeMessagingHosts"
+		if i == 1 && runtime.GOOS == "linux" {
+			hosts = "native-messaging-hosts"
+		}
+		path := filepath.Join(b.Location, hosts, "app.newsnext.host.dev.json")
+		if got := run(b.Name); !reflect.DeepEqual(got, []string{path}) {
+			t.Fatalf("%s: got %v", b.Name, got)
+		}
+		data, err := os.ReadFile(path)
+		var manifest nativeHostManifest
+		if err != nil || json.Unmarshal(data, &manifest) != nil || !manifest.authorized(b.Family, false) || manifest.authorized(b.Family, true) || (i == 1) != (len(manifest.Extensions) > 0) {
+			t.Fatalf("incorrect family or runtime: %s %v", data, err)
+		}
+		if got := run("--registered"); len(got) != i+1 {
+			t.Fatalf("refreshed wrong registrations %v", got)
+		}
+		report, err := registration(b, false)
+		if err != nil || report["valid"] != true || report["browser"] != b.Name {
+			t.Fatalf("diagnostics %v %v", report, err)
+		}
+	}
+	if err := catalog.Save(c.Root, list[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if got := run("--registered"); len(got) != 1 {
+		t.Fatalf("removed entry was refreshed %v", got)
+	}
+	if _, err := hostTargets(c, arguments{Positionals: []string{list[1].Name}}); err == nil {
+		t.Fatal("removed entry still accepted")
+	}
+}
+
+func TestSharedChromeHost(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		t.Skip("Linux browsers use their own directories")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("LOCALAPPDATA", home)
+	browsers := []string{"brave", "opera", "chrome"}
+	want := filepath.Join(home, "Library/Application Support/Google/Chrome/NativeMessagingHosts/app.newsnext.host.dev.json")
+	if runtime.GOOS == "windows" {
+		browsers = append(browsers, "vivaldi", "opera-gx")
+		want = filepath.Join(home, "NewsNext", "NativeMessagingHosts", "chrome", "app.newsnext.host.dev.json")
+	} else {
+		browsers = append(browsers, "comet")
+	}
+	targets, err := hostTargets(configuration{}, arguments{Positionals: browsers})
+	if err != nil || len(targets) != 1 || targets[0].path != want || targets[0].family != catalog.Chromium {
+		t.Fatalf("expected one shared Chrome host at %s, got %v, %v", want, targets, err)
+	}
+	if runtime.GOOS == "windows" && targets[0].registry != `Google\Chrome` {
+		t.Fatalf("wrong registry key %q", targets[0].registry)
+	}
+}
+
+func TestFirefoxForkSharesMozillaHost(t *testing.T) {
+	home, c := nativeRegistrationFixture(t)
+	c.Root = filepath.Join(home, "dev")
+	var firefox catalog.Browser
+	for _, b := range catalog.Presets(runtime.GOOS, home) {
+		if b.ID == catalog.Firefox {
+			firefox = b
+		}
+	}
+	fork := catalog.Browser{Name: "Fork", App: filepath.Join(home, "Fork.app"), Family: catalog.Firefox, Location: firefox.Location}
+	if err := catalog.Save(c.Root, []catalog.Browser{fork}); err != nil {
+		t.Fatal(err)
+	}
+	want, err := manifestPath(firefox, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"zen", "Fork", "--registered"} {
+		args, err := parseArguments([]string{"install-native-host", name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := installNative(c, args)
+		if err != nil || !reflect.DeepEqual(result["manifests"], []string{want}) {
+			t.Fatalf("expected one shared Mozilla host for %s: %v, %v", name, result, err)
 		}
 	}
 }

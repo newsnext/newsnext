@@ -13,9 +13,11 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 - Only backend calls can resolve bare Feed IDs. Use the Widget directory
   selected by the host. Keep private Feed permissions, credentials and
   cache identity separate from the Widget and all other Sources.
-- Identify shared computations by inputs, including dependencies of loaded
-  Feeds. Instance metadata overrides (including icon and live-card
-  presentation) have no effect on data identity or scheduled runs.
+- Identify shared computations by inputs, including the extension binding
+  and dependencies of loaded Feeds. Use the same extension for scheduled runs,
+  frame data requests, instance Actions and nested Feed calls. Instance
+  metadata overrides (including icon and live-card presentation) have no
+  effect on data identity or scheduled runs.
   Instance storage is keyed by `liveWidgetId`.
 - Use `liveWidget.readSnapshot` and `liveWidget.load` for saved placements.
   Resolve the Widget, Board, card scope and overrides from one Workspace read.
@@ -35,8 +37,9 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   the database. Share the Feed loader's input processing and network policy
   while keeping Widget credentials separate.
 - Save one raw result per input set. Publish `widget.changed` after a successful
-  write. Send the definition ID and an opaque hint for the sorted card IDs and
-  resolved parameters. Never use the hint for cache lookup or authorization.
+  write. Send the definition ID and an opaque hint for the sorted card IDs,
+  resolved parameters and browser binding. Never use the hint for cache lookup
+  or authorization.
   Views read snapshots on entry, matching updates and reconnect. The host selects
   `view.query` or passes the complete result to the preset.
 - A failed scheduled or data-change run also publishes `widget.changed`. Retain

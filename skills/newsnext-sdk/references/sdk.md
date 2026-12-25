@@ -35,7 +35,7 @@ Board, LiveCard, and Source Actions:
 
 ```js
 const status = await client.status()
-return { paths: status.paths, selectedBrowserId: status.selectedBrowserId, browsers: status.browsers }
+return { paths: status.paths, defaultBrowserConnectionId: status.defaultBrowserConnectionId, browsers: status.browsers }
 ```
 
 RPC methods accept a final `{ timeoutMs?, signal? }` argument. `timeoutMs`
@@ -227,7 +227,20 @@ parameter schemas are obtained through `client.actions.feed.list()` / `feed.get(
 or is `null` before a compatible successful load. Missing definitions
 can retain compatible saved content. Compare daemon `revision` values to reject
 out-of-order updates; `inputKey` describes the stored inputs, not normalized content
-parameters. Refreshing uses the selected browser for browser capabilities.
+parameters.
+
+`status.browsers` lists saved connections, including offline profiles. Each
+entry has a stable `id`, a browser, a `connected` flag and an optional `name`.
+Use the entry ID for `browserConnectionId` on a LiveCard or LiveWidget.
+`status.defaultBrowserConnectionId` identifies the default connection.
+Radar uses the connection that opened the panel. Omission during creation
+follows the default. Omission during configuration keeps the current choice.
+Use `client.actions.liveCard.configure({ cardId, browserConnectionId, patch: {} })` or
+`client.actions.liveWidget.configure({ liveWidgetId, browserConnectionId, patch: {} })`.
+Set `browserConnectionId` to `null` to follow the default again. Switching keeps the
+card's history. An offline connection stays bound. After reinstalling the
+extension, relink it in desktop Settings to keep its original connection ID.
+Only extension-backed operations use this choice. Direct HTTP remains direct.
 
 LiveCard `metadata` stores defaults from Radar or OPML. Explicit edits belong
 in `patch.metadata`. Each field resolves from explicit edits, loader facts,

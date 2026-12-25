@@ -21,12 +21,12 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   }
   throw new Error("Condition did not become true")
 }
-export async function browser(endpoint: string, id: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
+export async function browser(endpoint: string, installationId: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
   const peer = await RpcPeer.connect(endpoint)
   const ready = new Promise<Record<string, unknown>>(resolve => peer.on("envelope", (frame) => {
     if (frame.type === "ready" || frame.type === "error") resolve(frame)
   }))
-  await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { id, browser: "Test", extensionVersion: "1" } })
+  await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { installationId, browser: "Test", extensionVersion: "1" } })
   const bootstrap = await ready
   if (bootstrap.type !== "ready") throw new Error(String(bootstrap.message))
   const controller = new AbortController()

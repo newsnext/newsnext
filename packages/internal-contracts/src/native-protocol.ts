@@ -1,5 +1,4 @@
 import type { Static, TProperties, TSchema } from "typebox"
-import { browserSchema } from "@newsnext/sdk/models"
 import * as Type from "typebox"
 import * as Value from "typebox/value"
 
@@ -14,11 +13,12 @@ const object = <T extends TProperties>(properties: T) => Type.Object(properties,
 
 /** The browser extension owns environment operations only. */
 export const browserOperationSchema = object({
-  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar"), Type.Literal("browser.identify")]),
+  name: Type.Union([Type.Literal("browser.fetch"), Type.Literal("browser.rules"), Type.Literal("browser.secrets"), Type.Literal("browser.radar")]),
   input: record,
 })
-export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, browser: browserSchema })
-export const browserRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, browser: browserSchema })
+const installation = object({ installationId: id, browser: id, extensionVersion: id })
+export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, browser: installation })
+export const browserRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, browser: installation })
 export const hostToExtensionSchema = Type.Union([
   object({
     type: Type.Literal("ready"),

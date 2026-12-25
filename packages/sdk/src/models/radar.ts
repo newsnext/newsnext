@@ -9,5 +9,7 @@ export interface RadarSuggestion {
 }
 
 export interface ResolvedRadarSuggestion extends RadarSuggestion {
+  /** Saved browser connection for extension requests. Omit to follow the default. */
+  browserConnectionId?: string
   feed: FeedDescriptor
 }

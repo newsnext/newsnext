@@ -65,7 +65,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		}
 	}
 	keep := map[string]bool{}
-	add := func(id string, cards []string, overrides Object) {
+	add := func(id, connectionID string, cards []string, overrides Object) {
 		manifest := definitions[id]
 		if manifest == nil || manifest["loader"] == nil {
 			return
@@ -74,19 +74,21 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		if err != nil {
 			return
 		}
-		key, _, err := widgetCacheKey(data, id, manifest, cards, params)
+		key, _, err := widgetCacheKey(data, id, connectionID, manifest, cards, params)
 		if err == nil {
 			keep[key] = true
 		}
 	}
 	for id, manifest := range definitions {
-		add(id, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
+		add(id, "", stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
 	}
+	bindings := map[[2]string]bool{}
 	for _, board := range data.Boards {
 		for _, id := range board.Next.LiveWidgets {
 			instance := data.LiveWidgets[id]
+			bindings[[2]string{instance.WidgetID, instance.BrowserConnectionID}] = true
 			cards := widgetCards(definitions[instance.WidgetID], board)
-			add(instance.WidgetID, cards, object(instance.Patch["params"]))
+			add(instance.WidgetID, instance.BrowserConnectionID, cards, object(instance.Patch["params"]))
 		}
 	}
 	tx, err := s.database.cache.BeginTx(ctx, nil)
@@ -111,8 +113,8 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		}
 		id, _, _ := strings.Cut(key, ":")
 		var scope widgetCacheScope
-		if json.Unmarshal([]byte(value), &scope) == nil {
-			add(id, scope.CardIDs, scope.Params)
+		if json.Unmarshal([]byte(value), &scope) == nil && (scope.BrowserConnectionID == "" || bindings[[2]string{id, scope.BrowserConnectionID}]) {
+			add(id, scope.BrowserConnectionID, scope.CardIDs, scope.Params)
 		}
 	}
 	err = rows.Err()

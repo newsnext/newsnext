@@ -13,7 +13,7 @@ import (
 )
 
 func (c *collector) key(card Card) string {
-	return c.streamKey(requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"])))
+	return collectionKey(c.streamKey(requestKey(card.HistoryScopeID, card.FeedID, object(card.Patch["params"]))), card.BrowserConnectionID)
 }
 
 func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
@@ -147,7 +147,7 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 		}
 		break
 	}
-	app.browsers.Capture().client.peer.Close()
+	app.browsers.Capture("").client.peer.Close()
 	expectPaused()
 }
 

@@ -34,12 +34,12 @@ func TestNativeImagesUseNetworkPolicyAndSeparateQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	if _, _, err := app.loadImage(t.Context(), origin.URL+"/avatar.png", "missing:feed"); err == nil || errorValue(err).Code != "FEED_NOT_FOUND" || calls.Load() != 0 {
+	if _, _, err := app.loadImage(t.Context(), origin.URL+"/avatar.png", "missing:feed", ""); err == nil || errorValue(err).Code != "FEED_NOT_FOUND" || calls.Load() != 0 {
 		t.Fatalf("Unknown Feed should fail before sending the image request: %v", err)
 	}
 	for _, feedID := range []string{"images:cached", ""} {
 		w := httptest.NewRecorder()
-		if err := app.image(w, httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+"/avatar.png", feedID); err != nil {
+		if err := app.image(w, httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+"/avatar.png", feedID, ""); err != nil {
 			t.Fatal(err)
 		}
 		if w.Body.String() != "native" || w.Header().Get("X-NewsNext-Image-Transport") != networkDirect {
@@ -74,7 +74,7 @@ func TestNativeImagesRunConcurrentlyAndSurviveBrowserSelection(t *testing.T) {
 	done := make(chan error, 2)
 	for _, name := range []string{"first", "second"} {
 		go func() {
-			done <- app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+"/"+name+".png", "")
+			done <- app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+"/"+name+".png", "", "")
 		}()
 	}
 	for range 2 {
@@ -120,7 +120,7 @@ func TestNativeImageErrorsNeverSwitchTransports(t *testing.T) {
 				}
 				return nil, nil
 			})
-			if _, _, err := app.loadImage(t.Context(), "https://cdn.test/avatar.png", ""); err == nil || browserCalls.Load() != 0 {
+			if _, _, err := app.loadImage(t.Context(), "https://cdn.test/avatar.png", "", ""); err == nil || browserCalls.Load() != 0 {
 				t.Fatal("Native image failure triggered a browser request", err)
 			}
 		})
@@ -140,7 +140,7 @@ func TestNativeImageLimitsDoNotTriggerBrowserRetry(t *testing.T) {
 		io.WriteString(w, strings.Repeat("x", (16<<20)+1))
 	})
 	for _, path := range []string{"/redirect", "/large"} {
-		err := app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+path, "")
+		err := app.image(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", nil), origin.URL+path, "", "")
 		if err == nil {
 			t.Fatal("Invalid native image was retried", err)
 		}
@@ -160,7 +160,7 @@ func TestDirectImageTransportRejectsLocalDestinationBeforeSending(t *testing.T) 
 	}))
 	t.Cleanup(origin.Close)
 	for _, address := range []string{origin.URL, strings.Replace(origin.URL, "127.0.0.1", "localhost", 1)} {
-		_, _, err := app.loadImage(t.Context(), address+"/image.png", "")
+		_, _, err := app.loadImage(t.Context(), address+"/image.png", "", "")
 		if err == nil || errorValue(err).Message != "Image proxy requires a public destination" {
 			t.Fatalf("Expected destination rejection for %s, got %v", address, err)
 		}

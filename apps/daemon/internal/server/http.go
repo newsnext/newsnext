@@ -25,6 +25,7 @@ const (
 )
 
 type radarSession struct {
+	lease     *BrowserLease
 	origin    string
 	expiresAt int64
 	active    bool
@@ -260,7 +261,8 @@ func (w *webServer) ServeHTTP(response http.ResponseWriter, request *http.Reques
 func requiresDesktopRPC(method string, params Object) bool {
 	switch method {
 	case "app.storageUsage", "app.storagePreview", "app.storageRetention", "app.cleanStorage", "app.resetData", "app.patchSettings",
-		"app.selectBrowser", "app.webAccess", "app.updateProxy", "app.checkWebPort", "app.updateWebAccess":
+		"app.selectBrowser", "app.renameBrowserConnection", "app.removeBrowserConnection", "app.relinkBrowserConnection",
+		"app.webAccess", "app.updateProxy", "app.checkWebPort", "app.updateWebAccess":
 		return true
 	case "app.action":
 		// An inline definition includes its own network and command grants.
@@ -402,12 +404,24 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	}
 	switch path {
 	case "/api/radar":
+		if requestOrigin != origin || !localRequest(request.RemoteAddr, request.Host) {
+			return fail("FORBIDDEN", "Radar requires a local desktop panel")
+		}
+		if renameTicket := text(input["renameTicket"]); renameTicket != "" {
+			name, ok := input["name"].(string)
+			if !ok || len(input) != 3 || text(input["browserConnectionId"]) == "" {
+				return invalid("Expected a connection name")
+			}
+			connection, err := w.app.browsers.rename(text(input["browserConnectionId"]), name, renameTicket)
+			if err != nil {
+				return err
+			}
+			w.json(response, 200, Object{"result": connection})
+			return nil
+		}
 		ticket := text(input["ticket"])
 		if ticket == "" || len(input) != 1 {
 			return invalid("Expected a Radar ticket")
-		}
-		if requestOrigin != origin || !localRequest(request.RemoteAddr, request.Host) {
-			return fail("FORBIDDEN", "Radar requires a local desktop panel")
 		}
 		result, err := w.discoverRadar(request.Context(), origin, ticket)
 		if err != nil {
@@ -417,10 +431,11 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 	case "/api/image":
 		address, validURL := input["url"].(string)
 		feedID, validFeed := input["feedId"].(string)
-		if !validURL || (input["feedId"] != nil && !validFeed) {
+		connectionID, validBrowser := input["browserConnectionId"].(string)
+		if !validURL || (input["feedId"] != nil && !validFeed) || (input["browserConnectionId"] != nil && (!validBrowser || connectionID == "")) {
 			return invalid("Invalid image request")
 		}
-		return w.app.image(response, request, address, feedID)
+		return w.app.image(response, request, address, feedID, connectionID)
 	case "/api/rpc":
 		method := text(input["method"])
 		params := object(input["params"])

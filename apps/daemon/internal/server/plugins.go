@@ -189,7 +189,7 @@ func (s *Server) beginPluginAction(ctx context.Context, action *pluginAction, in
 		if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
 			lease = scope.lease
 		} else {
-			lease = s.browsers.Capture()
+			lease = s.browsers.Capture("")
 		}
 	}
 	fullName := action.descriptor.Name

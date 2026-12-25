@@ -7,17 +7,17 @@ import (
 )
 
 type HelloBrowser struct {
-	Id               *string `json:"id"`
+	InstallationId   *string `json:"installationId"`
 	Browser          *string `json:"browser"`
 	ExtensionVersion *string `json:"extensionVersion"`
 }
 
 func (v HelloBrowser) Validate() error {
-	if v.Id == nil {
-		return errors.New("Missing id")
+	if v.InstallationId == nil {
+		return errors.New("Missing installationId")
 	}
-	if utf8.RuneCountInString(*v.Id) < 1 {
-		return errors.New("Invalid id")
+	if utf8.RuneCountInString(*v.InstallationId) < 1 {
+		return errors.New("Invalid installationId")
 	}
 	if v.Browser == nil {
 		return errors.New("Missing browser")

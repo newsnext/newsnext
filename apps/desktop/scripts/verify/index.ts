@@ -71,7 +71,7 @@ try {
   await assert.rejects(() => readFile(join(root, "runtime/native-host")), { code: "ENOENT" })
   const bridge = Bun.spawn([native, "chrome-extension://browser-supplied-origin/"], {
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: join(root, "ignored-custom-config"), PATH: "/usr/bin:/bin" },
-    stdin: encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION + 1, browser: { id: "verification", browser: "Test", extensionVersion: "1" } }),
+    stdin: encodeFrame({ type: "hello", protocolVersion: PROTOCOL_VERSION + 1, browser: { installationId: "verification", browser: "Test", extensionVersion: "1" } }),
     stdout: "pipe",
     stderr: "pipe",
   })

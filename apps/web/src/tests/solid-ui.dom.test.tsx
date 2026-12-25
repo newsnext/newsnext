@@ -26,7 +26,7 @@ import { LiveCardEditForm } from "@/components/live-card/card-back/edit-form"
 import { FeedErrorState } from "@/components/live-card/card-feed-state"
 import { LiveCardItems } from "@/components/live-card/card-items"
 import { FeedMarkScaleProvider } from "@/components/live-card/feed-mark-scale"
-import { FeedNetworkDetails } from "@/components/live-card/feed-network-details"
+import { CardPermissions } from "@/components/card-shell/settings/permissions"
 import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
@@ -326,7 +326,7 @@ describe("solid presentation contracts", () => {
   it("summarizes permission groups and distinguishes routes without exposing secret keys", async () => {
     const root = mount(() => (
       <Context>
-        <FeedNetworkDetails feed={{
+        <CardPermissions feed={{
           id: "test:latest", version: 1, metadata: {},
           source: { title: "Test", category: "social", color: "blue" },
           network: [
@@ -1022,7 +1022,7 @@ describe("solid presentation contracts", () => {
     flush()
     expect(image.hasAttribute("src")).toBe(false)
     await vi.waitFor(() => expect(image.src.startsWith("blob:")).toBe(true))
-    expect(proxy).toHaveBeenCalledWith("https://example.com/two.png", expect.any(AbortSignal), undefined)
+    expect(proxy).toHaveBeenCalledWith("https://example.com/two.png", expect.any(AbortSignal), undefined, undefined)
     expect(proxy).toHaveBeenCalledOnce()
     expect(onError).not.toHaveBeenCalled()
     image.dispatchEvent(new Event("load"))
@@ -1060,7 +1060,7 @@ describe("solid presentation contracts", () => {
             return revision()
           } }}
           >
-            <FeedImageProvider feedId="images:cached">
+            <FeedImageProvider feedId="images:cached" browserConnectionId="work">
               <FeedIcon icon="https://example.com/avatar.png" title="Images" />
             </FeedImageProvider>
           </ImageRequestContext>
@@ -1070,7 +1070,7 @@ describe("solid presentation contracts", () => {
     await settle()
     root.querySelector("img")!.dispatchEvent(new Event("error"))
     await settle()
-    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached")
+    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached", "work")
     await vi.waitFor(() => expect(root.querySelector("img")).toBeNull())
     setRevision(2)
     await settle()
@@ -1176,7 +1176,7 @@ describe("solid presentation contracts", () => {
     })
     const root = mount(() => (
       <ImageProxyContext value={proxy}>
-        <ImageRequestContext value={{ feedId: "images:cached", get revision() {
+        <ImageRequestContext value={{ feedId: "images:cached", browserConnectionId: "work", get revision() {
           return revision()
         } }}
         >
@@ -1192,8 +1192,8 @@ describe("solid presentation contracts", () => {
     await settle()
     publicImage!.dispatchEvent(new Event("load"))
     await settle()
-    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached")
-    expect(proxy).toHaveBeenCalledWith("https://example.com/public.png", expect.any(AbortSignal), undefined)
+    expect(proxy).toHaveBeenCalledWith("https://example.com/avatar.png", expect.any(AbortSignal), "images:cached", "work")
+    expect(proxy).toHaveBeenCalledWith("https://example.com/public.png", expect.any(AbortSignal), undefined, undefined)
     setRevision(2)
     await settle()
     expect(attempts[0]!.signal.aborted).toBe(false)
@@ -1317,7 +1317,7 @@ describe("solid presentation contracts", () => {
       </FeedImageProvider>
     ))
     await settle()
-    const signal = vi.mocked(getSemanticImageScale).mock.calls[0]![4]!
+    const signal = vi.mocked(getSemanticImageScale).mock.calls[0]![2]!.signal!
     setActive(false)
     await settle()
     expect(signal.aborted).toBe(true)

@@ -21,7 +21,7 @@ func TestRadarWithoutFeeds(t *testing.T) {
 	if err != nil || number(object(count)["count"]) != 0 {
 		t.Fatalf("Empty badge: %v, %v", count, err)
 	}
-	suggestions, err := app.radar(context.Background(), Object{"url": "https://example.test/", "browserId": "unused"})
+	suggestions, err := app.radar(context.Background(), Object{"url": "https://example.test/"}, nil)
 	if err != nil || len(array(suggestions)) != 0 {
 		t.Fatalf("Empty discovery: %v, %v", suggestions, err)
 	}
@@ -143,7 +143,7 @@ func TestRadarPlanInvalidation(t *testing.T) {
 		t.Fatalf("Initial badge: %v, %v", count, err)
 	}
 	// A URL-only match must not require a connected browser or capture page metadata.
-	result, err := app.radar(t.Context(), input)
+	result, err := app.radar(t.Context(), input, nil)
 	if err != nil || len(array(result)) != 1 || object(object(array(result)[0])["patch"])["metadata"] != nil {
 		t.Fatalf("URL-only Radar: %v, %v", result, err)
 	}
@@ -208,13 +208,16 @@ func TestRadarReadsFreshPage(t *testing.T) {
 		}
 		return Object{"pageParamValues": Object{"example:feed:page:scope": fmt.Sprintf("Page %d", calls.Add(1))}}, nil
 	})
-	input := Object{"url": "https://example.test/", "title": "Example", "tabId": 1, "browserId": "test"}
+	if _, err := app.radar(t.Context(), Object{"url": "https://example.test/", "tabId": 1}, nil); err == nil || calls.Load() != 0 {
+		t.Fatalf("page inspection without an origin used the default browser: %v", err)
+	}
+	input := Object{"url": "https://example.test/", "title": "Example", "tabId": 1}
 	if _, err := app.radarCount(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
 	for index := 1; index <= 2; index++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		result, err := app.radar(ctx, input)
+		result, err := app.radar(ctx, input, app.browsers.Capture("test"))
 		cancel()
 		if err != nil {
 			t.Fatal(err)
@@ -251,12 +254,13 @@ func TestRadarPlanCacheBounds(t *testing.T) {
 func TestRadarUsesOnlyAuthenticatedDesktopStream(t *testing.T) {
 	t.Setenv("NEWSNEXT_WEB_HOST", "127.0.0.1")
 	s := browserTestApp(t)
+	issuer := connectAccount(t, s, "origin", "work")
 	authorizeTestDesktop(s, "native")
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	headers := http.Header{"Authorization": {"Bearer native"}}
 	web, _ := openApplicationStream(t, ctx, s, nil)
-	if result, err := s.openRadar(Object{"tabId": 1}); err == nil || result != nil || errorValue(err).Code != "RPC_DISCONNECTED" {
+	if result, err := s.openRadar(issuer, Object{"tabId": 1}); err == nil || result != nil || errorValue(err).Code != "RPC_DISCONNECTED" {
 		t.Fatal("Radar requires a connected desktop", result, err)
 	}
 	s.web.mu.RLock()
@@ -268,7 +272,7 @@ func TestRadarUsesOnlyAuthenticatedDesktopStream(t *testing.T) {
 	previous, _ := openApplicationStream(t, ctx, s, headers)
 	desktop, _ := openApplicationStream(t, ctx, s, headers)
 	for _, tab := range []int{2, 3} {
-		result, err := s.openRadar(Object{"tabId": tab})
+		result, err := s.openRadar(issuer, Object{"tabId": tab})
 		if err != nil || len(result) != 0 {
 			t.Fatal("expected desktop delivery without ticket in response", err)
 		}
@@ -277,7 +281,7 @@ func TestRadarUsesOnlyAuthenticatedDesktopStream(t *testing.T) {
 		s.web.mu.RLock()
 		session := s.web.radar[ticket]
 		s.web.mu.RUnlock()
-		if launch["origin"] != s.URL() || session.input["tabId"] != tab {
+		if launch["origin"] != s.URL() || session.input["tabId"] != tab || session.lease != issuer {
 			t.Fatal("wrong Radar session")
 		}
 	}
@@ -309,7 +313,7 @@ func TestRadarConcurrentDiscoveryUsesOneIndexAndFreshTitles(t *testing.T) {
 			}
 			rule = matcher["example.test"][0]
 			title := fmt.Sprint(i)
-			results, err := app.radar(t.Context(), Object{"url": url, "title": title})
+			results, err := app.radar(t.Context(), Object{"url": url, "title": title}, nil)
 			rows := array(results)
 			if err != nil || len(rows) != 1 || object(object(object(rows[0])["patch"])["metadata"])["description"] != title+" alice" {
 				t.Errorf("Unexpected Radar suggestion %s, %v", raw(results), err)

@@ -56,6 +56,26 @@ it("loads a shared parameter schema only when details open and reuses it on reop
   expect(client.getQueryCache().getAll().map(query => query.queryKey)).toEqual([["feed-definition", "test:feed"]])
 })
 
+it("resolves saved RSS permissions for each subscription URL", async () => {
+  const client = new QueryClient()
+  const [url, setUrl] = createSignal("https://forum.test/feed")
+  get.mockImplementation(({ params }) => ({ network: params.url.includes("forum.test") ? [{ transport: "extension.fetch" }] : [] }))
+  function Details() {
+    const definition = useFeedDefinition(() => "rss:feed", () => true, () => ({ url: url() }))
+    return <output>{definition.data?.network[0]?.transport ?? "direct"}</output>
+  }
+  const root = document.createElement("div")
+  disposers.push(render(() => <QueryClientProvider client={client}><Details /></QueryClientProvider>, root))
+  disposers.push(() => client.clear())
+  await vi.waitFor(() => expect(root.textContent).toBe("extension.fetch"))
+  setUrl("https://news.test/feed")
+  await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  expect(root.textContent).toBe("direct")
+  setUrl("https://forum.test/feed")
+  await vi.waitFor(() => expect(root.textContent).toBe("extension.fetch"))
+  expect(get).toHaveBeenCalledTimes(2)
+})
+
 it("edits draft parameters locally without creating a definition query or requiring a QueryClient", async () => {
   const descriptor: FeedDescriptor = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" }, metadata: {}, network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }
   const feed = applyLiveCardPatch({ ...descriptor, id: "draft", feedId: descriptor.id, boardId: null }, { params: { owner: "bob" } })

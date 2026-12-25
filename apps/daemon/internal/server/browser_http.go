@@ -173,7 +173,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 		}
 		b.tokens[client.session.token] = client
 		b.mu.Unlock()
-		w.json(response, 200, Object{"token": client.session.token, "browserId": client.info["id"], "chunkBytes": browserChunkLimit})
+		w.json(response, 200, Object{"token": client.session.token, "browserConnectionId": client.connection.ID, "chunkBytes": browserChunkLimit})
 		return
 	}
 	b.mu.Lock()
@@ -201,18 +201,11 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 			response.WriteHeader(409)
 			return
 		}
-		selected := text(b.selection.Browser["id"])
-		client.ready = true
-		// Only the first connection may establish a choice. Keep an offline selection.
-		if selected == "" || selected == text(client.info["id"]) {
-			if err := b.selectLocked(client.info); err != nil {
-				client.ready = false
-				b.mu.Unlock()
-				w.json(response, 500, Object{"error": errorValue(err)})
-				return
-			}
+		if err := b.connectedLocked(client); err != nil {
+			b.mu.Unlock()
+			w.json(response, 500, Object{"error": errorValue(err)})
+			return
 		}
-		b.events.publish(Event{Name: "browser.changed", Payload: Object{}})
 		b.mu.Unlock()
 		defer client.peer.Close()
 		response.Header().Set("Content-Type", "text/event-stream")
@@ -289,7 +282,7 @@ func (w *webServer) browserAPI(response http.ResponseWriter, request *http.Reque
 				response.WriteHeader(403)
 				return
 			}
-			result, err := w.app.browserRPC(request.Context(), method, text(client.info["id"]), object(input["params"]))
+			result, err := w.app.browserRPC(request.Context(), method, client, object(input["params"]))
 			if err != nil {
 				w.json(response, 400, Object{"error": errorValue(err)})
 			} else {
@@ -423,7 +416,7 @@ type browserResponseBody struct {
 	once   sync.Once
 }
 
-func (s *Server) browserRPC(ctx context.Context, method, browserID string, params Object) (any, error) {
+func (s *Server) browserRPC(ctx context.Context, method string, client *browserClient, params Object) (any, error) {
 	if method == "browser.webAddress" {
 		if len(params) != 0 {
 			return nil, invalid("Unexpected Web address parameters")
@@ -455,7 +448,7 @@ func (s *Server) browserRPC(ctx context.Context, method, browserID string, param
 	if method == "browser.badge" {
 		return s.radarCount(ctx, params)
 	}
-	return s.openRadar(Object{"browserId": browserID, "tabId": params["tabId"], "url": params["url"], "title": params["title"]})
+	return s.openRadar(client.lease(), params)
 }
 
 func (b *browserResponseBody) Read(p []byte) (int, error) {
@@ -507,7 +500,7 @@ func (b *browsers) fetch(request *http.Request, lease *BrowserLease, queue *requ
 		return nil, invalid("GET/HEAD cannot have a body")
 	}
 	if lease == nil {
-		lease = b.Capture()
+		lease = b.Capture("")
 	}
 	lease.Used.Store(true)
 	if err := b.Assert(lease); err != nil {

@@ -61,7 +61,8 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 		manifest["loader"] = Object{"type": "custom", "load": ref}
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 		defer cancel()
-		output, err := s.widgets.loadWidget(ctx, directory, manifest, params, Object{"widgetId": definition, "liveWidgetId": instance, "values": values, "input": input["input"]})
+		scope := Object{"widgetId": definition, "liveWidgetId": instance, "values": values, "input": input["input"]}
+		output, err := s.widgets.loadWidget(ctx, directory, manifest, params, scope, s.browsers.Capture(widget.BrowserConnectionID))
 		if err != nil {
 			return nil, err
 		}
@@ -91,6 +92,8 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 			if err := s.workspace.saveWidgetValues(ctx, instance, widget, revision, result.Values, keys); err != nil {
 				return nil, err
 			}
+		} else if err := s.workspace.checkWidgetBrowser(instance, definition, widget.BrowserConnectionID); err != nil {
+			return nil, err
 		}
 		return result.Result, nil
 	}

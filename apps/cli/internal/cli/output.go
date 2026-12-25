@@ -61,10 +61,11 @@ type statusReport struct {
 	Paths       struct {
 		Config, Sources, Widgets string
 	} `json:"paths"`
-	SelectedBrowserID *string `json:"selectedBrowserId"`
-	Browsers          []struct {
+	DefaultBrowserConnectionID *string `json:"defaultBrowserConnectionId"`
+	Browsers                   []struct {
 		ID               string `json:"id"`
 		Browser          string `json:"browser"`
+		Name             string `json:"name"`
 		ExtensionVersion string `json:"extensionVersion"`
 		Connected        bool   `json:"connected"`
 	} `json:"browsers"`
@@ -94,8 +95,11 @@ func statusSummary(output io.Writer, status statusReport, config configuration) 
 		if !browser.Connected {
 			state = "disconnected"
 		}
-		if status.SelectedBrowserID != nil && *status.SelectedBrowserID == browser.ID {
-			state += ", selected"
+		if status.DefaultBrowserConnectionID != nil && *status.DefaultBrowserConnectionID == browser.ID {
+			state += ", default"
+		}
+		if browser.Name != "" {
+			browser.Browser += " · " + browser.Name
 		}
 		id := browser.ID
 		if len(id) > 8 {
@@ -140,7 +144,6 @@ func printSummary(output io.Writer, command string, value any, config configurat
 			NativeHosts []struct {
 				Browser, Path, Error string
 				Present, Valid       bool
-				Supported            *bool
 			}
 		}
 		if err := json.Unmarshal(data, &report); err != nil {
@@ -191,8 +194,6 @@ func printSummary(output io.Writer, command string, value any, config configurat
 		for _, host := range report.NativeHosts {
 			state := "Registered"
 			switch {
-			case host.Supported != nil && !*host.Supported:
-				state = "Unsupported on this platform"
 			case !host.Present:
 				state = "Not registered"
 				needsRegistration = true

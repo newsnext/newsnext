@@ -17,14 +17,14 @@ type radarDelivery struct {
 }
 
 // Only the authenticated desktop stream receives the single-use ticket.
-func (s *Server) openRadar(input Object) (Object, error) {
+func (s *Server) openRadar(lease *BrowserLease, input Object) (Object, error) {
 	w := s.web
 	if w == nil {
 		return nil, fail("DAEMON_STOPPING", "NewsNext Server is starting")
 	}
 	w.mu.Lock()
 	desktop := w.desktopRadar
-	delivery, err := w.prepareRadarLocked(input)
+	delivery, err := w.prepareRadarLocked(lease, input)
 	w.mu.Unlock()
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (s *Server) openRadar(input Object) (Object, error) {
 	return nil, fail("RPC_DISCONNECTED", "NewsNext desktop is disconnected")
 }
 
-func (w *webServer) prepareRadarLocked(input Object) (radarDelivery, error) {
+func (w *webServer) prepareRadarLocked(lease *BrowserLease, input Object) (radarDelivery, error) {
 	if !w.enabled {
 		return radarDelivery{}, fail("FORBIDDEN", "Enable Web access in NewsNext to use Radar")
 	}
@@ -63,7 +63,7 @@ func (w *webServer) prepareRadarLocked(input Object) (radarDelivery, error) {
 		return radarDelivery{}, err
 	}
 	origin := w.loopbackURLLocked()
-	w.radar[ticket] = radarSession{expiresAt: current + (5 * time.Minute).Milliseconds(), input: input, origin: origin}
+	w.radar[ticket] = radarSession{expiresAt: current + (5 * time.Minute).Milliseconds(), lease: lease, input: input, origin: origin}
 	return radarDelivery{origin: origin, ticket: ticket, sent: make(chan bool, 1)}, nil
 }
 
@@ -82,7 +82,7 @@ func (w *webServer) discoverRadar(ctx context.Context, origin, ticket string) (a
 	w.radar[ticket] = session
 	w.mu.Unlock()
 
-	result, err := w.app.radar(ctx, session.input)
+	result, err := w.app.radar(ctx, session.input, session.lease)
 	w.mu.Lock()
 	if err == nil || session.expiresAt <= now() {
 		delete(w.radar, ticket)
@@ -91,7 +91,43 @@ func (w *webServer) discoverRadar(ctx context.Context, origin, ticket string) (a
 		w.radar[ticket] = session
 	}
 	w.mu.Unlock()
-	return result, err
+	if err != nil {
+		return nil, err
+	}
+	connection, err := w.app.browsers.radarConnection(session.lease)
+	if err != nil {
+		return nil, err
+	}
+	return Object{"suggestions": result, "connection": connection}, nil
+}
+
+// The launcher cannot use the native Settings credential. Issue a separate
+// short-lived capability for naming only the originating connection.
+func (b *browsers) radarConnection(lease *BrowserLease) (Object, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	i := b.selection.index(lease.ID)
+	if i < 0 || b.assertLocked(lease) != nil {
+		return nil, fail("BROWSER_DISCONNECTED", "Open Radar again from the connected profile")
+	}
+	saved := b.selection.Connections[i]
+	connection := saved.public()
+	for _, other := range b.selection.Connections {
+		if saved.Browser == other.Browser && saved.ID != other.ID {
+			connection["multipleProfiles"] = true
+			break
+		}
+	}
+	if !b.config.Readonly {
+		ticket, err := token()
+		if err != nil {
+			return nil, err
+		}
+		lease.client.renameTicket = ticket
+		lease.client.renameUntil = now() + (5 * time.Minute).Milliseconds()
+		connection["renameTicket"] = ticket
+	}
+	return connection, nil
 }
 
 func (s *Server) radarCount(ctx context.Context, input Object) (any, error) {
@@ -104,16 +140,19 @@ func (s *Server) radarCount(ctx context.Context, input Object) (any, error) {
 	return Object{"count": plan["count"]}, nil
 }
 
-func (s *Server) radar(ctx context.Context, input Object) (any, error) {
+func (s *Server) radar(ctx context.Context, input Object, lease *BrowserLease) (any, error) {
 	matcher, plan, err := s.radarPlan(ctx, text(input["url"]))
 	if err != nil {
 		return nil, err
 	}
 	page := Object{"url": input["url"], "title": input["title"]}
 	if len(array(plan["pageParams"])) != 0 || len(array(plan["pageQueries"])) != 0 {
+		if lease == nil {
+			return nil, invalid("Radar page inspection requires the originating browser")
+		}
 		delete(plan, "count")
 		plan["tabId"], plan["url"] = input["tabId"], input["url"]
-		body, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": plan}, nil, text(input["browserId"]))
+		body, err := s.browsers.Execute(ctx, Object{"name": "browser.radar", "input": plan}, lease)
 		if err != nil {
 			return nil, err
 		}
@@ -126,6 +165,11 @@ func (s *Server) radar(ctx context.Context, input Object) (any, error) {
 	results, err := matcher.suggestions(ctx, page)
 	if err != nil {
 		return nil, err
+	}
+	if lease != nil {
+		for _, suggestion := range results {
+			object(suggestion)["browserConnectionId"] = lease.ID
+		}
 	}
 	data, err := marshal(results)
 	if err != nil {

@@ -49,7 +49,7 @@ func TestActionRegistry(t *testing.T) {
   }
   return {value:42}
 }`)
-		result, err := app.widgets.loadWidget(ctx, wd, Object{"title": "Probe", "loader": Object{"type": "custom", "load": "./data.js#load"}}, Object{}, Object{"widgetId": "probe"})
+		result, err := app.widgets.loadWidget(ctx, wd, Object{"title": "Probe", "loader": Object{"type": "custom", "load": "./data.js#load"}}, Object{}, Object{"widgetId": "probe"}, app.browsers.Capture(""))
 		if err != nil || string(result.Value) != `{"value":42}` {
 			t.Fatalf("Widget permissions: %s %v", result.Value, err)
 		}
