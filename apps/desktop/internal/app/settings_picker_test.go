@@ -163,4 +163,10 @@ func TestSettingsPickerOverflowScrollsWithoutChoosing(t *testing.T) {
 	if current.Peek() != "Option 19" {
 		t.Fatal("clicking the scrolled option did not choose it")
 	}
+	current.Set("Option 10")
+	tester.ClickAt(ui.Point{X: x, Y: y})
+	middle, found := tester.Find("Option 10")
+	if !found || math.Abs(float64(middle.Y+middle.H/2-y)) > 1 {
+		t.Fatalf("reopened picker did not align the new selection with the trigger: %+v", middle)
+	}
 }

@@ -53,8 +53,17 @@ func settingsPicker(key string, current func() string, choices func() []settings
 func settingsPickerMenu(key string, alignSelection bool, current func() string, choices func() []settingsChoice, change func(string)) {
 	c := ui.Current()
 	options := ui.NewMemoFunc(choices, slices.Equal)
-	selected := ui.NewSignal(ui.Untrack(current))
-	ui.Watch(current, func(value, _ string) { selected.Set(value) })
+	confirmed := ui.NewMemo(func() settingsChoice {
+		value := current()
+		for _, option := range options.Get() {
+			if option.value == value {
+				return option
+			}
+		}
+		return settingsChoice{value: value, label: value}
+	})
+	selected := ui.NewSignal(confirmed.Peek())
+	ui.Watch(confirmed.Get, func(option, _ settingsChoice) { selected.Set(option) })
 	open := ui.NewSignal(false)
 	pick := ui.SelectBaseOpen(selected, open)
 	trigger := pick.Trigger.Key(key).Style(s.Width(settingsPickerWidth), s.Height(settingsControlHeight), s.Padding(0, settingsControlInset), s.Gap(uiInsetPanel), s.Radius(settingsControlRadius),
@@ -71,30 +80,20 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 				settingsControlFocus(p, r, settingsControlRadius)
 			}
 		}).Children(func() {
-		settingsLabel(func() string {
-			value := current()
-			for _, option := range options.Get() {
-				if option.value == value {
-					return option.label
-				}
-			}
-			return value
-		}).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		settingsLabel(func() string { return confirmed.Get().label }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true)).Draw(settingsPickerChevron)
 	})
 	trigger.OnChange(func() {
-		next, confirmed := selected.Peek(), ui.Untrack(current)
-		if next != confirmed {
+		if next := selected.Peek().value; next != confirmed.Peek().value {
 			change(next)
 		}
-		selected.Set(ui.Untrack(current))
+		selected.Set(confirmed.Peek())
 	})
 	ui.Show(open, func() {
 		triggerBounds := trigger.Bounds()
 		size := c.Size().Peek()
-		selectedValue := ui.Untrack(current)
 		items := options.Peek()
-		index := max(0, slices.IndexFunc(items, func(option settingsChoice) bool { return option.value == selectedValue }))
+		index := max(0, slices.Index(items, confirmed.Peek()))
 		aboveContent := float32(index) * settingsControlHeight
 		belowContent := float32(max(0, len(items)-index-1)) * settingsControlHeight
 		availableAbove := max(0, triggerBounds.Y-2*uiInsetPopup)
@@ -111,22 +110,24 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 		}
 		pick.Popup(func(panel ui.Element) {
 			settingsPickerPanel(panel).Style(s.Height(settingsControlHeight + 2*uiInsetPopup + above + below))
+			// Track the option list directly so opening focus respects the trigger's offset near window edges.
 			scroll := ui.NewScrollState()
 			scroll.ScrollTo(0, max(0, aboveContent-above))
-			ui.ScrollView().Style(s.Width(s.Fill), s.Height(settingsControlHeight+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll).Children(func() {
-				ui.For(options, func(option settingsChoice) string { return option.value }, func(option settingsChoice) {
-					item := settingsPickerItem(pick.Item(option.value), option.label, func() bool { return option.value == current() })
-					item.Style(s.Dynamic(func() s.Attr {
-						hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
-						return s.Of(s.Hover(hover), s.FocusVisible(hover))
-					})).FocusRing(false).Disabled(option.disabled)
-					item.DrawOver(func(p *ui.Painter, r ui.Rect) {
-						if item.FocusVisible() {
-							settingsControlFocus(p, r, settingsControlRadius)
-						}
-					})
+			list := pick.Items(options, func(option settingsChoice, item ui.Element) {
+				settingsPickerItem(item, option.label, func() bool { return option.value == current() })
+				item.Style(s.Dynamic(func() s.Attr {
+					hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
+					return s.Of(s.Hover(hover), s.FocusVisible(hover))
+				})).FocusRing(false)
+				item.DrawOver(func(p *ui.Painter, r ui.Rect) {
+					if item.FocusVisible() {
+						settingsControlFocus(p, r, settingsControlRadius)
+					}
 				})
 			})
+			list.RowHeight(settingsControlHeight).ItemLabel(func(option settingsChoice) string { return option.label }).
+				ItemDisabled(func(option settingsChoice) bool { return option.disabled })
+			list.Style(s.Width(s.Fill), s.Height(settingsControlHeight+above+below)).Scrollbars(true).KeepScrollbars(true).TrackScroll(scroll)
 		}, ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: -triggerBounds.H - uiInsetPopup - above})
 	})
 }

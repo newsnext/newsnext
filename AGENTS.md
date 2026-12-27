@@ -802,7 +802,7 @@ of specific Bun releases and canary revisions.
   `NEWSNEXT_MACOS_DEVELOPMENT_SIGNING_IDENTITY` for development and verification.
 
 - Development uses Bun, Go 1.27.3+, daemon moejs `v0.2.0-alpha.6`, MyGo Go
-  `v1.0.0-beta.14`, and MyGo npm tooling `1.0.0-beta.14`.
+  `v1.0.0-beta.16`, and MyGo npm tooling `1.0.0-beta.16`.
   Linux desktop builds require GTK 4.14+ and WebKitGTK. Keep WebView2
   enabled on Windows.
   Installed Apps need no Bun. Ship Go server/CLI in `Resources/bin` and Web/script
