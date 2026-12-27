@@ -31,7 +31,7 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 			return nil, invalid("Invalid Widget storage key")
 		}
 		if input["method"] == "instance.get" {
-			return values[key], nil
+			return s.projectNews(ctx, values[key])
 		}
 		if input["method"] == "instance.delete" {
 			delete(values, key)
@@ -95,7 +95,7 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 		} else if err := s.workspace.checkWidgetBrowser(instance, definition, widget.BrowserConnectionID); err != nil {
 			return nil, err
 		}
-		return result.Result, nil
+		return s.projectNews(ctx, result.Result)
 	}
 	return nil, fail("FORBIDDEN", "Unknown Widget operation")
 }

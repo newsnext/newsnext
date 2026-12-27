@@ -178,15 +178,7 @@ func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, para
 				return Load{}, err
 			}
 		}
-		load, err := finalizeFeedCollection(ctx, params, output.Data)
-		if err != nil {
-			return Load{}, err
-		}
-		load.Result, err = resolveFeedResult(ctx, execution.feed, source.ID+":"+key, load.Params, load.Result)
-		if err != nil {
-			return Load{}, err
-		}
-		return load, nil
+		return finalizeFeedCollection(ctx, execution.feed, params, output.Data)
 	})
 }
 
@@ -420,24 +412,19 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	var snapshot *Load
-	if saved, ok := entries[cardID]; ok {
-		matches, err := matchesCardSnapshot(ctx, card, definition, saved.Result.Feed, saved.Params)
-		if err != nil {
-			return nil, err
-		}
-		if matches {
-			snapshot = &saved.Load
-		}
-	}
-	retained, err := readonlyCardLoad(ctx, view.retained, cardID, card, definition)
+	saved, err := latestCardSnapshot(ctx, cardID, card, definition, entries, view.retained)
 	if err != nil {
 		return nil, err
 	}
-	if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
-		snapshot = retained
+	var snapshot *Load
+	if saved != nil {
+		snapshot = &saved.Load
 	}
-	return cardReadState(ctx, cardID, card, definition, pending, snapshot, view.revision)
+	state, err := cardReadState(ctx, cardID, card, definition, pending, snapshot, view.revision)
+	if err == nil && snapshot != nil {
+		s.projectCard(state, card)
+	}
+	return state, err
 }
 func (s *Server) loadCard(ctx context.Context, cardID string) (Object, error) {
 	_, state, err := s.refreshCard(ctx, cardID)
@@ -477,6 +464,7 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 	if err != nil {
 		return Load{}, nil, err
 	}
+	s.projectCard(state, card)
 	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
 	event.skipStream, _ = ctx.Value(cardLoadStreamKey{}).(string)
 	if lease == nil {
@@ -510,28 +498,9 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
-	var previous *Load
-	var previousConnectionID string
-	initialized := false
-	if saved, ok := entries[cardID]; ok {
-		matches, err := matchesCardSnapshot(ctx, current, execution.feed, saved.Result.Feed, saved.Params)
-		if err != nil {
-			return Load{}, nil, err
-		}
-		if matches {
-			previous = &saved.Load
-			previousConnectionID = saved.BrowserConnectionID
-			initialized = saved.TimelineInitialized
-		}
-	}
-	retained, err := readonlyCardLoad(ctx, s.readonlyCardLoads, cardID, current, execution.feed)
+	previous, err := latestCardSnapshot(ctx, cardID, current, execution.feed, entries, s.readonlyCardLoads)
 	if err != nil {
 		return Load{}, nil, err
-	}
-	if retained != nil && (previous == nil || retained.LoadedAt > previous.LoadedAt || retained.LoadedAt == previous.LoadedAt && retained.FetchedAt > previous.FetchedAt) {
-		previous = retained
-		previousConnectionID = s.readonlyCardLoads[cardID].BrowserConnectionID
-		initialized = s.readonlyCardLoads[cardID].TimelineInitialized
 	}
 	observation := load
 	var connectionID string
@@ -539,27 +508,20 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		connectionID = lease.ID
 	}
 	// A newer snapshot from another browser cannot supersede this account's cache hit.
-	superseded := previous != nil && previousConnectionID == connectionID && previous.FetchedAt > load.FetchedAt
+	superseded := previous != nil && previous.BrowserConnectionID == connectionID && previous.FetchedAt > load.FetchedAt
 	if superseded {
-		load = *previous
+		load = previous.Load
 	}
 	// Accumulate display items separately so history retains the actual collection.
-	display := mergeTimelineLoad(load, previous)
-	kind, err := historyKind(display)
+	snapshot, err := s.database.displaySnapshot(ctx, current.HistoryScopeID, load, previous)
 	if err != nil {
 		return Load{}, nil, err
 	}
-	if kind == "timeline" && !initialized {
-		display, err = s.database.initializeTimelineLoad(ctx, current.HistoryScopeID, display)
-		if err != nil {
-			return Load{}, nil, err
-		}
-	}
-	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &display, 0)
+	snapshot.BrowserConnectionID = connectionID
+	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &snapshot.Load, 0)
 	if err != nil {
 		return Load{}, nil, err
 	}
-	snapshot := cardSnapshot{Load: display, BrowserConnectionID: connectionID, TimelineInitialized: kind == "timeline"}
 	if s.Config.Readonly {
 		if lease != nil && lease.Used.Load() {
 			s.browsers.mu.Lock()
@@ -699,7 +661,12 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		return nil, &failure
 	}
 	sourceID, _, _ := strings.Cut(feedID, ":")
-	result := Object{"data": load.Result.Items, "execution": Object{"durationMs": time.Since(started).Milliseconds(), "loadedAt": load.LoadedAt, "params": load.Params, "sourceId": sourceID, "feedId": feedID, "feedVersion": load.Result.Feed["version"]}}
+	items := load.Result.Items
+	// Developer runs inspect normalized Source output before the host wraps it.
+	if f := s.newsRules().forFeed(load.Result); f != nil {
+		items, _ = filterItems(items, func(value json.RawMessage) bool { return f.blocks(object(value)) })
+	}
+	result := Object{"data": items, "execution": Object{"durationMs": time.Since(started).Milliseconds(), "loadedAt": load.LoadedAt, "params": load.Params, "sourceId": sourceID, "feedId": feedID, "feedVersion": load.Result.Feed["version"]}}
 	if load.Result.Metadata != nil {
 		result["metadata"] = load.Result.Metadata
 	}

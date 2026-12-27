@@ -1,12 +1,12 @@
 import type { CardSocketInput, CardSocketResponse, RPCMethod, WebRPCError } from "@newsnext/internal-contracts/rpc"
-import type { LiveCardSummary, NewsItem } from "@newsnext/sdk/models"
+import type { LiveCardSummary, FeedEntry } from "@newsnext/sdk/models"
 import { createId } from "@newsnext/application/id"
 import { MAX_CARD_ID_LENGTH, MAX_CARD_IDS, MAX_READ_ITEM_BATCH } from "@newsnext/internal-contracts/web-limits"
 
 export interface DaemonCallOptions {
   signal?: AbortSignal
   /** Local reference only. Neither transport sends the array back to the daemon. */
-  previousItems?: NewsItem[]
+  previousItems?: FeedEntry[]
 }
 
 export function rpcError({ message, code, loginUrl, diagnostics }: WebRPCError): Error {
@@ -17,7 +17,7 @@ type ReadCall = Extract<CardSocketInput, { type: "call" }>
 export type ReadReply = Extract<CardSocketResponse, { result: unknown }>
 
 // TanStack owns the arrays. A replaced array with no digest gets a full read.
-const itemHashes = new WeakMap<NewsItem[], string>()
+const itemHashes = new WeakMap<FeedEntry[], string>()
 
 export function validCardId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= MAX_CARD_ID_LENGTH
@@ -31,7 +31,7 @@ function exactFields<Key extends string>(value: unknown, ...keys: Key[]): value 
 }
 
 // Invalid batches must go through HTTP validation without closing the event stream.
-export function socketRead(method: RPCMethod, params: unknown, previousItems?: NewsItem[]): ReadCall | undefined {
+export function socketRead(method: RPCMethod, params: unknown, previousItems?: FeedEntry[]): ReadCall | undefined {
   if (method === "app.readItems" && exactFields(params, "feedId", "itemIds")) {
     const { feedId, itemIds } = params
     if (typeof feedId !== "string" || !feedId || !Array.isArray(itemIds) || itemIds.length > MAX_READ_ITEM_BATCH)
@@ -65,7 +65,7 @@ function isSummary(value: string | LiveCardSummary): value is LiveCardSummary {
   return typeof value === "object" && typeof value?.cardId === "string" && !("content" in value)
 }
 
-export function socketResult(call: ReadCall, { result, itemsHash }: ReadReply, previousItems?: NewsItem[]) {
+export function socketResult(call: ReadCall, { result, itemsHash }: ReadReply, previousItems?: FeedEntry[]) {
   if (call.method === "app.readItems") {
     if (!Array.isArray(result) || !result.every(id => typeof id === "string"))
       throw new Error("Invalid read status response")

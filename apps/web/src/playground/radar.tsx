@@ -9,7 +9,7 @@ import { createMemo, createSignal, For } from "solid-js"
 import { LiveCardBack } from "@/components/live-card/card-back"
 import { LiveCardFront } from "@/components/live-card/card-front"
 import { RadarDeckView } from "@/components/radar/radar-deck-view"
-import { sampleItems } from "./live-cards"
+import { sampleCollection, sampleItems } from "./live-cards"
 import { Section, State } from "./section"
 
 const names = ["Technology", "Design", "Science", "Games", "Open source", "Culture", "Photography", "Reading", "Music", "Travel", "Research", "Daily notes"]
@@ -43,7 +43,7 @@ function SampleRadarCard(props: RadarDeckCardProps) {
         front={face => (
           <LiveCardFront
             feed={props.feed}
-            items={visibleItems()}
+            collection={sampleCollection(visibleItems(), props.feed.metadata.type ?? "list")}
             isContentFetching={false}
             onRefresh={() => setItems(items => [...items.slice(1), items[0]!])}
             onFlip={face.flip}

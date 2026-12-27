@@ -45,14 +45,14 @@ func TestHistoryCompressionReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	var id string
-	if err = reader.history.QueryRow("SELECT id FROM history_datasets").Scan(&id); err != nil {
+	dataset, err := scanDataset(reader.history.QueryRow("SELECT " + datasetColumns + " FROM history_datasets"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = reader.observation(ctx, id, 2); err != nil {
+	if _, err = reader.observation(ctx, &dataset, 2, nil); err != nil {
 		t.Fatal(err)
 	}
-	result, err := reader.Search(ctx, []scopedCard{{"card", Card{FeedID: "test:feed", HistoryScopeID: "s", Patch: Object{}}}}, Object{"keyword": "changed", "deduplicateBy": "title"})
+	result, err := reader.search(ctx, []scopedCard{{"card", Card{FeedID: "test:feed", HistoryScopeID: "s", Patch: Object{}}}}, Object{"keyword": "changed", "deduplicateBy": "title"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestCompressedSearchPageRetriesDuplicatePrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, want := range []string{"common", "common 12", "common 13", "common 14"} {
-		res, err := d.Search(t.Context(), cards, Object{"deduplicateBy": "title", "limit": 1, "offset": i, "keyword": "common"})
+		res, err := d.search(t.Context(), cards, Object{"deduplicateBy": "title", "limit": 1, "offset": i, "keyword": "common"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

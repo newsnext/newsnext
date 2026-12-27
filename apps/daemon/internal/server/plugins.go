@@ -195,20 +195,20 @@ func (s *Server) beginPluginAction(ctx context.Context, action *pluginAction, in
 	fullName := action.descriptor.Name
 	return script.PluginCall{
 		Fetch: scriptFetch(s.networkFetch(fullName, owner.network, lease, nil, false, nil)),
-		Finish: func(value any, dependencies map[string]string) error {
+		Finish: func(value any, dependencies map[string]string) (any, bool, error) {
 			if lease != nil && lease.Used.Load() {
 				if err := s.browsers.Assert(lease); err != nil {
-					return scriptHostError(err)
+					return nil, false, scriptHostError(err)
 				}
 			}
 			if s.plugins.current.Load().find(fullName) != action || !unchanged(owner.dependencies) || !dependenciesMatch(dependencies, owner.dependencies) {
-				return scriptHostError(fail("ABORTED", "Plugin changed during execution"))
+				return nil, false, scriptHostError(fail("ABORTED", "Plugin changed during execution"))
 			}
 			if err := action.output.Validate(value); err != nil {
-				return scriptHostError(fail("INVALID_ACTION_RESULT", err.Error()))
+				return nil, false, scriptHostError(fail("INVALID_ACTION_RESULT", err.Error()))
 			}
 			recordWidgetDependencies(ctx, dependencies)
-			return nil
+			return s.projectNewsValue(ctx, value)
 		},
 	}, nil
 }
@@ -240,8 +240,6 @@ func (s *Server) runPluginAction(ctx context.Context, action *pluginAction, inpu
 	if err := json.Unmarshal(output.Value, &value); err != nil {
 		return nil, err
 	}
-	if err := call.Finish(value, output.Dependencies); err != nil {
-		return nil, scriptError(err)
-	}
-	return value, nil
+	value, _, err = call.Finish(value, output.Dependencies)
+	return value, scriptError(err)
 }

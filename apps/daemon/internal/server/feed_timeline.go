@@ -17,10 +17,21 @@ type cardSnapshot struct {
 	TimelineInitialized bool   `json:"timelineInitialized,omitempty"`
 }
 
-func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, load Load) (Load, error) {
-	kind, err := historyKind(load)
-	if err != nil || kind != "timeline" || len(load.Result.Items) >= 50 || scope == "" {
-		return load, err
+func (d *Database) displaySnapshot(ctx context.Context, scope string, load Load, previous *cardSnapshot) (cardSnapshot, error) {
+	kind, err := load.collectionKind()
+	if err != nil {
+		return cardSnapshot{}, err
+	}
+	snapshot := cardSnapshot{Load: load, TimelineInitialized: kind == "timeline"}
+	if !snapshot.TimelineInitialized {
+		return snapshot, nil
+	}
+	if previous != nil && previous.TimelineInitialized {
+		snapshot.Result.Items = mergeTimelineItems(load.Result.Items, previous.Result.Items)
+		return snapshot, nil
+	}
+	if len(load.Result.Items) >= 50 || scope == "" {
+		return snapshot, nil
 	}
 	// Search projections span Feed versions; use the exact retained dataset here.
 	rows, err := d.history.QueryContext(ctx, `WITH candidates AS (
@@ -39,47 +50,37 @@ func (d *Database) initializeTimelineLoad(ctx context.Context, scope string, loa
 	LEFT JOIN history_metrics m ON m.id=ms.metric_id
 	ORDER BY l.published_at DESC,l.url`, scope, load.Result.Feed["id"], load.Result.Feed["version"], canonical(load.Params))
 	if err != nil {
-		return Load{}, err
+		return cardSnapshot{}, err
 	}
 	defer rows.Close()
-	history := load
-	history.Result.Items = []json.RawMessage{}
+	var history []json.RawMessage
 	for rows.Next() {
 		var url, content string
 		var stats sql.NullString
 		if err := rows.Scan(&url, &content, &stats); err != nil {
-			return Load{}, err
+			return cardSnapshot{}, err
 		}
 		item, err := restoreRetainedItem(content, url, stats)
 		if err != nil {
-			return Load{}, err
+			return cardSnapshot{}, err
 		}
-		history.Result.Items = append(history.Result.Items, item)
+		history = append(history, item)
 	}
 	if err := rows.Err(); err != nil {
-		return Load{}, err
+		return cardSnapshot{}, err
 	}
-	return mergeTimelineLoad(load, &history), nil
+	snapshot.Result.Items = mergeTimelineItems(load.Result.Items, history)
+	return snapshot, nil
 }
 
-// Only compatible automatic timelines accumulate items; list/ranking snapshots
-// describe a complete collection whose missing entries must disappear.
-func mergeTimelineLoad(load Load, previous *Load) Load {
-	kind, err := historyKind(load)
-	if err != nil || kind != "timeline" || previous == nil {
-		return load
-	}
-	previousKind, err := historyKind(*previous)
-	if err != nil || previousKind != "timeline" {
-		return load
-	}
+func mergeTimelineItems(incoming, previous []json.RawMessage) []json.RawMessage {
 	type entry struct {
 		value       json.RawMessage
 		publishedAt float64
 	}
-	items := make([]entry, 0, len(load.Result.Items)+len(previous.Result.Items))
+	items := make([]entry, 0, len(incoming)+len(previous))
 	seen := map[string]bool{}
-	for _, batch := range [][]json.RawMessage{load.Result.Items, previous.Result.Items} {
+	for _, batch := range [][]json.RawMessage{incoming, previous} {
 		for _, value := range batch {
 			item := object(value)
 			key := feedItemKey(item)
@@ -91,9 +92,9 @@ func mergeTimelineLoad(load Load, previous *Load) Load {
 		}
 	}
 	sort.SliceStable(items, func(left, right int) bool { return items[left].publishedAt > items[right].publishedAt })
-	load.Result.Items = make([]json.RawMessage, min(50, len(items)))
-	for index := range load.Result.Items {
-		load.Result.Items[index] = items[index].value
+	result := make([]json.RawMessage, min(50, len(items)))
+	for index := range result {
+		result[index] = items[index].value
 	}
-	return load
+	return result
 }

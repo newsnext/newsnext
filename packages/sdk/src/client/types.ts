@@ -1,3 +1,5 @@
+import type { NewsItem } from "../models/items.js"
+import type { FeedEntry, FeedKind } from "../models/load-result.js"
 import type { BrowserConnectionsStatus } from "../models/service"
 
 export type { BrowserConnection, BrowserConnectionsStatus } from "../models/service"
@@ -60,14 +62,14 @@ export interface Completeness {
 
 export interface ObservationSummary {
   itemCount: number
-  kind: "ranking" | "timeline" | "list"
+  kind: FeedKind
   metadata?: JsonValue
   observedAt: number
   feedVersion: number
 }
 
 export interface ItemIdentity { sourceId: string, id?: string, url: string }
-export interface ObservedItem { identity: ItemIdentity, position: number, value: JsonObject }
+export interface ObservedItem extends FeedEntry { identity: ItemIdentity }
 export interface Observation extends Omit<ObservationSummary, "itemCount"> { items: ObservedItem[] }
 export interface ObservationResult { completeness: Completeness, dataset?: Dataset, observation?: Observation }
 export interface ObservationPage {
@@ -99,7 +101,7 @@ export interface HistorySearchItem {
   cardId: string
   feedId: string
   metadata: JsonValue
-  value: JsonObject
+  value: NewsItem
 }
 export interface HistorySearchPage {
   items: HistorySearchItem[]
@@ -152,6 +154,8 @@ export interface ActionListOptions extends CallOptions {
 export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }
 /** Raw loader result and refresh status. */
 export interface WidgetDataResult {
+  /** Number of items hidden by block rules, omitted when none were hidden. */
+  blockedCount?: number
   data: JsonValue
   refreshedAt: number
   errors: JsonValue[]

@@ -58,7 +58,7 @@ func TestCustomLoaderProcessing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	load, err := finalizeFeedCollection(context.Background(), object(input["params"]), output.Data)
+	load, err := finalizeFeedCollection(context.Background(), nil, object(input["params"]), output.Data)
 	if err != nil {
 		t.Fatal(err)
 	}

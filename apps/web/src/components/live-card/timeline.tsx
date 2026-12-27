@@ -1,6 +1,6 @@
 import type { Accessor } from "solid-js"
-import type { NewsItem } from "@/types/feed"
-import { getNewsItemKey } from "@newsnext/sdk/models"
+import type { CardRow } from "@/lib/feed/item-layout"
+import { getCardRowKey } from "@/lib/feed/item-layout"
 import { VirtualList } from "@newsnext/ui/components/virtual-list"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
@@ -10,20 +10,20 @@ import { NewsItemLink, NewsItemSummary } from "./news-item-row"
 import { TimelineRail } from "./timeline-rail"
 
 interface Props {
-  items: NewsItem[]
+  items: CardRow[]
   scrollElement: HTMLDivElement | null
   times: readonly number[]
 }
 export function Timeline(props: Props) {
   const scrollAnchoring = () => persistedSettings().appearance.timelineScrollAnchoring
   const timeLabels = useRelativeTimes(() => props.times)
-  const renderItem = (item: Accessor<NewsItem>, index: Accessor<number>) => {
+  const renderItem = (item: Accessor<CardRow>, index: Accessor<number>) => {
     const timeLabel = createMemo(() => timeLabels()[index()])
     const showTimeLabel = createMemo(() => index() === 0 || timeLabel() !== timeLabels()[index() - 1])
     return (
       <div class={cn("relative min-w-0 pb-(--inset-panel)", index() === props.items.length - 1 && "pb-0")}>
         <TimelineRail showLabel={showTimeLabel()} />
-        <NewsItemLink item={item()} previewItems={props.items} previewIndex={index()}>
+        <NewsItemLink row={item()} previewItems={props.items} previewIndex={index()}>
           <div class="w-5 shrink-0" aria-hidden="true" />
           <div class="min-w-0 flex flex-1 flex-col">
             {showTimeLabel() && (
@@ -33,7 +33,7 @@ export function Timeline(props: Props) {
                 </span>
               </div>
             )}
-            <NewsItemSummary item={item()} />
+            <NewsItemSummary item={item().value} />
           </div>
         </NewsItemLink>
       </div>
@@ -42,7 +42,7 @@ export function Timeline(props: Props) {
   return (
     <VirtualList
       items={props.items}
-      getItemKey={getNewsItemKey}
+      getItemKey={getCardRowKey}
       flowRows
       preserveScrollPosition={scrollAnchoring()}
       scrollElement={props.scrollElement}

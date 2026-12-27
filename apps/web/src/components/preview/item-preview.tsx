@@ -19,10 +19,10 @@ import { useI18n } from "@/hooks/use-i18n"
 import { createCardPresentation } from "@/lib/feed/card-presentation"
 
 const RankingChart = lazy(() => import("@/components/live-card/ranking-history").catch(() => ({ RankingHistory: () => null })), { export: "RankingHistory" })
-function RankingHistory(props: { history?: RankingHistoryData, currentPosition?: number }) {
+function RankingHistory(props: Pick<PreviewContentProps, "position" | "rankingHistory">) {
   return (
     <Loading fallback={null}>
-      {props.currentPosition !== undefined && <RankingChart history={props.history} currentPosition={props.currentPosition} />}
+      {props.rankingHistory && props.position !== undefined && <RankingChart history={props.rankingHistory} currentPosition={props.position} />}
     </Loading>
   )
 }
@@ -52,8 +52,8 @@ const Markdown = createMarkdownPreview(() => import("@newsnext/ui/components/mar
 
 interface PreviewContentProps {
   item: NewsItem
+  position?: number
   rankingHistory?: RankingHistoryData
-  currentPosition?: number
 }
 interface ItemPreviewProps extends PreviewContentProps {
   pictureIndex: number
@@ -132,7 +132,7 @@ export function ItemPreview(props: ItemPreviewProps): JSX.Element {
           {feedText(props.item.title)}
         </button>
       )}
-      <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />
+      <RankingHistory position={props.position} rankingHistory={props.rankingHistory} />
     </div>
   )
 }
@@ -302,7 +302,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
                 <DialogTitle class="wrap-anywhere text-lg leading-snug text-justify">
                   {presentation().title}
                 </DialogTitle>
-                <RankingHistory history={props.rankingHistory} currentPosition={props.currentPosition} />
+                <RankingHistory position={props.position} rankingHistory={props.rankingHistory} />
                 {hasBody() && (
                   <div class="mt-4 min-w-0 text-justify text-base text-foreground/90">
                     {presentation().content?.markdown

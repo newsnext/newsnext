@@ -611,7 +611,7 @@ func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 		t.Fatalf("observations=%d contents=%d search=%d hash=%d revision=%d/%d err=%v", observations, contents, searchItems, hashSize, revision, originalRevision, err)
 	}
 	view, err := app.readCard(ctx, "card")
-	if err != nil || canonical(object(view["content"])["items"]) != canonical(original.Result.Items) || object(view["metadata"])["type"] != "ranking" {
+	if err != nil || canonical(object(view["content"])["items"]) != canonical([]FeedEntry{{1, original.Result.Items[0]}, {2, original.Result.Items[1]}}) || object(view["metadata"])["type"] != "ranking" {
 		t.Fatalf("conflict changed the card: %v %s", err, raw(view))
 	}
 }

@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web"
+import type { CardRow } from "@/lib/feed/item-layout"
 import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { NewsItem } from "@/types/feed"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
@@ -14,11 +15,11 @@ import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { NewsItemAnnotation, SemanticImage } from "./news-item-annotation"
 
 interface NewsItemLinkProps {
-  item: NewsItem
+  row: CardRow
   class?: string
   children: JSX.Element
   annotationSuffix?: JSX.Element
-  previewItems?: NewsItem[]
+  previewItems?: CardRow[]
   previewIndex?: number
   showPreviewTime?: boolean
   rankingHistory?: RankingHistoryFeed
@@ -28,22 +29,22 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const preview = useItemPreview()
   const identity = useCardIdentity()
   const images = useContext(ImageRequestContext)
-  const readIdentity = () => itemReadIdentity(images.feedId, props.item)
+  const readIdentity = () => itemReadIdentity(props.row.feedId, props.row.value)
   const itemRead = useItemRead(readIdentity)
   const owner = {}
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
-  const entry = createMemo(() => ({ value: props.item, feedId: images.feedId, browserConnectionId: images.browserConnectionId }))
   const itemLinkRef = { current: null as HTMLAnchorElement | null }
   const request = () => {
-    const record = preview.resolve(entry())
+    const record = preview.resolve(props.row)
     const source = itemLinkRef.current
     if (!record || !source) return
     return {
       record,
+      row: props.row,
       identity,
       source,
-      items: props.previewItems,
-      index: props.previewIndex ?? 0,
+      items: () => props.previewItems,
+      index: props.previewIndex,
       rankingHistory: props.rankingHistory,
       annotationSuffix: props.annotationSuffix,
       showTime: props.showPreviewTime,
@@ -54,7 +55,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
     if (!current) return
     preview.open(owner, current)
   }
-  createEffect(() => [props.item.url, images.active] as const, ([url, active], previous) => {
+  createEffect(() => [props.row.value.url, images.active] as const, ([url, active], previous) => {
     if (active === false || (previous && previous[0] !== url)) preview.dismiss(owner)
   })
   onSettled(() => () => preview.dismiss(owner))
@@ -62,7 +63,7 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
     <a
       ref={element => itemLinkRef.current = element}
       data-news-item
-      href={props.item.url}
+      href={props.row.value.url}
       tabindex={0}
       target="_blank"
       rel="noreferrer"

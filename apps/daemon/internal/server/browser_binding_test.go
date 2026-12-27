@@ -250,7 +250,7 @@ func TestLiveWidgetBrowserBinding(t *testing.T) {
 		`export async function load(input, {client,fetch}) {
    const response = await client.actions.feed.load({feedId:"accounts:home",browserConnectionId:"first"})
    const profile = await fetch("https://widget.test/profile").json()
-   if (profile[0].title !== response.result.items[0].title[0]) throw new Error("Different browser sessions")
+   if (profile[0].title !== response.result.items[0].value.title[0]) throw new Error("Different browser sessions")
    return {account:profile[0].title,label:input?.label}
   }`)
 	if _, err := app.Call(t.Context(), "catalog.reload", Object{}); err != nil {

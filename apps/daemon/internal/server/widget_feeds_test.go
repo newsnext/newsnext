@@ -38,9 +38,9 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
    const read = feedId => client.actions.feed.load({feedId,params:{label:"news"}})
    const [a,b] = await Promise.all([read("recent"),read("shared:recent")])
    const again = await read("recent")
-   return {local:a.result.items[0].title[0], shared:b.result.items[0].title[0], cached:again.fetchProtected}
+   return {local:a.result.items[0].value.title[0], shared:b.result.items[0].value.title[0], cached:again.fetchProtected}
   }
-  export async function check(input,{client}) {return (await client.actions.feed.load(input)).result.items[0].title[0]}`)
+  export async function check(input,{client}) {return (await client.actions.feed.load(input)).result.items[0].value.title[0]}`)
 	}
 	if _, err := app.Call(ctx, "catalog.reload", Object{}); err != nil {
 		t.Fatal(err)

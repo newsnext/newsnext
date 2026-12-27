@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// Export only needs timestamps to drive its pull-based, filtered get calls.
+type historyExportPageKey struct{}
+
 func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error) error {
 	if number(request["version"]) != 1 {
 		return invalid("Unsupported SDK protocol version")
@@ -18,27 +21,22 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	if timeout < 1 || timeout > 600000 || timeout != float64(int64(timeout)) {
 		return invalid("Invalid SDK timeout")
 	}
-	call := func(method string, params Object) (any, error) {
+	call := func(ctx context.Context, method string, params Object) (any, error) {
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
 		defer cancel()
 		return s.Call(ctx, method, params)
 	}
 	method := text(request["method"])
 	if method == "history.export" {
-		var cursor any
-		to := request["to"]
+		pageCtx := context.WithValue(ctx, historyExportPageKey{}, true)
+		query := Object{"type": "observations", "datasetId": request["datasetId"], "limit": 250}
+		for _, key := range []string{"from", "to"} {
+			if request[key] != nil {
+				query[key] = request[key]
+			}
+		}
 		for {
-			query := Object{"type": "observations", "datasetId": request["datasetId"], "limit": 250}
-			if request["from"] != nil {
-				query["from"] = request["from"]
-			}
-			if to != nil {
-				query["to"] = to
-			}
-			if cursor != nil {
-				query["cursor"] = cursor
-			}
-			value, err := call("history.query", query)
+			value, err := call(pageCtx, "history.query", query)
 			if err != nil {
 				return err
 			}
@@ -50,11 +48,11 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 			if !ok || dataset == nil {
 				return fail("DATASET_NOT_FOUND", "History dataset not found")
 			}
-			if to == nil || number(to) > float64(dataset.LastObservedAt) {
-				to = dataset.LastObservedAt
+			if to := query["to"]; to == nil || number(to) > float64(dataset.LastObservedAt) {
+				query["to"] = dataset.LastObservedAt
 			}
 			for _, summary := range array(page["observations"]) {
-				value, err := call("history.query", Object{"type": "get", "datasetId": request["datasetId"], "observedAt": object(summary)["observedAt"]})
+				value, err := call(ctx, "history.query", Object{"type": "get", "datasetId": request["datasetId"], "observedAt": object(summary)["observedAt"]})
 				if err != nil {
 					return err
 				}
@@ -70,10 +68,10 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 				return nil
 			}
 			next := page["nextCursor"]
-			if next == nil || (cursor != nil && number(next) <= number(cursor)) {
+			if cursor := query["cursor"]; next == nil || (cursor != nil && number(next) <= number(cursor)) {
 				return fmt.Errorf("History cursor did not advance")
 			}
-			cursor = next
+			query["cursor"] = next
 		}
 	}
 	params := maps.Clone(request)
@@ -83,7 +81,7 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	if method == "actions.execute" {
 		params["timeoutMs"] = timeout
 	}
-	value, err := call(method, params)
+	value, err := call(ctx, method, params)
 	if err != nil {
 		return err
 	}

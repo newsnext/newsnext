@@ -40,7 +40,7 @@ describe("findFeedSnapshot", () => {
   it("isolates draft previews by extension", () => {
     const client = new QueryClient()
     const work = { ...draft, browserConnectionId: "work" }
-    const result = { feed, items: [] }
+    const result = { feed, kind: "list" as const, items: [] }
     client.setQueryData(getFeedQueryKey(work), { result })
     expect(findFeedSnapshot(client, work)).toEqual(result)
     expect(findFeedSnapshot(client, { ...draft, browserConnectionId: "personal" })).toBeUndefined()
@@ -50,7 +50,7 @@ describe("findFeedSnapshot", () => {
 
   it("resolves the presentation snapshot for an unavailable Feed", () => {
     const queryClient = new QueryClient()
-    const result = { items: [], feed }
+    const result = { kind: "list" as const, items: [], feed }
     queryClient.getQueryCache().build(
       queryClient,
       queryClient.defaultQueryOptions({
@@ -73,7 +73,7 @@ describe("findFeedSnapshot", () => {
   it("matches the submitted draft even when the daemon normalizes its parameters", () => {
     const queryClient = new QueryClient()
     const params = { page: "02" }
-    const result = { items: [], feed }
+    const result = { kind: "list" as const, items: [], feed }
     const target = { ...draft, params }
     queryClient.setQueryData(getFeedQueryKey(target), { result, params: { page: 2 } })
 

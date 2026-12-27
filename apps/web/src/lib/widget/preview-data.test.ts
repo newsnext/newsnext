@@ -49,3 +49,10 @@ it("compares canonical URLs without losing the original read identity", () => {
   const record = resolveWidgetPreview({ feed: { items: [{ value: { ...value, url: "https://example.com" } }] } }, { ...target, url: "https://example.com/" }, createPreviewEntryResolver())
   expect(record?.item.url).toBe("https://example.com")
 })
+
+it("accepts a custom Widget's bare article as well as a Feed entry without losing the original snapshot", () => {
+  const resolve = createPreviewEntryResolver()
+  const queries = { feed: { items: [value, { position: 4, value }] } }
+  expect(resolveWidgetPreview(queries, target, resolve)?.item).toEqual(value)
+  expect(resolveWidgetPreview(queries, { ...target, index: 1 }, resolve)?.item).toEqual(value)
+})

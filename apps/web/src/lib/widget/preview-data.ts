@@ -6,9 +6,11 @@ export function resolveWidgetPreview(queries: Record<string, unknown>, target: {
   const query = queries[target.query]
   if (!isRecord(query) || !Array.isArray(query.items)) return
   const entry: unknown = query.items[target.index]
-  if (!isRecord(entry) || !isRecord(entry.value) || typeof entry.value.url !== "string") return
+  if (!isRecord(entry)) return
+  const item = "value" in entry ? entry.value : entry
+  if (!isRecord(item) || typeof item.url !== "string") return
   try {
-    const url = new URL(entry.value.url)
+    const url = new URL(item.url)
     if (!["http:", "https:"].includes(url.protocol) || url.href !== target.url) return
   } catch {
     return

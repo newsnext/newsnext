@@ -27,7 +27,7 @@ function response(loadedAt: number): FeedLoadResponse {
         params: { user: { type: "text", title: "User", default: "alice" } },
       },
       metadata: { title: [`Loaded ${loadedAt}`] },
-      items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }],
+      kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }],
     },
   }
 }
@@ -40,7 +40,7 @@ function readResult(loadedAt: number | null, available = true, revision = loaded
     revision,
     definitionStatus: available ? "available" : "missing",
     feed: { id: load.result.feed.id, version: load.result.feed.version, source: load.result.feed.source },
-    content: loadedAt === null ? null : { params: load.params, feedVersion: 1, items: load.result.items, fetchedAt: load.fetchedAt },
+    content: loadedAt === null ? null : { params: load.params, feedVersion: 1, kind: load.result.kind, items: load.result.items, fetchedAt: load.fetchedAt },
   }
 }
 

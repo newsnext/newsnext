@@ -2184,6 +2184,390 @@ func (msgs Messages) BoardLastOpened() string {
 	return Catalog.Format(msgs.locale, "boardLastOpened", nil)
 }
 
+// Blocking says "Blocked words"
+// in the language the app shows.
+func Blocking() string {
+	return Catalog.Say("blocking", nil)
+}
+
+// Blocking says "Blocked words"
+// in the language of msgs.
+func (msgs Messages) Blocking() string {
+	return Catalog.Format(msgs.locale, "blocking", nil)
+}
+
+// BlockAdd says "Add rule"
+// in the language the app shows.
+func BlockAdd() string {
+	return Catalog.Say("blockAdd", nil)
+}
+
+// BlockAdd says "Add rule"
+// in the language of msgs.
+func (msgs Messages) BlockAdd() string {
+	return Catalog.Format(msgs.locale, "blockAdd", nil)
+}
+
+// BlockHelp says "Hide matching items. Text and regular expressions ignore case by default. Collected data is preserved."
+// in the language the app shows.
+func BlockHelp() string {
+	return Catalog.Say("blockHelp", nil)
+}
+
+// BlockHelp says "Hide matching items. Text and regular expressions ignore case by default. Collected data is preserved."
+// in the language of msgs.
+func (msgs Messages) BlockHelp() string {
+	return Catalog.Format(msgs.locale, "blockHelp", nil)
+}
+
+// BlockRegex says "Regex"
+// in the language the app shows.
+func BlockRegex() string {
+	return Catalog.Say("blockRegex", nil)
+}
+
+// BlockRegex says "Regex"
+// in the language of msgs.
+func (msgs Messages) BlockRegex() string {
+	return Catalog.Format(msgs.locale, "blockRegex", nil)
+}
+
+// BlockTextRegex says "Use a regular expression for item text"
+// in the language the app shows.
+func BlockTextRegex() string {
+	return Catalog.Say("blockTextRegex", nil)
+}
+
+// BlockTextRegex says "Use a regular expression for item text"
+// in the language of msgs.
+func (msgs Messages) BlockTextRegex() string {
+	return Catalog.Format(msgs.locale, "blockTextRegex", nil)
+}
+
+// BlockTargetRegex says "Use a regular expression for the card title"
+// in the language the app shows.
+func BlockTargetRegex() string {
+	return Catalog.Say("blockTargetRegex", nil)
+}
+
+// BlockTargetRegex says "Use a regular expression for the card title"
+// in the language of msgs.
+func (msgs Messages) BlockTargetRegex() string {
+	return Catalog.Format(msgs.locale, "blockTargetRegex", nil)
+}
+
+// BlockRegexHint says "Go regular expression, e.g. ^Sale|Promo[0-9]+. Omit the / delimiters."
+// in the language the app shows.
+func BlockRegexHint() string {
+	return Catalog.Say("blockRegexHint", nil)
+}
+
+// BlockRegexHint says "Go regular expression, e.g. ^Sale|Promo[0-9]+. Omit the / delimiters."
+// in the language of msgs.
+func (msgs Messages) BlockRegexHint() string {
+	return Catalog.Format(msgs.locale, "blockRegexHint", nil)
+}
+
+// BlockInvalidRegex says "Invalid regular expression for item text."
+// in the language the app shows.
+func BlockInvalidRegex() string {
+	return Catalog.Say("blockInvalidRegex", nil)
+}
+
+// BlockInvalidRegex says "Invalid regular expression for item text."
+// in the language of msgs.
+func (msgs Messages) BlockInvalidRegex() string {
+	return Catalog.Format(msgs.locale, "blockInvalidRegex", nil)
+}
+
+// BlockInvalidTargetRegex says "Invalid regular expression for the card title."
+// in the language the app shows.
+func BlockInvalidTargetRegex() string {
+	return Catalog.Say("blockInvalidTargetRegex", nil)
+}
+
+// BlockInvalidTargetRegex says "Invalid regular expression for the card title."
+// in the language of msgs.
+func (msgs Messages) BlockInvalidTargetRegex() string {
+	return Catalog.Format(msgs.locale, "blockInvalidTargetRegex", nil)
+}
+
+// BlockTitleMatches says "Title matches"
+// in the language the app shows.
+func BlockTitleMatches() string {
+	return Catalog.Say("blockTitleMatches", nil)
+}
+
+// BlockTitleMatches says "Title matches"
+// in the language of msgs.
+func (msgs Messages) BlockTitleMatches() string {
+	return Catalog.Format(msgs.locale, "blockTitleMatches", nil)
+}
+
+// BlockScope says "Apply to"
+// in the language the app shows.
+func BlockScope() string {
+	return Catalog.Say("blockScope", nil)
+}
+
+// BlockScope says "Apply to"
+// in the language of msgs.
+func (msgs Messages) BlockScope() string {
+	return Catalog.Format(msgs.locale, "blockScope", nil)
+}
+
+// BlockGlobal says "Everywhere"
+// in the language the app shows.
+func BlockGlobal() string {
+	return Catalog.Say("blockGlobal", nil)
+}
+
+// BlockGlobal says "Everywhere"
+// in the language of msgs.
+func (msgs Messages) BlockGlobal() string {
+	return Catalog.Format(msgs.locale, "blockGlobal", nil)
+}
+
+// BlockSource says "Source"
+// in the language the app shows.
+func BlockSource() string {
+	return Catalog.Say("blockSource", nil)
+}
+
+// BlockSource says "Source"
+// in the language of msgs.
+func (msgs Messages) BlockSource() string {
+	return Catalog.Format(msgs.locale, "blockSource", nil)
+}
+
+// BlockFeed says "Feed"
+// in the language the app shows.
+func BlockFeed() string {
+	return Catalog.Say("blockFeed", nil)
+}
+
+// BlockFeed says "Feed"
+// in the language of msgs.
+func (msgs Messages) BlockFeed() string {
+	return Catalog.Format(msgs.locale, "blockFeed", nil)
+}
+
+// BlockCard says "LiveCard"
+// in the language the app shows.
+func BlockCard() string {
+	return Catalog.Say("blockCard", nil)
+}
+
+// BlockCard says "LiveCard"
+// in the language of msgs.
+func (msgs Messages) BlockCard() string {
+	return Catalog.Format(msgs.locale, "blockCard", nil)
+}
+
+// BlockCardTitle says "LiveCard title"
+// in the language the app shows.
+func BlockCardTitle() string {
+	return Catalog.Say("blockCardTitle", nil)
+}
+
+// BlockCardTitle says "LiveCard title"
+// in the language of msgs.
+func (msgs Messages) BlockCardTitle() string {
+	return Catalog.Format(msgs.locale, "blockCardTitle", nil)
+}
+
+// BlockContains says "Title contains"
+// in the language the app shows.
+func BlockContains() string {
+	return Catalog.Say("blockContains", nil)
+}
+
+// BlockContains says "Title contains"
+// in the language of msgs.
+func (msgs Messages) BlockContains() string {
+	return Catalog.Format(msgs.locale, "blockContains", nil)
+}
+
+// BlockChoose says "Choose…"
+// in the language the app shows.
+func BlockChoose() string {
+	return Catalog.Say("blockChoose", nil)
+}
+
+// BlockChoose says "Choose…"
+// in the language of msgs.
+func (msgs Messages) BlockChoose() string {
+	return Catalog.Format(msgs.locale, "blockChoose", nil)
+}
+
+// BlockNoCards says "No saved cards"
+// in the language the app shows.
+func BlockNoCards() string {
+	return Catalog.Say("blockNoCards", nil)
+}
+
+// BlockNoCards says "No saved cards"
+// in the language of msgs.
+func (msgs Messages) BlockNoCards() string {
+	return Catalog.Format(msgs.locale, "blockNoCards", nil)
+}
+
+// BlockField says "Match in"
+// in the language the app shows.
+func BlockField() string {
+	return Catalog.Say("blockField", nil)
+}
+
+// BlockField says "Match in"
+// in the language of msgs.
+func (msgs Messages) BlockField() string {
+	return Catalog.Format(msgs.locale, "blockField", nil)
+}
+
+// BlockTitle says "Item title"
+// in the language the app shows.
+func BlockTitle() string {
+	return Catalog.Say("blockTitle", nil)
+}
+
+// BlockTitle says "Item title"
+// in the language of msgs.
+func (msgs Messages) BlockTitle() string {
+	return Catalog.Format(msgs.locale, "blockTitle", nil)
+}
+
+// BlockContent says "Body"
+// in the language the app shows.
+func BlockContent() string {
+	return Catalog.Say("blockContent", nil)
+}
+
+// BlockContent says "Body"
+// in the language of msgs.
+func (msgs Messages) BlockContent() string {
+	return Catalog.Format(msgs.locale, "blockContent", nil)
+}
+
+// BlockInfo says "Author and details"
+// in the language the app shows.
+func BlockInfo() string {
+	return Catalog.Say("blockInfo", nil)
+}
+
+// BlockInfo says "Author and details"
+// in the language of msgs.
+func (msgs Messages) BlockInfo() string {
+	return Catalog.Format(msgs.locale, "blockInfo", nil)
+}
+
+// BlockAllText says "All text"
+// in the language the app shows.
+func BlockAllText() string {
+	return Catalog.Say("blockAllText", nil)
+}
+
+// BlockAllText says "All text"
+// in the language of msgs.
+func (msgs Messages) BlockAllText() string {
+	return Catalog.Format(msgs.locale, "blockAllText", nil)
+}
+
+// BlockText says "Word or phrase"
+// in the language the app shows.
+func BlockText() string {
+	return Catalog.Say("blockText", nil)
+}
+
+// BlockText says "Word or phrase"
+// in the language of msgs.
+func (msgs Messages) BlockText() string {
+	return Catalog.Format(msgs.locale, "blockText", nil)
+}
+
+// BlockEdit says "Edit"
+// in the language the app shows.
+func BlockEdit() string {
+	return Catalog.Say("blockEdit", nil)
+}
+
+// BlockEdit says "Edit"
+// in the language of msgs.
+func (msgs Messages) BlockEdit() string {
+	return Catalog.Format(msgs.locale, "blockEdit", nil)
+}
+
+// BlockSave says "Save"
+// in the language the app shows.
+func BlockSave() string {
+	return Catalog.Say("blockSave", nil)
+}
+
+// BlockSave says "Save"
+// in the language of msgs.
+func (msgs Messages) BlockSave() string {
+	return Catalog.Format(msgs.locale, "blockSave", nil)
+}
+
+// BlockRemove says "Remove"
+// in the language the app shows.
+func BlockRemove() string {
+	return Catalog.Say("blockRemove", nil)
+}
+
+// BlockRemove says "Remove"
+// in the language of msgs.
+func (msgs Messages) BlockRemove() string {
+	return Catalog.Format(msgs.locale, "blockRemove", nil)
+}
+
+// BlockConfirm says "Confirm"
+// in the language the app shows.
+func BlockConfirm() string {
+	return Catalog.Say("blockConfirm", nil)
+}
+
+// BlockConfirm says "Confirm"
+// in the language of msgs.
+func (msgs Messages) BlockConfirm() string {
+	return Catalog.Format(msgs.locale, "blockConfirm", nil)
+}
+
+// BlockDuplicate says "This rule already exists."
+// in the language the app shows.
+func BlockDuplicate() string {
+	return Catalog.Say("blockDuplicate", nil)
+}
+
+// BlockDuplicate says "This rule already exists."
+// in the language of msgs.
+func (msgs Messages) BlockDuplicate() string {
+	return Catalog.Format(msgs.locale, "blockDuplicate", nil)
+}
+
+// BlockTooLong says "Enter up to 256 characters."
+// in the language the app shows.
+func BlockTooLong() string {
+	return Catalog.Say("blockTooLong", nil)
+}
+
+// BlockTooLong says "Enter up to 256 characters."
+// in the language of msgs.
+func (msgs Messages) BlockTooLong() string {
+	return Catalog.Format(msgs.locale, "blockTooLong", nil)
+}
+
+// BlockLimit says "Remove a rule before adding more."
+// in the language the app shows.
+func BlockLimit() string {
+	return Catalog.Say("blockLimit", nil)
+}
+
+// BlockLimit says "Remove a rule before adding more."
+// in the language of msgs.
+func (msgs Messages) BlockLimit() string {
+	return Catalog.Format(msgs.locale, "blockLimit", nil)
+}
+
 // Shortcuts says "Shortcuts"
 // in the language the app shows.
 func Shortcuts() string {

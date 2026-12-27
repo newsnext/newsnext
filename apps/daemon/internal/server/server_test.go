@@ -46,15 +46,15 @@ func TestHistoryRetentionAndLease(t *testing.T) {
 	if ok, err := db.Retain("scope", load); err != nil || ok {
 		t.Fatalf("duplicate: %v %v", ok, err)
 	}
-	page, err := db.QueryHistory(context.Background(), Object{"type": "datasets"})
+	page, err := (&Server{database: db}).queryHistory(t.Context(), Object{"type": "datasets"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	datasets := object(page)["datasets"].([]Dataset)
+	datasets := page["datasets"].([]Dataset)
 	if len(datasets) != 1 || datasets[0].ObservationCount != 1 {
 		t.Fatalf("datasets: %#v", datasets)
 	}
-	observation, err := db.observation(context.Background(), datasets[0].ID, 1000)
+	observation, err := db.observation(t.Context(), &datasets[0], 1000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

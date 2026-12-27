@@ -16,7 +16,7 @@ func settingsPickerPanel(panel ui.Element) ui.Element {
 func settingsPickerItem(item ui.Element, label string, checked func() bool) ui.Element {
 	return item.Style(s.Width(s.Fill), s.Height(settingsControlHeight), s.Padding(0, settingsControlInset), s.Gap(uiInsetPanel), s.Radius(settingsControlRadius),
 		s.TextColor(settingsInk(settingsInkTextBody))).Children(func() {
-		settingsLabel(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		settingsLabel(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TooltipTruncated()
 		settingsPickerCheck(checked)
 	})
 }
@@ -46,6 +46,15 @@ type settingsChoice struct {
 	disabled     bool
 }
 
+func settingsOption(choices []settingsChoice, value string) settingsChoice {
+	for _, choice := range choices {
+		if choice.value == value {
+			return choice
+		}
+	}
+	return settingsChoice{value: value, label: value}
+}
+
 func settingsPicker(key string, current func() string, choices func() []settingsChoice, change func(string)) {
 	settingsPickerMenu(key, true, current, choices, change)
 }
@@ -54,13 +63,7 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 	c := ui.Current()
 	options := ui.NewMemoFunc(choices, slices.Equal)
 	confirmed := ui.NewMemo(func() settingsChoice {
-		value := current()
-		for _, option := range options.Get() {
-			if option.value == value {
-				return option
-			}
-		}
-		return settingsChoice{value: value, label: value}
+		return settingsOption(options.Get(), current())
 	})
 	selected := ui.NewSignal(confirmed.Peek())
 	ui.Watch(confirmed.Get, func(option, _ settingsChoice) { selected.Set(option) })
@@ -80,7 +83,7 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 				settingsControlFocus(p, r, settingsControlRadius)
 			}
 		}).Children(func() {
-		settingsLabel(func() string { return confirmed.Get().label }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		settingsLabel(func() string { return confirmed.Get().label }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TooltipTruncated()
 		ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true)).Draw(settingsPickerChevron)
 	})
 	trigger.OnChange(func() {
@@ -114,7 +117,7 @@ func settingsPickerMenu(key string, alignSelection bool, current func() string, 
 			scroll := ui.NewScrollState()
 			scroll.ScrollTo(0, max(0, aboveContent-above))
 			list := pick.Items(options, func(option settingsChoice, item ui.Element) {
-				settingsPickerItem(item, option.label, func() bool { return option.value == current() })
+				settingsPickerItem(item, option.label, func() bool { return option.value == current() && !option.disabled })
 				item.Style(s.Dynamic(func() s.Attr {
 					hover := s.Background(settingsInkForTheme(c.Theme(), settingsInkHover))
 					return s.Of(s.Hover(hover), s.FocusVisible(hover))

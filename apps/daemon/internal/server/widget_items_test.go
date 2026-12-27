@@ -11,8 +11,8 @@ func TestWidgetItemMaterializationPreservesEnvelopes(t *testing.T) {
 	item := Object{"title": []any{"Article"}, "url": "https://example.com/article", "content": Object{"text": "Original body"}}
 	envelope := Object{"value": item, "feedId": "rss:feed", "metadata": Object{"title": []any{"Source"}}}
 	for _, entry := range []Object{item, envelope} {
-		result, err := materializeWidgetItems(Object{"items": []any{entry}})
-		if err != nil {
+		result := Object{"items": []any{entry}}
+		if err := prepareWidgetItems(result, false); err != nil {
 			t.Fatal(err)
 		}
 		actual := object(array(result["items"])[0])
@@ -24,10 +24,42 @@ func TestWidgetItemMaterializationPreservesEnvelopes(t *testing.T) {
 		}
 		// Passing an already materialized query through a custom loader is idempotent.
 		expected := canonical(result)
-		again, err := materializeWidgetItems(result)
-		if err != nil || canonical(again) != expected {
-			t.Fatalf("Repeated materialization changed items: %v %s", err, raw(again))
+		if err := prepareWidgetItems(result, false); err != nil || canonical(result) != expected {
+			t.Fatalf("Repeated materialization changed items: %v %s", err, raw(result))
 		}
+	}
+}
+
+func TestWidgetEntryOrder(t *testing.T) {
+	original := func(feed string, position int) Object {
+		return Object{"feedId": feed, "position": position, "value": Object{"title": []any{"Stored"}}}
+	}
+	for _, tc := range []struct {
+		name string
+		rows []any
+		want []int
+	}{
+		{"forwarded", []any{original("a", 2), original("a", 7)}, []int{2, 7}},
+		{"merged", []any{original("a", 2), original("b", 7)}, []int{1, 2}},
+		{"reordered", []any{original("a", 7), original("a", 2)}, []int{1, 2}},
+		{"duplicate", []any{original("a", 1), original("a", 1)}, []int{1, 2}},
+		{"mixed", []any{original("a", 7), Object{"title": "Fresh"}}, []int{1, 2}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := Object{"items": tc.rows}
+			for range 2 {
+				if err := prepareWidgetOutput(Object{"preset": "live-card", "presentation": "ranking"}, page); err != nil {
+					t.Fatal(err)
+				}
+				for i, v := range tc.rows {
+					row := object(v)
+					item := object(row["value"])
+					if number(row["position"]) != float64(tc.want[i]) || item["position"] != nil || item["title"] == nil {
+						t.Fatalf("incorrect entry: %s", raw(row))
+					}
+				}
+			}
+		})
 	}
 }
 
@@ -70,7 +102,7 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 
 func TestWidgetItemMaterializationRejectsNestedEnvelopes(t *testing.T) {
 	for _, value := range []any{nil, "not an item", Object{"value": Object{"url": "https://example.com/article"}}} {
-		if _, err := materializeWidgetItems(Object{"items": []any{Object{"value": value}}}); err == nil {
+		if err := prepareWidgetItems(Object{"items": []any{Object{"value": value}}}, false); err == nil {
 			t.Fatalf("Accepted an invalid item envelope: %s", raw(value))
 		}
 	}

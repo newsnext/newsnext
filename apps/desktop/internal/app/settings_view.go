@@ -37,6 +37,7 @@ var settingsTabs = [...]settingsTab{
 	{id: "general", icon: settingsIcon(`<path d="M10 2.5h4l.7 2.3 1.8 1 2.4-.5 2 3.4-1.7 1.9v2.8l1.7 1.9-2 3.4-2.4-.5-1.8 1-.7 2.3h-4l-.7-2.3-1.8-1-2.4.5-2-3.4 1.7-1.9v-2.8L3.1 8.7l2-3.4 2.4.5 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/>`)},
 	{id: "appearance", icon: settingsIcon(`<path d="M12 2.5a9.5 9.5 0 0 0 0 19c1.9 0 2.4-1.6 1.5-3.1-1.1-1.9.1-3.9 2.3-3.9H18c2.1 0 3.5-1.6 3.5-3.7C21.5 6.2 17 2.5 12 2.5Z"/><g fill="currentColor" stroke="none"><circle cx="6.8" cy="12" r="1.5"/><circle cx="9.1" cy="7.6" r="1.5"/><circle cx="14" cy="6.9" r="1.5"/><circle cx="17.5" cy="10.3" r="1.5"/></g>`)},
 	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
+	{id: "blocking", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>`)},
 
 	{id: "webAccess", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
 	{id: "browser", icon: settingsBrowserIcon},
@@ -224,16 +225,16 @@ func (settings *nativeSettings) sidebarHeader(listHeight float32) {
 	const iconSize, compactIconSize = 56, 32
 	top := func() float32 {
 		controls := bar.Get()
+		available := window.Get().Height - listHeight
 		if controls.Left > 0 {
-			limit := window.Get().Height - listHeight - compactIconSize
-			return max(40, min(controls.Bottom+settingsPageInset, limit))
+			return max(40, min(controls.Bottom+settingsPageInset, available-compactIconSize))
 		}
-		return max(40, controls.Bottom+uiInsetPanel)
+		return max(40, min(controls.Bottom+uiInsetPanel, available))
 	}
-	// Leave room for every tab and up to two lines of the tagline.
+	// Keep all tabs reachable even if the compact app icon no longer fits.
 	const spacing = 2*settingsRowInset + uiSpacing
 	settings.expandedSidebar = ui.NewMemo(func() bool {
-		return window.Get().Height-top()-listHeight >= iconSize+spacing+c.Theme().Rem(3.5)
+		return window.Get().Height-top()-listHeight >= iconSize+spacing+c.Theme().Rem(3)
 	})
 	icon := func(size float32) ui.Element {
 		return ui.Image(func() ui.ImageSource { return settingsIconBitmaps[settings.iconColor.Get()] }).
@@ -244,7 +245,9 @@ func (settings *nativeSettings) sidebarHeader(listHeight float32) {
 			icon(iconSize).Style(s.MarginBottom(settingsRowInset))
 			settingsIdentity().Style(s.MarginBottom(settingsRowInset))
 		}, func() {
-			icon(compactIconSize)
+			ui.Show(func() bool { return window.Get().Height-top()-listHeight >= compactIconSize }, func() {
+				icon(compactIconSize)
+			})
 		})
 	})
 }
@@ -294,6 +297,8 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 				settings.appearanceView()
 			case "shortcuts":
 				settings.shortcutsView()
+			case "blocking":
+				settings.blockingView()
 			case "webAccess":
 				settings.webAccessView()
 			case "developer":

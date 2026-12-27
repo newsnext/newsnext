@@ -61,7 +61,7 @@ func TestHTMLLegacyEncoding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			load, err := finalizeFeedCollection(ctx, Object{}, output.Data)
+			load, err := finalizeFeedCollection(ctx, nil, Object{}, output.Data)
 			if err != nil {
 				t.Fatal(err)
 			}

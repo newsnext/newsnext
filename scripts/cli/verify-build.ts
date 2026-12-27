@@ -86,10 +86,15 @@ try {
   })
   assert.deepEqual(await cli(["eval", "return [typeof ctx, typeof fetch, typeof client.fetch]"]), ["undefined", "undefined", "undefined"])
   assert.deepEqual(await cli(["eval", "return (await client.run({feedId: 'demo:feed'})).data[0].title"]), ["Compiled browser fetch"])
+  const loaded = await cli(["eval", "return (await client.actions.feed.load({feedId: 'demo:feed'})).result"])
+  assert.equal(loaded.kind, "list")
+  assert.deepEqual(loaded.items[0], { position: 1, value: { title: ["Compiled browser fetch"], url: "https://example.com/item" } })
   const boards = await rpcCall(endpoint, "app.action", { name: "board.list", input: {} }) as { id: string }[]
   const card = await rpcCall(endpoint, "app.action", { name: "liveCard.create", input: { boardId: boards[0]!.id, feedId: "demo:feed", patch: {} } }) as { cardId: string }
-  const source = await cli(["eval", `return await client.actions.liveCard.load({ cardId: ${JSON.stringify(card.cardId)} })`]) as { content: { items: { title: string[] }[] }, definitionStatus: string }
-  assert.deepEqual(source.content.items[0]!.title, ["Compiled browser fetch"])
+  const source = await cli(["eval", `return await client.actions.liveCard.load({ cardId: ${JSON.stringify(card.cardId)} })`]) as { content: { kind: string, items: { position: number, value: { title: string[] } }[] }, definitionStatus: string }
+  assert.equal(source.content.kind, "list")
+  assert.equal(source.content.items[0]?.position, 1)
+  assert.deepEqual(source.content.items[0]!.value.title, ["Compiled browser fetch"])
   assert.equal(source.definitionStatus, "available")
   assert.equal("snapshot" in source, false)
   const saved = await cli(["eval", `return await client.actions.liveCard.readSnapshot({ cardId: ${JSON.stringify(card.cardId)} })`])

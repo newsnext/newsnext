@@ -45,6 +45,7 @@
       "appIconColor": "red"
     },
     "general": {
+      "blockRules": [],
       "defaultBoardId": null,
       "feedIcon": {
         "source": "faviconIm",
@@ -57,10 +58,6 @@
     },
     "version": 1
   },
-  "appearanceDefaultsOnMissing": [
-    "rememberBoardScrollPosition",
-    "timelineScrollAnchoring"
-  ],
   "widgetQueries": [
     "board.listLiveWidgets",
     "liveWidget.get",
@@ -8202,8 +8199,67 @@
           },
           "result": {
             "type": "object",
-            "properties": {},
-            "additionalProperties": true
+            "required": [
+              "kind",
+              "items",
+              "feed"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "ranking",
+                  "timeline"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "position",
+                    "value"
+                  ],
+                  "properties": {
+                    "position": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "value": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {}
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "blockedCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "feed": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              },
+              "metadata": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              },
+              "defaultedFields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false
@@ -8611,6 +8667,7 @@
                 "required": [
                   "params",
                   "feedVersion",
+                  "kind",
                   "items",
                   "fetchedAt"
                 ],
@@ -8624,14 +8681,40 @@
                   "feedVersion": {
                     "type": "number"
                   },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "ranking",
+                      "timeline"
+                    ]
+                  },
                   "items": {
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "patternProperties": {
-                        "^.*$": {}
-                      }
+                      "required": [
+                        "position",
+                        "value"
+                      ],
+                      "properties": {
+                        "position": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "value": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        }
+                      },
+                      "additionalProperties": false
                     }
+                  },
+                  "blockedCount": {
+                    "type": "integer",
+                    "minimum": 1
                   },
                   "fetchedAt": {
                     "type": "number"
@@ -8738,6 +8821,7 @@
                 "required": [
                   "params",
                   "feedVersion",
+                  "kind",
                   "items",
                   "fetchedAt"
                 ],
@@ -8751,14 +8835,40 @@
                   "feedVersion": {
                     "type": "number"
                   },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "ranking",
+                      "timeline"
+                    ]
+                  },
                   "items": {
                     "type": "array",
                     "items": {
                       "type": "object",
-                      "patternProperties": {
-                        "^.*$": {}
-                      }
+                      "required": [
+                        "position",
+                        "value"
+                      ],
+                      "properties": {
+                        "position": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "value": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        }
+                      },
+                      "additionalProperties": false
                     }
+                  },
+                  "blockedCount": {
+                    "type": "integer",
+                    "minimum": 1
                   },
                   "fetchedAt": {
                     "type": "number"
@@ -8897,6 +9007,10 @@
             ],
             "properties": {
               "data": {},
+              "blockedCount": {
+                "type": "integer",
+                "minimum": 1
+              },
               "refreshedAt": {
                 "type": "number"
               },
@@ -8947,6 +9061,10 @@
         ],
         "properties": {
           "data": {},
+          "blockedCount": {
+            "type": "integer",
+            "minimum": 1
+          },
           "refreshedAt": {
             "type": "number"
           },
@@ -14670,13 +14788,11 @@
         },
         "rememberBoardScrollPosition": {
           "type": "boolean",
-          "default": true,
-          "defaultWhenMissing": true
+          "default": true
         },
         "timelineScrollAnchoring": {
           "type": "boolean",
-          "default": true,
-          "defaultWhenMissing": true
+          "default": true
         },
         "appIconColor": {
           "enum": [
@@ -14697,6 +14813,54 @@
         }
       },
       "additionalProperties": false
+    },
+    "settings.blockRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "text",
+          "field",
+          "scope"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "field": {
+            "enum": [
+              "title",
+              "content",
+              "info",
+              "all"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "all",
+              "source",
+              "feed",
+              "liveCard",
+              "cardTitle"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "targetRegex": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 500
     },
     "browserRegister": {
       "type": "object",
@@ -16074,6 +16238,7 @@
                   "required": [
                     "params",
                     "feedVersion",
+                    "kind",
                     "items",
                     "fetchedAt"
                   ],
@@ -16087,14 +16252,40 @@
                     "feedVersion": {
                       "type": "number"
                     },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "list",
+                        "ranking",
+                        "timeline"
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
+                        "required": [
+                          "position",
+                          "value"
+                        ],
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "value": {
+                            "type": "object",
+                            "patternProperties": {
+                              "^.*$": {}
+                            }
+                          }
+                        },
+                        "additionalProperties": false
                       }
+                    },
+                    "blockedCount": {
+                      "type": "integer",
+                      "minimum": 1
                     },
                     "fetchedAt": {
                       "type": "number"

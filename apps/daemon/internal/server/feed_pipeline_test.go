@@ -16,12 +16,12 @@ func BenchmarkFeedPipeline(b *testing.B) {
 	input := Object{"items": items}
 	b.Run("Validate500", func(b *testing.B) {
 		for b.Loop() {
-			if _, err := finalizeFeedCollection(b.Context(), Object{}, input); err != nil {
+			if _, err := finalizeFeedCollection(b.Context(), nil, Object{}, input); err != nil {
 				b.Fatal(err)
 			}
 		}
 	})
-	load, err := finalizeFeedCollection(b.Context(), Object{}, input)
+	load, err := finalizeFeedCollection(b.Context(), nil, Object{}, input)
 	if err != nil {
 		b.Fatal(err)
 	}

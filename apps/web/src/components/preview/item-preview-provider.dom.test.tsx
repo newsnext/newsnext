@@ -2,11 +2,12 @@
 import type { NewsItem } from "@/types/feed"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { render } from "@solidjs/web"
-import { createSignal, flush, Show, useContext } from "solid-js"
+import { createMemo, createSignal, flush, Show, useContext } from "solid-js"
 import { afterEach, expect, it, vi } from "bun:test"
 import { CardIdentityContext, useCardIdentity } from "@/components/card-shell/card-identity"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { WidgetPreviewBridge } from "@/components/next-layer/widget-preview-bridge"
+import { getCardRows } from "@/lib/feed/item-layout"
 import { ItemPreviewProvider } from "./item-preview-provider"
 
 const mocks = vi.hoisted(() => ({ mark: vi.fn(), ranking: vi.fn() }))
@@ -15,11 +16,11 @@ vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer:
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/lib/feed/ranking-history", () => ({ fetchRankingHistory: mocks.ranking }))
 vi.mock("@/components/preview/item-preview", () => ({
-  ItemPreview: (props: { item: NewsItem, pictureIndex: number, onPictureIndexChange: (index: number) => void, onOpen: () => void, rankingHistory?: unknown, currentPosition?: number }) => {
+  ItemPreview: (props: { item: NewsItem, position?: number, pictureIndex: number, onPictureIndexChange: (index: number) => void, onOpen: () => void, rankingHistory?: unknown }) => {
     const identity = useCardIdentity()
     const images = useContext(ImageRequestContext)
     return (
-      <section data-preview data-position={props.currentPosition} data-url={props.item.url} data-color={identity.color} data-title={identity.title[0]} data-icon={identity.icon} data-badge={identity.badge} data-owned={String(identity.appOwnedIcon)} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
+      <section data-preview data-position={props.position} data-url={props.item.url} data-color={identity.color} data-title={identity.title[0]} data-icon={identity.icon} data-badge={identity.badge} data-owned={String(identity.appOwnedIcon)} data-feed={images.feedId} data-image-active={images.active} data-picture={props.pictureIndex} data-history={JSON.stringify(props.rankingHistory)}>
         <span>{props.item.content?.text}</span>
         <button data-cycle onClick={() => props.onPictureIndexChange(props.pictureIndex + 1)}>Next picture</button>
         <button data-expand onClick={props.onOpen}>Expand</button>
@@ -54,6 +55,7 @@ function mount() {
   Object.defineProperty(otherFrame, "contentWindow", { value: { postMessage: vi.fn() } })
   const [showRow, setShowRow] = createSignal(true)
   const [rowItem, setRowItem] = createSignal(first)
+  const rows = createMemo(() => getCardRows([{ value: rowItem(), position: 7 }, { value: second, position: 9 }], { feedId: "test:feed" }))
   const [widgetActive, setWidgetActive] = createSignal(true)
   const root = document.createElement("div")
   document.body.append(root)
@@ -62,8 +64,8 @@ function mount() {
       <input data-draft />
       <ImageRequestContext value={{ feedId: "test:feed" }}>
         <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
-          <Show when={showRow()}><NewsItemLink item={rowItem()} previewItems={[rowItem(), second]} previewIndex={0} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }}>First</NewsItemLink></Show>
-          <NewsItemLink item={second}>Second</NewsItemLink>
+          <Show when={showRow()}><NewsItemLink row={rows()[0]!} previewItems={rows()} previewIndex={0} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }}>First</NewsItemLink></Show>
+          <NewsItemLink row={rows()[1]!}>Second</NewsItemLink>
         </CardIdentityContext>
       </ImageRequestContext>
       <CardIdentityContext value={{ title: ["Widget"], color: "purple", icon: "/widget.svg", appOwnedIcon: true, badge: "/badge.png" }}>
@@ -117,7 +119,7 @@ it("switches open previews immediately without replaying presence or retaining t
   hoverFirst(root)
   await waitForHover(first.url)
   const surface = document.querySelector<HTMLElement>("[data-slot=hover-card-content]")!
-  expect(visibleHover()?.dataset.position).toBe("1")
+  expect(visibleHover()?.dataset.position).toBe("7")
   const viewport = surface.querySelector<HTMLElement>("[data-slot=popup-viewport]")!
   viewport.scrollTop = 80
   document.querySelector<HTMLButtonElement>("[data-cycle]")!.click()

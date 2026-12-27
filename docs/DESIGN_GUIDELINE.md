@@ -362,6 +362,32 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   post-refresh movement allowed. Unordered: quiet dot, item times as muted
   inline metadata, never rank movement.
 
+### Blocked words
+
+- Use the same saved rows and Add disclosure as Browser integration. Show
+  the keyword with its scope icon, matching field and target. Expand one
+  editor at a time directly below its row. Confirm removal in place.
+  Open Add rule automatically when there are no saved rules.
+- Manage rules in native Settings. Match item titles, bodies, visible
+  information fields or all three. Apply rules everywhere, to a Source,
+  Feed or saved LiveCard by ID, or by the displayed card title. Remove
+  card-specific rules when deleting their card.
+- Default to literal text. Give the item text and card title separate
+  `.*` buttons for Go regular expressions without slash delimiters.
+  Both modes ignore case by default. Keep invalid expressions editable,
+  show the error beside the rule and disable Save. The daemon validates
+  and compiles expressions when loading or changing rules.
+- The daemon applies rules to outgoing Feed and card results, pushes,
+  history, exports and structured Widget, Plugin and SDK results. Filter
+  before search deduplication and pagination. Global rules cover bare news
+  items. Scoped rules use the available origin. Shared history retains items
+  visible on any owning card.
+- Preserve original ranks, raw snapshots, history and read status. When rules
+  change, reread saved card snapshots without collecting Sources again.
+  Rank badges and movement use the original positions on the returned entries.
+  Hiding a row leaves a gap and never counts as a move or an edit. Preview
+  navigation follows the visible rows.
+
 ### News item preview
 
 - Hover the item's left half for 300ms to open a left-anchored preview, including
@@ -643,8 +669,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - The sidebar and detail share one continuous background. Allow the sidebar
   to grow from 208px to 260px for larger labels. Stack the current app icon,
   name and tagline above the tabs. Leave 20px below the macOS window controls.
-  When height is limited, show only a smaller icon and reduce the gap as needed
-  to keep every tab visible. Keep Settings as the window title and tab list label.
+  When height is limited, show only a smaller icon and reduce the gap. Hide
+  the icon if needed to keep every tab visible. Keep Settings as the window title and tab list label.
   Navigation uses 34px rows, 18px icons, 13px/400 labels, 12px corners and 4px
   gaps. One neutral selection slides between tabs with a 280ms smooth spring,
   continuing from its current position when interrupted. Reduced motion switches
@@ -719,7 +745,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Sliders use a 4.48px neutral track with accent progress and a 16px white thumb,
   sharing switches' soft contact shadow and upper reflection. Use 8px horizontal
   padding so the thumb stays inside the hit area.
-- Categories are General, Appearance, Shortcuts, Web access,
+- Categories are General, Appearance, Shortcuts, Blocked words, Web access,
   Browser integration, Data & Storage, Advanced and About. Add space before Web access and About. General includes
   language, login startup, silent startup, startup Board, scrolling and notifications. Login startup uses an OS-backed switch. Silent startup uses
   a picker with Off, When launched at login and On every launch, defaulting to Off.

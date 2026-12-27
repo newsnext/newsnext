@@ -2,15 +2,25 @@ import type { WidgetDataResult } from "../client/types.js"
 import type { DaemonStatus, FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
+import { FEED_KINDS } from "../values/feed.js"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
+
+const FeedCollectionFields = {
+  kind: stringEnum(FEED_KINDS),
+  items: Type.Array(Type.Object({
+    position: Type.Integer({ minimum: 1 }),
+    value: RecordValue,
+  }, { additionalProperties: false })),
+  blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
+}
 
 const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
   fetchProtected: Type.Boolean(),
   fetchedAt: Type.Number(),
   loadedAt: Type.Number(),
   params: RecordValue,
-  result: Type.Object({}, { additionalProperties: true }),
+  result: Type.Object({ ...FeedCollectionFields, feed: RecordValue, metadata: Type.Optional(RecordValue), defaultedFields: Type.Optional(Type.Array(Type.String())) }, { additionalProperties: false }),
 }, { additionalProperties: false }))
 
 const LiveCardSummaryFields = {
@@ -26,7 +36,7 @@ const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
   content: Type.Union([Type.Object({
     params: RecordValue,
     feedVersion: Type.Number(),
-    items: Type.Array(RecordValue),
+    ...FeedCollectionFields,
     fetchedAt: Type.Number(),
   }, { additionalProperties: false }), Type.Null()]),
 }, { additionalProperties: false }))
@@ -170,6 +180,7 @@ const liveCardReadSummariesAction = defineActionContract({
 
 const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(Type.Object({
   data: Type.Unknown(),
+  blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
   refreshedAt: Type.Number(),
   errors: Type.Array(Type.Unknown()),
 }, { additionalProperties: false }))

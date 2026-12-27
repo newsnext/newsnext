@@ -11,9 +11,7 @@ import (
 
 func (s *Server) patchSettings(patch Object) (any, error) {
 	return s.workspace.updateConfig(func(config *persistedConfig, data ApplicationData) error {
-		var err error
-		config.Settings, err = applySettings(data, config.Settings, patch)
-		return err
+		return applySettings(data, config.Settings, patch)
 	})
 }
 func validatedSettings(data ApplicationData, settings Object) (Object, error) {
@@ -23,21 +21,11 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	if len(settings) != len(contracts.Defaults) {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
 	}
-	patch := clone(settings)
-	delete(patch, "version")
-	// Apply the default to workspaces saved before this setting existed.
-	appearance := object(patch["appearance"])
-	appearanceDefaults := object(contracts.Defaults["appearance"])
-	for _, key := range contracts.AppearanceDefaultsOnMissing {
-		if _, ok := appearance[key]; !ok {
-			appearance[key] = appearanceDefaults[key]
-		}
-	}
 	for category, defaults := range contracts.Defaults {
 		if category == "version" {
 			continue
 		}
-		current, expected := object(patch[category]), object(defaults)
+		current, expected := object(settings[category]), object(defaults)
 		if len(current) != len(expected) {
 			return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Workspace settings")
 		}
@@ -51,7 +39,13 @@ func validatedSettings(data ApplicationData, settings Object) (Object, error) {
 	if len(icon) != 2 || icon["source"] == nil || icon["template"] == nil {
 		return nil, fail("WORKSPACE_INVALID_DATA", "Incomplete Feed icon settings")
 	}
-	return applySettings(data, contracts.Defaults, patch)
+	patch := maps.Clone(settings)
+	delete(patch, "version")
+	validated := clone(contracts.Defaults)
+	if err := applySettings(data, validated, patch); err != nil {
+		return nil, err
+	}
+	return validated, nil
 }
 
 func validShortcut(value string) bool {
@@ -91,37 +85,39 @@ func validShortcut(value string) bool {
 	return false
 }
 
-func applySettings(data ApplicationData, current, patch Object) (Object, error) {
-	settings := clone(current)
+// Both callers supply a private settings snapshot.
+func applySettings(data ApplicationData, settings, patch Object) error {
 	for category, values := range patch {
 		if category != "appearance" && category != "general" && category != "shortcuts" {
-			return nil, invalid("Unknown settings category")
+			return invalid("Unknown settings category")
 		}
 		changes, ok := values.(map[string]any)
 		if !ok {
-			return nil, invalid("Settings patch must contain objects")
+			return invalid("Settings patch must contain objects")
 		}
-		target := clone(object(settings[category]))
+		target := object(settings[category])
 		if category == "appearance" {
 			if err := validate("settings.appearancePatch", changes); err != nil {
-				return nil, err
+				return err
 			}
 			maps.Copy(target, changes)
 			if font, ok := changes["fontFamily"].(string); ok {
 				if strings.ContainsFunc(font, unicode.IsControl) {
-					return nil, invalid("Invalid setting appearance.fontFamily")
+					return invalid("Invalid setting appearance.fontFamily")
 				}
 				target["fontFamily"] = strings.TrimSpace(font)
 			}
 			if size, ok := changes["fontSize"]; ok {
 				target["fontSize"] = number(size)
 			}
-			settings[category] = target
 			continue
 		}
 		for key, value := range changes {
 			valid := false
 			switch category + "." + key {
+			case "general.blockRules":
+				// The Workspace validates and compiles these before committing.
+				valid = true
 			case "general.defaultBoardId":
 				if value == nil {
 					valid = true
@@ -131,20 +127,20 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 			case "general.feedIcon":
 				definition, ok := value.(map[string]any)
 				if !ok {
-					return nil, invalid("Invalid feed icon settings")
+					return invalid("Invalid feed icon settings")
 				}
-				icon := clone(object(target[key]))
+				icon := object(target[key])
 				for name, setting := range definition {
 					if name == "source" {
 						if setting != "faviconIm" && setting != "google" && setting != "vemetric" && setting != "duckDuckGo" && setting != "custom" {
-							return nil, invalid("Invalid icon provider")
+							return invalid("Invalid icon provider")
 						}
 					} else if name == "template" {
 						if _, ok := setting.(string); !ok {
-							return nil, invalid("Invalid icon template")
+							return invalid("Invalid icon template")
 						}
 					} else {
-						return nil, invalid("Unknown icon setting")
+						return invalid("Unknown icon setting")
 					}
 					icon[name] = setting
 				}
@@ -158,13 +154,12 @@ func applySettings(data ApplicationData, current, patch Object) (Object, error) 
 				}
 			}
 			if !valid {
-				return nil, invalid(fmt.Sprintf("Invalid setting %s.%s", category, key))
+				return invalid(fmt.Sprintf("Invalid setting %s.%s", category, key))
 			}
 			target[key] = value
 		}
-		settings[category] = target
 	}
-	return settings, nil
+	return nil
 }
 
 func (s *Server) resetData(ctx context.Context, input Object) (any, error) {

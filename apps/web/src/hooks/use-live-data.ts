@@ -21,6 +21,23 @@ interface LiveDataSource<T> {
 // A shorter visible interval must also shorten the freshness window on re-entry.
 const MAX_STALE_TIME_MS = 70_000
 
+// A rule edit changes the presentation of a saved card, not its collection.
+// Use its existing query so snapshot reads, cancellation and pushes stay ordered.
+const reproject = new WeakSet<object>()
+export async function refreshNewsQueries(client: QueryClient) {
+  const filter = {
+    predicate: ({ queryKey }: { queryKey: QueryKey }) => ["card", "feed", "live-widget", "live-widget-snapshot"].includes(String(queryKey[0])),
+  }
+  await client.cancelQueries(filter)
+  for (const query of client.getQueryCache().findAll(filter)) {
+    if (!query.getObserversCount())
+      client.getQueryCache().remove(query)
+    else if (query.queryKey[0] === "card" && query.state.data)
+      reproject.add(query)
+  }
+  await client.invalidateQueries(filter, { cancelRefetch: false })
+}
+
 export function liveDataQueryOptions<T>(client: QueryClient, source: LiveDataSource<T>) {
   const { queryKey, interval, readSnapshot, paused, snapshotKey, share } = source
   const staleTime = interval === false ? Infinity : Math.min(MAX_STALE_TIME_MS, interval)
@@ -32,11 +49,13 @@ export function liveDataQueryOptions<T>(client: QueryClient, source: LiveDataSou
   }
   const queryFn = async ({ signal }: QueryFunctionContext, trigger: Trigger = "visible"): Promise<T> => {
     signal.throwIfAborted()
-    const state = client.getQueryState<T>(queryKey)
+    const query = client.getQueryCache().get<T>(hashKey(queryKey))
+    const state = query?.state
     let current = state?.data
     const fresh = !!snapshotKey && state?.data !== undefined && !state.isInvalidated
       && Date.now() - state.dataUpdatedAt < remaining(staleTime, state.dataUpdatedAt)
-    const snapshotOnly = trigger === "snapshot" || (trigger === "visible" && (interval === false || fresh))
+    const projection = query && state?.isInvalidated && reproject.delete(query)
+    const snapshotOnly = trigger === "snapshot" || (trigger === "visible" && (projection || interval === false || fresh))
     const accept = (incoming: T, phase: "snapshot" | "load") => {
       signal.throwIfAborted()
       // Compare against the cache at completion, including pushes received in flight.

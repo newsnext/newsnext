@@ -15,15 +15,15 @@ type settingsObject = map[string]any
 type settingsSnapshot struct {
 	Revision uint64 `json:"revision"`
 	Data     struct {
-		BoardOrder []string `json:"boardOrder"`
-		Boards     map[string]struct {
-			Name string `json:"name"`
-		} `json:"boards"`
+		BoardOrder []string                    `json:"boardOrder"`
+		Boards     map[string]settingsBoard    `json:"boards"`
+		LiveCards  map[string]settingsLiveCard `json:"liveCards"`
 	} `json:"data"`
 	Settings struct {
 		Appearance daemonprotocol.AppearanceSettings `json:"appearance"`
 		General    struct {
-			DefaultBoard *string `json:"defaultBoardId"`
+			BlockRules   []blockRule `json:"blockRules"`
+			DefaultBoard *string     `json:"defaultBoardId"`
 			FeedIcon     struct {
 				Source   string `json:"source"`
 				Template string `json:"template"`
@@ -157,8 +157,17 @@ func (s *nativeSettings) run(operation func(context.Context, nativeRPC) error, d
 	}()
 }
 func (s *nativeSettings) patch(category, key string, value any) {
+	s.patchThen(category, key, value, nil)
+}
+
+func (s *nativeSettings) patchThen(category, key string, value any, done func()) {
 	var state settingsSnapshot
 	s.run(func(ctx context.Context, rpc nativeRPC) error {
 		return rpc.call(ctx, "app.patchSettings", settingsObject{"patch": settingsObject{category: settingsObject{key: value}}}, &state)
-	}, func() { s.app.receiveNativeSettings(state, true) })
+	}, func() {
+		s.app.receiveNativeSettings(state, true)
+		if done != nil {
+			done()
+		}
+	})
 }

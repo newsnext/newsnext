@@ -1,14 +1,13 @@
-import type { NewsItem } from "@/types/feed"
+import type { FeedEntry } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
-import { getNewsItemsPresentation, getTimelineItemTimes } from "./item-layout"
+import { getCardRows, getNewsItemsPresentation, getTimelineItemTimes } from "./item-layout"
 
 function createItem({ publishedAt }: {
   publishedAt?: number
-} = {}): NewsItem {
+} = {}): FeedEntry {
   return {
-    title: ["Item"],
-    url: "https://example.com/item",
-    publishedAt,
+    position: 1,
+    value: { title: ["Item"], url: "https://example.com/item", publishedAt },
   }
 }
 
@@ -53,4 +52,13 @@ describe("getNewsItemsPresentation", () => {
   it("uses an unordered list for non-chronological items by default", () => {
     expect(getNewsItemsPresentation([createItem()])).toEqual({ type: "list" })
   })
+})
+
+it("gives each duplicate a stable row while comparing only the first visible entry per Feed", () => {
+  const entry = createItem()
+  const rows = getCardRows([entry, { ...entry, position: 3 }, { ...entry, feedId: "other:feed" }], { feedId: "one:feed" })
+  expect(new Set(rows.map(row => row.rowKey)).size).toBe(3)
+  expect(rows.map(row => row.primary)).toEqual([true, false, true])
+  const [moved] = getCardRows([{ ...entry, position: 5 }], { feedId: "one:feed" })
+  expect(moved?.rowKey).toBe(rows[0]!.rowKey)
 })

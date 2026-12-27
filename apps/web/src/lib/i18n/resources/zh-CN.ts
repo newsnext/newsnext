@@ -76,6 +76,8 @@ export const zhCN = {
   searchLiveCards: "搜索实时卡片",
   searchPlaceholder: "按实时卡片、数据源或看板搜索",
   settings: "设置",
+  blocking: "内容屏蔽",
+  allItemsBlocked: "所有条目均已屏蔽",
   shortcuts: "快捷键",
   system: "跟随系统",
   themeMode: "主题模式",

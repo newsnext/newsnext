@@ -213,13 +213,16 @@ func TestPluginActionDependencies(t *testing.T) {
 	if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "caller"}); err == nil || !strings.Contains(err.Error(), "node_modules") {
 		t.Fatal("a Plugin in the caller VM must reject node_modules", err)
 	}
-	begin := func() func(any, map[string]string) error {
+	begin := func() func(map[string]string) error {
 		t.Helper()
 		call, err := app.beginPluginAction(ctx, action, Object{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return call.Finish
+		return func(deps map[string]string) error {
+			_, _, err := call.Finish(1, deps)
+			return err
+		}
 	}
 	checkAborted := func(err error) {
 		t.Helper()
@@ -233,13 +236,13 @@ func TestPluginActionDependencies(t *testing.T) {
 	if err != nil || loaded[entry] != fileHash(entry) || loaded[extra] != fileHash(extra) {
 		t.Fatal("missing Widget dependency", loaded, out, err)
 	}
-	checkAborted(begin()(1, map[string]string{entry: "stale"}))
+	checkAborted(begin()(map[string]string{entry: "stale"}))
 	finish := begin()
 	write(extra, "export default 2")
-	checkAborted(finish(1, loaded))
+	checkAborted(finish(loaded))
 	finish = begin()
 	write(entry, "export default null")
-	checkAborted(finish(1, action.owner.dependencies))
+	checkAborted(finish(action.owner.dependencies))
 	_, err = app.beginPluginAction(ctx, action, Object{})
 	checkAborted(err)
 }

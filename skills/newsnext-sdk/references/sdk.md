@@ -223,11 +223,20 @@ Presentation contains `cardId`, `inputKey`, `revision`, `definitionStatus`, a sm
 `feed` identity (`id`, `version`, `source`), and daemon-resolved automatic `metadata`.
 `definitionStatus` is `pending`, `available`, or `missing`; full definitions and
 parameter schemas are obtained through `client.actions.feed.list()` / `feed.get()`.
-`content` contains `items`, normalized `params`, `feedVersion`, and `fetchedAt`,
+`content` contains `kind`, `items`, normalized `params`, `feedVersion`, and `fetchedAt`,
 or is `null` before a compatible successful load. Missing definitions
 can retain compatible saved content. Compare daemon `revision` values to reject
 out-of-order updates; `inputKey` describes the stored inputs, not normalized content
 parameters.
+
+For `liveCard.load` and `liveCard.readSnapshot`, read `content.items`. For
+`feed.load`, read `result.items`. Each entry has `{ position, value }`. Access
+news fields through `entry.value`. Positions start at one and may have gaps
+after blocking. Only `kind === "ranking"` describes source ranks. The other
+kinds are `list` and `timeline`. A card display override leaves this kind
+unchanged. `blockedCount` is present when the host hid entries.
+`client.run()` inspects normalized Source output, so `data` contains NewsItems
+directly.
 
 `status.browsers` lists saved connections, including offline profiles. Each
 entry has a stable `id`, a browser, a `connected` flag and an optional `name`.

@@ -68,14 +68,8 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
         front={face => (
           <LiveCardFront
             feed={renderModel.feed}
-            items={renderModel.items}
-            rankingHistory={props.target.kind === "card" && renderModel.historyParams && renderModel.historyVersion !== undefined
-              ? {
-                  cardId: props.target.id,
-                  feedVersion: renderModel.historyVersion,
-                  params: renderModel.historyParams,
-                }
-              : undefined}
+            collection={renderModel.collection}
+            rankingHistory={renderModel.rankingHistory}
             isContentFetching={renderModel.isContentFetching}
             canRefresh={!renderModel.isDefinitionMissing}
             feedErrorMessage={renderModel.feedErrorMessage}

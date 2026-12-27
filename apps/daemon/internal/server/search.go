@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -52,8 +54,18 @@ type historyDataset struct {
 	params          Object
 }
 
-func readHistoryDatasets(ctx context.Context, reader cardSnapshotReader) ([]historyDataset, error) {
-	rows, err := reader.QueryContext(ctx, "SELECT id,worker_id,feed_id,feed_version,params_json FROM history_datasets")
+func readHistoryDatasets(ctx context.Context, reader cardSnapshotReader, cards ...scopedCard) ([]historyDataset, error) {
+	query := "SELECT id,worker_id,feed_id,feed_version,params_json FROM history_datasets"
+	var args []any
+	if len(cards) > 0 {
+		scopes := make([][2]string, len(cards))
+		for i, c := range cards {
+			scopes[i] = [2]string{c.Card.HistoryScopeID, c.Card.FeedID}
+		}
+		query += " WHERE (worker_id,feed_id) IN (SELECT value->>0,value->>1 FROM json_each(?))"
+		args = append(args, string(raw(scopes)))
+	}
+	rows, err := reader.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +88,14 @@ func readHistoryDatasets(ctx context.Context, reader cardSnapshotReader) ([]hist
 func (d historyDataset) logicalKey() string { return requestKey(d.scope, d.feed, d.params) }
 
 func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []historyDataset, cards []scopedCard) ([]string, error) {
-	rows, err := reader.QueryContext(ctx, "SELECT request_key,stream_key FROM collection_bindings")
+	keys := make([]string, len(cards))
+	if len(cards) == 0 {
+		return keys, nil
+	}
+	for i, c := range cards {
+		keys[i] = requestKey(c.Card.HistoryScopeID, c.Card.FeedID, object(c.Card.Patch["params"]))
+	}
+	rows, err := reader.QueryContext(ctx, "SELECT request_key,stream_key FROM collection_bindings WHERE request_key IN (SELECT value FROM json_each(?))", string(raw(keys)))
 	if err != nil {
 		return nil, err
 	}
@@ -92,20 +111,54 @@ func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []hist
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	params := map[string]Object{}
-	for _, d := range datasets {
-		params[fingerprint("stream", []any{d.scope, d.feed, d.version, d.params})] = d.params
-	}
-	keys := []string{}
-	for _, card := range cards {
-		requested := object(card.Card.Patch["params"])
-		resolved := requested
-		if value, ok := params[bindings[requestKey(card.Card.HistoryScopeID, card.Card.FeedID, requested)]]; ok {
-			resolved = value
+	// Even when reading a single old dataset, the request's binding can point
+	// at a newer Feed version that supplied the same default parameters.
+	// Storage already supplies the datasets and checks card projections
+	// alongside their current Feed definitions when it resolves titles.
+	readProjections := datasets == nil
+	if readProjections {
+		datasets, err = readHistoryDatasets(ctx, reader, cards...)
+		if err != nil {
+			return nil, err
 		}
-		keys = append(keys, requestKey(card.Card.HistoryScopeID, card.Card.FeedID, resolved))
 	}
-	return keys, nil
+	streams := make(map[string]historyDataset, len(bindings))
+	parameterized := map[[2]string]bool{}
+	for _, d := range datasets {
+		if len(bindings) > 0 {
+			streams[fingerprint("stream", []any{d.scope, d.feed, d.version, d.params})] = d
+		}
+		if readProjections && len(d.params) > 0 {
+			parameterized[[2]string{d.scope, d.feed}] = true
+		}
+	}
+	var missing []string
+	unbound := map[string]Card{}
+	positions := map[string]int{}
+	for i, c := range cards {
+		if d, ok := streams[bindings[keys[i]]]; ok && d.scope == c.Card.HistoryScopeID && d.feed == c.Card.FeedID {
+			keys[i] = d.logicalKey()
+		} else if parameterized[[2]string{c.Card.HistoryScopeID, c.Card.FeedID}] {
+			missing = append(missing, c.ID)
+			unbound[c.ID] = c.Card
+			positions[c.ID] = i
+		}
+	}
+	// Manual refreshes save the normalized parameters even without an
+	// automatic collection binding. Ignore stale snapshots after card edits.
+	for batch := range slices.Chunk(missing, 100) {
+		snapshots, err := cardSnapshots(ctx, reader, batch, unbound, true)
+		if err != nil {
+			return nil, err
+		}
+		for id, saved := range snapshots {
+			card := unbound[id]
+			if matches, _ := matchesCardSnapshot(ctx, card, nil, saved.Result.Feed, saved.Params); matches {
+				keys[positions[id]] = requestKey(card.HistoryScopeID, card.FeedID, saved.Params)
+			}
+		}
+	}
+	return keys, ctx.Err()
 }
 
 // Compact FTS stores column membership without positions. Use bounded
@@ -123,7 +176,16 @@ func trigramFilter(keyword string) string {
 	return strings.Join(probes, " AND ")
 }
 
-func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object) (Object, error) {
+func (s *Server) searchNews(ctx context.Context, cards []scopedCard, input Object) (Object, error) {
+	filters, err := s.cardFilters(ctx, cards, s.newsRules())
+	if err != nil {
+		return nil, err
+	}
+	maps.DeleteFunc(filters, func(_ string, f *itemFilter) bool { return f == nil })
+	return s.database.search(ctx, cards, input, filters)
+}
+
+func (d *Database) search(ctx context.Context, cards []scopedCard, input Object, filters map[string]*itemFilter) (Object, error) {
 	limit := int(number(input["limit"]))
 	if limit == 0 {
 		limit = 50
@@ -135,11 +197,7 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 	if offset < 0 {
 		return nil, invalid("Invalid search cursor")
 	}
-	datasets, err := readHistoryDatasets(ctx, d.history)
-	if err != nil {
-		return nil, err
-	}
-	keys, err := logicalKeys(ctx, d.history, datasets, cards)
+	keys, err := logicalKeys(ctx, d.history, nil, cards)
 	if err != nil {
 		return nil, err
 	}
@@ -222,16 +280,28 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 	if len(conditions) > 0 {
 		where = " WHERE " + strings.Join(conditions, " AND ")
 	}
-	// Rank an ordered prefix first for custom content fields. Once it
-	// contains a full page, later rows cannot change the first occurrence of
-	// any selected key. Retry without the bound if too many rows collapse.
-	prefix := ""
-	if materialize != "" && offset <= 1000-int64(limit) {
-		prefix = fmt.Sprintf(" ORDER BY %s LIMIT %d", ordering, 4*(offset+int64(limit)))
+	// Rank an ordered prefix first. Later rows cannot change the first
+	// visible occurrence of a key once a full page has been found.
+	var bound int64
+	if (materialize != "" || len(filters) > 0) && offset <= 1000-int64(limit) {
+		bound = 4 * (offset + int64(limit))
 	}
 	args = append(args, fieldArgs...)
-	args = append(args, limit, offset)
+	rank := "ROW_NUMBER() OVER(PARTITION BY " + partition + " ORDER BY " + ordering + ")"
+	page := " WHERE duplicate_rank=1 ORDER BY " + ordering + " LIMIT ? OFFSET ?"
+	if len(filters) > 0 {
+		// Keep alternate owners of the same item until their rules have been
+		// applied. Dense ranks give equal keys the same group even for custom fields.
+		rank = "DENSE_RANK() OVER(ORDER BY " + partition + ")"
+		page = ""
+	} else {
+		args = append(args, limit, offset)
+	}
 	for {
+		prefix := ""
+		if bound > 0 {
+			prefix = fmt.Sprintf(" ORDER BY %s LIMIT %d", ordering, bound)
+		}
 		query := `WITH scope(logical_stream_key,scope_index) AS (VALUES ` + strings.Join(scope, ",") + `),
     filtered AS (
       SELECT i.rowid search_id,` + identityColumns + `i.url,i.published_at,i.observed_at,s.scope_index
@@ -239,21 +309,27 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
     ), candidates AS ` + materialize + `(
       SELECT f.*,` + dedupSQL + ` dedup_value FROM filtered f ` + dedupJoin + `
     ), ranked AS (
-      SELECT *,ROW_NUMBER() OVER(PARTITION BY ` + partition + ` ORDER BY ` + ordering + `) duplicate_rank FROM candidates
+      SELECT *,` + rank + ` duplicate_rank FROM candidates
     ), page AS (
-      SELECT * FROM ranked WHERE duplicate_rank=1 ORDER BY ` + ordering + ` LIMIT ? OFFSET ?
+      SELECT * FROM ranked` + page + `
     )
-    SELECT p.scope_index,history_json(c.payload),i.url,m.value_json FROM page p
+    SELECT p.scope_index,history_json(c.payload),i.url,m.value_json,p.duplicate_rank FROM page p
     JOIN history_search_items i ON i.id=p.search_id
     JOIN history_contents c ON c.id=i.content_id
     LEFT JOIN history_metrics m ON m.id=i.metric_id
     ORDER BY p.` + strings.ReplaceAll(ordering, ",", ",p.")
-		items, err := d.searchPage(ctx, query, args, cards)
+		items, scanned, err := d.searchPage(ctx, query, args, cards, filters, offset, limit)
 		if err != nil {
 			return nil, err
 		}
-		if prefix != "" && len(items) < limit {
-			prefix = ""
+		if bound > 0 && len(items) < limit && (len(filters) == 0 || scanned == bound) {
+			// An unusually high match rate shouldn't force an immediate
+			// decompression of every historical candidate.
+			if len(filters) > 0 && bound < 4096 {
+				bound *= 4
+			} else {
+				bound = 0
+			}
 			continue
 		}
 		result["items"] = items
@@ -261,29 +337,48 @@ func (d *Database) Search(ctx context.Context, cards []scopedCard, input Object)
 	}
 }
 
-func (d *Database) searchPage(ctx context.Context, query string, args []any, cards []scopedCard) ([]any, error) {
+func (d *Database) searchPage(ctx context.Context, query string, args []any, cards []scopedCard, filters map[string]*itemFilter, offset int64, limit int) ([]any, int64, error) {
 	rows, err := d.history.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	items := []any{}
+	seen := map[int64]bool{}
+	var scanned int64
 	for rows.Next() {
+		scanned++
+		var group int64
 		var index int
 		var content, url string
 		var stats sql.NullString
-		if err := rows.Scan(&index, &content, &url, &stats); err != nil {
-			return nil, err
+		if err := rows.Scan(&index, &content, &url, &stats, &group); err != nil {
+			return nil, 0, err
 		}
 		if index < 0 || index >= len(cards) {
-			return nil, fmt.Errorf("Invalid stored card scope")
+			return nil, 0, fmt.Errorf("Invalid stored card scope")
+		}
+		if len(filters) > 0 {
+			if seen[group] {
+				continue
+			}
+			if f := filters[cards[index].ID]; f != nil && f.blocks(object(json.RawMessage(content))) {
+				continue
+			}
+			seen[group] = true
+			if int64(len(seen)) <= offset {
+				continue
+			}
 		}
 		value, err := restoreRetainedItem(content, url, stats)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		card := cards[index]
 		items = append(items, Object{"cardId": card.ID, "feedId": card.Card.FeedID, "metadata": card.Card.Patch["metadata"], "value": value})
+		if len(items) == limit {
+			break
+		}
 	}
-	return items, rows.Err()
+	return items, scanned, rows.Err()
 }

@@ -86,8 +86,10 @@ Narrow discovery to the requested Feed, parameters, or history scope when the
 user names one. Preserve separate datasets across Feed versions. Export yields
 complete observations in ascending order; items have
 `{ identity: { sourceId, id?, url }, position, value }`. Titles are ordered
-`(string | FeedEntity)[]` segments, not strings. Positions represent list order,
-not numeric heat scores. Ranking durations describe observed sample spans;
+`(string | FeedEntity)[]` segments, not strings. Each `value` is a NewsItem, including
+`stats` when available. `position` is one-based within this observation.
+It represents rank only for `kind === "ranking"`. Filtering preserves gaps.
+Comparisons use the first visible occurrence of each identity. Ranking durations describe observed sample spans;
 disclose collection gaps and interval boundaries when reporting occupancy.
 
 Repeated appearances are not distinct topics. Counts above are distinct URLs;

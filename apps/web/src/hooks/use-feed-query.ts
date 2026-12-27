@@ -1,4 +1,5 @@
-import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import type { FeedCollection } from "@newsnext/sdk/models"
+import type { LiveCardViewModel } from "@/types/feed"
 import { resolveFeedLoadMetadata } from "@newsnext/application/feed/live-cards"
 import { useQueryClient } from "@tanstack/solid-query"
 import { createMemo } from "solid-js"
@@ -8,8 +9,6 @@ import type { FeedQueryTarget } from "@/lib/feed/query-target"
 import { getFeedErrorCode, getLoginUrlFromError } from "./feed-error"
 import { cardResult, findFeedSnapshot, getFeedQueryOptions } from "./feed-query"
 import { useLiveData } from "./use-live-data"
-
-const EMPTY_ITEMS: NewsItem[] = []
 
 export interface UseFeedQueryOptions {
   feed: LiveCardViewModel
@@ -34,10 +33,11 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     }),
   })
   const cardState = createMemo(() => cardResult(query.data))
-  const response = createMemo(() => isLiveCardReadResult(query.data) ? undefined : query.data)
   const draftResult = createMemo(() => {
     const current = target()
-    if (!("cardId" in current)) return response()?.result ?? findFeedSnapshot(queryClient, current)
+    if ("cardId" in current) return
+    const response = query.data
+    return response && !isLiveCardReadResult(response) ? response.result : findFeedSnapshot(queryClient, current)
   })
   const descriptor = createMemo(() => {
     const state = cardState()
@@ -49,15 +49,11 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     get descriptor() {
       return descriptor()
     },
-    get items() {
-      return cardState()?.content?.items ?? draftResult()?.items ?? EMPTY_ITEMS
+    get collection(): FeedCollection | undefined {
+      return cardState()?.content ?? draftResult()
     },
     get fetchedAt() {
       return cardState()?.content?.fetchedAt
-    },
-    get hasContent() {
-      const state = cardState()
-      return state ? state.content !== null : draftResult() !== undefined
     },
     get isAwaitingSnapshot() {
       return options.cardId !== undefined && cardState() === undefined && !query.isError
@@ -71,11 +67,10 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     get isDefinitionMissing() {
       return cardState()?.definitionStatus === "missing"
     },
-    get historyParams() {
-      return cardState()?.content?.params ?? response()?.params
-    },
-    get historyVersion() {
-      return cardState()?.content?.feedVersion ?? response()?.result.feed.version
+    get rankingHistory() {
+      const state = cardState()
+      if (state?.content?.kind === "ranking")
+        return { cardId: state.cardId, feedVersion: state.content.feedVersion, params: state.content.params }
     },
     refetch: query.refetch,
     get isFetching() {

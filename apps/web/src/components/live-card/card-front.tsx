@@ -1,7 +1,8 @@
+import type { FeedCollection } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import type { CardDragHandleRef } from "@/components/card-shell/card-header"
 import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
-import type { LiveCardViewModel, NewsItem } from "@/types/feed"
+import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { createMemo } from "solid-js"
 import { CardFrontFace } from "@/components/card-shell/card-front-face"
@@ -12,7 +13,7 @@ import { CardNewsList } from "./card-items"
 
 interface LiveCardFrontProps {
   feed: LiveCardViewModel
-  items: NewsItem[]
+  collection?: FeedCollection
   rankingHistory?: RankingHistoryFeed
   isContentFetching: boolean
   canRefresh?: boolean
@@ -27,6 +28,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
   const i18n = useI18n()
   const feed = createMemo(() => props.feed)
   const metadata = createMemo(() => props.feed.metadata)
+  const items = createMemo(() => props.collection?.items ?? [])
   const icon = useFeedIcon(() => props.feed)
   function handleStatusAction() {
     if (props.feedLoginUrl) window.open(props.feedLoginUrl, "_blank", "noopener")
@@ -52,7 +54,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
       fetching={props.isContentFetching}
       clipOnChild
       status={feedStatusMessage()}
-      statusAction={props.items.length > 0 && (props.canRefresh ?? true)
+      statusAction={items().length > 0 && (props.canRefresh ?? true)
         ? props.feedRecovery ?? (
           <Button type="button" variant="secondary" size="xs" onClick={handleStatusAction}>
             {props.feedLoginUrl ? i18n.t("logIn") : i18n.t("retry")}
@@ -60,13 +62,14 @@ export function LiveCardFront(props: LiveCardFrontProps) {
         )
         : undefined}
     >
-      {feedStatusMessage() && !props.items.length && <FeedStatusPattern />}
+      {feedStatusMessage() && !items().length && <FeedStatusPattern />}
       <CardNewsList
+        blockedCount={props.collection?.blockedCount}
         feedKey={props.feed.id}
         fetching={props.isContentFetching}
-        items={props.items}
+        items={items()}
         rankingHistory={props.rankingHistory}
-        presentationType={props.feed.metadata.type}
+        presentationType={props.feed.metadata.type ?? props.collection?.kind}
         fallback={props.feedRecovery
           ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div>
           : props.feedLoginUrl

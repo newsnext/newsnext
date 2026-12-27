@@ -22,14 +22,13 @@ type ActionDescriptor struct {
 	Output      Object `json:"outputSchema"`
 }
 type contractSet struct {
-	Version                     string             `json:"version"`
-	ProtocolVersion             int                `json:"protocolVersion"`
-	Defaults                    Object             `json:"defaults"`
-	AppearanceDefaultsOnMissing []string           `json:"appearanceDefaultsOnMissing"`
-	Environments                map[string]Object  `json:"environments"`
-	Actions                     []ActionDescriptor `json:"actions"`
-	WidgetQueries               []string           `json:"widgetQueries"`
-	Schemas                     map[string]Object  `json:"schemas"`
+	Version         string             `json:"version"`
+	ProtocolVersion int                `json:"protocolVersion"`
+	Defaults        Object             `json:"defaults"`
+	Environments    map[string]Object  `json:"environments"`
+	Actions         []ActionDescriptor `json:"actions"`
+	WidgetQueries   []string           `json:"widgetQueries"`
+	Schemas         map[string]Object  `json:"schemas"`
 }
 
 var contracts contractSet

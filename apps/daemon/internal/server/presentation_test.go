@@ -148,7 +148,7 @@ func TestCardDefaultsSurviveSharedFeedRefresh(t *testing.T) {
 		{Object{"title": []any{"Renamed"}}, "Renamed"},
 		{Object{"title": []any{"Column"}}, "Column"},
 	} {
-		result, err := resolveFeedResult(t.Context(), feed, "example:column", nil, FeedResult{Metadata: test.loaded})
+		result, err := resolveFeedResult(t.Context(), feed, nil, FeedResult{Metadata: test.loaded})
 		if err != nil {
 			t.Fatal(err)
 		}

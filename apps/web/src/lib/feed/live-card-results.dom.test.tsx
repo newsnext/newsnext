@@ -1,5 +1,6 @@
 /** @jest-environment happy-dom */
 import type { LiveCardReadResult } from "@newsnext/sdk/models"
+import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { createSignal, flush } from "solid-js"
@@ -9,6 +10,7 @@ import { getFeedQueryOptions } from "@/hooks/feed-query"
 import { useDocumentVisible } from "@/hooks/use-document-visible"
 import { useFeedQuery } from "@/hooks/use-feed-query"
 import { daemonEvents } from "@/lib/daemon"
+import { daemonState } from "@/store/daemon-state"
 import { getLiveCardInputKey } from "./live-card-presentation"
 import { setLiveCardResult } from "./live-card-results"
 import { createLiveCard } from "./live-cards"
@@ -24,7 +26,7 @@ function result(loadedAt: number): LiveCardReadResult {
     revision: loadedAt,
     definitionStatus: "available",
     feed,
-    content: { fetchedAt: loadedAt, feedVersion: 1, params: {}, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] },
+    content: { fetchedAt: loadedAt, feedVersion: 1, params: {}, kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }] },
   }
 }
 const disposers: Array<() => void> = []
@@ -47,7 +49,7 @@ function mountCard(client: QueryClient, active = () => true, params: () => Recor
         return active() && documentVisible()
       },
     })
-    return <output>{query.items[0]?.title.join("") ?? "Loading"}</output>
+    return <output data-history={JSON.stringify(query.rankingHistory)}>{query.collection?.items[0]?.value.title.join("") ?? "Loading"}</output>
   }
   const root = document.createElement("div")
   document.body.append(root)
@@ -68,6 +70,21 @@ it("renders a persisted LiveCard snapshot before the first refresh settles", asy
   refresh.reject(new Error("Offline"))
   await vi.waitFor(() => expect(client.getQueryState(["card", "card"])?.status).toBe("error"))
   expect(root.textContent).toBe("Item 100")
+})
+
+it("uses the collection kind for ranking history even when display metadata says ranking", async () => {
+  const client = new QueryClient()
+  const displayRanking = { ...result(100), metadata: { type: "ranking" as const } }
+  mocks.readSnapshot.mockResolvedValue(displayRanking)
+  mocks.load.mockResolvedValue(displayRanking)
+  const root = mountCard(client)
+  const history = () => root.querySelector("output")?.dataset.history
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 100"))
+  expect(history()).toBeUndefined()
+  const ranked = result(200)
+  setLiveCardResult(client, { ...ranked, content: { ...ranked.content!, kind: "ranking" } })
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 200"))
+  expect(JSON.parse(history()!)).toEqual({ cardId: "card", feedVersion: 1, params: {} })
 })
 
 it("renders a newly mounted card's snapshot while other cards are still refreshing", async () => {
@@ -107,6 +124,39 @@ it("keeps the initial refresh when the stream opens late and recovers after a re
   await vi.waitFor(() => expect(root.textContent).toBe("Item 300"))
   expect(mocks.readSnapshot).toHaveBeenCalledTimes(2)
   expect(mocks.load).toHaveBeenCalledTimes(2)
+})
+
+it("reprojects cached cards on rule changes without collecting again or refreshing for unrelated settings", async () => {
+  const client = new QueryClient()
+  const settings = createDefaultPersistedSettings()
+  daemonState.receive({ ...daemonState.snapshot, revision: 0, settings })
+  const update = () => {
+    daemonState.receiveSettings({ revision: daemonState.snapshot.revision + 1, settings: structuredClone(settings) })
+    flush()
+  }
+  mocks.readSnapshot.mockResolvedValue(result(100))
+  mocks.load.mockResolvedValue(result(200))
+  disposers.push(render(() => <AppProvider queryClient={client} />, document.createElement("div")))
+  const root = mountCard(client)
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 200"))
+  settings.appearance.fontSize = 18
+  update()
+  await Promise.resolve()
+  expect(mocks.readSnapshot).toHaveBeenCalledOnce()
+  const sameSnapshot = result(200)
+  mocks.readSnapshot.mockResolvedValue({
+    ...sameSnapshot,
+    content: { ...sameSnapshot.content!, items: [], blockedCount: 1 },
+  })
+  settings.general.blockRules = [{ scope: "all", field: "title", text: "Item 200" }]
+  update()
+  await vi.waitFor(() => expect(root.textContent).toBe("Loading"))
+  expect(mocks.readSnapshot).toHaveBeenCalledTimes(2)
+  mocks.readSnapshot.mockResolvedValue(sameSnapshot)
+  settings.general.blockRules = []
+  update()
+  await vi.waitFor(() => expect(root.textContent).toBe("Item 200"))
+  expect(mocks.load).toHaveBeenCalledOnce()
 })
 
 it("retains offscreen content without refreshing invalidated queries until re-entry", async () => {

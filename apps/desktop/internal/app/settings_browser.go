@@ -44,13 +44,7 @@ func browserIntegration(root, resources string, shell browserShell, open browser
 			settingsGroup(func() { view.savedConnections(adding) })
 			ui.Box().Style(s.Height(settingsRowInset))
 		})
-		picker := ui.Column().Style(s.Width(s.Fill))
-		picker.Children(func() { view.browserPicker(hasSaved, adding) })
-		ui.Watch(adding.Get, func(open, _ bool) {
-			if open && hasSaved() {
-				revealBrowserPanel(picker)
-			}
-		})
+		view.browserPicker(hasSaved, adding)
 	}, func() {
 		settingsLabel(func() string { return state().browserStatus }).Style(s.Padding(settingsRowInset))
 	})
@@ -95,34 +89,19 @@ func (view browserSettingsView) browserPicker(hasSaved func() bool, adding *ui.S
 		}
 		return settingsText("connectBrowser")
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Padding(0, uiSpacing, 0, uiInsetPanel)).Children(func() {
-		trigger := ui.CollapsibleBase(adding).Trigger.Label(prompt).FocusRing(false).Style(s.Height(settingsControlHeight),
-			s.Padding(0, settingsControlInset), s.Gap(settingsRowInset), s.Radius(settingsControlRadius))
-		settingsButtonSurface(trigger, false).Children(func() {
-			ui.Show(func() bool { return hasSaved() && !adding.Get() }, func() {
-				ui.Icon(browserPlusIcon).Style(s.Width(16), s.Height(16))
-			}, func() { browserChevron(adding.Get) })
-			settingsLabel(prompt).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500))
-		})
-		settingsHelpAfter(func() string {
-			if !hasSaved() {
-				return settingsText("connectBrowserHelp")
-			}
-			if adding.Get() && selected.Get() == (browserSetup{}) {
-				return settingsText("installInProfile")
-			}
-			return ""
-		}, &trigger)
-		ui.Box().Style(s.Grow(1))
-		ui.Show(adding.Get, func() {
-			browserIconAction("browserRecheck", settingsResetIcon).Disabled(func() bool { return ui.IsPending(func() { local.Get() }) }).OnClick(view.rescan)
-		})
-	})
-	ui.Show(adding.Get, func() {
-		ui.Column().Style(browserPanelStyle(), s.Padding(uiInsetPanel, 0, 0)).Children(func() {
-			ui.OnCleanup(func() { selected.Set(browserSetup{}) })
-			view.browserChoices(selected)
-		})
+	settingsAddDisclosure(adding, hasSaved, prompt, func() string {
+		if !hasSaved() {
+			return settingsText("connectBrowserHelp")
+		}
+		if adding.Get() && selected.Get() == (browserSetup{}) {
+			return settingsText("installInProfile")
+		}
+		return ""
+	}, func() {
+		browserIconAction("browserRecheck", settingsResetIcon).Disabled(func() bool { return ui.IsPending(func() { local.Get() }) }).OnClick(view.rescan)
+	}, func() {
+		ui.OnCleanup(func() { selected.Set(browserSetup{}) })
+		view.browserChoices(selected)
 	})
 }
 
@@ -140,7 +119,7 @@ func (view browserSettingsView) browserChoices(selected *ui.Signal[browserSetup]
 			editor(app)
 		}, func() {
 			if app.App != "" {
-				browserSecondary("editBrowser").Style(s.AlignSelf(s.Start)).Label(settingsText("editBrowser") + " · " + app.Name).OnClick(func() {
+				settingsSecondary("editBrowser").Style(s.AlignSelf(s.Start)).Label(settingsText("editBrowser") + " · " + app.Name).OnClick(func() {
 					selected.Set(browserSetup{id: app.ID, editing: true})
 				})
 			}
@@ -184,40 +163,8 @@ func browserIconAction(key string, icon *ui.SVG) ui.Element {
 	return button
 }
 
-func browserSecondary(key string) ui.Element {
-	button := ui.Button(settingsText(key)).Style(s.Height(settingsControlHeight), s.Padding(0, settingsControlInset),
-		s.FontSize(settingsTextSize(12)), s.Radius(settingsControlRadius), s.BorderWidth(0)).FocusRing(false)
-	return settingsButtonSurface(button, false)
-}
-
 func browserNote[V ui.StringValue](text V) ui.Element {
 	return ui.Text(text).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextSecondary)))
-}
-
-func browserPanel(body func()) {
-	panel := ui.Column().Style(browserPanelStyle(), s.Padding(uiSpacing, settingsRowInset, uiInsetReading, settingsRowInset+browserIconSize+uiInsetPanel), s.Gap(uiInsetPanel))
-	panel.Children(body)
-	ui.Watch(panel.Size().Get, func(size, previous ui.Size) {
-		if size.Height <= previous.Height {
-			return
-		}
-		if previous.Height == 0 {
-			revealBrowserPanel(panel)
-		} else {
-			panel.ScrollIntoView(ui.ScrollIntoViewOptions{})
-		}
-	})
-}
-
-// Layout reports the full height before the disclosure finishes opening.
-func revealBrowserPanel(panel ui.Element) {
-	ui.OnCleanup(ui.Current().After(settingsControlTransition.Duration, func() {
-		panel.ScrollIntoView(ui.ScrollIntoViewOptions{})
-	}))
-}
-
-func browserPanelStyle() s.Attr {
-	return s.Of(s.Width(s.Fill), ui.Animate(&ui.Transition{Animation: settingsControlTransition}), s.Enter(s.Collapse(true)), s.Exit(s.Collapse(true)))
 }
 
 func browserChoice(app browser.Browser, local *ui.Async[localBrowsers], selected *ui.Signal[browserSetup], setup func()) {
@@ -241,14 +188,14 @@ func browserChoice(app browser.Browser, local *ui.Async[localBrowsers], selected
 	})
 	button.Children(func() {
 		if app.ID == "" {
-			ui.Icon(settingsBrowserIcon).Style(s.Width(browserIconSize), s.Height(browserIconSize), s.TextColor(settingsInk(settingsInkTextMuted)))
+			ui.Icon(settingsBrowserIcon).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.TextColor(settingsInk(settingsInkTextMuted)))
 		} else {
 			browserIcon(app.ID, local)
 		}
 		settingsLabel(name).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true))
-		browserChevron(expanded)
+		settingsChevron(expanded)
 	})
-	ui.Show(expanded, func() { browserPanel(setup) })
+	ui.Show(expanded, func() { settingsDisclosurePanel(setup) })
 }
 
 type browserShell interface {
@@ -303,23 +250,9 @@ func installedBrowserID(app mygo.InstalledApp) string {
 	return ""
 }
 
-var browserPlusIcon = settingsIcon(`<path d="M5 12h14M12 5v14"/>`)
-var browserChevronIcon = settingsIcon(`<path d="m9 6 6 6-6 6"/>`)
-var browserExpandedIcon = settingsIcon(`<path d="m6 9 6 6 6-6"/>`)
-
-func browserChevron(expanded func() bool) {
-	ui.DynamicOn(expanded, func(open bool) {
-		icon := browserChevronIcon
-		if open {
-			icon = browserExpandedIcon
-		}
-		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(settingsInk(settingsInkTextMuted)))
-	})
-}
-
 func browserIcon(id string, local *ui.Async[localBrowsers]) {
 	fallback := func() {
-		ui.Icon(settingsBrowserIcon).Style(s.Width(browserIconSize), s.Height(browserIconSize), s.NoShrink(true))
+		ui.Icon(settingsBrowserIcon).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.NoShrink(true))
 	}
 	ui.Loading(fallback, func() {
 		ui.DynamicOn(func() *ui.Bitmap { return local.Get().icons[id] }, func(icon *ui.Bitmap) {
@@ -329,13 +262,11 @@ func browserIcon(id string, local *ui.Async[localBrowsers]) {
 			if icon == nil {
 				fallback()
 			} else {
-				ui.Image(icon).Style(s.Width(browserIconSize), s.Height(browserIconSize), s.NoShrink(true))
+				ui.Image(icon).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.NoShrink(true))
 			}
 		})
 	})
 }
-
-const browserIconSize = 24
 
 func (view browserSettingsView) savedConnections(adding *ui.Signal[bool]) {
 	state := view.state
@@ -393,10 +324,10 @@ func (view browserSettingsView) savedConnections(adding *ui.Signal[bool]) {
 			}, func() {
 				ui.Show(func() bool { return !item.Get().Connected }, func() { browserStatus(status) })
 			})
-			browserChevron(expanded)
+			settingsChevron(expanded)
 		})
 		ui.Show(expanded, func() {
-			browserPanel(func() { view.connectionEditor(item.Peek(), close) })
+			settingsDisclosurePanel(func() { view.connectionEditor(item.Peek(), close) })
 		})
 	})
 }

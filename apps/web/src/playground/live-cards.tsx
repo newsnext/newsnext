@@ -1,4 +1,4 @@
-import type { FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
+import type { FeedCollection, FeedKind, FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { CardFrame } from "@/components/card-shell/card-frame"
@@ -28,7 +28,10 @@ export const sampleItems: NewsItem[] = [
   content: { text: `${title}\n\nA local sample article for previewing reading styles, hover cards and keyboard navigation.\n\nClear hierarchy, comfortable spacing and shared theme colors.` },
 }))
 
-type Layout = "ranking" | "list" | "timeline"
+export function sampleCollection(items: NewsItem[], kind: FeedKind): FeedCollection {
+  return { kind, items: items.map((value, index) => ({ value, position: index + 1 })) }
+}
+const sampleRanking = sampleCollection(sampleItems, "ranking")
 
 const sampleParams: FeedParamSchemaMap = {
   account: { type: "text", title: "Account", default: "newsnext", required: true },
@@ -53,14 +56,14 @@ function createSampleFeed(): LiveCardViewModel {
   }
 }
 
-function LayoutSample(props: { layout: Layout }) {
+function LayoutSample(props: { layout: FeedKind }) {
   const [items, setItems] = createSignal(sampleItems)
   const feed = createMemo<LiveCardViewModel>(() => ({ ...createSampleFeed(), metadata: { title: ["Morning reading"], type: props.layout === "timeline" ? undefined : props.layout } }))
   const refresh = () => setItems(items => [...items.slice(1), items[0]!])
   return (
     <div class="space-y-3">
       <Button variant="secondary" size="sm" onClick={refresh}>Refresh sample</Button>
-      <div class={sampleCardClass}><LiveCardFront feed={feed()} items={items()} isContentFetching={false} onRefresh={refresh} /></div>
+      <div class={sampleCardClass}><LiveCardFront feed={feed()} collection={sampleCollection(items(), props.layout)} isContentFetching={false} onRefresh={refresh} /></div>
     </div>
   )
 }
@@ -117,7 +120,7 @@ export function CardDetailsSample(props: { dragHandleRef?: (node: HTMLDivElement
       <CardFrame
         color={feed().source.color}
         dragHandleRef={props.dragHandleRef}
-        front={face => <LiveCardFront feed={feed()} items={sampleItems} dragHandleRef={face.dragHandleRef} isContentFetching={false} onRefresh={() => {}} onFlip={face.flip} />}
+        front={face => <LiveCardFront feed={feed()} collection={sampleRanking} dragHandleRef={face.dragHandleRef} isContentFetching={false} onRefresh={() => {}} onFlip={face.flip} />}
         back={face => (
           <LiveCardBack
             feed={feed()}
@@ -167,7 +170,7 @@ export function LiveCardMediaFixture() {
   return (
     <div class="space-y-6">
       <StateGrid>
-        <State title="Card · authors and statistics"><div class={sampleCardClass}><LiveCardFront feed={feed} items={mediaItems} isContentFetching={false} onRefresh={() => {}} /></div></State>
+        <State title="Card · authors and statistics"><div class={sampleCardClass}><LiveCardFront feed={feed} collection={sampleCollection(mediaItems, "list")} isContentFetching={false} onRefresh={() => {}} /></div></State>
         <State title="Text preview"><ArticleSample kind="text" /></State>
         <State title="Title only"><ArticleSample kind="title" /></State>
         <State title="Gallery · first picture"><ArticleSample kind="gallery" /></State>
@@ -188,7 +191,7 @@ function FeedStateCard(props: { state: FeedState }) {
   return (
     <State title={props.state}>
       <div class={sampleCardClass}>
-        <LiveCardFront feed={createSampleFeed()} items={hasContent() ? sampleItems : []} isContentFetching={!recovered() && (props.state === "loading" || props.state === "refreshing")} canRefresh={props.state !== "loading"} feedErrorMessage={!recovered() && (props.state === "error" || props.state === "stale") ? "The source could not be reached. Try again." : undefined} feedLoginUrl={!recovered() && props.state === "login" ? "https://example.com/login" : undefined} feedRecovery={!recovered() && props.state === "unavailable" ? <Button variant="secondary" onClick={() => setRecovered(true)}>Reconnect sample browser</Button> : undefined} onRefresh={() => setRecovered(true)} />
+        <LiveCardFront feed={createSampleFeed()} collection={hasContent() ? sampleRanking : undefined} isContentFetching={!recovered() && (props.state === "loading" || props.state === "refreshing")} canRefresh={props.state !== "loading"} feedErrorMessage={!recovered() && (props.state === "error" || props.state === "stale") ? "The source could not be reached. Try again." : undefined} feedLoginUrl={!recovered() && props.state === "login" ? "https://example.com/login" : undefined} feedRecovery={!recovered() && props.state === "unavailable" ? <Button variant="secondary" onClick={() => setRecovered(true)}>Reconnect sample browser</Button> : undefined} onRefresh={() => setRecovered(true)} />
       </div>
     </State>
   )

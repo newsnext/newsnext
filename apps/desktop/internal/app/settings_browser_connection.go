@@ -50,7 +50,7 @@ func (view browserSettingsView) connectionEditor(c browserConnection, close func
 			browserNote(settingsText("reconnectHelp"))
 			browserHostSetup(view.resources, c.Browser)
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-				browserSecondary("back").OnClick(back)
+				settingsSecondary("back").OnClick(back)
 			})
 		case "relink":
 			choices := ui.NewMemoFunc(func() []settingsChoice {
@@ -78,7 +78,7 @@ func (view browserSettingsView) connectionEditor(c browserConnection, close func
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel)).Children(func() {
 				ui.Box().Style(s.Grow(1))
-				browserSecondary("back").OnClick(back)
+				settingsSecondary("back").OnClick(back)
 				ui.Show(available, func() {
 					settingsAction(settingsText("confirmRelink")).Disabled(func() bool {
 						return locked() || online() || !state().browsers.connected(replacement.Get())
@@ -99,7 +99,7 @@ func (view browserSettingsView) connectionEditor(c browserConnection, close func
 				return settingsText("removeConnectionHelp")
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Justify(s.End)).Children(func() {
-				browserSecondary("cancel").OnClick(back)
+				settingsSecondary("cancel").OnClick(back)
 				settingsAction(settingsText("confirmRemoveBrowser")).Disabled(func() bool { return locked() || online() || needsDefault() }).OnClick(func() {
 					run("app.removeBrowserConnection", settingsObject{})
 				})
@@ -109,7 +109,7 @@ func (view browserSettingsView) connectionEditor(c browserConnection, close func
 				settingsLabel(settingsText("connectionName"))
 				settingsField("connectionName", name).Placeholder(settingsText("connectionNameHint")).Style(s.MinWidth(0), s.Grow(1)).Disabled(locked)
 				ui.Show(editing, func() {
-					browserSecondary("cancel").OnClick(func() { name.Set(c.Name) })
+					settingsSecondary("cancel").OnClick(func() { name.Set(c.Name) })
 					settingsAction(settingsText("saveBrowser")).Disabled(locked).OnClick(func() {
 						run("app.renameBrowserConnection", settingsObject{"name": strings.TrimSpace(name.Peek())})
 					})
@@ -129,14 +129,14 @@ func (view browserSettingsView) connectionEditor(c browserConnection, close func
 				ui.Row().Style(s.AlignSelf(s.Stretch), s.MarginX(-settingsControlInset), s.Wrap(true), s.Gap(uiSpacing)).Children(func() {
 					ui.Loading(func() {}, func() {
 						ui.Show(func() bool { return app.Get().App != "" }, func() {
-							browserSecondary("editBrowser").Label(settingsText("editBrowser") + " · " + c.Browser).OnClick(func() { action.Set("edit") })
+							settingsSecondary("editBrowser").Label(settingsText("editBrowser") + " · " + c.Browser).OnClick(func() { action.Set("edit") })
 						})
 					})
 					ui.Box().Style(s.Grow(1))
 					ui.Show(func() bool { return !online() }, func() {
 						ui.Row().Style(s.Gap(uiSpacing)).Children(func() {
-							browserSecondary("relinkConnection").Tooltip(settingsText("relinkHint")).Disabled(locked).OnClick(func() { action.Set("relink") })
-							browserSecondary("removeConnection").Disabled(locked).OnClick(func() { action.Set("remove") })
+							settingsSecondary("relinkConnection").Tooltip(settingsText("relinkHint")).Disabled(locked).OnClick(func() { action.Set("relink") })
+							settingsSecondary("removeConnection").Disabled(locked).OnClick(func() { action.Set("remove") })
 						})
 					})
 				})

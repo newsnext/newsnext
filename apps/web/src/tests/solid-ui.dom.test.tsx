@@ -36,6 +36,7 @@ import { useFeedParams } from "@/hooks/use-feed-params"
 import { useHotkey, useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { displayQuery } from "@/lib/display-query"
+import { getCardRows } from "@/lib/feed/item-layout"
 import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 import { i18next, I18nRuntimeContext } from "@/lib/i18n"
 import { ItemReadState } from "@/lib/read-items"
@@ -87,7 +88,7 @@ describe("solid presentation contracts", () => {
     const root = mount(() => (
       <Context>
         <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
-          <NewsItemLink item={{ title: ["Article"], url: "https://example.com/article", content: { text: "Full article body" } }}>Article</NewsItemLink>
+          <NewsItemLink row={getCardRows([{ position: 1, value: { title: ["Article"], url: "https://example.com/article", content: { text: "Full article body" } } }])[0]!}>Article</NewsItemLink>
         </CardIdentityContext>
       </Context>
     ))
@@ -108,7 +109,7 @@ describe("solid presentation contracts", () => {
   })
 
   it("switches and closes the preview while ranking history requests are settling", async () => {
-    const items = ["first", "second", "third"].map(id => ({ id, url: "https://example.com/article", title: [id] }))
+    const items = getCardRows(["first", "second", "third"].map((id, index) => ({ position: 2 * index + 1, value: { id, url: "https://example.com/article", title: [id] } })))
     const requests = new Map<string, { respond: (position: number) => void, signal: AbortSignal | null | undefined }>()
     const fetchRanking = (...[, init]: Parameters<typeof fetch>) => {
       const { method, params } = JSON.parse(String(init?.body))
@@ -126,7 +127,7 @@ describe("solid presentation contracts", () => {
     const root = mount(() => (
       <Context>
         <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
-          <For each={items}>{(item, index) => <NewsItemLink item={item} previewIndex={index()} rankingHistory={rankingHistory}>{item.title}</NewsItemLink>}</For>
+          <For each={items}>{item => <NewsItemLink row={item} rankingHistory={rankingHistory}>{item.value.title}</NewsItemLink>}</For>
         </CardIdentityContext>
       </Context>
     ))
@@ -155,6 +156,7 @@ describe("solid presentation contracts", () => {
     requests.get("second")!.respond(8)
     requests.get("third")!.respond(7)
     await vi.waitFor(() => expect(chart()?.getAttribute("aria-label")).toContain("#7"))
+    expect(chart()?.getAttribute("aria-label")).toContain("to #5 now")
     expect(content()?.textContent).toContain("third")
     pointer(2, "pointerleave")
     pointer(1, "pointerenter")
@@ -194,7 +196,7 @@ describe("solid presentation contracts", () => {
     mount(() => (
       <Context>
         <CardIdentityContext value={{ title: ["Feed"], color: "red" }}>
-          <FeedMarkScaleProvider items={items} feedKey="feed">
+          <FeedMarkScaleProvider items={items.map((value, index) => ({ value, position: index + 1 }))} feedKey="feed">
             <ItemPreviewDialog open item={items[index()]!} index={0} onIndexChange={() => {}} onClose={() => {}} onPreviousItem={index() > 0 ? () => setIndex(value => value - 1) : undefined} onNextItem={index() < 1 ? () => setIndex(value => value + 1) : undefined} />
           </FeedMarkScaleProvider>
         </CardIdentityContext>
@@ -255,7 +257,7 @@ describe("solid presentation contracts", () => {
     mount(() => (
       <Context>
         <CardIdentityContext value={{ title: ["Feed"], color: "red" }}>
-          <ItemPreviewDialog open item={{ url: "https://example.com/ranked", title: ["Ranked"] }} rankingHistory={history()} currentPosition={2} index={0} onIndexChange={() => {}} onClose={() => {}} />
+          <ItemPreviewDialog open item={{ url: "https://example.com/ranked", title: ["Ranked"] }} position={2} rankingHistory={history()} index={0} onIndexChange={() => {}} onClose={() => {}} />
         </CardIdentityContext>
       </Context>
     ))
@@ -481,7 +483,7 @@ describe("solid presentation contracts", () => {
   })
   it("switches the shared item list between timeline, ranking and plain rows", async () => {
     const [type, setType] = createSignal<"ranking" | "list">()
-    const items = [{ url: "https://example.com/entry", title: ["Entry"], publishedAt: Date.now() - 60000 }]
+    const items = [{ position: 1, value: { url: "https://example.com/entry", title: ["Entry"], publishedAt: Date.now() - 60000 } }]
     const scroller = document.createElement("div")
     document.body.append(scroller)
     Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
@@ -508,7 +510,8 @@ describe("solid presentation contracts", () => {
   })
   it("retains loaded item images when fresh Feed records reuse their URLs", async () => {
     const record = (id: string, likes: number) => ({ url: `https://example.com/${id}`, title: [id], info: { author: { name: id, icon: `https://example.com/${id}.png` } }, mark: { src: "https://example.com/mark.png" }, stats: { likes } })
-    const [items, setItems] = createSignal([record("alice", 1), record("bob", 2)])
+    const [records, setItems] = createSignal([record("alice", 1), record("bob", 2)])
+    const items = createMemo(() => records().map((value, index) => ({ value, position: index + 1 })))
     const proxy = vi.fn(async () => proxyImage())
     const scroller = document.createElement("div")
     document.body.append(scroller)
@@ -1270,7 +1273,7 @@ describe("solid presentation contracts", () => {
     const [state, setState] = createStore({ items: [{ url: "https://example.com/a", title: ["Alpha"], mark: { src: "https://example.com/mark.png" } }] })
     function Scale() {
       return (
-        <FeedMarkScaleProvider items={[...state.items]} feedKey="feed">
+        <FeedMarkScaleProvider items={state.items.map((value, index) => ({ value, position: index + 1 }))} feedKey="feed">
           <NewsItemAnnotation mark={state.items[0]!.mark} />
         </FeedMarkScaleProvider>
       )
@@ -1311,7 +1314,7 @@ describe("solid presentation contracts", () => {
     vi.mocked(getSemanticImageScale).mockImplementationOnce(() => new Promise(() => {}))
     const root = mount(() => (
       <FeedImageProvider active={active()}>
-        <FeedMarkScaleProvider items={[{ title: ["Item"], url: "https://example.com/item", mark: { src: "https://example.com/mark.png" } }]} feedKey="feed">
+        <FeedMarkScaleProvider items={[{ position: 1, value: { title: ["Item"], url: "https://example.com/item", mark: { src: "https://example.com/mark.png" } } }]} feedKey="feed">
           <NewsItemAnnotation mark={{ src: "https://example.com/mark.png" }} />
         </FeedMarkScaleProvider>
       </FeedImageProvider>

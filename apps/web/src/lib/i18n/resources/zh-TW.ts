@@ -76,6 +76,8 @@ export const zhTW = {
   searchLiveCards: "搜尋即時卡片",
   searchPlaceholder: "依即時卡片、資料源或看板搜尋",
   settings: "設定",
+  blocking: "內容封鎖",
+  allItemsBlocked: "所有項目均已封鎖",
   shortcuts: "快速鍵",
   system: "跟隨系統",
   themeMode: "主題模式",

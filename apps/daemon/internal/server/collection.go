@@ -141,7 +141,9 @@ func compareCollectionItems(previous, current []collectionItem) Object {
 	positions := func(items []collectionItem) map[string]int {
 		result := make(map[string]int, len(items))
 		for index, item := range items {
-			result[item.Key] = index
+			if _, seen := result[item.Key]; !seen {
+				result[item.Key] = index
+			}
 		}
 		return result
 	}

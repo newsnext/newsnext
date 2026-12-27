@@ -25,7 +25,7 @@ func TestHistorySearchCompactIndex(t *testing.T) {
 	}
 	check := func(keyword string, full bool, want int) {
 		t.Helper()
-		result, err := d.Search(t.Context(), cards, Object{"keyword": keyword, "fullText": full})
+		result, err := d.search(t.Context(), cards, Object{"keyword": keyword, "fullText": full}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +87,7 @@ func TestSearchReferencesAndDeduplication(t *testing.T) {
 	checkStorageCount(t, d.history, "SELECT count(*) FROM history_streams", 1)
 	checkStorageCount(t, d.history, "SELECT count(*) FROM history_contents WHERE typeof(fingerprint)='blob' AND length(fingerprint)=32", 3)
 	for key, want := range map[string]int{"identity": 3, "url": 3, "title": 2, "stats.score": 2, "stats": 2, "missing": 3} {
-		r, err := d.Search(ctx, cards, Object{"deduplicateBy": key})
+		r, err := d.search(ctx, cards, Object{"deduplicateBy": key}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

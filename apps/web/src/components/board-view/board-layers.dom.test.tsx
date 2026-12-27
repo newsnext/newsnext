@@ -315,7 +315,7 @@ it("uses the same Widget display overrides in the header and a news item's detai
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(460)
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(460)
   probe.readWidget.mockResolvedValueOnce({
-    data: { items: [{ value: { title: ["Story"], url: "https://example.com/1" } }] }, errors: [], refreshedAt: 1000,
+    data: { items: [{ position: 1, value: { title: ["Story"], url: "https://example.com/1" } }] }, errors: [], refreshedAt: 1000,
   })
   const { slot, setData } = await enterBoard("next")
   await vi.waitFor(() => expect(slot().querySelector("[data-news-item]")).not.toBeNull())
@@ -361,12 +361,12 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
   const cachedAt = 1700000000000
   const updatedAt = cachedAt + 60_000
   function result(title: string, revision: number, fetchedAt = cachedAt) {
-    const items = [{ title: [title], url: "https://example.com/1" }]
+    const items = [{ position: 1, value: { title: [title], url: "https://example.com/1" } }]
     if (layer === "next") return { data: { items }, errors: [], refreshedAt: fetchedAt }
     return {
       cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision,
       definitionStatus: "available", feed, metadata: { title: ["Saved"] },
-      content: { params: storedCard.patch.params, feedVersion: 1, items, fetchedAt },
+      content: { params: storedCard.patch.params, feedVersion: 1, kind: "list", items, fetchedAt },
     }
   }
   const read = layer === "now" ? probe.readCard : probe.readWidget
@@ -443,7 +443,7 @@ it.each([null, 1700000000000])("keeps the saved time (%s) without offering refre
   probe.readCard.mockResolvedValueOnce({
     cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,
     definitionStatus: "missing", feed: null,
-    content: fetchedAt === null ? null : { fetchedAt, feedVersion: 1, params: storedCard.patch.params, items: [] },
+    content: fetchedAt === null ? null : { fetchedAt, feedVersion: 1, params: storedCard.patch.params, kind: "list", items: [] },
   })
   const { slot, button } = await openBack("now")
   expect(button("showLiveCardFront")).not.toBeNull()

@@ -8,27 +8,10 @@ import (
 	"strings"
 
 	"github.com/MoeForge/moego/json"
+	"newsnext/server/protocol"
 )
 
 type storageCounts map[string]int64
-
-// Match the SDK feedText display of strings and named title entities.
-func storageTitle(value any) string {
-	if title, ok := value.(string); ok {
-		return strings.TrimSpace(title)
-	}
-	var parts []string
-	for _, part := range array(value) {
-		name, ok := part.(string)
-		if !ok {
-			name = text(object(part)["name"])
-		}
-		if name = strings.TrimSpace(name); name != "" {
-			parts = append(parts, name)
-		}
-	}
-	return strings.Join(parts, " · ")
-}
 
 // Match the search scope and the card header. Different cards can share one
 // logical stream, and its search records span multiple Feed versions.
@@ -72,14 +55,14 @@ func (s *Server) storageCardTitles(ctx context.Context, tx *sql.Tx, datasets []h
 			if streams[key] != card.FeedID {
 				continue
 			}
-			name := storageTitle(object(card.Patch["metadata"])["title"])
+			name := protocol.DisplayTitle(object(card.Patch["metadata"])["title"])
 			if name == "" {
 				metadata, err := resolveCardMetadata(ctx, card, definition, result)
 				if err == nil {
-					name = storageTitle(metadata["title"])
+					name = protocol.DisplayTitle(metadata["title"])
 				}
 				if name == "" {
-					name = storageTitle(card.Metadata["title"])
+					name = protocol.DisplayTitle(card.Metadata["title"])
 				}
 			}
 			if name == "" {
@@ -153,9 +136,9 @@ func (s *Server) storageLabels(ctx context.Context, streams map[string]string) (
 		if labels.titles[id] == "" {
 			labels.titles[id] = text(object(feed["source"])["title"])
 		}
-		title := storageTitle(object(feed["metadata"])["title"])
+		title := protocol.DisplayTitle(object(feed["metadata"])["title"])
 		if title == "" {
-			title = storageTitle(feed["title"])
+			title = protocol.DisplayTitle(feed["title"])
 		}
 		labels.titles[feedID] = title
 	}
@@ -192,7 +175,7 @@ func storageHistoryTitles(ctx context.Context, tx *sql.Tx, owners map[string]str
 		}
 		key := owners[id]
 		if titles[key] == "" {
-			titles[key] = storageTitle(object(json.RawMessage(metadata))["title"])
+			titles[key] = protocol.DisplayTitle(object(json.RawMessage(metadata))["title"])
 		}
 	}
 	return titles, rows.Err()

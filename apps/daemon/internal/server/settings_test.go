@@ -29,13 +29,17 @@ func workspaceTestServer(t *testing.T) *Server {
 	return &Server{workspace: w}
 }
 
-func TestIncompleteAppearanceSettingsAreRejectedWithoutChangingData(t *testing.T) {
-	for _, key := range []string{"appIconColor", "layoutDensity"} {
-		t.Run(key, func(t *testing.T) {
+func TestIncompleteSettingsAreRejectedWithoutChangingData(t *testing.T) {
+	for _, field := range []struct{ category, key string }{
+		{"appearance", "appIconColor"}, {"appearance", "layoutDensity"},
+		{"appearance", "rememberBoardScrollPosition"}, {"appearance", "timelineScrollAnchoring"},
+		{"general", "blockRules"},
+	} {
+		t.Run(field.key, func(t *testing.T) {
 			s := workspaceTestServer(t)
 			root := s.workspace.root
 			state := clone(s.workspace.state)
-			delete(object(state.Settings["appearance"]), key)
+			delete(object(state.Settings[field.category]), field.key)
 			if err := writePrivate(s.workspace.configPath(), state.configFile()); err != nil {
 				t.Fatal(err)
 			}
@@ -338,23 +342,9 @@ func TestScrollSettings(t *testing.T) {
 
 func testScrollSetting(t *testing.T, key string) {
 	s := workspaceTestServer(t)
-	legacy := clone(s.workspace.state)
-	if got := object(legacy.Settings["appearance"])[key]; got != true {
+	if got := object(s.workspace.Read().Settings["appearance"])[key]; got != true {
 		t.Fatalf("expected scroll setting by default, got %v", got)
 	}
-	delete(object(legacy.Settings["appearance"]), key)
-	if err := writePrivate(s.workspace.configPath(), legacy.configFile()); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := openWorkspace(s.workspace.root, false, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.Close()
-	if got := object(reopened.Read().Settings["appearance"])[key]; got != true {
-		t.Fatalf("expected scroll setting for existing workspaces, got %v", got)
-	}
-
 	if _, err := s.patchSettings(Object{"appearance": Object{key: false}}); err != nil {
 		t.Fatal(err)
 	}
@@ -426,6 +416,85 @@ func TestSettingsAcceptOnlyCanonicalShortcutChords(t *testing.T) {
 	for _, value := range []string{"", "esc", "Ctrl+K", "Cmd+K", "Option+K", "mod+K", "Mod+Mod+K", "NotAHotkey", "Mod+", "Mod+F25"} {
 		if validShortcut(value) {
 			t.Fatalf("noncanonical shortcut accepted: %s", value)
+		}
+	}
+}
+
+func TestBlockRulesPersistAndFollowLiveCardLifetime(t *testing.T) {
+	s := workspaceTestServer(t)
+	_, err := s.workspace.Mutate(t.Context(), func(state *State) (any, error) {
+		state.Data = validationWorkspace(2, 0)
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events []string
+	s.workspace.changed = func(e Event) { events = append(events, e.Name) }
+	rules := []any{
+		Object{"text": "Sale", "field": "title", "scope": "all"},
+		Object{"text": "广告", "field": "content", "scope": "source", "target": "test"},
+		Object{"text": "作者", "field": "info", "scope": "feed", "target": "test:feed"},
+		Object{"text": "^Promo", "regex": true, "field": "title", "scope": "cardTitle", "target": "News$", "targetRegex": true},
+		Object{"text": "Sale", "field": "all", "scope": "liveCard", "target": "card-1"},
+		Object{"text": "Sale", "field": "all", "scope": "liveCard", "target": "card-0"},
+	}
+	if _, err := s.patchSettings(Object{"general": Object{"blockRules": rules}}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(events, []string{"settings.changed"}) {
+		t.Fatal("unexpected events", events)
+	}
+	check := func(want []any) {
+		t.Helper()
+		w, err := openWorkspace(s.workspace.root, true, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer w.Close()
+		if got := object(w.Read().Settings["general"])["blockRules"]; canonical(got) != canonical(want) {
+			t.Fatal("unexpected saved rules", got)
+		}
+	}
+	check(rules)
+	_, err = s.workspace.Mutate(t.Context(), func(state *State) (any, error) {
+		return applyWorkspaceAction(state, "liveCard.delete", Object{"cardId": "card-0"}, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(rules[:5])
+	if _, err := s.patchSettings(Object{"general": Object{"blockRules": []any{}}}); err != nil {
+		t.Fatal(err)
+	}
+	check([]any{})
+}
+
+func TestBlockRulesRejectInvalidSettingsAtomically(t *testing.T) {
+	s := workspaceTestServer(t)
+	before := s.workspace.Read()
+	rule := Object{"text": "Sale", "field": "title", "scope": "all"}
+	for _, value := range []any{
+		nil, "sale", []any{nil}, []any{Object{"text": " ", "field": "title", "scope": "all"}},
+		[]any{Object{"text": strings.Repeat("字", 257), "field": "title", "scope": "all"}},
+		[]any{Object{"text": "sale", "scope": "all", "field": "unknown"}},
+		[]any{Object{"text": "sale", "scope": "all", "field": "title", "target": "test"}},
+		[]any{Object{"text": "sale", "scope": "source", "field": "title"}},
+		[]any{Object{"text": "sale", "scope": "feed", "field": "title", "target": "test"}},
+		[]any{Object{"text": "sale", "scope": "liveCard", "field": "title", "target": "gone"}},
+		[]any{Object{"text": "sale", "scope": "other", "field": "title"}},
+		[]any{rule, Object{"text": "sale", "field": "title", "scope": "all"}},
+		[]any{Object{"text": "(", "regex": true, "field": "title", "scope": "all"}},
+		[]any{Object{"text": "ok", "regex": "true", "field": "title", "scope": "all"}},
+		[]any{Object{"text": "ok", "field": "title", "scope": "cardTitle", "target": "[", "targetRegex": true}},
+		[]any{Object{"text": "ok", "field": "title", "scope": "source", "target": "test", "targetRegex": true}},
+		[]any{Object{"text": "ok", "field": "title", "scope": "all", "targetRegex": true}},
+	} {
+		if _, err := s.patchSettings(Object{"general": Object{"blockRules": value}, "appearance": Object{"fontSize": 20}}); err == nil {
+			t.Fatalf("accepted %v", value)
+		}
+		if !reflect.DeepEqual(before, s.workspace.Read()) {
+			t.Fatal("invalid rules changed the workspace")
 		}
 	}
 }

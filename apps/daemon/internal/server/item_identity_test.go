@@ -40,8 +40,8 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 		return Load{Params: Object{}, FetchedAt: at, LoadedAt: at, Result: FeedResult{Feed: feed, Items: []json.RawMessage{raw(Object{"id": "topic:1", "url": url, "title": []any{"Post"}, "publishedAt": 100, "stats": Object{"comments": at}})}}}
 	}
 	before, after := load(1, "https://example.test/t/1#reply1"), load(2, "https://example.test/t/1#reply2")
-	merged := mergeTimelineLoad(after, &before)
-	if len(merged.Result.Items) != 1 || object(merged.Result.Items[0])["url"] != object(after.Result.Items[0])["url"] {
+	merged := mergeTimelineItems(after.Result.Items, before.Result.Items)
+	if len(merged) != 1 || object(merged[0])["url"] != object(after.Result.Items[0])["url"] {
 		t.Fatal("Timeline did not replace a changed link by ID")
 	}
 	for _, entry := range []Load{before, after} {
@@ -53,12 +53,12 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 	if err := db.history.QueryRow("SELECT count(*) FROM history_items").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("Changed URL created another item: %d %v", count, err)
 	}
-	var datasetID string
-	if err := db.history.QueryRow("SELECT id FROM history_datasets").Scan(&datasetID); err != nil {
+	dataset, err := scanDataset(db.history.QueryRow("SELECT " + datasetColumns + " FROM history_datasets"))
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, at := range []int64{1, 2} {
-		observed, err := db.observation(t.Context(), datasetID, at)
+		observed, err := db.observation(t.Context(), &dataset, at, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 			t.Fatal("History rewrote the historical URL")
 		}
 	}
-	diff, err := db.compare(t.Context(), datasetID, 1, 2)
+	diff, err := db.compare(t.Context(), &dataset, 1, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 		t.Fatalf("Changed URL was not an update: %s", raw(diff))
 	}
 	card := scopedCard{ID: "card", Card: Card{FeedID: "forum:topics", HistoryScopeID: "scope", Patch: Object{}}}
-	result, err := db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "identity"})
+	result, err := db.search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "identity"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,17 +97,75 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 	if _, err := db.Retain("scope", other); err != nil {
 		t.Fatal(err)
 	}
-	result, err = db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "identity"})
+	result, err = db.search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "identity"}, nil)
 	if err != nil || len(array(result["items"])) != 2 {
 		t.Fatalf("Distinct IDs sharing a URL collided: %v %s", err, raw(result))
 	}
-	result, err = db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "url", "limit": 500})
+	result, err = db.search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "url", "limit": 500}, nil)
 	if err != nil || len(array(result["items"])) != 1 || object(object(array(result["items"])[0])["value"])["id"] != "topic:2" {
 		t.Fatalf("Latest-by-URL did not select the newest observation: %v %s", err, raw(result))
 	}
-	result, err = db.Search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "title", "keyword": "different", "from": 1})
+	result, err = db.search(t.Context(), []scopedCard{card}, Object{"deduplicateBy": "title", "keyword": "different", "from": 1}, nil)
 	if err != nil || len(array(result["items"])) != 1 || object(object(array(result["items"])[0])["value"])["id"] != "topic:2" {
 		t.Fatalf("Field deduplication with search filters failed: %v %s", err, raw(result))
+	}
+}
+
+func TestCardRankingOverridePreservesFeedOrder(t *testing.T) {
+	feed := Object{"id": "test:list", "metadata": Object{"type": "ranking"}}
+	items := []any{Object{"title": "One", "url": "/1"}, Object{"title": "Two", "url": "/2"}}
+	load, err := finalizeFeedCollection(t.Context(), feed, nil, Object{"metadata": Object{"type": "list"}, "items": items})
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := Card{FeedID: "test:list", Patch: Object{"metadata": Object{"type": "ranking"}}}
+	state, err := cardReadState(t.Context(), "card", card, feed, false, &load, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := object(state["content"])
+	rows := content["items"].([]FeedEntry)
+	if content["kind"] != "list" || rows[1].Position != 2 || object(load.Result.Items[1])["position"] != nil {
+		t.Fatalf("card ranking leaked into list or lost its order: %s %s", raw(state), raw(load))
+	}
+}
+
+func TestRankingMovementDoesNotEditContent(t *testing.T) {
+	ctx := t.Context()
+	db := builtinRSSTestServer(t).database
+	policy := newPolicy()
+	a := Object{"title": "A", "url": "https://example.test/a"}
+	b := Object{"title": "B", "url": "https://example.test/b"}
+	feed := Object{"id": "test:top", "version": 1, "metadata": Object{"type": "list"}}
+	for i, items := range [][]any{{a, b}, {b, a}} {
+		load, err := finalizeFeedCollection(ctx, feed, Object{}, Object{"metadata": Object{"type": "ranking"}, "items": items})
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := load.collection()
+		if err != nil || page["items"].([]FeedEntry)[1].Position != 2 || object(load.Result.Items[1])["position"] != nil || a["position"] != nil || b["position"] != nil {
+			t.Fatalf("invalid ranking or input mutation: %s", raw(load))
+		}
+		load.FetchedAt = int64(i + 1)
+		policy.observe(load)
+		if _, err := db.Retain("scope", load); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if policy.Changes["edited"] != 0 || policy.Changes["moved"] != 2 {
+		t.Fatal(policy.Changes)
+	}
+	checkStorageCount(t, db.history, "SELECT count(*) FROM history_contents", 2)
+	checkStorageCount(t, db.history, "SELECT count(*) FROM history_contents WHERE json_type(history_json(payload), '$.position') IS NOT NULL", 0)
+	checkStorageCount(t, db.history, "SELECT count(*) FROM (SELECT content_id FROM history_snapshot_items GROUP BY content_id HAVING count(DISTINCT position)=2)", 2)
+	dataset, err := scanDataset(db.history.QueryRow("SELECT " + datasetColumns + " FROM history_datasets"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compared, err := db.compare(ctx, &dataset, 1, 2, nil)
+	diff := object(compared["diff"])
+	if err != nil || len(array(diff["updated"])) != 0 || len(array(diff["moved"])) != 2 {
+		t.Fatalf("expected only rank changes: %v %s", err, raw(diff))
 	}
 }
 
@@ -199,5 +257,32 @@ func TestCollectionPolicyRecoversFromFutureTimestamp(t *testing.T) {
 	policy.observe(load)
 	if *policy.Outcome != "fresh" || policy.Last == nil || policy.Last.Fetched != 8 {
 		t.Fatalf("A discarded future timestamp blocked a fresh sample: %s", raw(policy))
+	}
+}
+
+func TestCollectionChangesUseFirstOccurrence(t *testing.T) {
+	first := collectionItem{Key: "id:a", Revision: "first"}
+	second := collectionItem{Key: "id:a", Revision: "second"}
+	other := collectionItem{Key: "id:b", Revision: "other"}
+	before := []collectionItem{first, other, second}
+	changed := compareCollectionItems(before, []collectionItem{first, other})
+	if canonical(changed) != canonical(emptyCollectionChanges()) {
+		t.Fatalf("secondary occurrence changed the comparison: %s", raw(changed))
+	}
+}
+
+func TestBlockingDoesNotReclassifyACollection(t *testing.T) {
+	load := Load{Result: FeedResult{Items: []json.RawMessage{
+		raw(Object{"title": []any{"Hidden"}}),
+		raw(Object{"title": []any{"Visible"}, "publishedAt": 1}),
+	}}}
+	page, err := load.collection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	testNewsRules(t, Object{"scope": "all", "text": "hidden", "field": "title"}).filter("example:feed", "", "").project(page)
+	items := page["items"].([]FeedEntry)
+	if page["kind"] != "list" || len(items) != 1 || items[0].Position != 2 {
+		t.Fatalf("filtered collection changed kind or position: %s", raw(page))
 	}
 }

@@ -70,7 +70,8 @@ its own instance Actions to invoke backend code.
 Use `client.actions.feed.load` in the backend with a public `source:feed`
 ID or a bare local Feed ID. This loads the Feed without a LiveCard or a
 history write. Pass `params` to configure the Feed. The result includes
-`result.items`, `result.metadata` and cache timing.
+`result.kind`, `result.items`, `result.metadata` and cache timing. Each item is
+a `{ position, value }` entry. Read news fields from `entry.value`.
 
 ```js
 export async function load(params, { client, signal }) {
@@ -78,7 +79,7 @@ export async function load(params, { client, signal }) {
     feedId: "recent",
     params: { topic: params.topic },
   }, { signal })
-  return { items: result.items }
+  return { feedId: result.feed.id, items: result.items }
 }
 ```
 
@@ -143,9 +144,13 @@ export function load(params, { queries }) {
 
 The runtime materializes manifest queries before calling the function. Input
 items use `{ value: NewsItem, cardId?, feedId?, metadata? }` envelopes. LiveCard presets
-accept both bare NewsItems and envelopes. Preserve envelopes when passing
-History results to preview links. `widget.data` receives the loader's original
-JSON value, including arrays, scalars and null.
+accept bare NewsItems and envelopes. The host returns the selected preset page
+as entries with `position` and `value`, preserving card and Feed metadata.
+Forward a single collection unchanged to keep its original positions. For a
+new ranking assembled from multiple collections, omit `position` on the new
+entries. The host numbers the new order before applying block rules.
+Preserve envelopes when passing History results to preview links. Custom HTML
+views receive the loader's JSON value, including arrays, scalars and null.
 Preserve original millisecond `publishedAt`; collection time is a separate fact.
 
 The injected `client` and `signal` inherit the current daemon environment.

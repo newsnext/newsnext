@@ -232,7 +232,7 @@ func browserEditor(root string, original browser.Browser, open browserDialog, cl
 			})
 		}
 		ui.Box().Style(s.Grow(1))
-		browserSecondary("cancel").OnClick(close)
+		settingsSecondary("cancel").OnClick(close)
 		settingsAction(settingsText("saveBrowser")).Disabled(func() bool {
 			return app.Get() == "" || strings.TrimSpace(name.Get()) == "" || strings.TrimSpace(location.Get()) == ""
 		}).OnClick(func() {

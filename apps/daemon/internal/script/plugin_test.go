@@ -67,11 +67,11 @@ func TestWidgetPluginLocalCalls(t *testing.T) {
 				t.Errorf("wrong fetch policy: %v %v", req.Header, opts)
 			}
 			return fetchRoute("plugin-" + label).RoundTrip(req)
-		}, Finish: func(_ any, deps map[string]string) error {
+		}, Finish: func(value any, deps map[string]string) (any, bool, error) {
 			if deps[entry] == "" || deps[widget] != "" {
-				return errors.New("wrong Plugin dependencies")
+				return nil, false, errors.New("wrong Plugin dependencies")
 			}
-			return nil
+			return value, false, nil
 		}}, nil
 	}}
 	host := Host{

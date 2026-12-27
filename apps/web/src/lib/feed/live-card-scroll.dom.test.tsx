@@ -46,7 +46,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
       definitionStatus: "available",
       feed,
       metadata: { title: [`Saved ${cardId}`] },
-      content: { fetchedAt: 100, feedVersion: 1, params: {}, items: [{ title: [`Cached ${cardId}`], url: `https://example.com/${cardId}` }] },
+      content: { fetchedAt: 100, feedVersion: 1, params: {}, kind: "list", items: [{ position: 1, value: { title: [`Cached ${cardId}`], url: `https://example.com/${cardId}` } }] },
     } }))
   })
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
@@ -83,7 +83,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
         <output data-card={props.id}>
           {query.metadata?.title?.join("") ?? card.metadata.title?.join("")}
           {" "}
-          {query.items[0]?.title.join("") ?? "Loading"}
+          {query.collection?.items[0]?.value.title.join("") ?? "Loading"}
         </output>
         {slowRequest === "image" && props.id !== "bottom" && <ProxiedImage src={`https://example.com/${props.id}`} />}
       </FeedImageProvider>

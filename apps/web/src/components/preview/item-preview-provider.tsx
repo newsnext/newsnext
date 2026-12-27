@@ -1,11 +1,12 @@
 import type { JSX } from "@solidjs/web"
 import type { ParentProps } from "solid-js"
 import type { CardDisplayIdentity } from "@/components/card-shell/card-identity"
+import type { CardRow } from "@/lib/feed/item-layout"
 import type { RankingHistoryData, RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { PreviewRecord } from "@/lib/preview/preview-entry"
 import type { NewsItem } from "@/types/feed"
 import { HoverCard, HoverCardContent } from "@newsnext/ui/components/hover-card"
-import { createContext, createEffect, createMemo, createSignal, deep, onSettled, useContext } from "solid-js"
+import { createContext, createEffect, createMemo, createSignal, deep, onSettled, untrack, useContext } from "solid-js"
 import { FeedImageProvider } from "@/components/feed-image-provider"
 import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-preview"
@@ -17,11 +18,12 @@ import { useMarkItemRead } from "@/store/read-items"
 
 interface PreviewRect { x: number, y: number, width: number, height: number }
 interface ItemPreviewRequest {
+  row?: CardRow
+  items?: () => CardRow[] | undefined
+  index?: number
   record: PreviewRecord
   identity: CardDisplayIdentity
   source: HTMLElement
-  items?: NewsItem[]
-  index?: number
   rankingHistory?: RankingHistoryFeed
   annotationSuffix?: JSX.Element
   showTime?: boolean
@@ -55,6 +57,7 @@ export function ItemPreviewProvider(props: ParentProps) {
   let quickReopenUntil = 0
   const [displayedSelection, setDisplayedSelection] = createSignal<Selection>()
   const [record, setRecord] = createSignal<PreviewRecord>()
+  const [row, setRow] = createSignal<CardRow>()
   const [open, setOpen] = createSignal(false)
   const [hoverRect, setHoverRect] = createSignal<PreviewRect>()
   const [expanded, setExpanded] = createSignal(false)
@@ -129,6 +132,7 @@ export function ItemPreviewProvider(props: ParentProps) {
     }
     setDisplayedSelection(current)
     setRecord(current.request.record)
+    setRow(current.request.row)
     setIndex(current.request.index ?? 0)
   }
   const changeHoverOpen = (value: boolean) => {
@@ -160,13 +164,15 @@ export function ItemPreviewProvider(props: ParentProps) {
     setExpanded(true)
     markRead(itemReadIdentity(current.request.record.feedId, current.request.record.item))
   }
+  const items = createMemo(() => displayedSelection()?.request.items?.())
   const navigate = (nextIndex: number) => {
     const current = displayedSelection()
-    const next = current?.request.items?.[nextIndex]
+    const next = items()?.[nextIndex]
     if (!current || !next) return
-    const resolved = resolveEntry({ value: next, feedId: current.request.record.feedId, browserConnectionId: current.request.record.browserConnectionId })
+    const resolved = resolveEntry(next)
     if (!resolved) return
     setRecord(resolved)
+    setRow(next)
     setIndex(nextIndex)
     setPictureIndex(0)
     setHistory(undefined)
@@ -213,6 +219,7 @@ export function ItemPreviewProvider(props: ParentProps) {
       // geometry. Do not retain an unmounted card through the global host.
       setDisplayedSelection(undefined)
       setRecord(undefined)
+      setRow(undefined)
     },
     isExpanded: owner => selection?.owner === owner && expanded(),
     registerFrame(frame, listener) {
@@ -224,9 +231,20 @@ export function ItemPreviewProvider(props: ParentProps) {
       }
     },
   }
+  // Keep the open article intact while navigation follows the visible rows.
+  createEffect(items, next => untrack(() => {
+    if (!selection || displayedSelection() !== selection || !next) return
+    const key = row()?.rowKey
+    const nextIndex = next[index()]?.rowKey === key ? index() : next.findIndex(entry => entry.rowKey === key)
+    if (nextIndex < 0) return controller.dismiss(selection.owner)
+    setRow(next[nextIndex])
+    setIndex(nextIndex)
+  }))
+  const ranking = createMemo(() => row()?.primary ? displayedSelection()?.request.rankingHistory : undefined)
+  const position = () => ranking() ? row()?.position : undefined
   createEffect(() => {
-    const ranking = displayedSelection()?.request.rankingHistory
-    return [open() || expanded() ? item().url : undefined, ranking?.cardId, ranking?.feedVersion, ranking?.params === undefined ? undefined : deep(ranking.params), item().id] as const
+    const feed = ranking()
+    return [open() || expanded() ? item().url : undefined, feed?.cardId, feed?.feedVersion, feed?.params === undefined ? undefined : deep(feed.params), item().id] as const
   }, ([url, cardId, feedVersion, params, id]) => {
     if (!url || !cardId || feedVersion === undefined || !params) return
     const controller = new AbortController()
@@ -238,10 +256,6 @@ export function ItemPreviewProvider(props: ParentProps) {
     }
   })
   const currentHistory = () => history()?.url === item().url ? history() : undefined
-  const currentPosition = () => {
-    const request = displayedSelection()?.request
-    return request?.rankingHistory && request.index !== undefined ? index() + 1 : undefined
-  }
   const annotation = createMemo(() => {
     const current = displayedSelection()?.request
     if (current?.showTime && item().publishedAt !== undefined) return <RelativeTime date={item().publishedAt!} />
@@ -309,21 +323,21 @@ export function ItemPreviewProvider(props: ParentProps) {
           >
             {hasHovered() && record() && (
               <HoverCardContent ref={element => hoverContent = element} viewportRef={element => hoverViewport = element} anchor={anchor()} collisionPadding={16} onPointerEnter={cancelClosing} onPointerLeave={closeWithDelay} class={`max-h-[min(24rem,var(--available-height,24rem))] max-w-[min(calc(100dvw-2rem),var(--available-width,18rem),18rem)] ${identity.color} ${expanded() ? "invisible transition-none" : ""}`}>
-                <ItemPreview item={item()} rankingHistory={currentHistory()} currentPosition={currentPosition()} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
+                <ItemPreview item={item()} position={position()} rankingHistory={currentHistory()} pictureIndex={pictureIndex()} onPictureIndexChange={setPictureIndex} onOpen={expand} />
               </HoverCardContent>
             )}
           </HoverCard>
           {hasExpanded() && record() && (
             <ItemPreviewDialog
               item={item()}
+              position={position()}
               rankingHistory={currentHistory()}
-              currentPosition={currentPosition()}
               open={expanded()}
               index={pictureIndex()}
               onIndexChange={setPictureIndex}
               annotationSuffix={annotation()}
-              onPreviousItem={displayedSelection()?.request.items && index() > 0 ? () => navigate(index() - 1) : undefined}
-              onNextItem={index() + 1 < (displayedSelection()?.request.items?.length ?? 0) ? () => navigate(index() + 1) : undefined}
+              onPreviousItem={items() && index() > 0 ? () => navigate(index() - 1) : undefined}
+              onNextItem={index() + 1 < (items()?.length ?? 0) ? () => navigate(index() + 1) : undefined}
               onClose={() => setExpanded(false)}
             />
           )}

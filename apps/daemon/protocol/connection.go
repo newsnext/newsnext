@@ -13,7 +13,7 @@ const ProtocolVersion = 3
 
 // CLIProtocolVersion changes when a local CLI business request or response
 // becomes incompatible.
-const CLIProtocolVersion = 5
+const CLIProtocolVersion = 6
 
 // These lifecycle calls and the Info fields used for ownership checks remain
 // compatible across application protocol versions.

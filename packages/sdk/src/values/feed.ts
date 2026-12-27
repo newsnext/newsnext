@@ -12,5 +12,6 @@ export const CATEGORY_IDS = [
 ] as const
 
 export const FEED_PRESENTATION_TYPES = ["list", "ranking"] as const
+export const FEED_KINDS = [...FEED_PRESENTATION_TYPES, "timeline"] as const
 
 export const NEWS_ITEM_STAT_KEYS = ["likes", "comments", "reposts", "views", "stars", "score"] as const

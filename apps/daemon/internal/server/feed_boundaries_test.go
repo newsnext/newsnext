@@ -75,7 +75,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				load, err := finalizeFeedCollection(context.Background(), Object{}, output.Data)
+				load, err := finalizeFeedCollection(context.Background(), nil, Object{}, output.Data)
 				if err != nil || len(load.Result.Items) != 1 {
 					t.Fatalf("Invalid collection: %v", err)
 				}
@@ -98,7 +98,7 @@ func TestFeedExecutionBoundaries(t *testing.T) {
 }
 
 func TestCollectedFeedResultLimit(t *testing.T) {
-	_, err := finalizeFeedCollection(context.Background(), Object{}, Object{"items": []any{Object{"title": "Post", "url": "/post", "content": Object{"text": strings.Repeat("x", 16<<20)}}}})
+	_, err := finalizeFeedCollection(context.Background(), nil, Object{}, Object{"items": []any{Object{"title": "Post", "url": "/post", "content": Object{"text": strings.Repeat("x", 16<<20)}}}})
 	if err == nil || !strings.Contains(err.Error(), "exceeds 16 MiB") {
 		t.Fatalf("Collection size limit was lost: %v", err)
 	}

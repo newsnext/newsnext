@@ -1,12 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -43,18 +43,30 @@ func (d *Database) dataset(ctx context.Context, id string) (*Dataset, error) {
 	return &result, err
 }
 func completeness() Object { return Object{"complete": true, "warnings": []string{}} }
-func (d *Database) QueryHistory(ctx context.Context, input Object) (any, error) {
-	if err := validateHistory(input); err != nil {
-		return nil, err
+
+func (s *Server) queryHistory(ctx context.Context, input Object) (Object, error) {
+	d := s.database
+	limit := 50
+	if input["limit"] != nil {
+		limit = int(number(input["limit"]))
 	}
-	limit := int(number(input["limit"]))
-	if input["limit"] == nil {
-		limit = 50
+	var dataset *Dataset
+	var blocked func(Object) bool
+	timestampsOnly := input["type"] == "observations" && ctx.Value(historyExportPageKey{}) == true
+	if input["type"] != "datasets" {
+		var err error
+		dataset, err = d.dataset(ctx, text(input["datasetId"]))
+		if err != nil {
+			return nil, err
+		}
+		if rules := s.newsRules(); !timestampsOnly && dataset != nil && len(rules.entries) > 0 {
+			blocked, err = s.historyBlocker(ctx, dataset, rules)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
-	if limit < 1 || limit > 250 {
-		return nil, invalid("limit must be between 1 and 250")
-	}
-	switch text(input["type"]) {
+	switch input["type"] {
 	case "datasets":
 		conditions, args := []string{}, []any{}
 		for _, pair := range [][2]string{{"historyScopeId", "worker_id"}, {"sourceId", "source_id"}, {"feedId", "feed_id"}, {"feedVersion", "feed_version"}} {
@@ -106,10 +118,6 @@ func (d *Database) QueryHistory(ctx context.Context, input Object) (any, error) 
 		}
 		return result, nil
 	case "observations":
-		dataset, err := d.dataset(ctx, text(input["datasetId"]))
-		if err != nil {
-			return nil, err
-		}
 		result := Object{"completeness": completeness(), "hasMore": false, "observations": []any{}}
 		if dataset == nil {
 			return result, nil
@@ -122,22 +130,48 @@ func (d *Database) QueryHistory(ctx context.Context, input Object) (any, error) 
 		if input["cursor"] != nil {
 			cursor = int64(number(input["cursor"]))
 		}
-		if from > to {
-			return nil, invalid("from must not exceed to")
+		query := "SELECT o.observed_at FROM history_observations o"
+		if timestampsOnly {
+			// Bound the first page too if another refresh committed after lookup.
+			to = min(to, dataset.LastObservedAt)
+		} else {
+			query = `SELECT o.observed_at,o.feed_version,o.kind,m.value_json,s.item_count,s.id
+				FROM history_observations o JOIN history_snapshots s ON s.id=o.snapshot_id
+				LEFT JOIN history_metadata m ON m.id=o.metadata_id`
 		}
-		rows, err := d.history.QueryContext(ctx, "SELECT o.observed_at,o.feed_version,o.kind,m.value_json,s.item_count FROM history_observations o JOIN history_snapshots s ON s.id=o.snapshot_id LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE o.dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND o.observed_at>=? AND o.observed_at<=? AND o.observed_at>? ORDER BY o.observed_at LIMIT ?", dataset.ID, from, to, cursor, limit+1)
+		query += ` WHERE o.dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?)
+			AND o.observed_at>=? AND o.observed_at<=? AND o.observed_at>? ORDER BY o.observed_at LIMIT ?`
+		// Keep the page and its visible counts on the same side of any pruning.
+		tx, err := d.history.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			return nil, err
+		}
+		defer tx.Rollback()
+		rows, err := tx.QueryContext(ctx, query, dataset.ID, from, to, cursor, limit+1)
 		if err != nil {
 			return nil, err
 		}
 		defer rows.Close()
 		items := []any{}
+		var snapshots []int64
 		for rows.Next() {
 			var timestamp int64
+			if timestampsOnly {
+				if err := rows.Scan(&timestamp); err != nil {
+					return nil, err
+				}
+				items = append(items, Object{"observedAt": timestamp})
+				continue
+			}
 			var version, count int
 			var kind string
 			var metadata sql.NullString
-			if err := rows.Scan(&timestamp, &version, &kind, &metadata, &count); err != nil {
+			var snapshotID int64
+			if err := rows.Scan(&timestamp, &version, &kind, &metadata, &count, &snapshotID); err != nil {
 				return nil, err
+			}
+			if blocked != nil {
+				snapshots = append(snapshots, snapshotID)
 			}
 			item := Object{"observedAt": timestamp, "feedVersion": version, "kind": kind, "itemCount": count}
 			if metadata.Valid {
@@ -153,21 +187,71 @@ func (d *Database) QueryHistory(ctx context.Context, input Object) (any, error) 
 			result["hasMore"] = true
 			result["nextCursor"] = object(items[len(items)-1])["observedAt"]
 		}
+		if blocked != nil && len(items) > 0 {
+			if err := filterObservationCounts(ctx, tx, items, snapshots[:len(items)], blocked); err != nil {
+				return nil, err
+			}
+		}
 		result["observations"] = items
 		return result, nil
 	case "get":
-		return d.observation(ctx, text(input["datasetId"]), int64(number(input["observedAt"])))
+		return d.observation(ctx, dataset, int64(number(input["observedAt"])), blocked)
 	case "compare":
-		return d.compare(ctx, text(input["datasetId"]), int64(number(input["before"])), int64(number(input["after"])))
+		return d.compare(ctx, dataset, int64(number(input["before"])), int64(number(input["after"])), blocked)
 	default:
 		return nil, invalid("Unknown history query type")
 	}
 }
-func (d *Database) observation(ctx context.Context, datasetID string, at int64) (Object, error) {
-	dataset, err := d.dataset(ctx, datasetID)
+
+func filterObservationCounts(ctx context.Context, tx *sql.Tx, items []any, ids []int64, blocked func(Object) bool) error {
+	// Group only integer references before decoding. Repeated snapshot IDs in
+	// one group are distinct occurrences and each counts toward its snapshot.
+	rows, err := tx.QueryContext(ctx, `WITH refs AS (
+		SELECT content_id,json_group_array(snapshot_id) AS snapshots FROM history_snapshot_items
+		WHERE snapshot_id IN (SELECT value FROM json_each(?)) GROUP BY content_id
+	)
+	SELECT refs.snapshots,history_json(c.payload) FROM refs JOIN history_contents c ON c.id=refs.content_id`, string(raw(ids)))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var snapshots, content []byte
+		if err := rows.Scan(&snapshots, &content); err != nil {
+			return err
+		}
+		var item Object
+		if err := json.Unmarshal(content, &item); err != nil {
+			return err
+		}
+		if blocked(item) {
+			continue
+		}
+		var occurrences []int64
+		if err := json.Unmarshal(snapshots, &occurrences); err != nil {
+			return err
+		}
+		for _, id := range occurrences {
+			counts[id]++
+		}
+	}
+	for i, item := range items {
+		object(item)["itemCount"] = counts[ids[i]]
+	}
+	return rows.Err()
+}
+
+func (d *Database) observation(ctx context.Context, dataset *Dataset, at int64, blocked func(Object) bool) (Object, error) {
+	tx, err := d.history.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
+	defer tx.Rollback()
+	return readObservation(ctx, tx, dataset, at, blocked)
+}
+
+func readObservation(ctx context.Context, tx *sql.Tx, dataset *Dataset, at int64, blocked func(Object) bool) (Object, error) {
 	result := Object{"completeness": completeness()}
 	if dataset == nil {
 		return result, nil
@@ -177,14 +261,20 @@ func (d *Database) observation(ctx context.Context, datasetID string, at int64) 
 	var kind string
 	var metadata sql.NullString
 	var snapshot, metrics int64
-	err = d.history.QueryRowContext(ctx, "SELECT feed_version,kind,m.value_json,snapshot_id,metric_snapshot_id FROM history_observations o LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND observed_at=?", datasetID, at).Scan(&version, &kind, &metadata, &snapshot, &metrics)
+	err := tx.QueryRowContext(ctx, "SELECT feed_version,kind,m.value_json,snapshot_id,metric_snapshot_id FROM history_observations o LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND observed_at=?", dataset.ID, at).Scan(&version, &kind, &metadata, &snapshot, &metrics)
 	if errors.Is(err, sql.ErrNoRows) {
 		return result, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.history.QueryContext(ctx, "SELECT s.position,i.source_id,i.url,history_json(c.payload),m.value_json FROM history_snapshot_items s JOIN history_contents c ON c.id=s.content_id JOIN history_items i ON i.id=c.item_id LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=? AND ms.position=s.position LEFT JOIN history_metrics m ON m.id=ms.metric_id WHERE s.snapshot_id=? ORDER BY s.position", metrics, snapshot)
+	rows, err := tx.QueryContext(ctx, `SELECT s.position,i.source_id,coalesce(c.observed_id,''),coalesce(c.observed_url,i.url),history_json(c.payload),m.value_json
+		FROM history_snapshot_items s
+		JOIN history_contents c ON c.id=s.content_id
+		JOIN history_items i ON i.id=c.item_id
+		LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=? AND ms.position=s.position
+		LEFT JOIN history_metrics m ON m.id=ms.metric_id
+		WHERE s.snapshot_id=? ORDER BY s.position`, metrics, snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -192,21 +282,22 @@ func (d *Database) observation(ctx context.Context, datasetID string, at int64) 
 	items := []any{}
 	for rows.Next() {
 		var position int
-		var source, url, content string
+		var source, id, url, content string
 		var stats sql.NullString
-		if err := rows.Scan(&position, &source, &url, &content, &stats); err != nil {
+		if err := rows.Scan(&position, &source, &id, &url, &content, &stats); err != nil {
 			return nil, err
 		}
 		value, err := restoreRetainedItem(content, url, stats)
 		if err != nil {
 			return nil, err
 		}
-		item := object(value)
-		identity := Object{"sourceId": source, "url": item["url"]}
-		if id := text(item["id"]); id != "" {
+		if blocked != nil && blocked(object(value)) {
+			continue
+		}
+		identity := Object{"sourceId": source, "url": url}
+		if id != "" {
 			identity["id"] = id
 		}
-
 		items = append(items, Object{"position": position, "identity": identity, "value": value})
 	}
 	if err := rows.Err(); err != nil {
@@ -219,17 +310,26 @@ func (d *Database) observation(ctx context.Context, datasetID string, at int64) 
 	result["observation"] = observation
 	return result, nil
 }
-func (d *Database) compare(ctx context.Context, datasetID string, before, after int64) (Object, error) {
+
+func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after int64, blocked func(Object) bool) (Object, error) {
 	if before > after {
 		return nil, invalid("before must not exceed after")
 	}
-	old, err := d.observation(ctx, datasetID, before)
+	tx, err := d.history.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
-	current, err := d.observation(ctx, datasetID, after)
+	defer tx.Rollback()
+	old, err := readObservation(ctx, tx, dataset, before, blocked)
 	if err != nil {
 		return nil, err
+	}
+	current := old
+	if before != after {
+		current, err = readObservation(ctx, tx, dataset, after, blocked)
+		if err != nil {
+			return nil, err
+		}
 	}
 	warnings := []string{}
 	if old["observation"] == nil {
@@ -239,59 +339,67 @@ func (d *Database) compare(ctx context.Context, datasetID string, before, after 
 		warnings = append(warnings, fmt.Sprintf("After observation %d is unavailable", after))
 	}
 	result := Object{"completeness": Object{"complete": len(warnings) == 0, "warnings": warnings}}
-	if old["dataset"] != nil {
-		result["dataset"] = old["dataset"]
-	} else if current["dataset"] != nil {
-		result["dataset"] = current["dataset"]
+	if dataset != nil {
+		result["dataset"] = dataset
 	}
 	if len(warnings) > 0 {
 		return result, nil
 	}
-	index := func(observation Object) map[string]Object {
-		result := map[string]Object{}
-		for _, item := range array(observation["items"]) {
-			entry := object(item)
-			result[historyIdentityKey(object(entry["identity"]))] = entry
-		}
-		return result
-	}
-	previous, next := index(object(old["observation"])), index(object(current["observation"]))
-	added, removed, moved, updated := []any{}, []any{}, []any{}, []any{}
-	for _, item := range array(object(current["observation"])["items"]) {
+	earlier, later := object(old["observation"]), object(current["observation"])
+	ranking := earlier["kind"] == "ranking" && later["kind"] == "ranking"
+	// An observation preserves every occurrence. Diffs compare each identity
+	// once, at the first visible position on each side.
+	previous := make(map[string]Object)
+	var order []string
+	for _, item := range array(earlier["items"]) {
 		entry := object(item)
 		key := historyIdentityKey(object(entry["identity"]))
+		if previous[key] == nil {
+			previous[key] = entry
+			order = append(order, key)
+		}
+	}
+	seen := make(map[string]bool)
+	added, removed, moved, updated := []any{}, []any{}, []any{}, []any{}
+	for _, item := range array(later["items"]) {
+		entry := object(item)
+		key := historyIdentityKey(object(entry["identity"]))
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
 		was, ok := previous[key]
 		if !ok {
 			added = append(added, entry)
 			continue
 		}
-		if object(old["observation"])["kind"] == "ranking" && object(current["observation"])["kind"] == "ranking" && number(was["position"]) != number(entry["position"]) {
+		if ranking && was["position"] != entry["position"] {
 			moved = append(moved, Object{"identity": entry["identity"], "beforePosition": was["position"], "afterPosition": entry["position"]})
 		}
-		previousFields := storedValueFields(was["value"].(json.RawMessage))
-		currentFields := storedValueFields(entry["value"].(json.RawMessage))
-		keys := map[string]bool{}
-		for key := range previousFields {
-			keys[key] = true
+		// Rank lives outside the content. A move alone needs no field diff.
+		from, to := was["value"].(json.RawMessage), entry["value"].(json.RawMessage)
+		if bytes.Equal(from, to) {
+			continue
 		}
-		for key := range currentFields {
-			keys[key] = true
-		}
-		changed := []string{}
-		for key := range keys {
-			if previousFields[key] != currentFields[key] {
+		previousFields := storedValueFields(from)
+		var changed []string
+		for key, value := range storedValueFields(to) {
+			if previousFields[key] != value {
 				changed = append(changed, key)
 			}
+			delete(previousFields, key)
 		}
-		sort.Strings(changed)
+		for key := range previousFields {
+			changed = append(changed, key)
+		}
+		slices.Sort(changed)
 		if len(changed) > 0 {
 			updated = append(updated, Object{"identity": entry["identity"], "before": was, "after": entry, "changedFields": changed})
 		}
 	}
-	for _, item := range array(object(old["observation"])["items"]) {
-		entry := object(item)
-		if next[historyIdentityKey(object(entry["identity"]))] == nil {
-			removed = append(removed, entry)
+	for _, key := range order {
+		if !seen[key] {
+			removed = append(removed, previous[key])
 		}
 	}
 	result["diff"] = Object{"added": added, "missing": removed, "moved": moved, "updated": updated, "beforeObservedAt": before, "afterObservedAt": after}
@@ -351,7 +459,7 @@ func restoreRetainedItem(content, url string, stats sql.NullString) (json.RawMes
 		return nil, fmt.Errorf("Invalid stored content")
 	}
 	fields := []string{}
-	if text(object(json.RawMessage(content))["id"]) == "" {
+	if !ojson.Get(content, "url").Exists() {
 		fields = append(fields, "\"url\":"+string(raw(url)))
 	}
 	if stats.Valid {

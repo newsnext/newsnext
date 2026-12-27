@@ -1,6 +1,6 @@
 import type { CardMetadata } from "./card.js"
 import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
-import type { NewsItem } from "./items.js"
+import type { FeedCollection } from "./load-result.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 
@@ -46,10 +46,9 @@ export interface LiveCardSummary {
 
 /** Content is loaded only for active cards; definitions live in the Feed catalog. */
 export interface LiveCardReadResult extends LiveCardSummary {
-  content: {
+  content: FeedCollection & {
     params: Record<string, unknown>
     feedVersion: number
-    items: NewsItem[]
     fetchedAt: number
   } | null
 }

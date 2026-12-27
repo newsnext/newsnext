@@ -1,29 +1,14 @@
-import type { LiveCardViewModel } from "@/types/feed"
+import type { UseFeedQueryOptions } from "./use-feed-query"
 import { createMemo } from "solid-js"
 import { applyFeedDescriptor } from "@/lib/feed"
 import { isFeedConnectionReset } from "./feed-error"
 import { useFeedQuery } from "./use-feed-query"
 import { useI18n } from "./use-i18n"
 
-interface UseLiveCardRenderModelOptions {
-  cardId?: string
-  feed: LiveCardViewModel
-  active: boolean
-}
 /** Both faces share the same Feed query and refresh state. */
-export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
+export function useLiveCardRenderModel(options: UseFeedQueryOptions) {
   const i18n = useI18n()
-  const query = useFeedQuery({
-    get active() {
-      return options.active
-    },
-    get feed() {
-      return options.feed
-    },
-    get cardId() {
-      return options.cardId
-    },
-  })
+  const query = useFeedQuery(options)
   const displayFeed = createMemo(() => {
     const feed = options.feed
     const descriptor = query.descriptor
@@ -32,7 +17,7 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     return applyFeedDescriptor(feed, descriptor, query.metadata ?? descriptor.metadata)
   })
   const isDefinitionMissing = createMemo(() => query.isDefinitionMissing)
-  const hasPreviousData = createMemo(() => query.hasContent)
+  const hasPreviousData = createMemo(() => query.collection !== undefined)
   const isBrowserUnavailable = createMemo(() => !isDefinitionMissing() && ["BROWSER_DISCONNECTED", "BROWSER_NOT_SELECTED", "BROWSER_CHANGED"].includes(query.errorCode ?? ""))
   const feedErrorMessage = createMemo(() => {
     if (isDefinitionMissing()) return i18n.t("feedDefinitionUnavailable")
@@ -48,17 +33,14 @@ export function useLiveCardRenderModel(options: UseLiveCardRenderModelOptions) {
     get feed() {
       return displayFeed()
     },
-    get items() {
-      return query.items
+    get collection() {
+      return query.collection
     },
     get fetchedAt() {
       return query.fetchedAt
     },
-    get historyParams() {
-      return query.historyParams
-    },
-    get historyVersion() {
-      return query.historyVersion
+    get rankingHistory() {
+      return query.rankingHistory
     },
     get isDefinitionMissing() {
       return isDefinitionMissing()

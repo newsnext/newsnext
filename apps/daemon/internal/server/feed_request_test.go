@@ -62,7 +62,7 @@ func TestNativeDeclarativeRequests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			load, err := finalizeFeedCollection(context.Background(), object(input["params"]), output.Data)
+			load, err := finalizeFeedCollection(context.Background(), nil, object(input["params"]), output.Data)
 			if err != nil || len(load.Result.Items) != 1 {
 				t.Fatalf("Invalid native result: %v", err)
 			}
@@ -115,7 +115,7 @@ func TestRSSRequestInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		load, err := finalizeFeedCollection(t.Context(), Object{}, result.Data)
+		load, err := finalizeFeedCollection(t.Context(), nil, Object{}, result.Data)
 		if err != nil || len(load.Result.Items) != 1 || object(load.Result.Items[0])["url"] != "https://example.test/one" || calls != map[bool]int{true: 0, false: 1}[callback] {
 			t.Fatal(callback, calls, err)
 		}
@@ -207,7 +207,7 @@ func TestRequestPreservesResponseBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	load, err := finalizeFeedCollection(t.Context(), Object{}, out.Data)
+	load, err := finalizeFeedCollection(t.Context(), nil, Object{}, out.Data)
 	if err != nil || len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "Café" {
 		t.Fatalf("Lost response bytes: %s %v", raw(load), err)
 	}

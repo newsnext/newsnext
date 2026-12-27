@@ -85,13 +85,14 @@ it("serves independent reads out of order, reuses only matching items and keeps 
   const slow = actions.liveCard.load({ cardId: "first" })
   const cached = actions.liveCard.readSnapshot({ cardId: "second" })
   const itemsHash = "a".repeat(64)
-  socket.receive({ id: socket.call(2).id, itemsHash, result: { cardId: "second", content: { items: [{ title: ["缓存"] }] } } })
+  socket.receive({ id: socket.call(2).id, itemsHash, result: { cardId: "second", content: { kind: "list", items: [{ position: 1, value: { title: ["缓存"], url: "https://example.com" } }] } } })
   const previousItems = (await cached).content!.items
   const refresh = actions.liveCard.load({ cardId: "second" }, { previousItems })
   expect(socket.call(3)).toMatchObject({ knownItems: itemsHash })
-  socket.receive({ id: socket.call(3).id, itemsHash, result: { cardId: "second", content: { fetchedAt: 123 } } })
+  socket.receive({ id: socket.call(3).id, itemsHash, result: { cardId: "second", content: { kind: "ranking", fetchedAt: 123 } } })
   const updated = await refresh
   expect(updated.content?.items).toBe(previousItems)
+  expect(updated.content?.kind).toBe("ranking")
   expect(updated.content?.fetchedAt).toBe(123)
   const changed = actions.liveCard.load({ cardId: "second" }, { previousItems })
   socket.receive({ id: socket.call(4).id, itemsHash: "b".repeat(64), result: { cardId: "second", content: {} } })
@@ -144,7 +145,7 @@ it("preserves daemon error details across transports and keeps item reuse out of
   const params = { name: "liveCard.load", input }
   const snapshot = actions.liveCard.readSnapshot(input)
   const itemsHash = "a".repeat(64)
-  socket.receive({ id: socket.call(0).id, itemsHash, result: { ...input, content: { items: [{ title: ["Cached"] }] } } })
+  socket.receive({ id: socket.call(0).id, itemsHash, result: { ...input, content: { kind: "list", items: [{ position: 1, value: { title: ["Cached"], url: "https://example.com" } }] } } })
   const options = { signal: new AbortController().signal, previousItems: (await snapshot).content!.items }
   const error = {
     code: "AUTH",

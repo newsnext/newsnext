@@ -63,7 +63,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 	case "collection.status":
 		return s.collection.Status(ctx)
 	case "history.query":
-		return s.database.QueryHistory(ctx, input)
+		return s.queryHistory(ctx, input)
 	case "history.search":
 		cards, err := scopedCards(s.workspace.readData(), stringArray(input["boardIds"]), stringArray(input["cardIds"]))
 		if err != nil {
@@ -90,7 +90,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		if input["deduplicateBy"] == nil {
 			query["deduplicateBy"] = "identity"
 		}
-		result, err := s.database.Search(ctx, cards, query)
+		result, err := s.searchNews(ctx, cards, query)
 		if err != nil {
 			return nil, err
 		}
@@ -106,6 +106,9 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		return page, nil
 	case "cache.getMany":
 		entries, err := s.database.GetCache(ctx, text(input["namespace"]), stringArray(input["keys"]), false)
+		if err == nil {
+			err = s.projectCache(ctx, entries)
+		}
 		return Object{"entries": entries}, err
 	case "cache.putMany":
 		entries := map[string]json.RawMessage{}
@@ -450,13 +453,13 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		return result, nil
 	case "feed.load":
 		if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
-			return s.loadWidgetFeed(ctx, scope, text(input["feedId"]), object(input["params"]))
+			return s.outputFeed(s.loadWidgetFeed(ctx, scope, text(input["feedId"]), object(input["params"])))
 		}
 		var lease *BrowserLease
 		if connectionID := text(input["browserConnectionId"]); connectionID != "" {
 			lease = s.browsers.Capture(connectionID)
 		}
-		return s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), lease)
+		return s.outputFeed(s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), lease))
 	case "feed.cancel":
 		s.loadMu.Lock()
 		cancel := s.loadControllers[text(input["requestId"])]

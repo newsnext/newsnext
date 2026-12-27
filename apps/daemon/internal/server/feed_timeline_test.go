@@ -60,8 +60,9 @@ func TestTimelineCardAccumulation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			items := array(object(jsonValue(read)["content"])["items"])
-			if len(items) != 50 || number(object(items[0])["publishedAt"]) != 70 || number(object(items[49])["publishedAt"]) != 21 {
+			content := object(jsonValue(read)["content"])
+			items := array(content["items"])
+			if content["kind"] != "timeline" || len(items) != 50 || number(object(object(items[0])["value"])["publishedAt"]) != 70 || number(object(object(items[49])["value"])["publishedAt"]) != 21 {
 				t.Fatalf("Timeline did not retain the newest 50 items: %s", raw(read))
 			}
 			// A new Feed version must not inherit the old version's items.
@@ -79,17 +80,25 @@ func TestTimelineCardAccumulation(t *testing.T) {
 	}
 }
 
-func TestMergeTimelineLoad(t *testing.T) {
-	previous := Load{Result: FeedResult{Items: timelineItems(3, 1)}}
+func TestDisplaySnapshot(t *testing.T) {
+	previous := cardSnapshot{Load: Load{Result: FeedResult{Items: timelineItems(3, 1)}}, TimelineInitialized: true}
+	display := func(load Load) cardSnapshot {
+		t.Helper()
+		saved, err := (&Database{}).displaySnapshot(t.Context(), "", load, &previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
 	for _, kind := range []string{"list", "ranking"} {
 		load := Load{Result: FeedResult{Metadata: Object{"type": kind}, Items: timelineItems(4, 4)}}
-		if len(mergeTimelineLoad(load, &previous).Result.Items) != 1 {
+		if len(display(load).Result.Items) != 1 {
 			t.Fatalf("%s accumulated old items", kind)
 		}
 	}
 	load := Load{Result: FeedResult{Items: timelineItems(4, 3)}}
 	load.Result.Items[1] = raw(Object{"url": "https://example.com/3", "title": []any{"Updated"}, "publishedAt": 3, "stats": Object{"likes": 10}})
-	merged := mergeTimelineLoad(load, &previous)
+	merged := display(load)
 	if len(merged.Result.Items) != 4 || feedText(object(merged.Result.Items[1])["title"]) != "Updated" {
 		t.Fatal("New item did not win URL deduplication")
 	}
@@ -97,7 +106,7 @@ func TestMergeTimelineLoad(t *testing.T) {
 		t.Fatal("Merge mutated the original loads")
 	}
 	load.Result.Items = []json.RawMessage{raw(Object{"url": "/post", "title": []any{"Undated"}})}
-	if len(mergeTimelineLoad(load, &previous).Result.Items) != 1 {
+	if len(display(load).Result.Items) != 1 {
 		t.Fatal("Undated list became a timeline")
 	}
 }

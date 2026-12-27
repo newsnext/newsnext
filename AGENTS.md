@@ -294,8 +294,8 @@ of specific Bun releases and canary revisions.
   input types from field names or maintain separate method field lists in Go.
   Author Appearance setting fields, defaults and constraints in
   `packages/application/src/settings/appearance.ts`. The daemon generator
-  produces the patch schema and Go snapshot type. Set `defaultWhenMissing` for
-  an additive field when older workspaces should receive its default.
+  produces the patch schema and Go snapshot type. New workspaces use the
+  current defaults. Validate stored settings as a complete snapshot.
   Web subscriptions use the typed `lib/daemon-events` adapter; connection lifecycle
   signals remain local and are not daemon wire events.
 - SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
@@ -375,7 +375,15 @@ of specific Bun releases and canary revisions.
   reject incomplete or unsupported data without rewriting it.
   Support only the current layout; do not import former JSON Workspaces or
   transaction journals. Missing or obsolete state must fail without replacing it.
-  The history database atomically commits each raw collection observation and its
+- Source loaders and developer runs deal in NewsItems. Store complete collections
+  in their original order. Expose Feed and LiveCard items as FeedEntry records
+  with a one-based position and a NewsItem value. History observations add
+  identity to each entry. Determine kind before applying any output rules.
+  Keep card presentation overrides local. Preserve gaps when filtering a
+  collection. Keep every occurrence in raw data and use the first visible
+  occurrence per identity for ranking trends and historical comparisons.
+  Search results carry the owning card and Feed without a collection position.
+- The history database atomically commits each raw collection observation and its
   indexed LiveCard display projection. WAL readers may read the last committed
   snapshot during retention. Order presentation revisions at the final commit.
   A duplicate dataset timestamp must match the stored collection before publishing

@@ -64,7 +64,7 @@ func BenchmarkSourceLoad(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				result, err := finalizeFeedCollection(b.Context(), Object{}, out.Data)
+				result, err := finalizeFeedCollection(b.Context(), nil, Object{}, out.Data)
 				if err != nil || len(result.Result.Items) != 50 {
 					b.Fatalf("load: %d %v", len(result.Result.Items), err)
 				}

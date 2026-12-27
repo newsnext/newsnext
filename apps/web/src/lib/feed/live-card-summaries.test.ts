@@ -21,7 +21,7 @@ function state(card: LiveCard, loadedAt: number, title = "Loaded", available = t
     metadata: { title: [title] },
     definitionStatus: available ? "available" : "missing",
     feed: { id: card.feedId, version: 1, source: card.source },
-    content: { params: card.patch.params ?? {}, fetchedAt: loadedAt, feedVersion: 1, items: [{ title: [`Item ${loadedAt}`], url: "https://example.com/item" }] },
+    content: { params: card.patch.params ?? {}, fetchedAt: loadedAt, feedVersion: 1, kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }] },
   }
 }
 function summary(card: LiveCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardSummary {

@@ -19,6 +19,7 @@ const maxStateRevision = 9007199254740991
 type Workspace struct {
 	mu       sync.RWMutex
 	state    workspaceFile
+	rules    newsRules
 	path     string
 	root     string
 	db       *sql.DB
@@ -43,6 +44,10 @@ func openWorkspace(root string, readonly bool, changed func(Event)) (*Workspace,
 		return nil, fail("WORKSPACE_INVALID_DATA", "Invalid Workspace revision")
 	}
 	settings, err := validatedSettings(w.state.Data, w.state.Settings)
+	if err != nil {
+		return nil, err
+	}
+	w.rules, err = compileBlockRules(w.state.Data, object(settings["general"])["blockRules"])
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +152,11 @@ func (w *Workspace) readDataRevision() (ApplicationData, uint64) {
 	defer w.mu.RUnlock()
 	return clone(w.state.Data), w.state.Revision
 }
+func (w *Workspace) widgetScope() (ApplicationData, newsRules) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	return clone(w.state.Data), w.rules
+}
 func (w *Workspace) readSettings() settingsState {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
@@ -190,18 +200,23 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 		}
 		snapshot = workspaceSnapshot{RawMessage: body, settings: clone(next.settingsState())}
 	}
+	rules := w.rules
 	if reflect.DeepEqual(w.state.Settings, next.Settings) {
 		if err := w.flushPending(); err != nil {
 			return nil, err
 		}
 		err = w.persistData(w.state.Data, next, false)
 	} else {
+		rules, err = w.nextBlockRules(next.Data, next.Settings)
+		if err != nil {
+			return nil, err
+		}
 		err = w.persistPair(next)
 	}
 	if err != nil {
 		return nil, err
 	}
-	w.state = next
+	w.state, w.rules = next, rules
 	if w.changed != nil {
 		w.changed(Event{Name: "state", Payload: snapshot})
 	}
@@ -229,10 +244,16 @@ func (w *Workspace) updateConfig(operation func(*persistedConfig, ApplicationDat
 	if err := validateWebConfig(next.Web); err != nil {
 		return settingsState{}, err
 	}
+	rules := w.rules
 	settingsChanged := !reflect.DeepEqual(current.Settings, next.Settings)
 	if settingsChanged {
 		if current.Revision == maxStateRevision {
 			return settingsState{}, errors.New("Workspace revision exhausted")
+		}
+		var err error
+		rules, err = w.nextBlockRules(w.state.Data, next.Settings)
+		if err != nil {
+			return settingsState{}, err
 		}
 		next.Revision++
 	}
@@ -242,7 +263,7 @@ func (w *Workspace) updateConfig(operation func(*persistedConfig, ApplicationDat
 	if err := writePrivate(w.configPath(), next); err != nil {
 		return settingsState{}, err
 	}
-	w.state.Revision, w.state.Settings = next.Revision, next.Settings
+	w.state.Revision, w.state.Settings, w.rules = next.Revision, next.Settings, rules
 	w.state.Proxy = next.Proxy
 	w.state.Retention = next.Retention
 	w.state.Web, w.state.Browser = next.Web, next.Browser
@@ -252,6 +273,14 @@ func (w *Workspace) updateConfig(operation func(*persistedConfig, ApplicationDat
 	}
 	return snapshot, nil
 }
+func (w *Workspace) nextBlockRules(data ApplicationData, settings Object) (newsRules, error) {
+	next := object(settings["general"])["blockRules"]
+	if reflect.DeepEqual(object(w.state.Settings["general"])["blockRules"], next) {
+		return w.rules, nil
+	}
+	return compileBlockRules(data, next)
+}
+
 func newApplicationData(name string) ApplicationData {
 	boardID := id()
 	board := Board{Name: name, Color: "red", CreatedAt: now(), Layer: "now"}

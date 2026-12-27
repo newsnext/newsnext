@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"time"
+
+	"github.com/MoeForge/moego/json"
 )
 
 type cardReadView struct {
@@ -54,12 +56,12 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 			return nil
 		}
 		definition, pending := s.readFeed(card.FeedID)
-		retained, err := readonlyCardLoad(ctx, view.retained, id, card, definition)
+		retained, err := latestCardSnapshot(ctx, id, card, definition, view.retained)
 		if err != nil {
 			return err
 		}
 		if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
-			snapshot = retained
+			snapshot = &retained.Load
 		}
 		summary, err := summarizeCard(ctx, id, card, definition, snapshot, view.revision)
 		if err == nil {
@@ -157,18 +159,24 @@ func (s *Server) nextCardRevision() int64 {
 	return revision
 }
 
-// Read-only hosts retain successful loads in memory so later summaries do not
-// regress to an older on-disk snapshot under a newer presentation revision.
-func readonlyCardLoad(ctx context.Context, loads map[string]cardSnapshot, id string, card Card, definition Object) (*Load, error) {
-	load, ok := loads[id]
-	if !ok {
-		return nil, nil
+// Read-only hosts retain newer projections in memory. Select the whole
+// snapshot so its browser and timeline state always belong to the same load.
+func latestCardSnapshot(ctx context.Context, id string, card Card, definition Object, sources ...map[string]cardSnapshot) (*cardSnapshot, error) {
+	var latest *cardSnapshot
+	for _, source := range sources {
+		saved, ok := source[id]
+		if !ok {
+			continue
+		}
+		matches, err := matchesCardSnapshot(ctx, card, definition, saved.Result.Feed, saved.Params)
+		if err != nil {
+			return nil, err
+		}
+		if matches && (latest == nil || saved.LoadedAt > latest.LoadedAt || saved.LoadedAt == latest.LoadedAt && saved.FetchedAt >= latest.FetchedAt) {
+			latest = &saved
+		}
 	}
-	matches, err := matchesCardSnapshot(ctx, card, definition, load.Result.Feed, load.Params)
-	if err != nil || !matches {
-		return nil, err
-	}
-	return &load.Load, nil
+	return latest, nil
 }
 
 func cardInputKey(card Card) string {
@@ -219,7 +227,14 @@ func cardReadState(ctx context.Context, cardID string, card Card, definition Obj
 	}
 	state["content"] = nil
 	if snapshot != nil {
-		state["content"] = Object{"params": snapshot.Params, "feedVersion": snapshot.Result.Feed["version"], "items": snapshot.Result.Items, "fetchedAt": snapshot.FetchedAt}
+		content, err := snapshot.collection()
+		if err != nil {
+			return nil, err
+		}
+		content["params"] = snapshot.Params
+		content["feedVersion"] = snapshot.Result.Feed["version"]
+		content["fetchedAt"] = snapshot.FetchedAt
+		state["content"] = content
 	}
 	return state, nil
 }
@@ -245,7 +260,8 @@ func summarizeCard(ctx context.Context, id string, card Card, definition Object,
 }
 
 func (s *Server) ranking(ctx context.Context, input Object) (any, error) {
-	card, ok := s.workspace.readCard(text(input["cardId"]))
+	cardID := text(input["cardId"])
+	card, ok := s.workspace.readCard(cardID)
 	if !ok {
 		return nil, invalid("LiveCard is unavailable")
 	}
@@ -255,19 +271,51 @@ func (s *Server) ranking(ctx context.Context, input Object) (any, error) {
 		itemMatch = "c.observed_id=?"
 		itemIdentity = id
 	}
-	rows, err := s.database.history.QueryContext(ctx, `SELECT o.observed_at,min(CASE WHEN i.id IS NOT NULL THEN si.position END) FROM history_datasets d JOIN history_observations o ON o.dataset_id=d.dataset_key LEFT JOIN history_snapshot_items si ON si.snapshot_id=o.snapshot_id LEFT JOIN history_contents c ON c.id=si.content_id LEFT JOIN history_items i ON i.id=c.item_id AND i.source_id=d.source_id AND `+itemMatch+` WHERE d.worker_id=? AND d.feed_id=? AND d.feed_version=? AND d.params_json=? AND o.kind='ranking' AND o.observed_at>=? GROUP BY o.id ORDER BY o.observed_at`, itemIdentity, card.HistoryScopeID, card.FeedID, input["feedVersion"], canonical(input["params"]), now()-86400000)
+	filters, err := s.cardFilters(ctx, []scopedCard{{ID: cardID, Card: card}}, s.newsRules())
+	if err != nil {
+		return nil, err
+	}
+	// Keep the common path on projected IDs/URLs. A rule only needs the
+	// matching versions, including duplicate identities with different titles.
+	filter := filters[cardID]
+	payload, group := "NULL", ""
+	if filter != nil {
+		payload = "CASE WHEN i.id IS NOT NULL THEN history_json(c.payload) END"
+		group = ",CASE WHEN i.id IS NOT NULL THEN c.id END"
+	}
+	rows, err := s.database.history.QueryContext(ctx, `SELECT o.observed_at,
+		min(CASE WHEN i.id IS NOT NULL THEN si.position END),`+payload+`
+		FROM history_datasets d JOIN history_observations o ON o.dataset_id=d.dataset_key
+		LEFT JOIN history_snapshot_items si ON si.snapshot_id=o.snapshot_id
+		LEFT JOIN history_contents c ON c.id=si.content_id
+		LEFT JOIN history_items i ON i.id=c.item_id AND i.source_id=d.source_id AND `+itemMatch+`
+		WHERE d.worker_id=? AND d.feed_id=? AND d.feed_version=? AND d.params_json=?
+		AND o.kind='ranking' AND o.observed_at>=?
+		GROUP BY o.id`+group+` ORDER BY o.observed_at`,
+		itemIdentity, card.HistoryScopeID, card.FeedID, input["feedVersion"], canonical(input["params"]), now()-86400000)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	result := []any{}
+	var sample Object
+	var lastAt, best int64
 	for rows.Next() {
 		var at int64
-		var position *int64
-		if err := rows.Scan(&at, &position); err != nil {
+		var position sql.NullInt64
+		var content []byte
+		if err := rows.Scan(&at, &position, &content); err != nil {
 			return nil, fmt.Errorf("Ranking history: %w", err)
 		}
-		result = append(result, Object{"observedAt": at, "position": position})
+		if sample == nil || at != lastAt {
+			lastAt, best = at, 0
+			sample = Object{"observedAt": at, "position": nil}
+			result = append(result, sample)
+		}
+		if position.Valid && (best == 0 || position.Int64 < best) && (filter == nil || !filter.blocks(object(json.RawMessage(content)))) {
+			best = position.Int64
+			sample["position"] = best
+		}
 	}
 	return result, rows.Err()
 }

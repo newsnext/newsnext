@@ -393,30 +393,52 @@ func windowMilliseconds(value string) (int64, error) {
 	}
 	return n * multiplier, nil
 }
-func materializeWidgetItems(value any) (Object, error) {
-	result := maps.Clone(object(value))
-	items, ok := result["items"].([]any)
+
+// File queries and LiveCard pages accept both bare news and single envelopes.
+// Only a displayed collection has an order to preserve or assign.
+func prepareWidgetItems(page Object, liveCard bool) error {
+	items, ok := page["items"].([]any)
 	if !ok || len(items) > 500 {
-		return nil, invalid("Widget data must contain at most 500 items")
+		return invalid("Widget data must contain at most 500 items")
 	}
-	wrapped := []any{}
-	for _, item := range items {
-		entry := object(item)
-		if value, exists := entry["value"]; exists {
-			itemValue := object(value)
-			if _, nested := itemValue["value"]; nested || len(itemValue) == 0 {
-				return nil, invalid("Widget item envelope must contain one item value")
-			}
-			wrapped = append(wrapped, entry)
-		} else {
-			wrapped = append(wrapped, Object{"value": item})
+	ordered := true
+	var previous float64
+	var feed, card string
+	for index, raw := range items {
+		row := object(raw)
+		item := newsValue(row)
+		if _, nested := item["value"]; nested || len(item) == 0 {
+			return invalid("Widget item envelope must contain one item value")
+		}
+		if _, wrapped := row["value"]; !wrapped {
+			row = Object{"value": item}
+			items[index] = row
+		}
+		if !liveCard {
+			continue
+		}
+		if strings.TrimSpace(feedText(item["title"])) == "" || item["position"] != nil {
+			return invalid("Invalid LiveCard item")
+		}
+		// A single forwarded slice keeps its gaps. New or reordered rows
+		// and mixed collections establish a new order for the whole page.
+		position := number(row["position"])
+		if position <= previous || position > 9007199254740991 || position != float64(int64(position)) ||
+			index > 0 && (text(row["feedId"]) != feed || text(row["cardId"]) != card) {
+			ordered = false
+		}
+		previous, feed, card = position, text(row["feedId"]), text(row["cardId"])
+	}
+	if !ordered {
+		for i, row := range items {
+			object(row)["position"] = i + 1
 		}
 	}
-	result["items"] = wrapped
-	return result, nil
+	return nil
 }
 
 type widgetCacheScope struct {
+	BlockKey            string   `json:"blockKey,omitempty"`
 	BrowserConnectionID string   `json:"browserConnectionId,omitempty"`
 	BrowserRevision     string   `json:"browserRevision,omitempty"`
 	ObservedThrough     int64    `json:"observedThrough,omitempty"`
@@ -488,7 +510,7 @@ type widgetDataRequest struct {
 }
 
 func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, error) {
-	workspace := i.app.workspace.readData()
+	workspace, rules := i.app.workspace.widgetScope()
 	id, cardIDs, overrides := request.widgetID, request.cardIDs, request.params
 	var boardID string
 	if instance := request.liveWidgetID; instance != "" {
@@ -532,6 +554,10 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	if err != nil {
 		return nil, err
 	}
+	out, err := i.app.newsOutput(ctx, rules, workspace)
+	if err != nil {
+		return nil, err
+	}
 	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs", key + ":failure", key + ":scope"}, true)
 	if err != nil {
 		return nil, err
@@ -539,6 +565,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	cached, hasCache := cache[key]
 	var previousScope widgetCacheScope
 	json.Unmarshal(cache[key+":scope"].Value, &previousScope)
+	view := object(manifest["view"])
 	readSnapshot := func(errors []any) (any, error) {
 		if previousScope.BrowserRevision != "" {
 			i.noteBrowserUse(id)
@@ -547,7 +574,10 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		if err := json.Unmarshal(cached.Value, &data); err != nil {
 			return nil, err
 		}
-		return widgetResult(manifest, data, errors, cached.CreatedAt)
+		if err := prepareWidgetOutput(view, data); err != nil {
+			return nil, err
+		}
+		return out.widget(view, data, errors, cached.CreatedAt), nil
 	}
 	failed := string(cache[key+":failure"].Value) == "true"
 	if request.snapshot {
@@ -584,8 +614,19 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		duration, _ := widgetInterval(value)
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
-	if trigger == "visible" && hasCache && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
+	if trigger == "visible" && hasCache && previousScope.BlockKey == rules.key && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
 		return readSnapshot([]any{})
+	}
+	// Different rule sets run independently but share the offline cache. An
+	// older loader must not overwrite the result of a more recent rule change.
+	save := func(ctx context.Context, entries map[string]json.RawMessage, ttl int64, createdAt ...int64) error {
+		w := i.app.workspace
+		w.mu.RLock()
+		defer w.mu.RUnlock()
+		if w.rules.key != rules.key {
+			return fail("ABORTED", "Block rules changed during Widget refresh")
+		}
+		return i.app.database.PutCache(ctx, "widget-snapshot:", entries, ttl, createdAt...)
 	}
 	notify := func() {
 		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params, request.connectionID)}})
@@ -614,10 +655,10 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if err != nil {
 					return nil, err
 				}
-				queries[name], err = materializeWidgetItems(value)
-				if err != nil {
+				if err := prepareWidgetItems(value, false); err != nil {
 					return nil, err
 				}
+				queries[name] = value
 			} else {
 				search := clone(q)
 				search["descending"] = q["direction"] != "asc"
@@ -632,7 +673,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 					}
 					search["from"] = max(int64(0), now()-duration)
 				}
-				queries[name], err = i.app.database.Search(ctx, scopes[name], search)
+				queries[name], err = i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
 				if err != nil {
 					return nil, err
 				}
@@ -642,6 +683,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		var encoded json.RawMessage
 		loader := object(manifest["loader"])
 		if loader["type"] == "custom" {
+			queries = object(out.project(queries))
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
 			defer cancel()
 			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}}, lease)
@@ -656,10 +698,10 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			}
 		}
 		refreshedAt := now()
-		payload, err := widgetResult(manifest, data, []any{}, refreshedAt)
-		if err != nil {
+		if err := prepareWidgetOutput(view, data); err != nil {
 			return nil, err
 		}
+		payload := out.widget(view, data, []any{}, refreshedAt)
 		if unchanged(inputs) {
 			i.mu.Lock()
 			if i.inputGeneration[directory] != generation {
@@ -680,7 +722,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if encoded == nil {
 					encoded = raw(data)
 				}
-				scope := widgetCacheScope{CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: request.connectionID}
+				scope := widgetCacheScope{BlockKey: rules.key, CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: request.connectionID}
 				if lease != nil && lease.Used.Load() {
 					if err := i.app.browsers.Assert(lease); err != nil {
 						return nil, err
@@ -694,7 +736,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if failed {
 					entries[key+":failure"] = raw(false)
 				}
-				if err := i.app.database.PutCache(ctx, "widget-snapshot:", entries, 60000, refreshedAt); err != nil {
+				if err := save(ctx, entries, 60000, refreshedAt); err != nil {
 					return nil, err
 				}
 				notify()
@@ -722,7 +764,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			return nil, err
 		}
 	}
-	workKey := key + ":" + fingerprint("widget-inputs", inputs)
+	workKey := key + ":" + fingerprint("widget-inputs", inputs) + ":" + rules.key
 	if lease != nil {
 		workKey += ":" + lease.Revision
 	}
@@ -732,9 +774,12 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		// run on the same key samples its revision after this notification.
 		result, err = i.running.do(ctx, i.app.ctx, workKey, run)
 	}
+	if i.app.newsRules().key != rules.key {
+		return nil, fail("ABORTED", "Block rules changed during Widget refresh")
+	}
 	if err != nil {
 		if (trigger == "schedule" || trigger == "data_changed") && ctx.Err() == nil && !i.app.Config.Readonly {
-			if saveErr := i.app.database.PutCache(ctx, "widget-snapshot:", map[string]json.RawMessage{key + ":failure": raw(true)}, 0); saveErr != nil {
+			if saveErr := save(ctx, map[string]json.RawMessage{key + ":failure": raw(true)}, 0); saveErr != nil {
 				i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s refresh status: %v", id, saveErr))
 			} else {
 				notify()
@@ -750,14 +795,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	return result.value, nil
 }
 
-func widgetResult(manifest Object, data any, errors []any, at int64) (Object, error) {
-	if err := validateWidgetOutput(object(manifest["view"]), data); err != nil {
-		return nil, err
-	}
-	return Object{"data": data, "errors": errors, "refreshedAt": at}, nil
-}
-
-func validateWidgetOutput(view Object, data any) error {
+func prepareWidgetOutput(view Object, data any) error {
 	if view["preset"] == nil {
 		return nil
 	}
@@ -769,22 +807,7 @@ func validateWidgetOutput(view Object, data any) error {
 		return invalid("Widget view result must be an object")
 	}
 	if view["preset"] == "live-card" {
-		items, ok := result["items"].([]any)
-		if !ok {
-			return invalid("LiveCard result requires an items array")
-		}
-		if len(items) > 500 {
-			return invalid("Too many LiveCard items")
-		}
-		for _, raw := range items {
-			item := object(raw)
-			if item["value"] != nil {
-				item = object(item["value"])
-			}
-			if strings.TrimSpace(feedText(item["title"])) == "" {
-				return invalid("Invalid LiveCard item")
-			}
-		}
+		return prepareWidgetItems(result, true)
 	}
 	if view["preset"] == "word-cloud" && result["rows"] != nil {
 		label, value := text(view["label"]), text(view["value"])

@@ -63,7 +63,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}
 	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{"params": Object{"owner": " Alice "}}, Metadata: Object{"description": "Initial"}}
-	result, err := resolveFeedResult(ctx, feed, card.FeedID, Object{"owner": "Alice"}, FeedResult{Items: []json.RawMessage{}, Metadata: Object{"title": []any{"Loaded"}}})
+	result, err := resolveFeedResult(ctx, feed, Object{"owner": "Alice"}, FeedResult{Items: []json.RawMessage{}, Metadata: Object{"title": []any{"Loaded"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestNativeFeedCancellation(t *testing.T) {
 	if _, err := normalizeFeedOutput(ctx, Object{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Output cancellation lost: %v", err)
 	}
-	if _, err := finalizeFeedCollection(ctx, Object{}, Object{}); !errors.Is(err, context.Canceled) {
+	if _, err := finalizeFeedCollection(ctx, nil, Object{}, Object{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Terminal collection cancellation lost: %v", err)
 	}
 	if _, err := parseRSS(ctx, []byte("<feed/>")); !errors.Is(err, context.Canceled) {
@@ -220,7 +220,7 @@ func TestNativeFeedBridgeValues(t *testing.T) {
 			output, err := testSourceLoad(context.Background(), engine, Object{"sourceId": "example", "source": Object{"baseUrl": "https://example.com/", "title": "Example", "color": "blue", "feeds": []any{Object{"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./source.js#loadFeed"}}}}, "feedKey": "feed"}, directory, script.Host{})
 			var load Load
 			if err == nil {
-				load, err = finalizeFeedCollection(context.Background(), Object{}, output.Data)
+				load, err = finalizeFeedCollection(context.Background(), nil, Object{}, output.Data)
 			}
 			if test.failure != "" {
 				if err == nil || !strings.Contains(err.Error(), test.failure) {
@@ -259,7 +259,7 @@ func TestNativeRSSProcessing(t *testing.T) {
 			}
 			var load Load
 			if err == nil {
-				load, err = finalizeFeedCollection(context.Background(), Object{}, output.Data)
+				load, err = finalizeFeedCollection(context.Background(), nil, Object{}, output.Data)
 			}
 			if test.failure != "" {
 				if err == nil || !strings.Contains(err.Error(), test.failure) {
@@ -307,7 +307,7 @@ func TestRSSFetchRetries(t *testing.T) {
 			if err != nil || attempts != 2 {
 				t.Fatalf("RSS retry: attempts=%d, err=%v", attempts, err)
 			}
-			load, err := finalizeFeedCollection(ctx, Object{}, output.Data)
+			load, err := finalizeFeedCollection(ctx, nil, Object{}, output.Data)
 			if err != nil || len(load.Result.Items) != 1 {
 				t.Fatalf("Retried RSS: %v", err)
 			}

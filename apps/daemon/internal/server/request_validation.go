@@ -37,12 +37,3 @@ func validateRequest(method string, input Object) error {
 	}
 	return nil
 }
-func validateHistory(input Object) error {
-	if err := validateRequest("history.query", input); err != nil {
-		return err
-	}
-	if input["type"] == "compare" && number(input["before"]) > number(input["after"]) {
-		return invalid("before must not exceed after")
-	}
-	return nil
-}

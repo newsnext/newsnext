@@ -1,5 +1,7 @@
 package server
 
+import "slices"
+
 func applyWorkspaceAction(state *State, name string, input Object, feeds map[string]Object) (any, error) {
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	result, err := mutateData(&state.Data, name, input, feeds)
@@ -7,6 +9,13 @@ func applyWorkspaceAction(state *State, name string, input Object, feeds map[str
 		return nil, err
 	}
 	general := object(state.Settings["general"])
+	if name == "liveCard.delete" || name == "board.delete" || name == "application.replace" {
+		general["blockRules"] = slices.DeleteFunc(array(general["blockRules"]), func(entry any) bool {
+			rule := object(entry)
+			_, exists := state.Data.LiveCards[text(rule["target"])]
+			return rule["scope"] == "liveCard" && !exists
+		})
+	}
 	if name == "board.delete" && general["defaultBoardId"] == boardID {
 		target := text(input["targetBoardId"])
 		if target == "" {

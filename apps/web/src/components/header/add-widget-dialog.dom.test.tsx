@@ -26,7 +26,7 @@ const list = {
 const pipeline = { id: "hidden", hasView: false }
 const getWidgets = vi.fn(async (): Promise<unknown[]> => [pipeline, list, clock])
 const create = vi.fn(async () => ({ liveWidgetId: "added" }))
-const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, errors: [], data: { items: [{ value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
+const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, errors: [], data: { items: [{ position: 1, value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
 const data = vi.fn()
 vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { readSnapshot, data } }))
 let layer = "now"

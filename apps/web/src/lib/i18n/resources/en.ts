@@ -74,6 +74,8 @@ export const en = {
   searchLiveCards: "Search LiveCards",
   searchPlaceholder: "Search by LiveCard, source, or board",
   settings: "Settings",
+  blocking: "Blocked words",
+  allItemsBlocked: "All items are hidden by your rules.",
   shortcuts: "Shortcuts",
   system: "System",
   themeMode: "Theme mode",

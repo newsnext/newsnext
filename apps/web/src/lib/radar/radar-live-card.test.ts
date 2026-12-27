@@ -80,7 +80,7 @@ describe("shared collection metadata across Radar and loading", () => {
   it("persists actual resolved defaults and keeps response facts and user overrides separate", () => {
     const { suggestion } = fixture()
     const params = suggestion.patch.params!
-    const result = { items: [{ title: ["Post"], url: "https://example.com/post" }], metadata: { title: [{ name: "Response owner" }, "Issues"] } }
+    const result = { kind: "list", items: [{ position: 1, value: { title: ["Post"], url: "https://example.com/post" } }], metadata: { title: [{ name: "Response owner" }, "Issues"] } }
     const snapshot = { ...result, feed: {
       id: "example:issues",
       version: suggestion.feed.version,

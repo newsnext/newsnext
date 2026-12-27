@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -51,11 +50,11 @@ func TestHistoryComparisonReportsChangedFieldsAndInformationOrder(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	var datasetID string
-	if err := db.history.QueryRow("SELECT id FROM history_datasets").Scan(&datasetID); err != nil {
+	dataset, err := scanDataset(db.history.QueryRow("SELECT " + datasetColumns + " FROM history_datasets"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := db.compare(context.Background(), datasetID, 1, 2)
+	result, err := db.compare(t.Context(), &dataset, 1, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

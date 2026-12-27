@@ -74,7 +74,7 @@ func TestFeedParity(t *testing.T) {
 				if err := json.Unmarshal(raw(input["result"]), &collected); err != nil {
 					t.Fatal(err)
 				}
-				result, err = resolveFeedResult(ctx, object(input["feed"]), text(object(input["feed"])["id"]), object(input["params"]), collected)
+				result, err = resolveFeedResult(ctx, object(input["feed"]), object(input["params"]), collected)
 			case "output":
 				result, err = normalizeFeedOutput(ctx, input["value"])
 			case "rss":

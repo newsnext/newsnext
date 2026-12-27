@@ -12,10 +12,10 @@ export interface PreviewRecord {
 export function createPreviewEntryResolver() {
   const cache = new WeakMap<object, PreviewRecord | null>()
   return (entry: unknown): PreviewRecord | undefined => {
-    if (!isRecord(entry) || !isRecord(entry.value)) return
+    if (!isRecord(entry)) return
     if (cache.has(entry)) return cache.get(entry) ?? undefined
     try {
-      const item = validateNewsItems([entry.value])[0]!
+      const item = validateNewsItems(["value" in entry ? entry.value : entry])[0]!
       // Metadata is optional; validate its presentation fields through the same
       // item contract rather than trusting frame-supplied display objects.
       const metadata = isRecord(entry.metadata) ? entry.metadata : undefined

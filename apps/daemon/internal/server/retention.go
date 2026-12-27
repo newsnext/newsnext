@@ -6,40 +6,10 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"maps"
 	"strings"
 
 	"github.com/MoeForge/moego/json"
 )
-
-func historyKind(load Load) (string, error) {
-	kind := load.Result.Metadata["type"]
-	if kind == nil {
-		kind = object(load.Result.Feed["metadata"])["type"]
-	}
-	if kind != nil {
-		if kind == "list" || kind == "ranking" {
-			return text(kind), nil
-		}
-		return "", invalid("Retained Feed presentation must be list or ranking")
-	}
-	previous := float64(9007199254740991)
-	for _, raw := range load.Result.Items {
-		var item Object
-		if json.Unmarshal(raw, &item) != nil {
-			return "", invalid("Invalid retained item")
-		}
-		n, ok := item["publishedAt"].(float64)
-		if !ok || n < 0 || n > previous || n != float64(int64(n)) {
-			return "list", nil
-		}
-		previous = n
-	}
-	if len(load.Result.Items) > 0 {
-		return "timeline", nil
-	}
-	return "list", nil
-}
 
 // A byte-identical collection can reuse an observation with one indexed lookup.
 // For other encodings compare content, order, metrics and presentation.
@@ -70,7 +40,7 @@ func (d *Database) retainLocked(ctx context.Context, scope string, load Load, pr
 	if !ok || source == "" {
 		return false, false, invalid("Feed has no Source")
 	}
-	kind, err := historyKind(load)
+	kind, err := load.collectionKind()
 	if err != nil {
 		return false, false, err
 	}
@@ -232,31 +202,31 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 		if err := ctx.Err(); err != nil {
 			return 0, 0, err
 		}
-		var value Object
-		if err := json.Unmarshal(entry, &value); err != nil {
+		var item Object
+		if err := json.Unmarshal(entry, &item); err != nil {
 			return 0, 0, err
 		}
-		url := text(value["url"])
+		url := text(item["url"])
 		if url == "" {
 			return 0, 0, invalid("Retained item has no URL")
 		}
-		hasID := text(value["id"]) != ""
-		parsed := maps.Clone(value)
-		delete(parsed, "stats")
-		if !hasID {
-			delete(parsed, "url")
-		}
-		itemKey := feedItemKey(value)
+		itemKey := feedItemKey(item)
+		fullText := foldText(item)
+		stats, hasStats := item["stats"]
+		// Metrics belong to the observation. Only content is versioned.
+		delete(item, "stats")
 		identityKey := itemKey
-		if hasID {
-			identityKey = fingerprint("history-item-id", []any{scope, feedID, load.Params, text(value["id"])})
+		if id := text(item["id"]); id != "" {
+			identityKey = fingerprint("history-item-id", []any{scope, feedID, load.Params, id})
+		} else {
+			delete(item, "url")
 		}
-		identity := []any{source, identityKey, parsed}
+		identity := []any{source, identityKey, item}
 		// Only ordered info needs the raw fields before the content lookup.
 		var content json.RawMessage
-		if parsed["info"] != nil {
+		if item["info"] != nil {
 			var infoOrder []string
-			content, infoOrder, err = contentValue(entry, parsed)
+			content, infoOrder, err = contentValue(entry, item)
 			if err != nil {
 				return 0, 0, err
 			}
@@ -273,7 +243,7 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 				return 0, 0, err
 			}
 			if content == nil {
-				content, _, err = contentValue(entry, parsed)
+				content, _, err = contentValue(entry, item)
 				if err != nil {
 					return 0, 0, err
 				}
@@ -282,7 +252,7 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 			if err != nil {
 				return 0, 0, err
 			}
-			result, err := tx.ExecContext(ctx, "INSERT INTO history_contents(item_id,fingerprint,observed_id,observed_url,published_at,payload) VALUES(?,?,?,?,?,?)", itemID, hash, parsed["id"], parsed["url"], parsed["publishedAt"], payload)
+			result, err := tx.ExecContext(ctx, "INSERT INTO history_contents(item_id,fingerprint,observed_id,observed_url,published_at,payload) VALUES(?,?,?,?,?,?)", itemID, hash, item["id"], item["url"], item["publishedAt"], payload)
 			if err != nil {
 				return 0, 0, err
 			}
@@ -295,7 +265,7 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 		}
 		contentIDs = append(contentIDs, contentID)
 		var metric sql.NullInt64
-		if stats, present := value["stats"]; present {
+		if hasStats {
 			hash := fingerprintBytes("history-metrics", stats)
 			metricID, err := sqlID(ctx, tx, "history_metrics", hash)
 			if errors.Is(err, sql.ErrNoRows) {
@@ -313,7 +283,7 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 			metric = sql.NullInt64{Int64: metricID, Valid: true}
 			metricIDs = append(metricIDs, [2]int64{int64(index + 1), metricID})
 		}
-		if _, err := upsertSearch.ExecContext(ctx, streamID, itemKey, url, strings.ToLower(feedText(value["title"])), foldText(value), publicationTime(value["publishedAt"]), load.FetchedAt, contentID, metric); err != nil {
+		if _, err := upsertSearch.ExecContext(ctx, streamID, itemKey, url, strings.ToLower(feedText(item["title"])), fullText, publicationTime(item["publishedAt"]), load.FetchedAt, contentID, metric); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -363,13 +333,13 @@ func feedText(value any) string {
 	case string:
 		return value
 	case []any:
-		var parts []string
+		var title strings.Builder
 		for _, part := range value {
-			parts = append(parts, feedText(part))
+			title.WriteString(feedText(part))
 		}
-		return strings.Join(parts, "")
+		return title.String()
 	case map[string]any:
-		return text(value["text"])
+		return text(value["name"])
 	}
 	return ""
 }

@@ -134,12 +134,12 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 	return metadata, nil
 }
 
-func resolveFeedResult(ctx context.Context, feed Object, feedID string, params Object, result FeedResult) (FeedResult, error) {
+func resolveFeedResult(ctx context.Context, feed, params Object, result FeedResult) (FeedResult, error) {
 	metadata, err := resolveFeedMetadata(ctx, feed, params)
 	if err != nil {
 		return FeedResult{}, err
 	}
-	result.Feed = Object{"id": feedID, "metadata": metadata}
+	result.Feed = Object{"id": feed["id"], "metadata": metadata}
 	for _, key := range []string{"network", "params", "source", "version"} {
 		if value, present := feed[key]; present {
 			result.Feed[key] = value

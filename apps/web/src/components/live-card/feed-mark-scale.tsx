@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import type { NewsItem } from "@/types/feed"
+import type { FeedEntry } from "@newsnext/sdk/models"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { isEqual } from "es-toolkit"
 import { createContext, createEffect, createMemo, createSignal, useContext } from "solid-js"
@@ -7,14 +7,14 @@ import { getSemanticImageScale } from "@/lib/feed/normalize-semantic-image"
 
 export const FeedMarkScaleContext = createContext({ scale: 1, pending: false })
 
-export function FeedMarkScaleProvider(props: { items: readonly NewsItem[], feedKey: string, children: JSX.Element }): JSX.Element {
+export function FeedMarkScaleProvider(props: { items: readonly FeedEntry[], feedKey: string, children: JSX.Element }): JSX.Element {
   const imageScope = useContext(ImageRequestContext)
   const target = createMemo(() => ({
     feedKey: props.feedKey,
     feedId: imageScope.feedId,
     browserConnectionId: imageScope.browserConnectionId,
     revision: imageScope.revision,
-    src: props.items.find(item => item.mark)?.mark?.src,
+    src: props.items.find(entry => entry.value.mark)?.value.mark?.src,
   }), { equals: isEqual })
   const [result, setResult] = createSignal<{ target: ReturnType<typeof target>, scale: number }>()
   createEffect(() => ({ target: target(), active: imageScope.active !== false }), ({ target: current, active }) => {

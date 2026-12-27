@@ -120,7 +120,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const contentStatus = createMemo(() => {
     if (frame.widget.hasData && !dataQuery.data) return viewStatus() ?? i18n.t("widgetDataEmpty")
     const list = liveCardData()
-    if (list) return list.error ?? (list.items.length === 0 ? "No matching items." : undefined)
+    if (list) return list.error ?? (list.items.length === 0 && !dataQuery.data?.blockedCount ? "No matching items." : undefined)
     const cloud = wordCloudData()
     if (cloud)
       return cloud.error ?? (cloud.rows.length === 0 ? i18n.t("widgetDataEmpty") : undefined)
@@ -154,6 +154,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
               ? (
                   <FeedImageProvider active={active()} browserConnectionId={frame.browserConnectionId}>
                     <CardNewsList
+                      blockedCount={dataQuery.data?.blockedCount}
                       feedKey={target?.id ?? frame.widget.id}
                       fetching={dataQuery.isFetching}
                       presentationType={displayMode()}

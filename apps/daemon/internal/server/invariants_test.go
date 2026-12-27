@@ -130,11 +130,11 @@ func TestHistorySearchAndExport(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	page, err := app.database.QueryHistory(ctx, Object{"type": "datasets"})
+	page, err := app.queryHistory(ctx, Object{"type": "datasets"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	dataset := object(page)["datasets"].([]Dataset)[0]
+	dataset := page["datasets"].([]Dataset)[0]
 	rows := 0
 	err = app.SDK(ctx, Object{"version": 1, "method": "history.export", "datasetId": dataset.ID}, func(value any) error {
 		rows++
@@ -150,14 +150,14 @@ func TestHistorySearchAndExport(t *testing.T) {
 	if err != nil || object(result)["stdout"] != "251\n" {
 		t.Fatalf("Embedded SDK export: %s %v", raw(result), err)
 	}
-	search, err := app.database.Search(ctx, []scopedCard{{"a", Card{FeedID: "test:feed", HistoryScopeID: "daemon", Patch: Object{}}}}, Object{"keyword": "新闻", "limit": 500, "descending": true})
+	search, err := app.database.search(ctx, []scopedCard{{"a", Card{FeedID: "test:feed", HistoryScopeID: "daemon", Patch: Object{}}}}, Object{"keyword": "新闻", "limit": 500, "descending": true}, nil)
 	if err != nil || len(array(search["items"])) != 251 {
 		t.Fatalf("Search: %v %s", err, raw(search))
 	}
 	if !strings.Contains(string(raw(object(array(search["items"])[0])["value"])), `"info":{"z":1,"a":2}`) {
 		t.Fatal("Search lost information field order")
 	}
-	observation, err := app.database.observation(ctx, dataset.ID, 1)
+	observation, err := app.database.observation(ctx, &dataset, 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func TestRSSNativeXMLDecoding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			load, err := finalizeFeedCollection(context.Background(), Object{}, result.Data)
+			load, err := finalizeFeedCollection(context.Background(), nil, Object{}, result.Data)
 			if err != nil || len(load.Result.Items) != 1 || feedText(object(load.Result.Items[0])["title"]) != "Café" {
 				t.Fatalf("RSS result: %s, %v", raw(load), err)
 			}

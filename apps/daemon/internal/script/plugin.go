@@ -22,8 +22,9 @@ type PluginAction struct {
 }
 
 type PluginCall struct {
-	Fetch  requestpolicy.Fetch
-	Finish func(value any, dependencies map[string]string) error
+	Fetch requestpolicy.Fetch
+	// Return the original JSON snapshot to JS when the host leaves it unchanged.
+	Finish func(value any, dependencies map[string]string) (output any, changed bool, err error)
 }
 
 type pluginModule struct {
@@ -179,8 +180,12 @@ func (s *pluginScope) install(ctx context.Context, cancel context.CancelCauseFun
 			if err != nil {
 				return moejs.Undefined(), err
 			}
-			if err := call.Finish(result, call.module.loader.Dependencies()); err != nil {
+			output, changed, err := call.Finish(result, call.module.loader.Dependencies())
+			if err != nil {
 				return rt.FromGo(Object{"error": pluginFailure(err)})
+			}
+			if changed {
+				return rt.FromGo(Object{"result": output})
 			}
 			return rt.FromGo(Object{"result": snapshot})
 		}),

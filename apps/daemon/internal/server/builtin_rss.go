@@ -67,10 +67,5 @@ func (s *Server) executeBuiltinRSS(ctx context.Context, params Object, rule *fee
 			delete(content, "html")
 		}
 	}
-	load, err := finalizeFeedCollection(ctx, params, result)
-	if err != nil {
-		return Load{}, err
-	}
-	load.Result, err = resolveFeedResult(ctx, builtinRSSFeed(), rssFeedID, params, load.Result)
-	return load, err
+	return finalizeFeedCollection(ctx, builtinRSSFeed(), params, result)
 }

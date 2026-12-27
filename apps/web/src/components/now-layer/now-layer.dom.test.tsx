@@ -80,7 +80,7 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
       definitionStatus: "available",
       feed: { id: card.feedId, version: 1, source: card.source },
       metadata: { title: ["Saved card"] },
-      content: { fetchedAt: 1, feedVersion: 1, params: {}, items: [] },
+      content: { fetchedAt: 1, feedVersion: 1, params: {}, kind: "list", items: [] },
     } }))
     await vi.waitFor(() => expect(root.querySelector(flip)).toBeTruthy())
     expect(root.querySelector("[data-board-item-id=removed]")).toBe(reservedSlot)

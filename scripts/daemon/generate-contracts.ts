@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import process from "node:process"
 import { appearanceSettingsSchema } from "@newsnext/application/settings/appearance"
-import { createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
+import { blockRulesSchema, createDefaultPersistedSettings } from "@newsnext/application/settings/persisted-settings"
 import { appEnvironment } from "@newsnext/internal-contracts/environment"
 import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
@@ -15,7 +15,6 @@ import metadata from "../../apps/daemon/package.json"
 
 const daemon = resolve(import.meta.dirname, "../../apps/daemon")
 const appearanceFields = Object.entries(appearanceSettingsSchema.properties)
-const appearanceDefaultsOnMissing = appearanceFields.filter(([, field]) => "defaultWhenMissing" in field && field.defaultWhenMissing === true).map(([key]) => key)
 const appearancePatchSchema = {
   type: "object",
   properties: appearanceSettingsSchema.properties,
@@ -26,7 +25,6 @@ const contracts = {
   protocolVersion: PROTOCOL_VERSION,
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
-  appearanceDefaultsOnMissing,
   widgetQueries: widgetQueryActions.map(action => action.name),
   actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
   schemas: {
@@ -34,6 +32,7 @@ const contracts = {
     "rss": rssConfigDefinition,
     "plugin.network": networkRules,
     "settings.appearancePatch": appearancePatchSchema,
+    "settings.blockRules": blockRulesSchema,
     "browserRegister": browserRegisterSchema,
     "browserOperation": browserOperationSchema,
     "cardSocket.input": cardSocketInputSchema,

@@ -76,6 +76,40 @@ func TestWidgetNetworkRequiresMatchingRule(t *testing.T) {
 	}
 }
 
+func TestWidgetRejectsRefreshAcrossBlockRuleChange(t *testing.T) {
+	app, dir := widgetTestServer(t, dataWidget(Object{}))
+	app.workspace = workspaceTestServer(t).workspace
+	resources, err := filepath.Abs("../../dist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.engine = script.New(resources)
+	t.Cleanup(app.engine.Close)
+	manifest := Object{"title": "Example", "network": []any{Object{"host": "example.org"}},
+		"loader": Object{"type": "custom", "load": "./load.js#load"}}
+	if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivateBytes(filepath.Join(dir, "load.js"), []byte(`export const load=(_,ctx)=>ctx.fetch("https://example.org/data",{retry:0}).json()`)); err != nil {
+		t.Fatal(err)
+	}
+	app.httpClient = &http.Client{Transport: requestRoundTripper(func(r *http.Request) (*http.Response, error) {
+		rules := []any{Object{"scope": "all", "text": "blocked", "field": "title"}}
+		if _, err := app.patchSettings(Object{"general": Object{"blockRules": rules}}); err != nil {
+			return nil, err
+		}
+		return testHTTPResponse(r.URL.String(), 200, []byte(`{"items":[{"title":"Blocked","url":"https://example.org"}]}`)), nil
+	})}
+	req := widgetDataRequest{widgetID: "example"}
+	if value, err := app.widgets.execute(t.Context(), req); err == nil || errorValue(err).Code != "ABORTED" || value != nil {
+		t.Fatalf("Returned a result from obsolete rules: %v %v", value, err)
+	}
+	req.snapshot = true
+	if saved, err := app.widgets.execute(t.Context(), req); err != nil || saved != nil {
+		t.Fatalf("Saved a result from obsolete rules: %v %v", saved, err)
+	}
+}
+
 func TestWidgetRawResultsAndPresets(t *testing.T) {
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
 	resources, err := filepath.Abs("../../dist")
@@ -89,8 +123,10 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 		if err := writePrivateBytes(filepath.Join(dir, "values.js"), []byte("export const load=()=>("+string(raw(value))+")")); err != nil {
 			t.Fatal(err)
 		}
-		if object(value)["items"] != nil {
+		want := value
+		if items := array(object(value)["items"]); len(items) > 0 {
 			manifest["view"] = Object{"preset": "live-card"}
+			want = Object{"items": []any{Object{"position": 1, "value": items[0]}}}
 		}
 		if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
 			t.Fatal(err)
@@ -98,7 +134,7 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 		for _, snapshot := range []bool{false, true} {
 			result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot})
 			data, ok := object(result)["data"]
-			if err != nil || !ok || canonical(data) != canonical(value) {
+			if err != nil || !ok || canonical(data) != canonical(want) {
 				t.Fatalf("raw result for %v (snapshot=%v): %v %v", value, snapshot, result, err)
 			}
 			if _, exists := object(result)["queries"]; exists {
