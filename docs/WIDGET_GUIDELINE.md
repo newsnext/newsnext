@@ -23,6 +23,12 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   Resolve the Widget, Board, card scope and overrides from one Workspace read.
   Use `widgets.readSnapshot` and `widgets.data` for explicit definition inputs.
   Both paths share the loader, in-flight work and persisted results.
+- Resolve Board rules from the placement's current Board and fixed selections
+  from the Workspace's LiveCard IDs. Use the resolved `cards` parameter for
+  implicit History queries, snapshot keys and notifications, falling back to
+  the Board when that parameter is absent. Keep other selections independent
+  and watch their resolved IDs for data changes. Standalone requests supply
+  the available card IDs explicitly.
 - Gallery previews have no `liveWidgetId`. Use the normal visibility and
   snapshot rules, return empty instance reads and reject storage changes and
   instance Actions until the placement exists.

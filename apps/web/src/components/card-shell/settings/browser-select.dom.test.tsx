@@ -25,7 +25,7 @@ const card = { kind: "card", id: "card", boardId: "board" } as const
 const feed: FeedDescriptor = { id: "example:feed", version: 1, source: { title: "Example", color: "blue" }, network: [{ host: "example.com", transport: "extension.fetch" }], metadata: {} }
 const widget: LocalWidgetManifest = { id: "example", title: "Example", color: "blue", usesBrowser: true, hasData: true, dataRevision: "one", viewRevision: "one", width: 2, height: 2, minWidth: 2, minHeight: 1 }
 function WidgetSettings(props: { widget: LocalWidgetManifest }) {
-  return <WidgetEditForm target={{ kind: "widget", id: "widget", boardId: "board" }} widget={props.widget} cards={[]} selections={[]} metadata={{}} onPreviewMetadataChange={() => {}} />
+  return <WidgetEditForm target={{ kind: "widget", id: "widget", boardId: "board" }} widget={props.widget} selections={[]} metadata={{}} onPreviewMetadataChange={() => {}} />
 }
 
 async function settle() {

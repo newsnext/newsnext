@@ -15,6 +15,7 @@ interface WidgetDataInput {
   liveWidgetId?: string
   browserConnectionId?: string
   cardIds: string[]
+  previewCardIds?: string[]
   dataRevision: string
   on?: WidgetTriggers
 }
@@ -42,7 +43,7 @@ function newestWidgetData(previous: WidgetDataResult | null | undefined, incomin
 export function getWidgetDataQueryOptions(input: WidgetDataInput, client: QueryClient) {
   const { widgetId, liveWidgetId, browserConnectionId, params, dataRevision } = input
   const cardIds = sortedCards(input.cardIds)
-  const request = { widgetId, cardIds, params }
+  const request = { widgetId, cardIds: input.previewCardIds ? sortedCards(input.previewCardIds) : cardIds, params }
   let entering = true
   return liveDataQueryOptions<WidgetDataResult | null>(client, {
     queryKey: ["live-widget", widgetId, browserConnectionId, cardIds, dataRevision, params],

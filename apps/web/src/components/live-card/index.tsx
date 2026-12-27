@@ -26,6 +26,7 @@ export interface LiveCardProps {
   active?: boolean
   /** Only the dialog-portal search preview bypasses viewport deferral. */
   eager?: boolean
+  frontOnly?: boolean
   /** Observe the resting board slot instead of the card's animated position. */
   visibilityRef?: {
     current: Element | null
@@ -34,7 +35,7 @@ export interface LiveCardProps {
   nodeRef?: (node: HTMLElement | null) => void
   dragHandleRef?: CardDragHandleRef
 }
-function LiveCardData(props: Pick<LiveCardProps, "feed" | "target" | "dragHandleRef"> & { active: boolean, deferInitialSnapshot: boolean }) {
+function LiveCardData(props: Pick<LiveCardProps, "feed" | "target" | "frontOnly" | "dragHandleRef"> & { active: boolean, deferInitialSnapshot: boolean }) {
   const renderModel = useLiveCardRenderModel({
     get active() {
       return props.active
@@ -49,12 +50,12 @@ function LiveCardData(props: Pick<LiveCardProps, "feed" | "target" | "dragHandle
   return (
     <>
       {(!props.deferInitialSnapshot || !renderModel.isAwaitingSnapshot) && (
-        <LiveCardContent active={props.active} target={props.target} dragHandleRef={props.dragHandleRef} renderModel={renderModel} />
+        <LiveCardContent active={props.active} target={props.target} frontOnly={props.frontOnly} dragHandleRef={props.dragHandleRef} renderModel={renderModel} />
       )}
     </>
   )
 }
-function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> & {
+function LiveCardContent(props: Pick<LiveCardProps, "target" | "frontOnly" | "dragHandleRef"> & {
   active: boolean
   renderModel: ReturnType<typeof useLiveCardRenderModel>
 }) {
@@ -74,7 +75,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
             canRefresh={!renderModel.isDefinitionMissing}
             feedErrorMessage={renderModel.feedErrorMessage}
             feedLoginUrl={renderModel.feedLoginUrl}
-            feedRecovery={renderModel.isBrowserUnavailable
+            feedRecovery={!props.frontOnly && renderModel.isBrowserUnavailable
               ? props.target.kind === "card" && renderModel.feed.browserConnectionId
                 ? <Button variant="secondary" size="sm" onClick={face.flip}>{i18n.t("switchBrowserExtension")}</Button>
                 : isLoopbackDaemon()
@@ -82,7 +83,7 @@ function LiveCardContent(props: Pick<LiveCardProps, "target" | "dragHandleRef"> 
                   : <span class="text-xs text-muted-foreground">{i18n.t("settingsOnHost")}</span>
               : undefined}
             onRefresh={() => void renderModel.refetch()}
-            onFlip={face.flip}
+            onFlip={props.frontOnly ? undefined : face.flip}
             dragHandleRef={face.dragHandleRef}
           />
         )}

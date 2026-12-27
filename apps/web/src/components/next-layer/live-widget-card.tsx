@@ -17,6 +17,8 @@ import { CardNewsList } from "@/components/live-card/card-items"
 import { useCardActivity } from "@/hooks/use-card-activity"
 import { useI18n } from "@/hooks/use-i18n"
 import { useSortable } from "@/hooks/use-sortable"
+import { applicationData } from "@/store/board"
+import { isLiveCardsSelection } from "./catalog/widget-manifest"
 import { useWidgetData } from "./data/use-live-widget-data"
 import { parseWidgetItems } from "./data/widget-items"
 import { WidgetEditForm } from "./widget-edit-form"
@@ -47,7 +49,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   // Grid slots are keyed by placement. The picker keys unplaced previews by definition.
   const target = untrack(() => frame.target)
   const metadata = () => frame.patch?.metadata
-  const cardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.cardId) : [])
+  const boardCardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.cardId).sort() : [], { lazy: true })
   const [previewMetadata, setPreviewMetadata] = createSignal<WidgetMetadata | null>(null)
   const title = createMemo(() => metadata()?.title || frame.widget.title)
   const presentation = createMemo(() => metadata()?.presentation ?? frame.widget.view?.presentation)
@@ -60,9 +62,14 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const sortable = target ? useSortable(() => frame.sortable ? target : undefined) : undefined
   const { active } = useCardActivity(frame.visibilityRef, () => frame.active)
   const selections = createMemo(() => Object.entries(frame.widget.cardParams ?? {}).map(([key, param]) => {
-    const rule = cardSelection(frame.patch?.params?.[key], param.default)
-    const ids = cardIds().filter(id => rule.type === "board" || rule.cardIds.includes(id)).sort()
-    return { key, title: param.title, all: rule.type === "board", ids }
+    const override = frame.patch?.params?.[key]
+    const rule = isLiveCardsSelection(override) ? override : param.default
+    if (rule.type === "board") return { key, title: param.title, value: rule, ids: boardCardIds() }
+    // Standalone requests without a cards parameter use the Board as their explicit scope.
+    const boardOnly = !target && !frame.widget.cardParams?.cards
+    const ids = [...new Set(rule.cardIds)].filter(id => boardOnly ? boardCardIds().includes(id) : applicationData().liveCards[id]?.feedId).sort()
+    const value: LiveCardsSelection = { type: "cards", cardIds: ids }
+    return { key, title: param.title, value, ids }
   }))
   const resolvedParams = createMemo(() => Object.fromEntries([
     ...Object.entries(frame.widget.params ?? {}).map(([key, param]) => {
@@ -72,11 +79,18 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     }),
     ...selections().map(({ key, ids }) => [key, ids]),
   ]))
+  // Match the daemon's implicit History scope. Standalone previews also need
+  // every independently selected card in the SDK request's allowed inputs.
+  const scope = createMemo(() => selections().find(field => field.key === "cards")?.ids ?? boardCardIds())
+  const previewCardIds = createMemo(() => !target && frame.widget.cardParams?.cards && selections().length > 1
+    ? selections().flatMap(field => field.ids)
+    : undefined)
   const live = useWidgetData(() => ({
     widgetId: frame.widget.id,
     liveWidgetId: target?.id,
     browserConnectionId: frame.browserConnectionId,
-    cardIds: cardIds(),
+    cardIds: scope(),
+    previewCardIds: previewCardIds(),
     dataRevision: frame.widget.dataRevision,
     params: resolvedParams(),
     on: frame.widget.on,
@@ -189,7 +203,6 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
             <WidgetEditForm
               target={target}
               widget={frame.widget}
-              cards={frame.cards}
               selections={selections()}
               initialValues={frame.patch?.params}
               metadata={{ ...metadata(), title: title(), color: color(), presentation: presentation() }}
@@ -200,11 +213,6 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
       />
     </article>
   )
-}
-function cardSelection(value: unknown, fallback: LiveCardsSelection): LiveCardsSelection {
-  if (isRecord(value) && value.type === "cards" && Array.isArray(value.cardIds)) return { type: "cards", cardIds: value.cardIds }
-  if (isRecord(value) && value.type === "board") return { type: "board" }
-  return fallback
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)

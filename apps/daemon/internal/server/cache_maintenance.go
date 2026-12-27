@@ -65,12 +65,12 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		}
 	}
 	keep := map[string]bool{}
-	add := func(id, connectionID string, cards []string, overrides Object) {
+	add := func(id, connectionID string, cards []string, overrides Object, available map[string]Card) {
 		manifest := definitions[id]
 		if manifest == nil || manifest["loader"] == nil {
 			return
 		}
-		cards, params, err := resolveWidgetInputs(ctx, manifest, overrides, cards)
+		cards, params, err := resolveWidgetInputs(ctx, manifest, overrides, cards, available)
 		if err != nil {
 			return
 		}
@@ -80,7 +80,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 		}
 	}
 	for id, manifest := range definitions {
-		add(id, "", stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
+		add(id, "", stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{}, nil)
 	}
 	bindings := map[[2]string]bool{}
 	for _, board := range data.Boards {
@@ -88,7 +88,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 			instance := data.LiveWidgets[id]
 			bindings[[2]string{instance.WidgetID, instance.BrowserConnectionID}] = true
 			cards := widgetCards(definitions[instance.WidgetID], board)
-			add(instance.WidgetID, instance.BrowserConnectionID, cards, object(instance.Patch["params"]))
+			add(instance.WidgetID, instance.BrowserConnectionID, cards, object(instance.Patch["params"]), data.LiveCards)
 		}
 	}
 	tx, err := s.database.cache.BeginTx(ctx, nil)
@@ -111,10 +111,22 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 			rows.Close()
 			return err
 		}
-		id, _, _ := strings.Cut(key, ":")
+		base := strings.TrimSuffix(key, ":scope")
+		if keep[base] {
+			continue
+		}
+		id, _, _ := strings.Cut(base, ":")
+		manifest := definitions[id]
 		var scope widgetCacheScope
-		if json.Unmarshal([]byte(value), &scope) == nil && (scope.BrowserConnectionID == "" || bindings[[2]string{id, scope.BrowserConnectionID}]) {
-			add(id, scope.BrowserConnectionID, scope.CardIDs, scope.Params)
+		if manifest == nil || json.Unmarshal([]byte(value), &scope) != nil {
+			continue
+		}
+		if scope.BrowserConnectionID != "" && !bindings[[2]string{id, scope.BrowserConnectionID}] {
+			continue
+		}
+		// The snapshot stores resolved inputs, including independent named selections.
+		if current, _, err := widgetCacheKey(data, id, scope.BrowserConnectionID, manifest, scope.CardIDs, scope.Params); err == nil && current == base {
+			keep[current] = true
 		}
 	}
 	err = rows.Err()

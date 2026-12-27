@@ -143,6 +143,7 @@ export function CommandPanel(props: {
   label: string
   placeholder?: string
   highlightOnHover?: boolean
+  multiselectable?: boolean
   empty?: JSX.Element
   children: JSX.Element
   footer?: JSX.Element
@@ -152,6 +153,7 @@ export function CommandPanel(props: {
       <Command class="relative min-h-0 min-w-0 flex-1 gap-0 rounded-none bg-transparent p-0" highlightOnHover={props.highlightOnHover}>
         <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent px-(--inset-panel) transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
         <CommandList
+          aria-multiselectable={props.multiselectable ? "true" : undefined}
           class="min-h-0 max-h-none flex-1 p-(--inset-panel)"
           onClick={(event) => {
             if (!(event.target instanceof Element) || !event.target.closest("[role=option]:not([data-disabled])") || !isMobileSearch()) return

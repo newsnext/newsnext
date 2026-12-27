@@ -304,6 +304,22 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   item from its back or the Island. Keep these actions out of drafts and picker
   previews. Parameter edits stay local until save succeeds. A Widget's card
   selection is independent of its ordinary parameter edits and resets.
+  Show one row per selection with “Follow board” or the selected count.
+  Open the shared Search dialog directly from this row. Highlighting a
+  result previews the card front without drag or editing. Click or Enter
+  toggles a draft selection without clearing the search. Confirm saves
+  the field once. Cancel and dismissal discard the draft. Keep failed
+  saves open for retry and leave the saved summary on the card back.
+  Reserve a check indicator at the right of every picker row. A filled check
+  shows membership independently of the neutral preview highlight. List
+  checked cards as removable tags across the full width below the results,
+  including cards hidden by the query. Announce the count to screen readers
+  and collapse the row when empty. Reveal new tags without moving focus.
+  Keep two rows at most on desktop and one horizontally scrolling row on
+  narrow screens. Distinguish matching titles by Board or RSS hostname.
+  Include RSS hostnames alongside the usual search terms.
+  Keep the Board rule until the first card is chosen. Clearing the final
+  check keeps the fixed selection empty. Restore “Follow board” in the footer.
 - Outer shell: identity + actions. Inner panel: editable fields + content.
 - When the feed scroller fills the panel, inherit the panel radius on the
   scroller itself. Keep its edge straight where it meets an inline status row.

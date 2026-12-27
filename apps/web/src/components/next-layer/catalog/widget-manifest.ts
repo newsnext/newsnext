@@ -62,8 +62,8 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       ? Object.fromEntries(Object.entries(candidate.params).filter(([name, def]) => {
           if (!isRecord(def) || def.type !== "liveCards") return true
           const rule = def.default
-          if (!isNonEmptyString(def.title) || !isRecord(rule) || !(rule.type === "board" || (rule.type === "cards" && Array.isArray(rule.cardIds) && rule.cardIds.every(isIdentifier)))) throw new Error("Invalid LiveCards parameter")
-          cardParams[name] = { title: def.title, default: rule as LiveCardsSelection }
+          if (!isNonEmptyString(def.title) || !isLiveCardsSelection(rule)) throw new Error("Invalid LiveCards parameter")
+          cardParams[name] = { title: def.title, default: rule }
           return false
         }))
       : candidate.params
@@ -114,6 +114,10 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       width: candidate.width,
     }]
   })
+}
+export function isLiveCardsSelection(value: unknown): value is LiveCardsSelection {
+  return isRecord(value) && (value.type === "board"
+    || (value.type === "cards" && Array.isArray(value.cardIds) && value.cardIds.every(isIdentifier)))
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)

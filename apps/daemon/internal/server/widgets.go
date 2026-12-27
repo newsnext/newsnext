@@ -494,11 +494,16 @@ func widgetCacheKey(data ApplicationData, id, connectionID string, manifest Obje
 		}
 		cards = append(cards, scopedCard{id, card})
 	}
-	if ids, ok := params["cards"].([]string); ok && object(object(manifest["params"])["cards"])["type"] == "liveCards" {
-		cards = slices.DeleteFunc(cards, func(card scopedCard) bool {
-			_, selected := slices.BinarySearch(ids, card.ID)
-			return !selected
-		})
+	// Scheduled and cached inputs can outlive a card outside the History scope.
+	for name, raw := range object(manifest["params"]) {
+		if name == "cards" || object(raw)["type"] != "liveCards" {
+			continue
+		}
+		for _, id := range stringArray(params[name]) {
+			if _, ok := data.LiveCards[id]; !ok {
+				return "", nil, invalid("Unknown LiveCard scope")
+			}
+		}
 	}
 	scopes := map[string][]scopedCard{}
 	scopeValues := Object{}
@@ -529,7 +534,7 @@ func widgetCacheKey(data ApplicationData, id, connectionID string, manifest Obje
 type widgetDataRequest struct {
 	// A saved placement supplies the definition, Board scope and overrides together.
 	liveWidgetID string
-	connectionID string
+	scheduled    *widgetTarget
 	widgetID     string
 	cardIDs      []string
 	params       Object
@@ -539,30 +544,30 @@ type widgetDataRequest struct {
 
 func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, error) {
 	workspace, rules := i.app.workspace.widgetScope()
-	id, cardIDs, overrides := request.widgetID, request.cardIDs, request.params
-	var boardID string
-	if instance := request.liveWidgetID; instance != "" {
+	id, cardIDs, params := request.widgetID, request.cardIDs, request.params
+	var boardID, connectionID string
+	if target := request.scheduled; target != nil {
+		id, connectionID = target.id, target.connectionID
+		cardIDs, params = target.cards, target.params
+	} else if instance := request.liveWidgetID; instance != "" {
 		placement, ok := workspace.LiveWidgets[instance]
 		if !ok || id != "" && placement.WidgetID != id {
 			return nil, invalid("Widget is unavailable")
 		}
-		request.connectionID = placement.BrowserConnectionID
+		connectionID = placement.BrowserConnectionID
 		// Frame SDK calls supply explicit inputs but inherit the hosting placement's extension.
 		if id == "" {
 			boardID, _ = nextLayer.locate(workspace, instance)
 			if boardID == "" {
 				return nil, invalid("Widget is unavailable")
 			}
-			id, overrides = placement.WidgetID, object(placement.Patch["params"])
+			id, params = placement.WidgetID, object(placement.Patch["params"])
 		}
 	}
 	directory := i.directory(id)
 	manifest, err := i.manifest(directory)
 	if err != nil {
 		return nil, err
-	}
-	if boardID != "" {
-		cardIDs = widgetCards(manifest, workspace.Boards[boardID])
 	}
 	trigger := request.trigger
 	if trigger == "" {
@@ -574,11 +579,18 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 		return nil, invalid("Widget has no data pipeline")
 	}
-	cardIDs, params, err := resolveWidgetInputs(ctx, manifest, overrides, cardIDs)
-	if err != nil {
-		return nil, err
+	if request.scheduled == nil {
+		var available map[string]Card
+		if boardID != "" {
+			cardIDs = widgetCards(manifest, workspace.Boards[boardID])
+			available = workspace.LiveCards
+		}
+		cardIDs, params, err = resolveWidgetInputs(ctx, manifest, params, cardIDs, available)
+		if err != nil {
+			return nil, err
+		}
 	}
-	key, scopes, err := widgetCacheKey(workspace, id, request.connectionID, manifest, cardIDs, params)
+	key, scopes, err := widgetCacheKey(workspace, id, connectionID, manifest, cardIDs, params)
 	if err != nil {
 		return nil, err
 	}
@@ -624,7 +636,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	}
 	var lease *BrowserLease
 	if object(manifest["loader"])["type"] == "custom" {
-		lease = i.app.browsers.Capture(request.connectionID)
+		lease = i.app.browsers.Capture(connectionID)
 	}
 	currentSession := previousScope.BrowserRevision == "" || (lease != nil && previousScope.BrowserRevision == lease.Revision && i.app.browsers.Assert(lease) == nil)
 	previous := map[string]string{}
@@ -657,7 +669,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		return i.app.database.PutCache(ctx, "widget-snapshot:", entries, ttl, createdAt...)
 	}
 	notify := func() {
-		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params, request.connectionID)}})
+		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params, connectionID)}})
 	}
 	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
 		// A code change starts a fresh graph; unchanged code may select another
@@ -750,7 +762,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if encoded == nil {
 					encoded = raw(data)
 				}
-				scope := widgetCacheScope{BlockKey: rules.key, CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: request.connectionID}
+				scope := widgetCacheScope{BlockKey: rules.key, CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: connectionID}
 				if lease != nil && lease.Used.Load() {
 					if err := i.app.browsers.Assert(lease); err != nil {
 						return nil, err
@@ -816,7 +828,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		return nil, err
 	}
 	if request.liveWidgetID != "" {
-		if err := i.app.workspace.checkWidgetBrowser(request.liveWidgetID, id, request.connectionID); err != nil {
+		if err := i.app.workspace.checkWidgetBrowser(request.liveWidgetID, id, connectionID); err != nil {
 			return nil, err
 		}
 	}

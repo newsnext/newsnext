@@ -340,8 +340,8 @@ from `client.actions.daemon.getWidgets()`.
 Use `liveWidgetId` for instance configuration, movement, removal, and layout;
 use `widgetId` for standalone data. Multiple instances can share one definition
 and cached data while keeping separate parameters, metadata, and layout.
-Moving an instance preserves those settings; Board scope follows the new Board
-and explicit card selections are restricted to its LiveCards.
+Moving an instance preserves its settings. A Board selection follows the new
+Board. A fixed selection keeps its LiveCards across Boards.
 
 ## LiveWidget state and Actions
 
@@ -359,11 +359,14 @@ Declare a Widget-only parameter to let users choose LiveCards.
 }
 ```
 
-Each parameter saves a rule. Board selection follows the placement. A fixed
-selection uses `{ type: "cards", cardIds: [...] }`. At runtime each value is a
-sorted array of IDs from the current Board. Empty selections stay empty.
-The `cards` parameter also scopes implicit History queries.
-Other names are independent.
+Each parameter saves a rule. Use `{ type: "board" }` for all LiveCards on the
+placement's Board, including future additions. Use `{ type: "cards", cardIds: [...] }`
+to choose specific LiveCards from any Board. They stay selected when either
+the Widget or a selected card moves. At runtime each value is a sorted array
+of unique, existing IDs. Deleted cards drop out and empty selections stay empty.
+The `cards` parameter also scopes implicit History queries. Other names are
+independent. Standalone SDK calls resolve selections within their explicit
+`cardIds` input.
 Selection determines inputs. It does not restrict SDK reads to one Board.
 
 For an interactive view, declare named exports inside the Widget directory.

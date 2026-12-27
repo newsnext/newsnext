@@ -6,7 +6,7 @@ import { createMemo } from "solid-js"
 import { useSortable } from "@/hooks/use-sortable"
 import { LiveCard } from "./index"
 
-interface DraggableLiveCardProps extends Pick<LiveCardProps, "class" | "active" | "eager" | "visibilityRef"> {
+interface DraggableLiveCardProps extends Pick<LiveCardProps, "class" | "active" | "eager" | "frontOnly" | "visibilityRef"> {
   feed: LiveCardViewModel & { boardId: string }
   sortable: boolean
 }
@@ -19,6 +19,7 @@ export function DraggableLiveCard(props: DraggableLiveCardProps) {
       target={target()}
       active={props.active}
       eager={props.eager}
+      frontOnly={props.frontOnly}
       visibilityRef={props.visibilityRef}
       nodeRef={sortable.setNodeRef}
       dragHandleRef={sortable.dragHandleRef}

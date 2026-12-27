@@ -49,7 +49,7 @@ vi.mock("@/hooks/use-hotkeys", () => ({ useHotkeys: () => {} }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string, options?: { board?: string, widget?: string }) => [key, options?.board ?? options?.widget].filter(Boolean).join(" ") }) }))
 vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer: "Space" }) }))
 vi.mock("@/store/board", () => ({
-  applicationData: () => ({ boards: { main: { layer: "now" } } }),
+  applicationData: () => ({ boards: { main: { layer: "now" } }, liveCards: { remote: { feedId: "example:news" } } }),
   boards: () => [{ id: "main", name: "Main", layer: "now", nowLayer: { liveCards: [{ cardId: "local", source: { title: "Test" } }] } }],
   createBoard: vi.fn(),
   createBoardFromOpml: vi.fn(),
@@ -133,6 +133,22 @@ it("switches to Now before opening the LiveCard creator from Next", async () => 
   await vi.waitFor(() => expect(root.querySelector("[data-card-creator]")?.getAttribute("data-card-creator")).toBe("now"))
   expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/board/$boardId", params: { boardId: "main" }, search: { layer: "now" }, replace: true })
   expect(getWidgets).not.toHaveBeenCalled()
+})
+
+it("previews independent Board and fixed card fields with the same inputs as a placement", async () => {
+  getWidgets.mockResolvedValueOnce([{
+    ...list,
+    params: {
+      cards: { type: "liveCards", title: "Cards", default: { type: "cards", cardIds: ["remote", "gone"] } },
+      other: { type: "liveCards", title: "Other", default: { type: "board" } },
+    },
+  }])
+  const { show, client } = await openPicker()
+  await vi.waitFor(() => expect(tile("brief")).not.toBeNull())
+  show("brief")
+  const params = { cards: ["remote"], other: ["local"] }
+  await vi.waitFor(() => expect(readSnapshot).toHaveBeenCalledExactlyOnceWith({ widgetId: "brief", cardIds: ["local", "remote"], params }, expect.anything()))
+  expect(client.getQueryState(["live-widget", "brief", undefined, ["remote"], "1", params])).toBeDefined()
 })
 
 it("opens Next before browsing and adds the clicked preview once without confirmation", async () => {

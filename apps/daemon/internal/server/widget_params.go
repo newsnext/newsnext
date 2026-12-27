@@ -30,12 +30,15 @@ func widgetUsesBoard(manifest Object) bool {
 		return true
 	}
 	for _, raw := range object(object(manifest["loader"])["queries"]) {
-		q := object(raw)
-		if q["type"] != "file" && len(stringArray(q["boardIds"])) == 0 && len(stringArray(q["cardIds"])) == 0 {
+		if implicitWidgetQuery(object(raw)) {
 			return true
 		}
 	}
 	return false
+}
+
+func implicitWidgetQuery(query Object) bool {
+	return query["type"] != "file" && len(stringArray(query["boardIds"])) == 0 && len(stringArray(query["cardIds"])) == 0
 }
 
 func widgetCards(manifest Object, board Board) []string {
@@ -61,8 +64,9 @@ func widgetInputKey(cards []string, params Object, connectionID string) string {
 	return fmt.Sprintf("%016x", hash.Sum64())
 }
 
-// Canonicalize the scope once, before resolving selections, cache keys and updates.
-func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards []string) ([]string, Object, error) {
+// Saved selections follow card identities across Boards. Standalone SDK calls
+// have no placement and resolve selections within their explicit card scope.
+func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards []string, available map[string]Card) ([]string, Object, error) {
 	cards = append([]string{}, cards...)
 	slices.Sort(cards)
 	cards = slices.Compact(cards)
@@ -70,40 +74,51 @@ func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards 
 	if err != nil {
 		return nil, nil, err
 	}
+	scope := cards
 	for name, raw := range object(manifest["params"]) {
 		def := object(raw)
 		if def["type"] != "liveCards" {
 			continue
 		}
-		rule, ok := overrides[name]
+		value, ok := overrides[name]
 		if !ok {
-			rule = def["default"]
+			value = def["default"]
 		}
-		var ids []string
-		switch rule.(type) {
-		case []any, []string: // Already resolved by the view or scheduler.
-			ids = stringArray(rule)
+		rule := object(value)
+		if rule["type"] == "board" {
+			params[name] = cards
+			continue
+		}
+		// Standalone SDK requests may supply resolved IDs. Placements store rules.
+		if rule["type"] == "cards" {
+			value = rule["cardIds"]
+		} else if available != nil {
+			return nil, nil, invalid("Invalid LiveCards selection")
+		}
+		switch value.(type) {
+		case []any, []string:
 		default:
-			switch object(rule)["type"] {
-			case "board":
-				params[name] = cards
-				continue
-			case "cards":
-				ids = stringArray(object(rule)["cardIds"])
-			default:
-				return nil, nil, invalid("Invalid LiveCards selection")
-			}
+			return nil, nil, invalid("Invalid LiveCards selection")
 		}
 		selected := []string{}
-		for _, id := range ids {
-			if _, found := slices.BinarySearch(cards, id); found {
+		for _, id := range stringArray(value) {
+			_, found := available[id]
+			if available == nil {
+				_, found = slices.BinarySearch(cards, id)
+			}
+			if found {
 				selected = append(selected, id)
 			}
 		}
 		slices.Sort(selected)
-		params[name] = slices.Compact(selected)
+		selected = slices.Compact(selected)
+		params[name] = selected
+		// Only the reserved cards parameter scopes implicit History queries.
+		if name == "cards" {
+			scope = selected
+		}
 	}
-	return cards, params, nil
+	return scope, params, nil
 }
 
 // The general History SDK treats an omitted scope as global. An explicitly

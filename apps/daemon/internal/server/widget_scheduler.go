@@ -113,11 +113,38 @@ func (i *widgets) startScheduler() error {
 	return nil
 }
 
-func (t widgetTarget) watchedCards() []string {
-	if configured := stringArray(object(t.on["data_changed"])["cards"]); len(configured) > 0 {
+func widgetWatchCards(data ApplicationData, manifest, params Object, cards []string) []string {
+	changed := object(manifest["on"])["data_changed"]
+	if changed == nil {
+		return nil
+	}
+	if configured := stringArray(object(changed)["cards"]); len(configured) != 0 {
 		return configured
 	}
-	return t.watch
+	watch := []string{}
+	useScope := true
+	for name, raw := range object(manifest["params"]) {
+		if object(raw)["type"] == "liveCards" {
+			useScope = false
+			watch = append(watch, stringArray(params[name])...)
+		}
+	}
+	for _, raw := range object(object(manifest["loader"])["queries"]) {
+		query := object(raw)
+		if implicitWidgetQuery(query) {
+			useScope = true
+			continue
+		}
+		for _, boardID := range stringArray(query["boardIds"]) {
+			watch = append(watch, data.Boards[boardID].Now.LiveCards...)
+		}
+		watch = append(watch, stringArray(query["cardIds"])...)
+	}
+	if useScope {
+		watch = append(watch, cards...)
+	}
+	slices.Sort(watch)
+	return slices.Compact(watch)
 }
 
 // A daemon may stop between a committed collection and its in-memory notification.
@@ -139,7 +166,7 @@ func (i *widgets) pendingDataChanges(ctx context.Context) (map[string]bool, erro
 			}
 		}
 		var latest int64
-		for _, id := range target.watchedCards() {
+		for _, id := range target.watch {
 			v, ok := versions[id]
 			if card, exists := data.LiveCards[id]; ok && exists && v.matches(card) {
 				latest = max(latest, v.revision)
@@ -193,37 +220,16 @@ func (i *widgets) targets() []widgetTarget {
 	i.mu.RUnlock()
 	data, stateRevision := i.app.workspace.readDataRevision()
 	targets := map[string]widgetTarget{}
-	add := func(id, connectionID string, manifest Object, cards []string, overrides Object) {
+	add := func(id, connectionID string, manifest Object, cards []string, overrides Object, available map[string]Card) {
 		on := object(manifest["on"])
 		if manifest["loader"] == nil || (len(array(on["schedule"])) == 0 && on["data_changed"] == nil) {
 			return
 		}
-		cards, params, err := resolveWidgetInputs(i.app.ctx, manifest, overrides, cards)
+		cards, params, err := resolveWidgetInputs(i.app.ctx, manifest, overrides, cards, available)
 		if err != nil {
 			return
 		}
-		watch := append([]string{}, cards...)
-		var selected []string
-		hasSelection := false
-		for name, raw := range object(manifest["params"]) {
-			if object(raw)["type"] == "liveCards" {
-				hasSelection = true
-				selected = append(selected, stringArray(params[name])...)
-			}
-		}
-		if hasSelection {
-			watch = selected
-		}
-		watch = append(watch, stringArray(object(on["data_changed"])["cards"])...)
-		for _, raw := range object(object(manifest["loader"])["queries"]) {
-			query := object(raw)
-			for _, boardID := range stringArray(query["boardIds"]) {
-				watch = append(watch, data.Boards[boardID].Now.LiveCards...)
-			}
-			watch = append(watch, stringArray(query["cardIds"])...)
-		}
-		slices.Sort(watch)
-		watch = slices.Compact(watch)
+		watch := widgetWatchCards(data, manifest, params, cards)
 		key := id + ":" + fingerprint("widget-target", []any{widgetDataIdentity(manifest), manifest["on"], cards, params, watch, connectionID})
 		targets[key] = widgetTarget{connectionID: connectionID, id: id, cards: cards, params: params, on: on, key: key, watch: watch}
 	}
@@ -238,12 +244,12 @@ func (i *widgets) targets() []widgetTarget {
 				continue
 			}
 			cards := widgetCards(manifest, board)
-			add(instance.WidgetID, instance.BrowserConnectionID, manifest, cards, object(instance.Patch["params"]))
+			add(instance.WidgetID, instance.BrowserConnectionID, manifest, cards, object(instance.Patch["params"]), data.LiveCards)
 		}
 	}
 	for id, manifest := range definitions {
 		if !placed[id] {
-			add(id, "", manifest, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{})
+			add(id, "", manifest, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{}, nil)
 		}
 	}
 	result := []widgetTarget{}
@@ -283,7 +289,7 @@ func (s *widgetScheduler) tick(at time.Time) {
 			if s.startupPending[target.key] {
 				job.pending = "data_changed"
 			}
-			for _, cardID := range target.watchedCards() {
+			for _, cardID := range target.watch {
 				if changes[cardID] {
 					job.pending = "data_changed"
 					break
@@ -322,7 +328,7 @@ func (s *widgetScheduler) tick(at time.Time) {
 		go func(target widgetTarget) {
 			defer cancel()
 			defer s.workers.Done()
-			_, err := s.widgets.execute(execution, widgetDataRequest{widgetID: target.id, connectionID: target.connectionID, cardIDs: target.cards, params: target.params, trigger: trigger})
+			_, err := s.widgets.execute(execution, widgetDataRequest{scheduled: &target, trigger: trigger})
 			if err != nil && s.widgets.app.ctx.Err() == nil {
 				s.widgets.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Widget %s (%s): %v", target.id, trigger, err))
 			}

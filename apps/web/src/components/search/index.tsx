@@ -1,4 +1,5 @@
 import type { JSX } from "@solidjs/web"
+import type { CardSearchSelection } from "./card-search"
 import { SHORTCUT_DEFINITIONS } from "@newsnext/application/settings/shortcuts"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { CommandDialogContent } from "@newsnext/ui/components/command"
@@ -33,13 +34,18 @@ export function SearchDialog(): JSX.Element {
         <PhMagnifyingGlass class="size-5" />
       </DialogTrigger>
       <CommandDialogContent title={i18n.t("searchLiveCards")} description={i18n.t("searchDescription")} hidden={isDragging()}>
-        <SearchDialogPanel onDraggingChange={setIsDragging} />
+        <DndContext kind="card" onDragStart={() => setIsDragging(true)} onDrop={() => setIsDragging(false)}>
+          <LiveCardSearchPanel />
+        </DndContext>
       </CommandDialogContent>
     </Dialog>
   )
 }
 
-function SearchDialogPanel(props: { onDraggingChange: (dragging: boolean) => void }): JSX.Element {
+export function LiveCardSearchPanel(props: {
+  selection?: CardSearchSelection
+  footer?: JSX.Element
+}): JSX.Element {
   const i18n = useI18n()
   const summaries = useLiveCardSummaries()
   const resultsReady = () => !summaries.isPending
@@ -50,11 +56,9 @@ function SearchDialogPanel(props: { onDraggingChange: (dragging: boolean) => voi
       placeholder={i18n.t("searchPlaceholder")}
       empty={resultsReady() ? i18n.t("noLiveCardsFound") : undefined}
       groups={groups()}
-      preview={card => (
-        <DndContext kind="card" onDragStart={() => props.onDraggingChange(true)} onDrop={() => props.onDraggingChange(false)}>
-          <DraggableLiveCard eager sortable feed={card()} class="size-full" />
-        </DndContext>
-      )}
+      selection={props.selection}
+      footer={() => props.footer}
+      preview={card => <DraggableLiveCard eager frontOnly={!!props.selection} sortable={!props.selection} feed={card()} class="size-full" />}
     />
   )
 }
