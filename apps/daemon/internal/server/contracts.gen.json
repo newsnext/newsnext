@@ -2505,7 +2505,7 @@
           "widgetId": {
             "type": "string",
             "minLength": 1,
-            "description": "Widget definition ID (e.g. \"snake\"); the running instance ID is liveWidgetId."
+            "description": "Widget definition ID (the folder name under widgets/). Use liveWidgetId for an instance."
           }
         },
         "additionalProperties": false
@@ -14310,8 +14310,7 @@
                 },
                 "entry": {
                   "type": "string",
-                  "minLength": 1,
-                  "pattern": "\\.html$"
+                  "const": "view.js"
                 }
               },
               "additionalProperties": false

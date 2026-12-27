@@ -27,8 +27,8 @@ export function isWidgetSdkRequest(value: unknown): value is WidgetSdkRequest {
     && value.version === 1
     && isRecord(value.request)
 }
-export function isWidgetReady(value: unknown, type: "newsnext.widget.ready" | "newsnext.widget.theme.ready"): boolean {
-  return isRecord(value) && value.type === type && value.version === 1
+export function isWidgetReady(value: unknown): boolean {
+  return isRecord(value) && value.type === "newsnext.widget.ready" && value.version === 1
 }
 export function isWidgetStatus(value: unknown): value is WidgetStatusMessage {
   return isRecord(value)

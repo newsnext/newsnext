@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" as="style" href="/widgets/themes.css" />
+    <link rel="stylesheet" href="/widgets/newsnext.css" />
+    <link rel="modulepreload" href="/widgets/lit.js" />
+    <link rel="modulepreload" href="./view.js" />
+    <style>
+      html, body { height: 100%; }
+      newsnext-widget {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <newsnext-widget></newsnext-widget>
+    <script type="module">
+      try {
+        const { default: View } = await import("./view.js")
+        customElements.define("newsnext-widget", View)
+      } catch (error) {
+        console.error(error)
+        parent.postMessage({ type: "newsnext.widget.status", version: 1, message: String(error?.message || error) }, "*")
+      }
+    </script>
+  </body>
+</html>

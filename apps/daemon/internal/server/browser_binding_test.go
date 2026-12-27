@@ -209,7 +209,7 @@ func TestCardBrowserSwitchRejectsOldLoad(t *testing.T) {
 func writeBindingWidget(t *testing.T, app *Server, widgetID, manifest, loader string) string {
 	t.Helper()
 	dir := filepath.Join(app.Config.Widgets, widgetID)
-	for name, body := range map[string]string{"widget.json": manifest, "index.html": "<html></html>", "widget.js": loader} {
+	for name, body := range map[string]string{"widget.json": manifest, "view.js": "export {}", "widget.js": loader} {
 		if err := writePrivateBytes(filepath.Join(dir, name), []byte(body)); err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +220,7 @@ func writeBindingWidget(t *testing.T, app *Server, widgetID, manifest, loader st
 func TestWidgetBrowserPermissionFromNestedFeed(t *testing.T) {
 	app, _ := browserBindingApp(t)
 	dir := writeBindingWidget(t, app, "nested",
-		`{"title":"Nested","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"index.html"}}`,
+		`{"title":"Nested","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"}}`,
 		`export const load = (_, {client}) => client.actions.feed.load({feedId:"accounts:home"})`)
 	check := func(want bool) {
 		t.Helper()
@@ -246,7 +246,7 @@ func TestWidgetBrowserPermissionFromNestedFeed(t *testing.T) {
 func TestLiveWidgetBrowserBinding(t *testing.T) {
 	app, board := browserBindingApp(t)
 	writeBindingWidget(t, app, "accounts",
-		`{"title":"Accounts","network":[{"host":"widget.test","transport":"extension.fetch"}],"params":{"label":{"type":"text","title":"Label","default":"default"}},"loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"index.html"},"actions":{"check":"./widget.js#load"},"on":{"visible":{"interval":"5m"},"schedule":[{"cron":"0 9 * * *","timezone":"Asia/Shanghai"}]}}`,
+		`{"title":"Accounts","network":[{"host":"widget.test","transport":"extension.fetch"}],"params":{"label":{"type":"text","title":"Label","default":"default"}},"loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"},"actions":{"check":"./widget.js#load"},"on":{"visible":{"interval":"5m"},"schedule":[{"cron":"0 9 * * *","timezone":"Asia/Shanghai"}]}}`,
 		`export async function load(input, {client,fetch}) {
    const response = await client.actions.feed.load({feedId:"accounts:home",browserConnectionId:"first"})
    const profile = await fetch("https://widget.test/profile").json()

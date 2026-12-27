@@ -202,6 +202,10 @@ function isolateFrame() {
     setAttribute.call(this, name, value)
   })
 }
+function signalWidgetReady(frame: HTMLIFrameElement) {
+  window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
+}
+
 const frameUrl = "http://127.0.0.1:2333/widgets/clock/index.html"
 
 it("preserves the reported content height when the iframe finishes loading", async () => {
@@ -229,7 +233,7 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   await vi.waitFor(() => expect(mocks.snapshot).toHaveBeenCalledOnce())
   const frame = root.querySelector("iframe")!
   const post = vi.spyOn(frame.contentWindow!, "postMessage")
-  frame.dispatchEvent(new Event("load"))
+  signalWidgetReady(frame)
   const lastPayload = () => structuredClone(post.mock.calls.at(-1)![0])
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...saved, on, status: "ready" }))
   expect(observed()).toBe(root.querySelector(".widget-slot")!)
@@ -261,12 +265,12 @@ it("defers custom frames until visible and skips the data pipeline for data-free
   const frame = root.querySelector("iframe")
   await vi.waitFor(() => expect(mocks.bind).toHaveBeenCalledExactlyOnceWith(frame, { liveWidgetId: "placed", widgetId: "clock", refresh: expect.any(Function) }))
   const post = vi.spyOn(frame!.contentWindow!, "postMessage")
-  frame!.dispatchEvent(new Event("load"))
+  signalWidgetReady(frame!)
   expect(post).toHaveBeenCalledWith({ type: "newsnext.widget.theme", version: 1, theme: "purple" }, "*")
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready", stale: false }), "*")
-  post.mockClear()
-  window.dispatchEvent(new MessageEvent("message", { source: frame!.contentWindow, data: { type: "newsnext.widget.theme.ready", version: 1 } }))
-  expect(post).toHaveBeenCalledExactlyOnceWith({ type: "newsnext.widget.theme", version: 1, theme: "purple" }, "*")
+  expect(post).toHaveBeenCalledTimes(2)
+  frame!.dispatchEvent(new Event("load"))
+  expect(post).toHaveBeenCalledTimes(2)
   post.mockClear()
   mocks.catalog.mockResolvedValue([{ ...customManifest, color: "teal" }])
   await client.invalidateQueries({ queryKey: ["widget-catalog"] })
@@ -298,7 +302,7 @@ it("retains the active document across entry, exit and resizing, then disposes i
   const slot = root.querySelector("[data-board-item-id=placed]")!
   const frame = slot.querySelector("iframe")!
   const post = vi.spyOn(frame.contentWindow!, "postMessage")
-  frame.dispatchEvent(new Event("load"))
+  signalWidgetReady(frame)
   expect(slot.querySelector(".widget-resize-handle")).toBeNull()
   setEntered(true)
   flush()

@@ -11,18 +11,6 @@ import (
 	"testing"
 )
 
-func TestWidgetHTMLIncludesThemeBridge(t *testing.T) {
-	for _, head := range []string{"", `<link rel="stylesheet" href="/widgets/newsnext.css">`} {
-		body, err := rewriteWidgetHTML([]byte("<html><head>" + head + "</head><body></body></html>"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Count(string(body), `/widgets/newsnext.css`) != 1 || strings.Count(string(body), `<script src="/widgets/theme.js"></script>`) != 1 {
-			t.Fatalf("missing or duplicate Widget resources: %s", body)
-		}
-	}
-}
-
 func TestRadarWebEntry(t *testing.T) {
 	app := browserTestApp(t)
 	web := t.TempDir()
@@ -55,7 +43,7 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(web, "widgets"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(web, "widgets", "newsnext.js"), nil, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(web, "widgets", "lit.js"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
 	app.Config.WebDirectory = web
@@ -83,7 +71,7 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 				t.Fatalf("incorrect LiveCard socket origin on %s: %s", path, policy)
 			}
 		}
-		response, err := client.Get(app.URL() + "/widgets/newsnext.js")
+		response, err := client.Get(app.URL() + "/widgets/lit.js")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,4 +95,85 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 		t.Fatal("Web port did not change")
 	}
 	checkPage()
+}
+
+func TestWidgetElementFilesAndRevision(t *testing.T) {
+	app := browserTestApp(t)
+	web := t.TempDir()
+	app.Config.WebDirectory = web
+	dir := filepath.Join(app.Config.Widgets, "sample")
+	write := func(path, body string) {
+		t.Helper()
+		if err := writePrivateBytes(path, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(web, "widgets", "element.html"), "<html><head></head><body><newsnext-widget></newsnext-widget></body></html>")
+	write(filepath.Join(web, "widgets", "lit.js"), "export class WidgetElement {}")
+	write(filepath.Join(dir, "index.html"), "private")
+	write(filepath.Join(dir, "data.js"), "private")
+	write(filepath.Join(dir, "view.js"), "export default class First {}")
+	write(filepath.Join(dir, "widget.json"), `{"title":"Sample","view":{"entry":"index.html"}}`)
+	if _, err := app.widgets.manifest(dir); err == nil {
+		t.Fatal("unexpected local document entry")
+	}
+	write(filepath.Join(dir, "widget.json"), `{"title":"Sample","view":{"entry":"data.js"}}`)
+	if _, err := app.widgets.manifest(dir); err == nil {
+		t.Fatal("unexpected public script entry")
+	}
+	write(filepath.Join(dir, "widget.json"), `{"title":"Sample","view":{"entry":"view.js"},"actions":{"save":"./view.js#save"}}`)
+	if _, err := app.widgets.manifest(dir); err == nil || !strings.Contains(err.Error(), "public view files") {
+		t.Fatalf("view overlaps private Action: %v", err)
+	}
+	write(filepath.Join(dir, "assets", "helper.js"), "export {}")
+	write(filepath.Join(dir, "widget.json"), `{"title":"Sample","loader":{"type":"custom","load":"./assets/helper.js#load"},"view":{"entry":"view.js"}}`)
+	if _, err := app.widgets.manifest(dir); err == nil || !strings.Contains(err.Error(), "public view files") {
+		t.Fatalf("loader overlaps public assets: %v", err)
+	}
+	write(filepath.Join(dir, "widget.json"), `{"title":"Sample","view":{"entry":"view.js"}}`)
+	read := func() Object {
+		t.Helper()
+		if err := app.widgets.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range app.widgets.Entries() {
+			if item["id"] == "sample" {
+				return item
+			}
+		}
+		t.Fatal("module view was not registered")
+		return nil
+	}
+	before := read()
+	if before["url"] != "/widgets/sample/index.html" {
+		t.Fatal(before["url"])
+	}
+	for path, expected := range map[string]string{"sample/index.html": "<newsnext-widget>", "sample/view.js": "class First", "lit.js": "WidgetElement", "sample/assets/helper.js": "export {}", "sample/data.js": "", "sample/widget.json": "", "newsnext.js": ""} {
+		response, err := http.Get(app.URL() + "/widgets/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if expected == "" {
+			if response.StatusCode != http.StatusNotFound {
+				t.Fatalf("exposed %s", path)
+			}
+			continue
+		}
+		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), expected) || !strings.Contains(response.Header.Get("Content-Security-Policy"), "connect-src 'none'") {
+			t.Fatalf("unexpected response for %s: %s", path, body)
+		}
+		if strings.HasSuffix(path, ".js") && !strings.HasPrefix(response.Header.Get("Content-Type"), "text/javascript") {
+			t.Fatal(response.Header)
+		}
+	}
+	write(filepath.Join(dir, "view.js"), "export default class Second {}")
+	after := read()
+	if before["viewRevision"] == after["viewRevision"] || before["dataRevision"] != after["dataRevision"] {
+		t.Fatal("view changes must invalidate only the document")
+	}
 }

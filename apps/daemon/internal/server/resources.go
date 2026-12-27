@@ -1,9 +1,7 @@
 package server
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"os"
@@ -13,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/MoeForge/moego/regexp"
-	"golang.org/x/net/html"
 )
 
 var appBoardRoute = regexp.MustCompile(`^/board/[^/]+/?$`)
@@ -75,40 +72,6 @@ func acceptedEncodings(header string) []string {
 	}
 	return result
 }
-func rewriteWidgetHTML(body []byte) ([]byte, error) {
-	tokenizer := html.NewTokenizer(bytes.NewReader(body))
-	result := bytes.Buffer{}
-	linked := false
-	for {
-		kind := tokenizer.Next()
-		if kind == html.ErrorToken {
-			if tokenizer.Err() == io.EOF {
-				return result.Bytes(), nil
-			}
-			return nil, tokenizer.Err()
-		}
-		if kind == html.StartTagToken || kind == html.SelfClosingTagToken {
-			token := tokenizer.Token()
-			if token.Data == "link" {
-				for _, attribute := range token.Attr {
-					if attribute.Key == "href" && attribute.Val == "/widgets/newsnext.css" {
-						linked = true
-					}
-				}
-			}
-		}
-		if kind == html.EndTagToken {
-			name, _ := tokenizer.TagName()
-			if string(name) == "head" {
-				if !linked {
-					result.WriteString(`<link rel="stylesheet" href="/widgets/newsnext.css">`)
-				}
-				result.WriteString(`<script src="/widgets/theme.js"></script>`)
-			}
-		}
-		result.Write(tokenizer.Raw())
-	}
-}
 func (w *webServer) resource(response http.ResponseWriter, request *http.Request, origin string) {
 	if request.Method != "GET" && request.Method != "HEAD" {
 		response.WriteHeader(405)
@@ -118,7 +81,7 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	widget := strings.HasPrefix(path, "/widgets/")
 	if widget {
 		resource := strings.TrimPrefix(path, "/widgets/")
-		shared := resource == "newsnext.js" || resource == "newsnext.css" || resource == "theme.js" || resource == "themes.css"
+		shared := resource == "lit.js" || resource == "newsnext.css" || resource == "themes.css"
 		var file string
 		var err error
 		if shared {
@@ -142,7 +105,7 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		}
 		resources := origin + "/widgets/"
 		response.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' "+resources+" data: blob:; script-src 'self' "+resources+" 'unsafe-inline'; style-src 'self' "+resources+" 'unsafe-inline'; connect-src 'none'")
-		w.serveResource(response, request, file, shared, strings.HasSuffix(file, ".html"), 16<<20)
+		w.serveResource(response, request, file, shared, 16<<20)
 		return
 	}
 	route := path == "/" || path == "/index.html" || appBoardRoute.MatchString(path)
@@ -178,9 +141,9 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		cache = "public, max-age=31536000, immutable"
 	}
 	response.Header().Set("Cache-Control", cache)
-	w.serveResource(response, request, file, true, false, 128<<20)
+	w.serveResource(response, request, file, true, 128<<20)
 }
-func (w *webServer) serveResource(response http.ResponseWriter, request *http.Request, path string, compressed, rewrite bool, limit int64) {
+func (w *webServer) serveResource(response http.ResponseWriter, request *http.Request, path string, compressed bool, limit int64) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		http.NotFound(response, request)
@@ -200,7 +163,7 @@ func (w *webServer) serveResource(response http.ResponseWriter, request *http.Re
 			selected, encoding = path, choice
 			break
 		}
-		if !compressed || rewrite || request.Header.Get("Range") != "" {
+		if !compressed || request.Header.Get("Range") != "" {
 			continue
 		}
 		suffix := ".br"
@@ -218,23 +181,6 @@ func (w *webServer) serveResource(response http.ResponseWriter, request *http.Re
 	}
 	if encoding != "identity" {
 		response.Header().Set("Content-Encoding", encoding)
-	}
-	if rewrite {
-		body, err := readBounded(path, limit)
-		if err != nil {
-			http.Error(response, "Could not load Widget resource", 500)
-			return
-		}
-		body, err = w.documents.rewrite(body)
-		if err != nil {
-			http.Error(response, "Could not load Widget document", 500)
-			return
-		}
-		response.Header().Set("Content-Length", strconv.Itoa(len(body)))
-		if request.Method != "HEAD" {
-			response.Write(body)
-		}
-		return
 	}
 	file, err := os.Open(selected)
 	if err != nil {

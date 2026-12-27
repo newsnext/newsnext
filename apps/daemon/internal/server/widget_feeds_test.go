@@ -32,8 +32,8 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		if name != "none" {
 			install(dir, name)
 		}
-		write(dir, "widget.json", `{"title":"Test","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"index.html"},"actions":{"check":"./widget.js#check"}}`)
-		write(dir, "index.html", "<html></html>")
+		write(dir, "widget.json", `{"title":"Test","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"},"actions":{"check":"./widget.js#check"}}`)
+		write(dir, "view.js", "export {}")
 		write(dir, "widget.js", `export async function load(_, {client}) {
    const read = feedId => client.actions.feed.load({feedId,params:{label:"news"}})
    const [a,b] = await Promise.all([read("recent"),read("shared:recent")])
@@ -79,7 +79,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 			t.Fatal("served backend through symlink")
 		}
 	}
-	for _, name := range []string{"index.html", "assets/view.js"} {
+	for _, name := range []string{"view.js", "assets/view.js"} {
 		if _, err := app.widgets.ViewFile("first", name); err != nil {
 			t.Fatal(err)
 		}

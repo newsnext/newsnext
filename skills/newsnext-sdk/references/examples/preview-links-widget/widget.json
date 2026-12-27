@@ -11,6 +11,6 @@
     }
   },
   "view": {
-    "entry": "index.html"
+    "entry": "view.js"
   }
 }

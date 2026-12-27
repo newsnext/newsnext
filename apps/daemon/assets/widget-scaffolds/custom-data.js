@@ -1,4 +1,4 @@
-// Sample rows for the custom view in index.html. Replace this with real
+// Sample rows for the custom view in view.js. Replace this with real
 // data logic; the view reads `observations.rows` from the data payload.
 export async function load() {
   return {

@@ -78,7 +78,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       if (typeof candidate.url !== "string")
         throw new TypeError("Custom Widget UI requires an entry URL")
       url = new URL(candidate.url)
-      if (url.origin !== expectedOrigin || (!url.pathname.startsWith(`/widgets/${candidate.id}/`) || !url.pathname.endsWith(".html"))) {
+      if (url.origin !== expectedOrigin || url.pathname !== `/widgets/${candidate.id}/index.html`) {
         throw new Error(`Widget '${candidate.id}' has an invalid entry URL`)
       }
     } else if (candidate.url !== undefined) {

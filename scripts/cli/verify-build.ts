@@ -46,14 +46,17 @@ try {
   for (const preset of widgetCreatePresets) {
     await cli(["widget", "create", preset, "--preset", preset], false)
     assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
+    const directory = join(root, "widgets", preset)
+    const definition = await Bun.file(join(directory, "widget.json")).json()
+    if (preset === "custom" || preset === "view-only") {
+      assert.equal(definition.view.entry, "view.js")
+      assert.match(await Bun.file(join(directory, "view.js")).text(), /extends WidgetElement/)
+    }
     if (preset === "custom" || preset === "word-cloud") {
-      const directory = join(root, "widgets", preset)
-      const definition = await Bun.file(join(directory, "widget.json")).json()
       assert.equal(definition.loader.load, "./data.js#load")
       assert(await Bun.file(join(directory, "data.js")).exists())
     }
     if (preset === "view-only") {
-      const definition = await Bun.file(join(root, "widgets", preset, "widget.json")).json()
       assert.equal("loader" in definition, false)
       assert.equal("on" in definition, false)
     }
@@ -73,10 +76,14 @@ try {
   const { result: widgets } = await catalog.json() as { result: { id: string, url?: string }[] }
   const custom = widgets.find(widget => widget.id === "custom")!.url!
   assert.equal(custom, `${webUrl}/widgets/custom/index.html`)
-  for (const path of [`${webUrl}/widgets/newsnext.css`, `${webUrl}/widgets/newsnext.js`, custom]) {
+  for (const path of [`${webUrl}/widgets/newsnext.css`, `${webUrl}/widgets/lit.js`, `${webUrl}/widgets/custom/view.js`, custom]) {
     const response = await fetch(path)
     assert.equal(response.status, 200, path)
-    assert.ok((await response.text()).length > 0, path)
+    const body = await response.text()
+    assert.ok(body.length > 0, path)
+    if (path === custom) {
+      assert.ok(body.includes("/widgets/newsnext.css") && body.includes("/widgets/lit.js") && body.includes("./view.js"))
+    }
   }
   connection = await browser(endpoint, "one", async (method, params) => {
     const request = (params as { request: { name: string } }).request

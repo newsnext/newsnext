@@ -33,7 +33,6 @@ type radarSession struct {
 }
 type webServer struct {
 	retired                           chan struct{}
-	documents                         htmlCache
 	app                               *Server
 	mu                                sync.RWMutex
 	configureMu                       sync.Mutex

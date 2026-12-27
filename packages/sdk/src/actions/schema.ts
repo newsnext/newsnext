@@ -17,7 +17,7 @@ export const TargetBoardIdParam = describedId("Destination Board identifier.")
 export const CardIdParam = describedId("LiveCard identifier.")
 export const CardIdArrayParam = Type.Array(CardIdParam, { uniqueItems: true, description: "LiveCard identifiers in order." })
 export const LiveWidgetIdParam = describedId("LiveWidget instance identifier, not the Widget definition ID.")
-export const WidgetIdParam = describedId("Widget definition ID (e.g. \"snake\"); the running instance ID is liveWidgetId.")
+export const WidgetIdParam = describedId("Widget definition ID (the folder name under widgets/). Use liveWidgetId for an instance.")
 export const SourceIdParam = describedId("Source platform ID (e.g. \"x\"); use source.list to discover its Feeds.")
 export const FeedIdParam = describedId("Qualified Feed ID (e.g. \"x:list\").")
 

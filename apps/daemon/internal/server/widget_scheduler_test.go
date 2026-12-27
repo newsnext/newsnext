@@ -104,10 +104,10 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if _, err := app.widgets.manifest(directory); err == nil {
 		t.Fatal("Accepted widget without data or view")
 	}
-	if err := writePrivate(filepath.Join(directory, "index.html"), "<p>View</p>"); err != nil {
+	if err := writePrivate(filepath.Join(directory, "view.js"), "export {}"); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "View", "view": Object{"entry": "index.html"}}); err != nil {
+	if err := writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "View", "view": Object{"entry": "view.js"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.widgets.Refresh(t.Context()); err != nil {
@@ -132,7 +132,7 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if err != nil || manifest["on"] != nil || manifest["loader"] != nil {
 		t.Fatalf("View-only widget acquired data configuration: %v %v", manifest, err)
 	}
-	if err := writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "View", "view": Object{"entry": "index.html"}, "on": Object{}}); err != nil {
+	if err := writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "View", "view": Object{"entry": "view.js"}, "on": Object{}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.widgets.manifest(directory); err == nil {

@@ -9,7 +9,7 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 
 - A Widget owns its backend modules, optional private `source.json` and
   instance Actions. Reserve `assets/` for public view files. Serve the
-  declared icon and HTML entry directly. Do not serve backend files.
+  declared icon and public `view.js` module directly. Keep backend files private.
 - Only backend calls can resolve bare Feed IDs. Use the Widget directory
   selected by the host. Keep private Feed permissions, credentials and
   cache identity separate from the Widget and all other Sources.
@@ -49,19 +49,31 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 
 ## Sandbox and state
 
-Serve custom frames from `/widgets/<id>/...` without native credentials. Follow
-the [view protocol](../skills/newsnext-sdk/references/widget-authoring.md#custom-html-views).
-Keep the layout measurable until the first non-loading render, then reveal it
-and keep it visible through later refreshes. Render status once in the shared
-bottom layer. A fill request follows the panel height across resizes.
+Custom views declare `view.entry` as `view.js`. Serve the host's static
+`widgets/element.html` at `/widgets/<id>/index.html`. Fingerprint the view module
+for remounts. Bundle Lit and the frame bridge in `/widgets/lit.js`, outside the
+Board entry graph. Use [Light DOM](../skills/newsnext-sdk/references/widget-authoring.md#lit-views)
+inside each sandbox without native credentials.
 
-The injected bridge sends `newsnext.widget.theme.ready`. Reply with
-`newsnext.widget.theme` (version 1) and the container's theme name. Resend on
-frame load and container color changes, including edit previews. Theme updates
-must preserve the frame and avoid resending data. Validate the name and change
-only the theme classes on the document root. Generate `/widgets/themes.css`
-from the shared UI palette, spacing and corner tokens with `assets:generate`
-and verify it with `assets:check`.
+Once the element connects, it registers its listeners and posts
+`newsnext.widget.ready` (version 1). The host verifies the sender and sends the
+current theme and data. Subsequent theme changes send only
+`newsnext.widget.theme`. Keep the document mounted, validate the theme name and
+change only theme classes on the root. Generate `/widgets/themes.css` from the
+shared UI palette, spacing and corner tokens with `assets:generate` and verify
+it with `assets:check`.
+
+Use the Lit `FrameController` for host messages, link previews and size reporting.
+Bind frame listeners on connection and release them on disconnect. Deliver the
+inactive transition once so the view can pause its work. Keep the layout
+measurable until the first active, non-loading render, then keep it visible
+through refreshes. Reveal content from `hostUpdated()` because `updateComplete`
+also resolves for skipped updates. Measure on mount and resume, then observe
+changes. Filling views report zero so the iframe follows the panel height.
+
+The host owns scrolling and the shared status layer. Catch synchronous Lit
+update failures at the Widget root, including updates caused by local state.
+Report the failure to the host and clear it on a successful active render.
 
 Bind `/api/widget` calls to the mounted frame. Derive iframe Action types and
 daemon permissions from `widgetQueryActions`. Keep other placements' loader calls

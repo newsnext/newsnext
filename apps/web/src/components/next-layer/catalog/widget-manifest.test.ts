@@ -49,6 +49,7 @@ describe("parseWidgetCatalog", () => {
     for (const url of [
       "https://example.com/widgets/feed/index.html",
       `${SERVER_URL}/widgets/other/index.html`,
+      `${SERVER_URL}/widgets/feed/other.html`,
       `${SERVER_URL}/widgets/feed/view.js`,
       `${SERVER_URL}/index.html`,
     ]) {
@@ -79,7 +80,7 @@ describe("parseWidgetCatalog", () => {
 
 describe("built-in Widget UI", () => {
   const widget = { ...manifest, view: { preset: "live-card", query: "items" } } as const
-  it("accepts a built-in Widget without an HTML entry", () => {
+  it("accepts a built-in Widget without a frame URL", () => {
     const [parsed] = parseWidgetCatalog([widget], SERVER_URL)
     expect(parsed?.view).toEqual(widget.view)
     expect(parsed?.url).toBeUndefined()

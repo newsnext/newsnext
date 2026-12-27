@@ -55,7 +55,7 @@ describe("portable manifest schemas", () => {
     ] as const) {
       const loader = { type: "custom", load }
       const feed = { loader, network: [] }
-      const action = { title: "Test", actions: { run: load }, view: { entry: "index.html" } }
+      const action = { title: "Test", actions: { run: load }, view: { entry: "view.js" } }
       expect(firstJsonSchemaIssue(feedConfigSchema, feed) === undefined).toBe(valid)
       expect(firstJsonSchemaIssue(feedConfigSchema, { ...feed, loader: { type: "rss", request: load } }) === undefined).toBe(valid)
       expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Test", loader }) === undefined).toBe(valid)
@@ -180,7 +180,6 @@ describe("portable manifest schemas", () => {
       [sourceManifestSchema, "html-source/example.json"],
       [widgetManifestSchema, "preview-links-widget/widget.json"],
       [widgetManifestSchema, "word-cloud-widget/widget.json"],
-      [widgetManifestSchema, "custom-html-widget/widget.json"],
     ] as const
 
     for (const [schema, path] of manifests) {
@@ -198,12 +197,14 @@ it("validates Widget event declarations and explicit capabilities", () => {
   }
   expect(firstJsonSchemaIssue(widgetManifestSchema, definition)).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { ...definition, on: {} })).toBeUndefined()
-  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "index.html" } })).toBeUndefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Clock", view: { entry: "view.js" } })).toBeUndefined()
   for (const value of [
     { title: "Empty" },
-    { title: "Clock", view: { entry: "index.html" }, on: {} },
-    { title: "Clock", view: { entry: "index.html" }, on: { visible: {} } },
-    { title: "Clock", view: { entry: "index.html" }, on: { schedule: [{ cron: "*/5 * * * *", timezone: "UTC" }] } },
+    { title: "Legacy document", view: { entry: "index.html" } },
+    { title: "Backend script", view: { entry: "data.js" } },
+    { title: "Clock", view: { entry: "view.js" }, on: {} },
+    { title: "Clock", view: { entry: "view.js" }, on: { visible: {} } },
+    { title: "Clock", view: { entry: "view.js" }, on: { schedule: [{ cron: "*/5 * * * *", timezone: "UTC" }] } },
     { ...definition, on: { manual: {} } },
     { ...definition, on: { unknown: {} } },
     { ...definition, on: { visible: { interval: "five minutes" } } },
@@ -222,7 +223,7 @@ it("validates Widget event declarations and explicit capabilities", () => {
 it("keeps instance capabilities in Widget views and validates local action exports", () => {
   const params = { cards: { type: "liveCards", title: "Cards", default: { type: "board" } } }
   const actions = { increment: "./local/counter.ts#increment" }
-  const widget = { title: "Counter", params, actions, view: { entry: "./index.html" } }
+  const widget = { title: "Counter", params, actions, view: { entry: "view.js" } }
   expect(firstJsonSchemaIssue(widgetManifestSchema, widget)).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, actions: { increment: "../other.ts#x" } })).toBeDefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, view: { preset: "live-card" } })).toBeDefined()

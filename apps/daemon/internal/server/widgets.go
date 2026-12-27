@@ -117,7 +117,7 @@ func (i *widgets) manifest(directory string) (Object, error) {
 		manifest[key] = view[key]
 		delete(view, key)
 	}
-	custom := text(view["entry"]) != ""
+	custom := view["entry"] == "view.js"
 	if icon := text(manifest["icon"]); icon != "" {
 		icon = strings.TrimPrefix(icon, "./")
 		if _, err := safeFile(directory, icon); err != nil {
@@ -129,9 +129,6 @@ func (i *widgets) manifest(directory string) (Object, error) {
 		for name := range normalized {
 			view["query"] = name
 		}
-	}
-	if custom {
-		view["entry"] = strings.TrimPrefix(text(view["entry"]), "./")
 	}
 	if len(view) > 0 && !custom && (manifest["loader"] == nil || data["type"] == "history" && normalized[text(view["query"])] == nil) {
 		return nil, invalid("Invalid Widget view query")
@@ -147,19 +144,29 @@ func (i *widgets) manifest(directory string) (Object, error) {
 	return manifest, checkWidgetFiles(directory, manifest)
 }
 func checkWidgetFiles(directory string, manifest Object) error {
-	for _, ref := range object(manifest["actions"]) {
-		if _, err := safeFile(directory, widgetModule(ref)); err != nil {
+	entry := text(object(manifest["view"])["entry"])
+	if entry != "" {
+		if _, err := safeFile(directory, entry); err != nil {
 			return err
 		}
 	}
-	for _, file := range []string{widgetModule(object(manifest["loader"])["load"]), text(object(manifest["view"])["entry"])} {
-		if file != "" {
-			if _, err := safeFile(directory, file); err != nil {
-				return err
-			}
+	checkBackend := func(ref any) error {
+		file := widgetModule(ref)
+		if file == "" {
+			return nil
+		}
+		if entry != "" && (file == entry || strings.HasPrefix(file, "assets/")) {
+			return invalid("Widget backend modules cannot be public view files")
+		}
+		_, err := safeFile(directory, file)
+		return err
+	}
+	for _, ref := range object(manifest["actions"]) {
+		if err := checkBackend(ref); err != nil {
+			return err
 		}
 	}
-	return nil
+	return checkBackend(object(manifest["loader"])["load"])
 }
 func widgetDataFiles(manifest Object) []string {
 	loader := object(manifest["loader"])
@@ -242,13 +249,13 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		if icon := text(manifest["icon"]); icon != "" {
 			entry["icon"] = "/widgets/" + id + "/" + icon
 		}
-		if text(object(manifest["view"])["entry"]) != "" {
-			body, err := readBounded(filepath.Join(directory, text(object(manifest["view"])["entry"])), 16<<20)
+		if viewFile := text(object(manifest["view"])["entry"]); viewFile != "" {
+			body, err := readBounded(filepath.Join(directory, viewFile), 16<<20)
 			if err != nil {
 				continue
 			}
 			entry["viewRevision"] = fingerprint("widget-view", []any{manifest["view"], body})
-			entry["url"] = "/widgets/" + id + "/" + text(object(manifest["view"])["entry"])
+			entry["url"] = "/widgets/" + id + "/index.html"
 		} else {
 			entry["viewRevision"] = fingerprint("widget-view", manifest["view"])
 			entry["view"] = manifest["view"]
@@ -315,6 +322,10 @@ func (i *widgets) ViewFile(id, name string) (string, error) {
 	i.mu.RUnlock()
 	if definition == nil || name == "" {
 		return "", os.ErrNotExist
+	}
+	// Module views use a host-owned document. Never serve a local HTML file in its place.
+	if entry == "view.js" && name == "index.html" {
+		return safeFile(i.app.Config.WebDirectory, "widgets/element.html")
 	}
 	// The Widget directory also contains private manifests and backend code.
 	asset := entry != "" && strings.HasPrefix(name, "assets/")
@@ -849,12 +860,12 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 			manifest["on"] = Object{}
 		}
 	case "custom", "view-only":
-		manifest["view"] = Object{"entry": "index.html"}
+		manifest["view"] = Object{"entry": "view.js"}
 		if preset == "custom" {
-			scaffolds["index.html"] = "custom-view.html"
+			scaffolds["view.js"] = "custom-view.js"
 			scaffolds["data.js"] = "custom-data.js"
 		} else {
-			scaffolds["index.html"] = "view-only.html"
+			scaffolds["view.js"] = "view-only.js"
 		}
 	case "word-cloud":
 		manifest["color"] = "teal"

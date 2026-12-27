@@ -15,8 +15,8 @@ newsnext widget create keyword-watch --preset data-only
 | `live-card` (default) | Manifest with a built-in LiveCard view and `latest` query |
 | `data-only`           | Manifest without a view                                   |
 | `word-cloud`          | Manifest and sample `data.js`                             |
-| `view-only`           | Manifest and `index.html`, no data pipeline               |
-| `custom`              | Manifest, sample `data.js`, and `index.html`              |
+| `view-only`           | Manifest and `view.js`, no data pipeline                  |
+| `custom`              | Manifest, sample `data.js`, and `view.js`                 |
 
 The command prints the directory, whose name is the `widgetId`. Replacing files
 requires `--force`. Declare scripts with `loader.load` and custom views with `view.entry`. Files alone do not enable capabilities.
@@ -50,7 +50,7 @@ Data-only background Widgets use declared parameter defaults; use explicit query
 or trigger card scopes when there is no Board placement. Their results are read
 through `client.widgets.readSnapshot(...)`. Only Widgets with a view can be placed.
 
-For view-only Widgets, declare `view: { "entry": "index.html" }` and omit `loader`.
+For view-only Widgets, use `"view": { "entry": "view.js" }` and omit `loader`.
 Local animations and clocks do not require daemon execution or refresh triggers.
 
 ## Loaders
@@ -62,8 +62,8 @@ Widget loaders and instance Actions share the Widget's `baseUrl`, `secrets`,
 [command grants](source-authoring.md#local-commands). Omit `network`
 for local computation. Put reusable logic in ordinary modules.
 Widget backends can also call [Plugin Actions](plugins.md) through the injected
-`client.actions`. The Plugin owns its network permissions. Custom HTML calls
-its own instance Actions to invoke backend code.
+`client.actions`. The Plugin owns its network permissions. Custom views call
+their own instance Actions to invoke backend code.
 
 ### Loading Feeds
 
@@ -149,7 +149,7 @@ as entries with `position` and `value`, preserving card and Feed metadata.
 Forward a single collection unchanged to keep its original positions. For a
 new ranking assembled from multiple collections, omit `position` on the new
 entries. The host numbers the new order before applying block rules.
-Preserve envelopes when passing History results to preview links. Custom HTML
+Preserve envelopes when passing History results to preview links. Custom
 views receive the loader's JSON value, including arrays, scalars and null.
 Preserve original millisecond `publishedAt`; collection time is a separate fact.
 
@@ -217,7 +217,7 @@ Declare business settings in top-level `params` using the shared
 }
 ```
 
-Resolved values reach `data.js` as `params` and custom HTML in data messages.
+Resolved values reach `data.js` as `params` and the view as `this.params`.
 Use the script to choose SDK query arguments or transform manifest results.
 `select` values are strings. The daemon validates types, bounds, and options.
 
@@ -324,7 +324,7 @@ For an interactive view, declare named exports inside the Widget directory.
 {
   "title": "Counter",
   "actions": { "increment": "./counter.ts#increment" },
-  "view": { "entry": "index.html" }
+  "view": { "entry": "view.js" }
 }
 ```
 
@@ -336,26 +336,40 @@ export async function increment(input, { storage }) {
 }
 ```
 
-In the entry document use a module script.
+In `view.js`, read placement storage when the view first renders. The host
+calls `storageChanged(keys)` after changes to this placement. Use the same
+method to refresh any affected local state.
 
 ```js
-import { widget } from "/widgets/newsnext.js"
+import { html, widget, WidgetElement } from "/widgets/lit.js"
 
-await widget.ready()
-const button = document.body.appendChild(document.createElement("button"))
-const render = async () => { button.textContent = String(await widget.storage.get("count") ?? 0) }
-button.onclick = () => widget.actions.execute("increment", { step: 1 })
-const unsubscribe = widget.on("storage", render)
-await render()
+export default class extends WidgetElement {
+  static properties = { count: { state: true } }
+
+  firstUpdated() {
+    this.loadCount()
+  }
+
+  storageChanged(keys) {
+    if (keys.includes("count")) this.loadCount()
+  }
+
+  async loadCount() {
+    this.count = await widget.storage.get("count") ?? 0
+  }
+
+  render() {
+    return html`<button @click=${() => widget.actions.execute("increment", { step: 1 })}>
+      ${this.count ?? "…"}
+    </button>`
+  }
+}
 ```
 
-The view exposes `id`, `liveWidgetId`, `params`, `data`, `status`, `theme`,
-`layout`, `visible` and `refresh()`. Subscribe to `data`, `params`, `theme`,
-`resize`, `visible`, `hidden` or `storage`. Call the returned function to
-unsubscribe. Storage events contain changed keys. Both views and Actions use
-`storage.get/set/delete`. Missing keys return null. JSON storage is limited to
-1 MiB and 1024 keys per instance, travels with Boards in backups, and is
-removed when the placement is deleted. Keep credentials in declared secrets.
+Both views and Actions use `storage.get/set/delete`. Missing keys return null.
+JSON storage is limited to 1 MiB and 1024 keys per instance, travels with Boards
+in backups, and is removed when the placement is deleted. Keep credentials in
+declared secrets.
 
 An Action receives `(input, ctx)` with `widgetId`, `liveWidgetId`, resolved
 `params`, `storage`, `client` and Source network helpers. Its storage writes
@@ -370,49 +384,78 @@ history and a cache shared by instances of the same Widget. Workspace
 mutations are unavailable. The view's SDK client can only discover and
 execute permitted built-in queries. Keep helper modules inside the Widget.
 
-## Custom HTML views
+## Lit views
 
-Put view dependencies such as JavaScript, styles and images under `assets/`.
-The host serves only that directory, the declared entry document and the
-declared icon. Keep backend files outside `assets/`.
-
-Start from the [HTML example](examples/custom-html-widget/index.html) and its
-[manifest](examples/custom-html-widget/widget.json). Render only the content.
-The host provides the shell, header, refresh control, status layer, scrolling
-and 16px padding. Keep the document transparent and remove outer margins and
-padding from the document and content root.
-
-Use the injected `/widgets/newsnext.css` tokens and `nn-*` components.
-`--accent`, `--accent-wash` and `--color-theme-100` through `--color-theme-900`
-follow the container's theme automatically, including in manual views.
-Use CSS variables in SVG and read their current values when drawing on Canvas.
-Light and dark modes follow the container's `color-scheme`.
-
-Prefer the managed runtime:
+For a custom view, set `"view": { "entry": "view.js" }`. Write a plain JS
+module at the Widget root. The host supplies the document, Lit and element
+registration inside the sandbox. No local packages or build step are needed.
+Keep any public helpers under `assets/`. Keep backend code outside that directory.
 
 ```js
-import { createView } from "/widgets/newsnext.js"
+import { css, html, WidgetElement } from "/widgets/lit.js"
+
+export default class extends WidgetElement {
+  static properties = { expanded: { state: true } }
+  static styles = css`
+    button { color: var(--accent); }
+  `
+
+  constructor() {
+    super()
+    this.expanded = false
+  }
+
+  toggle() {
+    this.expanded = !this.expanded
+  }
+
+  render() {
+    const rows = this.data?.observations?.rows ?? []
+    const visible = this.expanded ? rows : rows.slice(0, 3)
+    return html`
+      <ol>${visible.map(row => html`<li>${row.label} ${row.value}</li>`)}</ol>
+      ${rows.length > 3 ? html`
+        <button aria-expanded=${String(this.expanded)} @click=${this.toggle}>
+          ${this.expanded ? "Show less" : "Show all"}
+        </button>` : null}
+    `
+  }
+}
 ```
 
-It handles host messaging and grid layout, passing payload, measured box, and
-grid span to the view. For manual integration, use protocol version 1:
+- The root uses Light DOM. Injected tokens and `nn-*` classes apply directly.
+  `static styles` applies to this iframe. Target `newsnext-widget` for the root.
+  Use `static fill = true` for a panel-height view. Otherwise let the host scroll.
+- Read `this.data`, `this.params`, `this.active` and `this.frame` (including
+  grid `layout.width` and `layout.height`, pixel `width` and `height`, `status`, `stale`, `refreshedAt`, `error`, and
+  `errors`). Data can be absent on the first load. Keep saved data visible on errors.
+- Initialize reactive state in the constructor. A class field with the same
+  name would hide Lit’s accessor. Keep `render()` a function of state. For
+  clocks, refresh a reactive timestamp when the view becomes active and
+  advance it from a timer. Use `willUpdate(changed)` for derived values.
+  Use `updated(changed)` to report status or react to
+  `changed.has("active")`. Stop timers when inactive. Release resources on
+  disconnect and call `super.disconnectedCallback()`.
+- Use `map` for simple rows. Import `repeat` from the same module for reordered
+  lists with unique, stable keys. Use `this.previewLink("news", index)` inside
+  templates for [item previews](#standard-item-preview-links).
+- Put the outer `<svg>` in an `html` template. Use `svg` for dynamic SVG fragments
+  inside it. For expensive chart layouts use `guard` with every relevant input,
+  including width, height and displayed values. Host messages clone the data,
+  so an object identity alone cannot identify an unchanged series.
+- The same module exports `nothing` and `widget` for [instance operations](#livewidget-state-and-actions).
+  The host supplies `this.frame.widgetId` and, for a saved placement,
+  `this.frame.liveWidgetId`.
 
-| Direction                                 | Message                                                                                                             |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| View → host after installing its listener | `{ type: "newsnext.widget.ready", version: 1 }`                                                                     |
-| Host → view on load or state change       | `{ type: "newsnext.widget.data", version: 1, widgetId, liveWidgetId, status, stale, active, data, params, layout }` |
-| View → host content status                | `{ type: "newsnext.widget.status", version: 1, message }`; null clears it                                           |
-| View → host measured height               | `{ type: "newsnext.widget.size", version: 1, height }`                                                              |
+Render only the content. The host provides the header, refresh control, status
+layer, scrolling and outer padding. Use `this.reportStatus(message)` to
+report empty or invalid data and pass `null` to clear it. The host measures
+content after Lit updates. Leave scrolling to the host.
 
-Pause timers, animation and audio while `active === false`, including when the
-card is flipped. Keep saved content visible when a refresh fails.
-
-Check `event.source === window.parent`. `status` is `loading`, `ready`, or
-`error`; required `layout` contains integer width/height in half-LiveCard units
-(width ≥2, height ≥1). The host owns
-scrolling: report content height and keep document/root overflow hidden, with
-no viewport-height or nested scroll containers. For a view that fills the panel,
-send `height: 0` with `fill: true`. Links may open in new tabs.
+Use CSS variables such as `--accent`, `--accent-wash` and `--color-theme-400`.
+They follow the container automatically. For Canvas, read computed colors
+when `changed.has("theme")` in `updated(changed)` and handle changes to the
+system color scheme. Light and dark modes follow `color-scheme`.
 
 For active SDK calls inside the iframe, bundle
 `import { createClient } from "@newsnext/sdk/widget"`. The client inherits its
@@ -428,26 +471,10 @@ Abort, unmount, or disconnect cancels active requests.
 
 ### Standard item preview links
 
-Use the shared component from the managed runtime. It creates an ordinary link
-with LiveCard hover preview, pictures, Markdown and expanded dialog:
-
-```js
-createView({
-  root: document.getElementById("root"),
-  render({ root, data, previewLink }) {
-    const list = document.createElement("ul")
-    for (const [index] of (data?.news?.items ?? []).entries()) {
-      const row = document.createElement("li")
-      row.append(previewLink("news", index))
-      list.append(row)
-    }
-    root.replaceChildren(list)
-  },
-})
-```
-
-`previewLink(query, index, label?)` addresses `data[query].items[index]`; omitted
-label uses the article title. An entry is
+Use `this.previewLink(query, index, label?)` in a Lit template for a normal link
+with LiveCard hover preview, pictures, Markdown and the expanded dialog.
+The link addresses `this.data[query].items[index]`. Omit the label to use the
+article title. An entry is
 `{ value: NewsItem, metadata?: FeedMetadata, feedId?: string }`, matching History
 query output. Preserve the envelope when transforming results. For an aggregate
 or AI report, keep each original item once in a separate named query:
@@ -459,7 +486,7 @@ export function load(_params, { queries }) {
     originals: { items: queries.news.items },
   }
 }
-// In the view: previewLink("originals", referenceIndex, "Source ↗")
+// In the view, call this.previewLink("originals", referenceIndex, "Source ↗")
 ```
 
 Do not return only URLs/titles and expect the host to search History later. Keep
@@ -470,13 +497,9 @@ from 0 to 9999. Use the original query index when sorting/filtering display rows
 
 Manual markup can use
 `<a href="https://example.com/article" data-newsnext-preview="news:0">Source</a>`.
-The final colon separates query and index. `createView` delegates hover/focus
-intent automatically. Manual runtimes can import `createPreviewLink(query, index,
-entry, label?)` and `bindLinkPreviews(root, getRevision)` from `/widgets/newsnext.js`.
-
-For manual bindings, `getRevision` returns the current payload's `refreshedAt` (or
-zero without data); the host rejects messages from older snapshots. See the
-[complete example](examples/preview-links-widget/index.html) and its
+The final colon separates query and index. The element handles hover and focus,
+including links added during updates. The host rejects stale snapshots. See the
+[complete example](examples/preview-links-widget/view.js) and its
 [manifest](examples/preview-links-widget/widget.json).
 
 Hover reads the referenced snapshot entry directly and makes no data request.

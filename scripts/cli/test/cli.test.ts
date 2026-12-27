@@ -48,7 +48,7 @@ it("installs its complete skill for agent loading after relocation", async () =>
   expect(installed.stdout).toContain(`Installed newsnext-sdk to ${join(await realpath(skills), "newsnext-sdk")}`)
   expect((await lstat(join(skills, "newsnext-sdk"))).isSymbolicLink()).toBe(true)
   expect(await realpath(join(skills, "newsnext-sdk"))).toBe(await realpath(join(dirname(binary), "skills/newsnext-sdk")))
-  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/widget-authoring.md", "references/schemas/feed.json", "references/examples/custom-html-widget/index.html"]) {
+  for (const reference of ["SKILL.md", "references/sdk.md", "references/history.md", "references/widget-authoring.md", "references/schemas/feed.json", "references/examples/preview-links-widget/view.js"]) {
     expect(await readFile(join(skills, "newsnext-sdk", reference), "utf8")).toBe(await readFile(new URL(`../../../skills/newsnext-sdk/${reference}`, import.meta.url), "utf8"))
   }
   const repeated = await run("install-skill", skills)
@@ -222,10 +222,10 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
         cards: { type: "liveCards", title: "Cards", default: { type: "board" } },
       },
       loader: { type: "custom", load: "./data.js#load" },
-      view: { entry: "index.html" },
+      view: { entry: "view.js" },
     })
     await write(join(directory, "data.js"), "export function load(params, { event }) { return { ...params, trigger: event.name } }")
-    await write(join(directory, "index.html"), "<p>Notes</p>")
+    await write(join(directory, "view.js"), "export {}")
     await rpcCall(endpoint, "catalog.reload")
     const result = await cli(root, ["--ipc-name", basename(endpoint), "eval", `
       const { board, liveCard, liveWidget } = client.actions

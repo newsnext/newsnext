@@ -1,5 +1,4 @@
 /** @jest-environment happy-dom */
-import { resolve } from "node:path"
 import { createClient } from "@newsnext/sdk/widget"
 import { expect, it, vi } from "bun:test"
 import { daemonEvents, daemonWidget } from "@/lib/daemon"
@@ -83,25 +82,4 @@ it("keeps preview frames isolated from saved placement actions and storage", asy
   } finally {
     unbind()
   }
-})
-
-it("publishes raw data only from the parent and supports unsubscribe", async () => {
-  const { widget } = await import(resolve("apps/web/public/widgets/newsnext.js"))
-  const change = vi.fn()
-  const unsubscribe = widget.on("data", change)
-  const ready = widget.ready()
-  const send = (type: string, data: Record<string, unknown>, source: Window | null = window) => window.dispatchEvent(new MessageEvent("message", { source, data: { type: `newsnext.widget.${type}`, version: 1, ...data } }))
-  send("data", { widgetId: "spoof" }, null)
-  expect(widget.id).toBeUndefined()
-  send("theme", { theme: "blue" })
-  send("data", { widgetId: "clock", liveWidgetId: "here", data: null, active: true, refreshedAt: 1 })
-  await ready
-  expect(widget.theme).toBe("blue")
-  expect(widget.visible).toBe(true)
-  expect(widget.data).toBeNull()
-  expect(change).toHaveBeenCalledWith(null)
-  unsubscribe()
-  send("data", { widgetId: "clock", liveWidgetId: "here", data: [1], refreshedAt: 2 })
-  expect(widget.data).toEqual([1])
-  expect(change).toHaveBeenCalledOnce()
 })

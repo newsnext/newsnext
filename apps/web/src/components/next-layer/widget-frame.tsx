@@ -37,7 +37,7 @@ export function WidgetFrame(props: WidgetFrameProps) {
 // The frame, message handlers and SDK share the lifetime of one view revision.
 function WidgetDocument(props: WidgetFrameProps) {
   let iframe!: HTMLIFrameElement
-  let loaded = false
+  let ready = false
   const [height, setHeight] = createSignal<number>()
   const message = createMemo(() => {
     const data = props.widget.hasData ? deep(props.data) : undefined
@@ -62,15 +62,16 @@ function WidgetDocument(props: WidgetFrameProps) {
     const data = message().data
     return data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {}
   })
-  const postData = () => iframe.contentWindow?.postMessage(untrack(message), "*")
   const postTheme = () => iframe.contentWindow?.postMessage({
     type: "newsnext.widget.theme",
     version: 1,
     theme: untrack(() => props.color),
   }, "*")
-  createEffect(() => props.color, postTheme)
+  createEffect(() => props.color, () => {
+    if (ready) postTheme()
+  })
   createEffect(message, (payload) => {
-    if (loaded) iframe.contentWindow?.postMessage(payload, "*")
+    if (ready) iframe.contentWindow?.postMessage(payload, "*")
   })
   onSettled(() => {
     const unbind = bindWidgetSdk(iframe, {
@@ -85,8 +86,12 @@ function WidgetDocument(props: WidgetFrameProps) {
       const data = event.data
       if (isWidgetStatus(data)) props.onStatus(data.message ?? undefined)
       else if (isWidgetSize(data)) setHeight(data.height)
-      else if (isWidgetReady(data, "newsnext.widget.theme.ready")) postTheme()
-      else if (isWidgetReady(data, "newsnext.widget.ready")) postData()
+      else if (isWidgetReady(data)) {
+        ready = true
+        props.onStatus(undefined)
+        postTheme()
+        iframe.contentWindow.postMessage(untrack(message), "*")
+      }
     }
     window.addEventListener("message", receive)
     return () => {
@@ -104,12 +109,6 @@ function WidgetDocument(props: WidgetFrameProps) {
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
         src={props.widget.url}
         title={props.title}
-        onLoad={() => {
-          loaded = true
-          props.onStatus(undefined)
-          postTheme()
-          postData()
-        }}
       />
       {props.liveWidgetId && <WidgetPreviewBridge iframe={iframe} active={props.active} queries={queries()} revision={message().refreshedAt ?? 0} />}
     </>

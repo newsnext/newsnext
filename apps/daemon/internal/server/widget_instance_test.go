@@ -16,11 +16,11 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 	}
 	app.engine = script.New(resources)
 	t.Cleanup(app.engine.Close)
-	manifest := Object{"title": "Notes", "params": Object{"cards": Object{"type": "liveCards", "title": "Cards", "default": Object{"type": "board"}}}, "actions": Object{"save": "./app.ts#save", "abort": "./app.ts#abort", "blocked": "./app.ts#blocked"}, "view": Object{"entry": "index.html"}}
+	manifest := Object{"title": "Notes", "params": Object{"cards": Object{"type": "liveCards", "title": "Cards", "default": Object{"type": "board"}}}, "actions": Object{"save": "./app.ts#save", "abort": "./app.ts#abort", "blocked": "./app.ts#blocked"}, "view": Object{"entry": "view.js"}}
 	if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
-	for file, body := range map[string]string{"index.html": "<p>Notes</p>", "app.ts": `
+	for file, body := range map[string]string{"view.js": "export {}", "app.ts": `
  export async function save(input,ctx) {
  await ctx.storage.set("note",input)
  return [ctx.widgetId,ctx.liveWidgetId,ctx.params.cards,await ctx.storage.get("note")]

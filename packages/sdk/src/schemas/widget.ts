@@ -37,7 +37,7 @@ const size = {
 }
 
 const widgetView = Type.Union([
-  strictObject({ ...size, entry: Type.String({ minLength: 1, pattern: "\\.html$" }) }),
+  strictObject({ ...size, entry: Type.Literal("view.js") }),
   strictObject({
     ...size,
     preset: Type.Literal("live-card"),

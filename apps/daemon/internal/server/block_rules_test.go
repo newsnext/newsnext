@@ -369,7 +369,7 @@ func TestNewsBlockWidgetProjections(t *testing.T) {
 		t.Fatal("missing source scope", v)
 	}
 	original := canonical(values)
-	for _, view := range []Object{{"preset": "live-card", "query": "top"}, {"entry": "index.html"}} {
+	for _, view := range []Object{{"preset": "live-card", "query": "top"}, {"entry": "view.js"}} {
 		result := out.widget(view, values, nil, 1)
 		value := object(result["data"])
 		if len(array(object(value["top"])["items"])) != 2 || len(array(value["extra"])) != 1 || len(array(value["labels"])) != 2 || canonical(values) != original {
