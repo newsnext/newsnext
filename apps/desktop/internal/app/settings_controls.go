@@ -18,6 +18,29 @@ func settingsLabel[V ui.StringValue](text V) ui.Element {
 	return ui.Text(text).Style(s.FontSize(settingsTextSize(13)), s.FontWeight(400), s.TextColor(settingsInk(settingsInkTextBody)))
 }
 
+func settingsRowBase() ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.MinHeight(settingsRowHeight), s.Padding(settingsRowInset), s.Gap(uiInsetPanel))
+}
+
+func settingsButtonRow() ui.Element {
+	return ui.ButtonBase().Style(s.AlignSelf(s.Stretch), s.Height(settingsRowHeight-2*uiSpacing), s.Margin(uiSpacing),
+		s.Padding(0, settingsRowInset-uiSpacing), s.Gap(uiInsetPanel), s.Radius(settingsGroupRadius-uiSpacing), settingsControlFill(false))
+}
+
+var settingsLinkIcon = settingsIcon(`<path d="M6 18 18 6M7 6h11v11"/>`)
+
+func settingsLink(label, url string, filled bool) ui.Element {
+	c := ui.Current()
+	link := ui.ButtonBase().FocusRing(false).Label(label).
+		Style(s.Height(settingsControlHeight), s.Radius(settingsControlRadius), s.Padding(0, settingsControlInset), s.Gap(uiSpacing)).
+		OnClick(func() { c.OpenURL(url) })
+	settingsButtonSurface(link, filled).Children(func() {
+		ui.Text(label).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.SingleLine(true))
+		ui.Icon(settingsLinkIcon).Style(s.Width(14), s.Height(14))
+	})
+	return link
+}
+
 // The reflection follows the upper curve and fades before reaching the sides.
 func settingsGlassRim(p *ui.Painter, r ui.Rect, radius, alpha float32) {
 	if !p.Theme().Dark {
@@ -38,11 +61,16 @@ func settingsGlassRim(p *ui.Painter, r ui.Rect, radius, alpha float32) {
 	}})
 }
 
-func settingsGlassSurface(p *ui.Painter, r ui.Rect, radius, alpha float32) {
+func settingsGlassFill(p *ui.Painter, r ui.Rect, radius float32) {
 	if !p.Theme().Dark {
 		p.Shadow(r, radius, 0, r.H*.025, r.H*.1, 0, settingsInkForTheme(p.Theme(), .055))
 		p.Fill(r, s.RGBA(255, 255, 255, .55), radius)
 	}
+}
+
+func settingsGlassSurface(p *ui.Painter, r ui.Rect, radius, alpha float32) {
+	settingsGlassFill(p, r, radius)
+	p.Border(r, settingsInkForTheme(p.Theme(), settingsInkEdge), 1, radius)
 	settingsGlassRim(p, r, radius, alpha)
 }
 

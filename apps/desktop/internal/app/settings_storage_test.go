@@ -103,6 +103,7 @@ func TestSettingsStorage(t *testing.T) {
 		t.Fatal("navigation changed a rule")
 	}
 	click(settingsText("storageManage"))
+	checkSettingsTitleHelp(t, tester, "storageRange", settingsText("storageExplain"))
 	if !tester.HasText(settingsText("storagePickHistory")) {
 		t.Fatal("selection must be explicit")
 	}
@@ -120,6 +121,7 @@ func TestSettingsStorage(t *testing.T) {
 	}
 	click(locales.StorageSelect(settingsText("storageMissing")))
 	click(settingsText("storageRemovedFeed"))
+	checkSettingsTitleHelp(t, tester, "storageRange", settingsText("storageRemovedHelp"))
 	if !tester.HasText("first:legacy · " + settingsText("storageUnlinked")) {
 		t.Fatal("removed Feed entry")
 	}
@@ -129,11 +131,13 @@ func TestSettingsStorage(t *testing.T) {
 	}
 	click(settingsText("storageBackSources"))
 	click(settingsText("storageDetached"))
+	checkSettingsTitleHelp(t, tester, "storageRange", settingsText("storageDetachedHelp"))
 	if !tester.HasText("昨日热榜") {
 		t.Fatal("missing historic title")
 	}
 	click(settingsText("storageBackSources"))
 	click(settingsText("storageMissing"))
+	checkSettingsTitleHelp(t, tester, "storageRange", settingsText("storageMissingHelp"))
 	if !tester.HasText("旧版热门") || !tester.HasText("财经快讯") || !tester.HasText("lost:news · "+settingsText("storageLinked")) {
 		t.Fatal("missing Source details")
 	}

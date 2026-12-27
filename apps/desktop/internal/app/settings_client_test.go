@@ -130,9 +130,9 @@ func TestNativeSettingsNavigation(t *testing.T) {
 		content []string
 	}{
 		{"appearance", []string{"appIcon", "typography"}},
-		{"shortcuts", []string{"keyboardShortcutsDescription"}},
+		{"shortcuts", []string{"search", "toggleNextLayer"}},
 		{"webAccess", []string{"webAccessEnabled", "webPort"}},
-		{"browser", []string{"connectBrowser", "connectBrowserHelp"}},
+		{"browser", []string{"installExtension", "connectBrowser"}},
 		{"data", []string{"manualTransfer", "configurationFolder", "clearData"}},
 		{"developer", []string{"commandLineTool", "consoleTitle", "logs", "networkProxy", "proxyMode"}},
 		{"about", []string{"appTagline"}},

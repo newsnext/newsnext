@@ -480,10 +480,19 @@ func (settings *nativeSettings) storageDetail() {
 		}
 		source := st.source.Peek()
 		rows := p.groups[source]
-		ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetReading), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetReading), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			st.ring(rows)
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start), s.Gap(uiInsetPanel)).Children(func() {
-				settingsLabel(settingsText("storageRange")).Style(s.FontWeight(600))
+			ui.Column().Style(s.NoShrink(true), s.Align(s.Start), s.Gap(uiInsetPanel)).Children(func() {
+				help := "storageExplain"
+				switch source {
+				case detachedHistory:
+					help = "storageDetachedHelp"
+				case missingHistory:
+					help = "storageMissingHelp"
+				case removedHistory:
+					help = "storageRemovedHelp"
+				}
+				settingsLabelWithHelp("storageRange", func() string { return settingsText(help) }, s.FontWeight(600))
 				ui.DynamicOn(func() string { return settingsText("storage7") }, func(_ string) {
 					settingsSegments("storagePeriod", []string{"7", "30", "90", "all", "custom"}, []string{settingsText("storage7"), settingsText("storage30"), settingsText("storage90"), settingsText("storageAll"), settingsText("storageCustom")}, st.period.Get, func(v string) {
 						st.period.Set(v)
@@ -500,16 +509,6 @@ func (settings *nativeSettings) storageDetail() {
 				ui.Show(func() bool { return st.period.Get() == "custom" }, func() {
 					ui.DateRangeInput(st.dates).Label(settingsText("storageCustom")).OnChange(func() { st.feedback.Set(""); settings.refreshStorage(st.preview.Peek()) })
 				})
-				help := "storageExplain"
-				switch source {
-				case detachedHistory:
-					help = "storageDetachedHelp"
-				case missingHistory:
-					help = "storageMissingHelp"
-				case removedHistory:
-					help = "storageRemovedHelp"
-				}
-				settingsLabel(settingsText(help)).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 			})
 		})
 		st.selectionList(rows, source)

@@ -155,7 +155,7 @@ func TestAppearancePreviewSelection(t *testing.T) {
 	var changes []string
 	tester := ui.NewTester(func() {
 		settingsPreviewRow("themeMode", "themeModeDescription", []settingsPreview{
-			{"system", "system", 0}, {"dark", "dark", 0}, {"light", "light", 0},
+			{"system", "system", 0}, {"light", "light", 0}, {"dark", "dark", 0},
 		}, current.Get, func(value string) { changes = append(changes, value) })
 	}, 480, 160)
 	t.Cleanup(tester.Close)
@@ -180,6 +180,16 @@ func TestAppearancePreviewSelection(t *testing.T) {
 	tester.Key(0, ui.KeySpace)
 	if len(changes) != 2 || changes[1] != "light" {
 		t.Fatalf("keyboard selection: %v", changes)
+	}
+	current.Set("light")
+	tester.Resize(640, 240)
+	wide, ok := tester.Find(settingsText("dark"))
+	if !ok || wide.W <= dark.W || wide.H <= dark.H {
+		t.Fatalf("preview did not scale with the window: %+v -> %+v", dark, wide)
+	}
+	tester.ClickAt(ui.Point{X: wide.Center().X, Y: wide.Y + wide.H - 6})
+	if len(changes) != 3 || changes[2] != "dark" {
+		t.Fatalf("preview label click: %v", changes)
 	}
 }
 

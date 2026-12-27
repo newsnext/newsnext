@@ -65,7 +65,7 @@ func (st *storageSettings) ring(rows []storageRow) {
 				return settingsText("storageChosen")
 			}
 			return settingsText("storageEligible")
-		}).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
+		}).Style(s.MaxWidth(92), s.TextAlign(s.Center), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 	})
 	var weights []*ui.Animated
 	for i := range min(len(rows), len(storageColors)) {

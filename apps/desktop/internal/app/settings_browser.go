@@ -43,8 +43,6 @@ func browserIntegration(root, resources string, shell browserShell, open browser
 		ui.Show(hasSaved, func() {
 			settingsGroup(func() { view.savedConnections(adding) })
 			ui.Box().Style(s.Height(settingsRowInset))
-		}, func() {
-			settingsStatus(func() string { return settingsText("connectBrowserHelp") }, false)
 		})
 		picker := ui.Column().Style(s.Width(s.Fill))
 		picker.Children(func() { view.browserPicker(hasSaved, adding) })
@@ -106,6 +104,15 @@ func (view browserSettingsView) browserPicker(hasSaved func() bool, adding *ui.S
 			}, func() { browserChevron(adding.Get) })
 			settingsLabel(prompt).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500))
 		})
+		settingsHelpAfter(func() string {
+			if !hasSaved() {
+				return settingsText("connectBrowserHelp")
+			}
+			if adding.Get() && selected.Get() == (browserSetup{}) {
+				return settingsText("installInProfile")
+			}
+			return ""
+		}, &trigger)
 		ui.Box().Style(s.Grow(1))
 		ui.Show(adding.Get, func() {
 			browserIconAction("browserRecheck", settingsResetIcon).Disabled(func() bool { return ui.IsPending(func() { local.Get() }) }).OnClick(view.rescan)
@@ -115,9 +122,6 @@ func (view browserSettingsView) browserPicker(hasSaved func() bool, adding *ui.S
 		ui.Column().Style(browserPanelStyle(), s.Padding(uiInsetPanel, 0, 0)).Children(func() {
 			ui.OnCleanup(func() { selected.Set(browserSetup{}) })
 			view.browserChoices(selected)
-			ui.Show(func() bool { return hasSaved() && selected.Get() == (browserSetup{}) }, func() {
-				browserNote(settingsText("installInProfile")).Style(s.Padding(uiInsetPanel, settingsRowInset))
-			})
 		})
 	})
 }
@@ -228,7 +232,7 @@ func browserChoice(app browser.Browser, local *ui.Async[localBrowsers], selected
 		name = browserDisplayName(app.ID)
 		label = settingsText("connectBrowser") + " · " + name
 	}
-	button := browserRow().Label(label).Expanded(expanded).OnClick(func() {
+	button := settingsButtonRow().Label(label).Expanded(expanded).OnClick(func() {
 		if ui.Untrack(expanded) {
 			selected.Set(browserSetup{})
 		} else {
@@ -331,15 +335,7 @@ func browserIcon(id string, local *ui.Async[localBrowsers]) {
 	})
 }
 
-const (
-	browserRowHeight = 52
-	browserIconSize  = 24
-)
-
-func browserRow() ui.Element {
-	return ui.ButtonBase().Style(s.AlignSelf(s.Stretch), s.Height(browserRowHeight-2*uiSpacing), s.Margin(uiSpacing),
-		s.Padding(0, settingsRowInset-uiSpacing), s.Gap(uiInsetPanel), s.Radius(settingsGroupRadius-uiSpacing), settingsControlFill(false))
-}
+const browserIconSize = 24
 
 func (view browserSettingsView) savedConnections(adding *ui.Signal[bool]) {
 	state := view.state
@@ -367,7 +363,7 @@ func (view browserSettingsView) savedConnections(adding *ui.Signal[bool]) {
 			}
 			return ""
 		}
-		button := browserRow().Label(func() string { return settingsText("manageConnection") + " · " + label() }).Expanded(expanded).OnClick(func() {
+		button := settingsButtonRow().Label(func() string { return settingsText("manageConnection") + " · " + label() }).Expanded(expanded).OnClick(func() {
 			if ui.Untrack(expanded) {
 				close()
 			} else {
@@ -458,14 +454,12 @@ func browserStatus[V ui.StringValue](text V) ui.Element {
 
 const extensionReleases = "https://github.com/newsnext/newsnext/releases"
 
-var extensionLinkIcon = settingsIcon(`<path d="M6 18 18 6M7 6h11v11"/>`)
-
 //go:embed extension-stores/*.png
 var storeIcons embed.FS
 
 func extensionInstallView() {
 	c := ui.Current()
-	ui.Row().Style(s.Width(s.Fill), s.MinHeight(browserRowHeight), s.Padding(settingsRowInset), s.Gap(uiSpacing)).Children(func() {
+	settingsRowBase().Style(s.Gap(uiSpacing)).Children(func() {
 		settingsLabel(settingsText("installExtension")).Style(s.Grow(1))
 		// Keep unpublished store links disabled until their listings are available.
 		for _, store := range []struct{ id, name, url string }{
@@ -487,13 +481,8 @@ func extensionInstallView() {
 				settingsLabel(store.name).Style(s.FontSize(settingsTextSize(12)), s.SingleLine(true))
 			})
 		}
-		link := ui.ButtonBase().FocusRing(false).Label(settingsText("installExtension")+" · GitHub Releases").Tooltip(settingsText("extensionPackageHint")).
-			Style(s.Height(settingsControlHeight), s.Radius(settingsControlRadius), s.Padding(0, settingsControlInset), s.Gap(uiSpacing)).
-			OnClick(func() { c.OpenURL(extensionReleases) })
-		settingsButtonSurface(link, true).Children(func() {
-			ui.Text("GitHub Releases").Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.SingleLine(true))
-			ui.Icon(extensionLinkIcon).Style(s.Width(14), s.Height(14))
-		})
+		settingsLink("GitHub Releases", extensionReleases, true).
+			Label(settingsText("installExtension") + " · GitHub Releases").Tooltip(settingsText("extensionPackageHint"))
 	})
 }
 

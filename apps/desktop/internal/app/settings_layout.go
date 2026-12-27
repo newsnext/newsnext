@@ -4,6 +4,7 @@ package app
 const (
 	settingsPageInset         = 5 * uiSpacing
 	settingsRowInset          = 3 * uiSpacing
+	settingsRowHeight         = 52
 	settingsGroupRadius       = uiRadiusShell - uiInsetShell
 	settingsFieldRadius       = settingsGroupRadius - uiInsetPanel
 	settingsControlHeight     = 26

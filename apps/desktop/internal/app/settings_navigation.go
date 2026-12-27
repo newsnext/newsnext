@@ -69,7 +69,7 @@ func (a *desktopApp) showSettings() {
 			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
 			TitleBarStyle: nativeTitleBar(), StateKey: "settings", Hidden: true,
 			Vibrancy:        mygo.VibrancySidebar,
-			BackgroundColor: "light-dark(#f5f7f8, #14171b)", Content: ui.View(a.settings.view),
+			BackgroundColor: "light-dark(" + settingsLightBackground + ", " + settingsDarkBackground + ")", Content: ui.View(a.settings.view),
 		})
 		a.settingsWindow = win
 		win.OnReadyToShow(func() {

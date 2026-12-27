@@ -25,11 +25,11 @@ func TestSettingsSaveKeepsContentVisibleAndLocked(t *testing.T) {
 	t.Cleanup(tester.Close)
 	tester.MoveTo(ui.Point{X: 700, Y: 500})
 	tester.Advance(time.Second)
-	description, ok := tester.Find(settingsText("keyboardShortcutsDescription"))
+	title, ok := tester.Find(settingsText("toggleNextLayer"))
 	if !ok {
-		t.Fatal("shortcut description is missing")
+		t.Fatal("shortcut title is missing")
 	}
-	bounds := image.Rect(int(description.X), int(description.Y), int(description.X+description.W), int(description.Y+description.H))
+	bounds := image.Rect(int(title.X), int(title.Y), int(title.X+title.W), int(title.Y+title.H))
 	pixels := func() []byte {
 		crop := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
 		draw.Draw(crop, crop.Bounds(), tester.Image(), bounds.Min, draw.Src)
@@ -79,13 +79,13 @@ func TestSettingsShortcutRecordingInOwnTab(t *testing.T) {
 	})
 	tester := ui.NewTester(s.view, 760, 560)
 	t.Cleanup(tester.Close)
-	if tester.HasText(settingsText("keyboardShortcutsDescription")) {
+	if tester.HasText(settingsText("toggleNextLayer")) {
 		t.Fatal("General still showed shortcut controls")
 	}
 	if err := tester.Click(settingsText("shortcuts")); err != nil {
 		t.Fatal(err)
 	}
-	if a.settingsTab != "shortcuts" || !tester.HasText(settingsText("keyboardShortcutsDescription")) || tester.HasText(settingsText("languageDescription")) {
+	if a.settingsTab != "shortcuts" || !tester.HasText(settingsText("toggleNextLayer")) || tester.HasText(settingsText("language")) {
 		t.Fatal("Shortcuts did not render as its own settings tab")
 	}
 	if err := tester.Click(settingsShortcutLabel(search)); err != nil {
@@ -105,7 +105,7 @@ func TestSettingsShortcutRecordingInOwnTab(t *testing.T) {
 	if err := tester.Click(settingsText("general")); err != nil {
 		t.Fatal(err)
 	}
-	if s.recording.Peek() != "" || tester.HasText(settingsText("keyboardShortcutsDescription")) {
+	if s.recording.Peek() != "" || tester.HasText(settingsText("toggleNextLayer")) {
 		t.Fatal("leaving Shortcuts retained recording or its controls")
 	}
 }

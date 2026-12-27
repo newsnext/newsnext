@@ -635,42 +635,43 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   `/settings/<tab>` links retain their destination and use the daemon's URL scheme.
   For a remote daemon, the gear shows its address and directs users to Settings
   on the host computer. LAN Web follows shared appearance and language settings.
-- Follow Foursmith Player's native settings design throughout: a reusable 760×560
-  content window, 720×420 minimum, saved geometry, hidden-inset native titlebar,
-  system window controls and independent per-tab scroll. Settings follow the App's
-  confirmed shared font family, with system-font fallback, and scale all text by
-  the shared font size relative to 16px. Keep the existing text hierarchy; the
+- Use a reusable 760×560 content window with a 720×420 minimum, saved geometry,
+  a hidden-inset native titlebar, system window controls and independent per-tab
+  scroll. Settings follow the App's confirmed shared font family with system-font
+  fallback. Scale all text by the shared font size relative to 16px. The
   dimensions below describe the default scale.
-- Sidebar is 200px plus a 1px divider, without a visible title. Its titlebar is
-  at least 48px. Navigation uses 34px rows, 14px icons, 12px corners and 4px gaps.
-  Sidebar and main row labels share `settingsLabel`: 13px/400 and body ink,
-  following the restrained typography of System Settings.
-  Selected rows and segmented options share an accent fill with a soft
-  reflection across the upper quarter, a curved rim and a close shadow.
-  Keep labels and icons white over the selected area.
-  One shared background and reflection slide between tabs with a 280ms smooth
-  spring, continuing from their current position when interrupted. Reduced motion
-  switches immediately. Label and icon colors follow the moving background's
-  coverage, rather than changing ahead of it. Hover leaves tabs unchanged.
-  Keep vertical tab keyboard navigation, visible focus and accessible
-  labels. The detail header is 64px with a 20px/600 text-only title aligned to
-  the content's left edge. Content insets are 8px top and 20px sides/bottom.
-- Use Foursmith's neutral backgrounds (#f5f7f8 light, #14171b dark),
-  with a 50% fill over the system's blurred window material where available.
-  Keep text and controls fully opaque; use the solid background when the material
-  is unavailable or Reduce Transparency is enabled. Use faint ink surfaces and
-  capsule controls. The accent follows the selected App
-  icon color immediately, including navigation, switches and focus highlights.
-  Groups use a 2.5% ink fill and 16px corners, with no top rule or highlight.
-  Keep headings outside the group, aligned with the row labels at 12px.
+- The sidebar and detail share one continuous background. Allow the sidebar
+  to grow from 208px to 260px for larger labels. Stack the current app icon,
+  name and tagline above the tabs. Leave 20px below the macOS window controls.
+  When height is limited, show only a smaller icon and reduce the gap as needed
+  to keep every tab visible. Keep Settings as the window title and tab list label.
+  Navigation uses 34px rows, 18px icons, 13px/400 labels, 12px corners and 4px
+  gaps. One neutral selection slides between tabs with a 280ms smooth spring,
+  continuing from its current position when interrupted. Reduced motion switches
+  immediately. Labels and icons darken or brighten with the selection's coverage.
+  Hover leaves tabs unchanged. Keep vertical keyboard navigation, visible focus
+  and accessible labels. Start detail content below a draggable titlebar with
+  8px top and 20px side and bottom insets. The detail scrollbar has a 4px
+  thumb in a 12px hit area. Reserve the 64px detail header for
+  storage drill-downs with a back button and a 20px/600 title.
+- Use #e9e9eb in light mode and #14171b in dark mode. Apply a 50% fill over
+  the system's blurred window material where available.
+  Use the solid background when the material is unavailable or Reduce
+  Transparency is enabled. Switches, sliders, segments and focus highlights
+  follow the selected App icon color. Groups use 16px corners and a translucent
+  white fill (50% light, 6% dark). Align muted 12px/600 section headings with
+  the row labels outside the group.
   Rows have a 52px minimum and 12px insets. Titles are
   13px/400 and stay on one line with their controls. Optional descriptions use a
   quiet 14px information icon in a 24px slot before the control. Keep that slot
-  empty for rows without descriptions so controls align. Hover shows a wrapping,
-  theme-matched tooltip enclosing the original icon; there is no click action.
+  empty for rows without descriptions so controls align. For sections and
+  standalone fields, place the same icon directly beside the heading or label.
+  Keep errors, ongoing setup steps and destructive warnings visible inline.
+  Hover shows a wrapping, theme-matched tooltip enclosing the original icon.
   Keep the tooltip's icon exactly aligned with the trigger's position and size.
-  Expand right when space allows, or left with the icon at the right edge near
-  the window boundary. The tooltip uses an opaque neutral fill, the shared glass
+  Expand right when space allows. Near the right edge, expand left if the
+  title stays visible. Otherwise wrap within the space on the right. Expand
+  upward near the bottom edge. The tooltip uses an opaque neutral fill, the shared glass
   surface's soft upper reflection, a faint close shadow and no outline. Use 12px
   corners and 8px insets. Inside, a muted 14px information icon sits beside
   wrapping 12px regular text at 80% ink with an 8px gap.
@@ -681,7 +682,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   and hover leaves options unchanged.
 - Neutral colors use the shared levels in `settings_palette.go`: text is 40%
   faint, 58% muted, 70% secondary, 80% body/control labels and 90% primary.
-  Group fills use 2.5%, controls 4.5%, edges 6%, hover 8.5%, pressed 12% and
+  Subtle fills use 2.5%, controls 4.5%, edges 6%, hover 8.5%, pressed 12% and
   slider tracks 18%. Full ink is reserved for interaction emphasis. Reuse these
   roles instead of adding nearby per-control values. Window, glass, reflection,
   shadow and accent opacity remain separate material settings.
@@ -738,19 +739,21 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   collection pauses authored Feeds while offline and reports Feed failures
   once per stream until recovery. Built-in RSS keeps its own schedule.
   Shortcuts has its own tab for recording, clearing and resetting key bindings.
-  Appearance includes system/dark/light mode and shared Layout choices ordered
+  Appearance includes system/light/dark mode and shared Layout choices ordered
   Comfortable, Standard, Compact. Compact is the default and retains the current
   Now Layer LiveCard Board gutter of 24px. Standard uses 40px and Comfortable
-  uses 56px, independent of viewport width. Theme mode and Layout share one
-  group with two rows of illustrated radio buttons. Show the same miniature
-  Board and centered Island in split, dark and light treatments. Layout uses
-  fixed-size cards with quarter-scale gutters. Both rows scale the Radar Desk
-  Board folder thumbnails, including their corner mark and two lower lines.
-  Outline the confirmed selection in the App accent and
-  keep the whole preview and label clickable. Layout uses the information
-  tooltip "Applies to Now Layer". Change
-  horizontal and vertical card gaps together; card dimensions and internal
-  content spacing stay unchanged. Apply confirmed settings to the existing Board
+  uses 56px, independent of viewport width. Theme mode and Layout each have
+  three illustrated radio buttons. Show each explanation in the standard
+  help tooltip beside its section heading.
+  Theme previews show the same miniature news list and centered Island in
+  split, light and dark treatments. Layout previews use two rows of Board
+  folder thumbnails with quarter-scale gutters. Scale both previews with the
+  window and keep thumbnails the same size across all three densities.
+  Use a 4px neutral frame and soft shadow for the selected preview and app
+  icon. Use semibold for selected captions. The keyboard focus ring follows
+  the preview while the caption remains clickable. Change horizontal and
+  vertical card gaps together while keeping card dimensions and internal
+  spacing fixed. Apply confirmed settings to the existing Board
   without remounting cards. Remember Board Scroll Position defaults to on.
   Turning it off clears session positions without moving the current view.
   Subsequent Board and layer visits start at the origin until re-enabled.
@@ -766,9 +769,11 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   at the live slider size.
   Keep the font-size draft local while dragging and save on release; keyboard
   adjustments save immediately through the same confirmed settings flow.
-- About follows Player's compact identity card: the current app icon, product
-  name, tagline, runtime version badge, author and license information, followed
-  by website/support links and available update controls. The App menu's About
+- About shows the runtime version and, when available, Check for Updates on the
+  same row with the automatic update switch below. Place the website and support
+  links in full-width rows in a second group. Put the copyright credit and
+  license link together in the footer. Show the name and tagline above the
+  version when the sidebar is compact. The App menu's About
   entry, tray About entry and `/settings/about` open this same native tab. Version
   information and update controls appear only here. About remains readable
   while shared settings load or a daemon request is pending.
@@ -798,9 +803,10 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Show the Chrome, Edge and Firefox stores
   ([Browser Logos](https://github.com/alrra/browser-logos)) and GitHub Releases
   once at the top of the page. Disable stores without a listing.
-  Profiles of the same browser share a host. When Add connection is open with
-  saved connections and no browser selected, show a short note about automatic
-  connection after installing the extension in another profile.
+  Profiles of the same browser share a host. Explain browser integration in
+  the help tooltip beside Choose a browser. When Add connection is open with
+  saved connections and no browser selected, use its tooltip to explain how
+  installing the extension in another profile connects it automatically.
   Collapse the list when a new profile connects, unless the user is editing
   or setting up another browser. Reconnecting a saved profile leaves it open.
   Keep custom browser editing available on offline connections. Offer inline

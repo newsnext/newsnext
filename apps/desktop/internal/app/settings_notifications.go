@@ -6,11 +6,11 @@ import (
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
 func (settings *nativeSettings) notificationsView() {
 	a := settings.app
+	settingsHeadingWithHelp("notifications", "notificationDescription").Style(s.PaddingTop(uiInsetReading))
 	settingsGroup(func() {
 		for _, definition := range notificationCatalog {
 			settingsToggle(definition.title, definition.description, func() bool { return settings.notifications.Get()[definition.id] }, nil, func(enabled bool) {
@@ -27,7 +27,6 @@ func (settings *nativeSettings) notificationsView() {
 			})
 		})
 	})
-	ui.Text(settingsText("notificationDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Padding(settingsRowInset))
 	settingsStatus(settings.notificationError.Get, true)
 }
 

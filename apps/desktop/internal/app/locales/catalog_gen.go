@@ -444,18 +444,6 @@ func (msgs Messages) AppTagline() string {
 	return Catalog.Format(msgs.locale, "appTagline", nil)
 }
 
-// DevelopedBy says "By"
-// in the language the app shows.
-func DevelopedBy() string {
-	return Catalog.Say("developedBy", nil)
-}
-
-// DevelopedBy says "By"
-// in the language of msgs.
-func (msgs Messages) DevelopedBy() string {
-	return Catalog.Format(msgs.locale, "developedBy", nil)
-}
-
 // DevelopmentBuild says "Development build"
 // in the language the app shows.
 func DevelopmentBuild() string {
@@ -468,25 +456,25 @@ func (msgs Messages) DevelopmentBuild() string {
 	return Catalog.Format(msgs.locale, "developmentBuild", nil)
 }
 
-// Website says "Website"
+// Website says "Official website"
 // in the language the app shows.
 func Website() string {
 	return Catalog.Say("website", nil)
 }
 
-// Website says "Website"
+// Website says "Official website"
 // in the language of msgs.
 func (msgs Messages) Website() string {
 	return Catalog.Format(msgs.locale, "website", nil)
 }
 
-// Support says "Support"
+// Support says "Get support"
 // in the language the app shows.
 func Support() string {
 	return Catalog.Say("support", nil)
 }
 
-// Support says "Support"
+// Support says "Get support"
 // in the language of msgs.
 func (msgs Messages) Support() string {
 	return Catalog.Format(msgs.locale, "support", nil)
@@ -586,18 +574,6 @@ func CouldNotOpen() string {
 // in the language of msgs.
 func (msgs Messages) CouldNotOpen() string {
 	return Catalog.Format(msgs.locale, "couldNotOpen", nil)
-}
-
-// Updates says "Updates"
-// in the language the app shows.
-func Updates() string {
-	return Catalog.Say("updates", nil)
-}
-
-// Updates says "Updates"
-// in the language of msgs.
-func (msgs Messages) Updates() string {
-	return Catalog.Format(msgs.locale, "updates", nil)
 }
 
 // CheckForUpdates says "Check for Updates…"
@@ -3312,13 +3288,13 @@ func (msgs Messages) ResetShortcutLabel() string {
 	return Catalog.Format(msgs.locale, "resetShortcutLabel", nil)
 }
 
-// ThemeModeDescription says "Choose the app's appearance."
+// ThemeModeDescription says "System matches your device’s light or dark appearance."
 // in the language the app shows.
 func ThemeModeDescription() string {
 	return Catalog.Say("themeModeDescription", nil)
 }
 
-// ThemeModeDescription says "Choose the app's appearance."
+// ThemeModeDescription says "System matches your device’s light or dark appearance."
 // in the language of msgs.
 func (msgs Messages) ThemeModeDescription() string {
 	return Catalog.Format(msgs.locale, "themeModeDescription", nil)
@@ -3540,13 +3516,13 @@ func (msgs Messages) TimelineScrollAnchoringDescription() string {
 	return Catalog.Format(msgs.locale, "timelineScrollAnchoringDescription", nil)
 }
 
-// LayoutDensityDescription says "Applies to Now Layer."
+// LayoutDensityDescription says "Changes the spacing between cards on the Now Layer."
 // in the language the app shows.
 func LayoutDensityDescription() string {
 	return Catalog.Say("layoutDensityDescription", nil)
 }
 
-// LayoutDensityDescription says "Applies to Now Layer."
+// LayoutDensityDescription says "Changes the spacing between cards on the Now Layer."
 // in the language of msgs.
 func (msgs Messages) LayoutDensityDescription() string {
 	return Catalog.Format(msgs.locale, "layoutDensityDescription", nil)

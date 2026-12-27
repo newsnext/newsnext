@@ -52,6 +52,7 @@ type nativeSettings struct {
 	notificationPending                    *ui.Signal[bool]
 	notificationTestCancel                 context.CancelFunc
 	tab                                    *ui.Signal[int]
+	expandedSidebar                        *ui.Memo[bool]
 	scroll                                 [len(settingsTabs)]*ui.ScrollState
 	fonts                                  *ui.Signal[[]string]
 	proxyMode, proxyURL                    *ui.Signal[string]

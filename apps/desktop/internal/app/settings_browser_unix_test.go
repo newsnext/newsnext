@@ -101,13 +101,14 @@ esac
 			if !ok || button.Disabled != (name != "GitHub Releases") || button.Bounds.W == 0 {
 				t.Fatalf("unexpected install link %s: %+v", name, button)
 			}
-			if button.Bounds.Y >= browserRowHeight || previous.W != 0 && (button.Bounds.Y != previous.Y || button.Bounds.X < previous.X+previous.W) {
+			if button.Bounds.Y >= settingsRowHeight || previous.W != 0 && (button.Bounds.Y != previous.Y || button.Bounds.X < previous.X+previous.W) {
 				t.Fatalf("installation links should share one row at the top: %v, %v", previous, button.Bounds)
 			}
 			previous = button.Bounds
 		}
 	}
 	waitFor("Brave")
+	checkSettingsTitleHelp(t, tester, "connectBrowser", settingsText("connectBrowserHelp"))
 	checkInstallLinks()
 	click(settingsText("installExtension") + " · GitHub Releases")
 	if urls := tester.OpenedURLs(); len(urls) != 1 || urls[0] != "https://github.com/newsnext/newsnext/releases" {
@@ -200,7 +201,7 @@ esac
 	if tester.HasText(settingsText("connectBrowser") + " · Chrome") {
 		t.Fatal("a saved browser should not be offered twice")
 	}
-	waitFor(settingsText("installInProfile"))
+	checkSettingsTitleHelp(t, tester, "addConnection", settingsText("installInProfile"))
 	tester.Advance(31 * time.Second)
 	if tester.HasText(settingsText("browserWaiting")) || tester.HasText(locales.BrowserCheckExtension(mygo.App.Name())) || tester.HasExactText(settingsText("browserConnect")) {
 		t.Fatalf("a profile hint should not start setup, got %v", tester.Texts())
@@ -223,10 +224,10 @@ esac
 	if tester.HasText(settingsText("connectAfterInstall")) {
 		t.Fatal("reopening the browser list restored a previous selection")
 	}
-	waitFor(settingsText("installInProfile"))
+	waitFor(settingsText("browserRecheck"))
 	known.Connected = true
 	update(chrome, known)
-	if !tester.HasText(settingsText("installInProfile")) {
+	if !tester.HasText(settingsText("browserRecheck")) {
 		t.Fatal("a known profile finished setup")
 	}
 	other := browserConnection{ID: "other", Browser: "chrome", Name: "Work", Connected: true}
@@ -334,10 +335,10 @@ esac
 	tester.Resize(518, 276)
 	settle()
 	click(add)
-	waitFor(settingsText("installInProfile"))
+	waitFor(settingsText("browserRecheck"))
 	trigger, _ := tester.AccessByRole(ui.RoleDisclosure, add)
 	manual, _ := tester.AccessByRole(ui.RoleButton, settingsText("addBrowser"))
-	if trigger.Bounds.H != settingsControlHeight || manual.Bounds.H != browserRowHeight-2*uiSpacing {
+	if trigger.Bounds.H != settingsControlHeight || manual.Bounds.H != settingsRowHeight-2*uiSpacing {
 		t.Fatalf("expanding the picker should reveal its header and choices: %v, %v", trigger.Bounds, manual.Bounds)
 	}
 	tester.Resize(518, 420)
@@ -415,7 +416,7 @@ esac
 	if tester.HasText(settingsText("connectionName")) {
 		t.Fatal("adding a connection kept the previous profile expanded")
 	}
-	waitFor(settingsText("installInProfile"))
+	waitFor(settingsText("browserRecheck"))
 	if tester.HasExactText(settingsText("browserConnect")) || tester.HasText(settingsText("browserWaiting")) {
 		t.Fatal("adding a profile while the original is offline should not register a host")
 	}

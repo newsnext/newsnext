@@ -3,6 +3,11 @@ package app
 import (
 	"errors"
 	"testing"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"newsnext/desktop/internal/app/locales"
 )
 
 func settingsTest(t *testing.T) *desktopApp {
@@ -10,6 +15,65 @@ func settingsTest(t *testing.T) *desktopApp {
 	a := newDesktopApp()
 	a.root = t.TempDir()
 	return a
+}
+
+func checkSettingsTitleHelp(t *testing.T, tester *ui.Tester, key, help string) ui.Rect {
+	t.Helper()
+	title, ok := tester.Find(settingsText(key))
+	if !ok || tester.HasText(help) {
+		t.Fatalf("%s: expected a title without inline help", key)
+	}
+	tester.MoveTo(ui.Point{X: title.X + title.W + uiSpacing + 12, Y: title.Center().Y})
+	tester.Advance(time.Second)
+	tip, found := tester.Find(help)
+	if !found || tip.X < title.X+title.W {
+		t.Fatalf("%s: expected help beside title %v, got %v", key, title, tip)
+	}
+	tester.MoveTo(ui.Point{X: 4, Y: 4})
+	tester.Advance(time.Second)
+	if tester.HasText(help) {
+		t.Fatalf("%s: help remained visible", key)
+	}
+	return tip
+}
+
+func TestSettingsHelpNearWindowEdges(t *testing.T) {
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(152, 0, 0, 180)).Children(func() {
+			settingsHeadingWithHelp("shortcuts", "keyboardShortcutsDescription")
+		})
+	}, 480, 180)
+	defer tester.Close()
+	tester.SetLocale("en")
+	defer tester.SetLocale("")
+	tester.Frame()
+	tip := checkSettingsTitleHelp(t, tester, "shortcuts", settingsText("keyboardShortcutsDescription"))
+	if tip.X+tip.W > 480 || tip.Y < 0 || tip.Y+tip.H > 180 {
+		t.Fatalf("help leaves the window: %v", tip)
+	}
+}
+
+func TestSettingsTitleHelp(t *testing.T) {
+	settings := newNativeSettings(settingsTest(t))
+	settings.app.settingsSnapshot.Update(func(state *settingsSnapshot) { state.Settings.General.FeedIcon.Source = "custom" })
+	tester := ui.NewTester(func() {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			settings.appearanceView()
+			settings.notificationsView()
+			settings.shortcutsView()
+		})
+	}, 480, 1440)
+	defer tester.Close()
+	defer tester.SetLocale("")
+	for _, lang := range []string{"en", "zh-Hans", "zh-Hant"} {
+		tester.SetLocale(lang)
+		tester.Frame()
+		checkSettingsTitleHelp(t, tester, "themeMode", settingsText("themeModeDescription"))
+		checkSettingsTitleHelp(t, tester, "layoutDensity", settingsText("layoutDensityDescription"))
+		checkSettingsTitleHelp(t, tester, "urlTemplate", locales.NativeIconTemplateHint("{hostname}", "{origin}", "{url}"))
+		checkSettingsTitleHelp(t, tester, "notifications", settingsText("notificationDescription"))
+		checkSettingsTitleHelp(t, tester, "shortcuts", settingsText("keyboardShortcutsDescription"))
+	}
 }
 
 func TestDesktopSettingsInstallRetry(t *testing.T) {

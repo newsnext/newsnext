@@ -12,11 +12,16 @@ import (
 	daemonprotocol "newsnext/server/protocol"
 )
 
-const settingsBaseFontSize float32 = 14
+const (
+	settingsBaseFontSize    float32 = 14
+	settingsLightBackground         = "#e9e9eb"
+	settingsDarkBackground          = "#14171b"
+)
 
 func settingsText(key string) string {
 	return i18n.Say(func(locale string) string { return locales.Catalog.Format(locale, key, nil) })
 }
+
 func settingsTextSize(size float32) func() float32 {
 	c := ui.Current()
 	return func() float32 { return c.Theme().Rem(size / settingsBaseFontSize) }
@@ -29,8 +34,8 @@ func settingsIcon(path string) *ui.SVG {
 var settingsBrowserIcon = settingsIcon(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.01M9 6.5h.01"/>`)
 
 var settingsTabs = [...]settingsTab{
-	{id: "general", icon: settingsIcon(`<path d="m9 3-.8 2.4-2.5.5-2 3.4 1.7 1.9-.1 2.8L3.7 16l2 3.4 2.5.5L9 22h4l.8-2.1 2.5-.5 2-3.4-1.6-2 .1-2.8 1.7-1.9-2-3.4-2.5-.5L13 3Z" transform="translate(1 -1)"/><circle cx="12" cy="11.5" r="3"/>`)},
-	{id: "appearance", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>`)},
+	{id: "general", icon: settingsIcon(`<path d="M10 2.5h4l.7 2.3 1.8 1 2.4-.5 2 3.4-1.7 1.9v2.8l1.7 1.9-2 3.4-2.4-.5-1.8 1-.7 2.3h-4l-.7-2.3-1.8-1-2.4.5-2-3.4 1.7-1.9v-2.8L3.1 8.7l2-3.4 2.4.5 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/>`)},
+	{id: "appearance", icon: settingsIcon(`<path d="M12 2.5a9.5 9.5 0 0 0 0 19c1.9 0 2.4-1.6 1.5-3.1-1.1-1.9.1-3.9 2.3-3.9H18c2.1 0 3.5-1.6 3.5-3.7C21.5 6.2 17 2.5 12 2.5Z"/><g fill="currentColor" stroke="none"><circle cx="6.8" cy="12" r="1.5"/><circle cx="9.1" cy="7.6" r="1.5"/><circle cx="14" cy="6.9" r="1.5"/><circle cx="17.5" cy="10.3" r="1.5"/></g>`)},
 	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
 
 	{id: "webAccess", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
@@ -52,7 +57,9 @@ func (settings *nativeSettings) view() {
 		value := settings.app.settingsSnapshot.Get().Settings.Appearance
 		return appearance{value.FontFamily, value.FontSize, settings.iconColor.Get()}
 	}, func(value, _ appearance) {
-		c.SetThemes(settingsTheme(false, value.icon, value.font, value.size), settingsTheme(true, value.icon, value.font, value.size))
+		light := settingsTheme(false, value.icon, value.font, value.size)
+		light.Text = s.Hex("#242328")
+		c.SetThemes(light, settingsTheme(true, value.icon, value.font, value.size))
 	})
 	ui.Watch(settings.tab.Get, func(tab, previous int) {
 		settings.app.settingsTab = settingsTabs[tab].id
@@ -98,32 +105,29 @@ func (settings *nativeSettings) layout() {
 	titleBar := c.TitleBar()
 	vibrant := c.Vibrancy()
 	background := func() s.Color {
-		color := c.Theme().Background
+		color := s.Hex(settingsLightBackground)
+		if c.Theme().Dark {
+			color = c.Theme().Background
+		}
 		if vibrant.Get() && !c.Preferences().ReduceTransparency {
 			return color.Alpha(.5)
 		}
 		return color
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(background)).Children(func() {
-		ui.Column().Style(s.Width(200), s.NoShrink(true), s.Height(s.Fill), s.Background(settingsInk(settingsInkGroup))).Children(func() {
-			ui.Box().Style(s.Width(s.Fill), s.Height(func() float32 { return max(48, titleBar.Get().Height) })).DragWindow()
-			settings.sidebar()
-		})
-		ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(settingsInk(settingsInkEdge)))
+		ui.Column().Style(s.MinWidth(208), s.MaxWidth(260), s.NoShrink(true), s.Height(s.Fill)).Children(settings.sidebar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Height(func() float32 { return max(64, titleBar.Get().Height) }),
-				s.Padding(0, settingsPageInset), s.PaddingRight(func() float32 { return max(settingsPageInset, titleBar.Get().Right+uiInsetPanel) })).DragWindow().Children(func() {
-				ui.Show(settings.storage.manage, func() {
+			ui.Show(settings.storage.manage, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(func() float32 { return max(64, titleBar.Get().Height) }),
+					s.Padding(0, settingsPageInset), s.PaddingRight(func() float32 { return max(settingsPageInset, titleBar.Get().Right+uiInsetPanel) })).DragWindow().Children(func() {
 					settingsAction(func() string {
 						if settings.storage.source.Get() != "" {
 							return settingsText("storageBackSources")
 						}
 						return settingsText("storageBack")
 					}).OnClick(settings.storage.back)
-					ui.Box().Style(s.Width(12))
-				})
-				ui.Text(func() string {
-					if settings.storage.manage.Get() {
+					ui.Box().Style(s.Width(settingsRowInset))
+					ui.Text(func() string {
 						if id := settings.storage.source.Get(); id != "" {
 							if p := settings.storage.preview.Get(); p != nil {
 								return p.title(id)
@@ -131,9 +135,10 @@ func (settings *nativeSettings) layout() {
 							return id
 						}
 						return settingsText("storageManage")
-					}
-					return settingsText(settingsTabs[settings.tab.Get()].id)
-				}).Style(s.FontSize(settingsTextSize(20)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Grow(1), s.SingleLine(true))
+					}).Style(s.FontSize(settingsTextSize(20)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.Grow(1), s.SingleLine(true))
+				})
+			}, func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(func() float32 { return max(32, titleBar.Get().Bottom) })).DragWindow()
 			})
 			ui.DynamicOn(settings.tab.Get, func(tab int) {
 				type storagePath struct {
@@ -143,8 +148,11 @@ func (settings *nativeSettings) layout() {
 				ui.DynamicOn(func() storagePath {
 					return storagePath{settings.storage.manage.Get(), settings.storage.source.Get()}
 				}, func(path storagePath) {
-
 					scroll := ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Padding(uiInsetShell, settingsPageInset, settingsPageInset))
+					scroll.ScrollbarStyle(ui.ScrollbarStyle{
+						TrackWidth: settingsRowInset, ThumbWidth: uiSpacing,
+						Thumb: s.Palette.Text.Alpha(settingsInkTrack), Hover: s.Palette.Text.Alpha(settingsInkTextFaint), Active: s.Palette.Text.Alpha(settingsInkTextMuted),
+					})
 					if !path.manage {
 						scroll.TrackScroll(settings.scroll[tab])
 					} else if path.source == "" {
@@ -162,9 +170,8 @@ func (settings *nativeSettings) layout() {
 
 func (settings *nativeSettings) sidebar() {
 	const rowHeight, rowGap float32 = 34, uiSpacing
-	const inset, radius = uiInsetShell, 3 * uiSpacing
+	const inset, radius = uiInsetReading, uiRadiusPopup
 	c := ui.Current()
-	navigation := ui.TabsBase(settings.tab)
 	const groupGap float32 = 3 * uiSpacing
 	var positions [len(settingsTabs)]float32
 	var y float32
@@ -175,9 +182,11 @@ func (settings *nativeSettings) sidebar() {
 		positions[i] = y
 		y += rowHeight + rowGap
 	}
+	settings.sidebarHeader(y - rowGap + 2*uiInsetShell)
+	navigation := ui.TabsBase(settings.tab)
 	offset := ui.Spring(func() float32 { return positions[settings.tab.Get()] }, settingsSelectionTransition)
 	list := navigation.List.Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Direction(s.Vertical),
-		s.Padding(inset), s.Gap(rowGap)).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle"))
+		s.Padding(uiInsetShell, inset), s.Gap(rowGap)).FocusGroup(ui.Vertical).Label(settingsText("settingsTitle"))
 	list.Children(func() {
 		for i, entry := range settingsTabs {
 			if entry.groupStart {
@@ -186,9 +195,9 @@ func (settings *nativeSettings) sidebar() {
 			ink := func() s.Color {
 				coverage := settingsSelectionCoverage(positions[i], rowHeight, offset.Get(), rowHeight)
 				theme := c.Theme()
-				return settingsInkForTheme(theme, settingsInkTextBody).Mix(theme.AccentText, coverage)
+				return settingsInkForTheme(theme, settingsInkTextMuted).Mix(settingsInkForTheme(theme, settingsInkTextPrimary), coverage)
 			}
-			b := navigation.Tab().Style(s.Width(s.Fill), s.Height(rowHeight), s.Padding(0, inset), s.Radius(radius),
+			b := navigation.Tab().Style(s.Width(s.Fill), s.Height(rowHeight), s.Padding(0, settingsRowInset), s.Radius(radius),
 				s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(ink)).FocusRing(false).Label(settingsText(entry.id))
 			b.DrawOver(func(p *ui.Painter, r ui.Rect) {
 				if b.FocusVisible() {
@@ -196,17 +205,57 @@ func (settings *nativeSettings) sidebar() {
 				}
 			}).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(uiInsetPanel)).Children(func() {
-					ui.Icon(entry.icon).Style(s.Width(14), s.Height(14), s.NoShrink(true))
+					ui.Icon(entry.icon).Style(s.Width(18), s.Height(18), s.NoShrink(true))
 					settingsLabel(settingsText(entry.id)).Style(s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 				})
 			})
 		}
 	})
 	list.Draw(func(p *ui.Painter, r ui.Rect) {
-		selection := ui.Rect{X: r.X + inset, Y: r.Y + inset + offset.Peek(), W: r.W - 2*inset, H: rowHeight}
-		settingsSelectionSurface(p, selection, radius)
+		selection := ui.Rect{X: r.X + inset, Y: r.Y + uiInsetShell + offset.Peek(), W: r.W - 2*inset, H: rowHeight}
+		p.Fill(selection, settingsInkForTheme(p.Theme(), settingsInkHover), radius)
 	})
 	ui.Effect(func() { offset.Get(); list.Repaint() })
+}
+
+func (settings *nativeSettings) sidebarHeader(listHeight float32) {
+	c := ui.Current()
+	window, bar := c.Size(), c.TitleBar()
+	const iconSize, compactIconSize = 56, 32
+	top := func() float32 {
+		controls := bar.Get()
+		if controls.Left > 0 {
+			limit := window.Get().Height - listHeight - compactIconSize
+			return max(40, min(controls.Bottom+settingsPageInset, limit))
+		}
+		return max(40, controls.Bottom+uiInsetPanel)
+	}
+	// Leave room for every tab and up to two lines of the tagline.
+	const spacing = 2*settingsRowInset + uiSpacing
+	settings.expandedSidebar = ui.NewMemo(func() bool {
+		return window.Get().Height-top()-listHeight >= iconSize+spacing+c.Theme().Rem(3.5)
+	})
+	icon := func(size float32) ui.Element {
+		return ui.Image(func() ui.ImageSource { return settingsIconBitmaps[settings.iconColor.Get()] }).
+			Style(s.Width(size), s.Height(size), s.Radius(size/4), s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, .14)}))
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, uiInsetReading+settingsRowInset), s.PaddingTop(top)).DragWindow().Children(func() {
+		ui.Show(settings.expandedSidebar, func() {
+			icon(iconSize).Style(s.MarginBottom(settingsRowInset))
+			settingsIdentity().Style(s.MarginBottom(settingsRowInset))
+		}, func() {
+			icon(compactIconSize)
+		})
+	})
+}
+
+func settingsIdentity() ui.Element {
+	identity := ui.Column().Style(s.Width(s.Fill), s.Gap(uiSpacing))
+	identity.Children(func() {
+		ui.Text("NewsNext").Style(s.FontSize(settingsTextSize(16)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)), s.SingleLine(true))
+		ui.Text(settingsText("appTagline")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)), s.Width(s.Fill))
+	})
+	return identity
 }
 
 func (settings *nativeSettings) detail(tab string, manage bool) {
@@ -259,17 +308,35 @@ func (settings *nativeSettings) detail(tab string, manage bool) {
 		})
 	})
 	if tab == "general" {
-		settingsHeading("notifications")
 		settings.notificationsView()
 	}
 }
 
+func settingsHeadingStyle() s.Attr {
+	return s.Of(s.FontSize(settingsTextSize(12)), s.FontWeight(600), s.LetterSpacing(.8), s.TextColor(settingsInk(settingsInkTextMuted)))
+}
+
 func settingsHeading(key string) {
-	ui.Text(settingsText(key)).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.TextColor(settingsInk(settingsInkTextMuted)), s.Padding(uiInsetReading, settingsRowInset, uiInsetPanel))
+	settingsLabel(settingsText(key)).Style(settingsHeadingStyle(), s.Padding(uiInsetReading, settingsRowInset, uiInsetPanel))
+}
+
+func settingsHeadingWithHelp(key, description string) ui.Element {
+	return settingsLabelWithHelp(key, func() string { return settingsText(description) }, settingsHeadingStyle()).
+		Style(s.Padding(0, settingsRowInset, uiSpacing))
+}
+
+func settingsLabelWithHelp(key string, help func() string, style ...s.Attr) ui.Element {
+	row := ui.Row().Style(s.Gap(uiSpacing), s.Align(s.Center))
+	row.Children(func() {
+		title := settingsLabel(settingsText(key)).Style(style...)
+		settingsHelpAfter(help, &title)
+	})
+	return row
 }
 
 func settingsGroup(body func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Radius(settingsGroupRadius), s.Background(settingsInk(settingsInkGroup))).Children(body)
+	fill := s.LightDark(s.RGBA(255, 255, 255, .5), s.RGBA(255, 255, 255, settingsInkEdge))
+	ui.Column().Style(s.Width(s.Fill), s.Radius(settingsGroupRadius), s.Background(fill)).Children(body)
 }
 
 var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
@@ -303,7 +370,7 @@ func settingsHelpPanel(text func() string, title *ui.Element, key string) {
 				window := c.Size()
 				above := func() bool {
 					trigger := anchor.LayoutBounds()
-					return demo && trigger.Y+trigger.H/2-iconCenter+size.Get().Height > window.Get().Height-edgeMargin
+					return trigger.Y+trigger.H/2-iconCenter+size.Get().Height > window.Get().Height-edgeMargin
 				}
 				bottomOverflow := func() float32 {
 					trigger := anchor.LayoutBounds()
@@ -312,21 +379,28 @@ func settingsHelpPanel(text func() string, title *ui.Element, key string) {
 				if demo {
 					panel.Style(s.Direction(s.Vertical), s.Reverse(above), s.Gap(uiInsetPanel))
 				}
-				expandLeft := func() bool {
-					bounds := anchor.LayoutBounds()
-					return bounds.X+bounds.W/2-iconCenter+panelWidth > window.Get().Width-edgeMargin
+				horizontal := func() (width float32, left bool) {
+					const minWidth = 120
+					center := anchor.LayoutBounds().Center().X
+					rightSpace := window.Get().Width - edgeMargin - center + iconCenter
+					if rightSpace >= panelWidth {
+						return panelWidth, false
+					}
+					leftSpace := center + iconCenter - edgeMargin
+					if title != nil {
+						name := title.LayoutBounds()
+						leftSpace = center + iconCenter - name.X - name.W - uiInsetPanel
+					}
+					// An icon directly beside a heading has no room on its left.
+					if leftSpace < minWidth && rightSpace >= minWidth {
+						return rightSpace, false
+					}
+					return min(panelWidth, max(minWidth, leftSpace)), true
 				}
+				expandLeft := func() bool { _, left := horizontal(); return left }
 				// The tooltip layer places its panel above or below the icon. Move the
 				// painted panel so its copy of the icon covers the trigger.
-				panel.Style(s.Width(func() float32 {
-					if title == nil || !expandLeft() {
-						return panelWidth
-					}
-					trigger := anchor.LayoutBounds()
-					name := title.LayoutBounds()
-					right := trigger.X + trigger.W/2 + iconCenter
-					return min(panelWidth, max(120, right-name.X-name.W-uiInsetPanel))
-				}), s.Dynamic(func() s.Attr {
+				panel.Style(s.Width(func() float32 { width, _ := horizontal(); return width }), s.Dynamic(func() s.Attr {
 					if above() {
 						return s.Padding(panelInset, panelInset, panelInset+bottomOverflow(), panelInset)
 					}
@@ -364,7 +438,10 @@ func settingsHelpPanel(text func() string, title *ui.Element, key string) {
 							layerY = trigger.Y + trigger.H + placementGap
 						}
 						return s.Translate(x-layerX, y-layerY)
-					})).Draw(func(p *ui.Painter, r ui.Rect) { settingsGlassSurface(p, r, uiRadiusPopup, .09) })
+					})).Draw(func(p *ui.Painter, r ui.Rect) {
+					settingsGlassFill(p, r, uiRadiusPopup)
+					settingsGlassRim(p, r, uiRadiusPopup, .09)
+				})
 				ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Reverse(expandLeft)).Children(func() {
 					// Keep the icon on the line nearest the trigger.
 					ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Dynamic(func() s.Attr {
@@ -393,7 +470,7 @@ func settingsRow(key, description string, control func()) {
 }
 
 func settingsRowWithHelp(key string, description func() string, control func()) {
-	ui.Row().Key(key).Style(s.Width(s.Fill), s.MinHeight(52), s.Padding(settingsRowInset), s.Gap(uiInsetPanel)).Children(func() {
+	settingsRowBase().Key(key).Children(func() {
 		settingsLabel(settingsText(key)).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		settingsHelpPanel(description, nil, key)
 		control()
@@ -475,7 +552,7 @@ func settingsStatus(text func() string, danger bool) {
 }
 
 func (settings *nativeSettings) shortcutsView() {
-	ui.Text(settingsText("keyboardShortcutsDescription")).Style(s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextFaint)), s.Width(s.Fill), s.Padding(0, settingsRowInset, settingsRowInset))
+	settingsHeadingWithHelp("shortcuts", "keyboardShortcutsDescription")
 	settingsGroup(func() {
 		for _, shortcut := range []struct{ id, defaultValue string }{{"search", "Mod+K"}, {"toggleNextLayer", "Space"}} {
 			id := shortcut.id
@@ -611,7 +688,7 @@ func settingsTheme(dark bool, icon, font string, size int) *ui.Theme {
 	if dark {
 		theme = ui.DarkTheme()
 		theme.Danger = s.Hex("#fecaca")
-		theme.Background = s.Hex("#14171b")
+		theme.Background = s.Hex(settingsDarkBackground)
 	} else {
 		theme.Text = s.Hex("#18242b")
 		theme.Background = s.Hex("#f5f7f8")
