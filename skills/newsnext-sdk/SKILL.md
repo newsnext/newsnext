@@ -30,7 +30,7 @@ search schemas for the needed field.
 | History search, daily digests, or ranking changes | [History](references/history.md): publication time versus collection time                   |
 | SDK execution, snapshots, caching, or OPML import | [SDK](references/sdk.md)                                                                    |
 | Discover a Feed from a website or author a Source | [Feed workflow](references/source-authoring.md)                                             |
-| Create, validate, or install a Widget             | [Widget workflow](references/widget-authoring.md)                                           |
+| Create, validate, preview or install a Widget     | [Widget workflow](references/widget-authoring.md)                                           |
 | Add an interactive Widget Action                  | [LiveWidget state and Actions](references/widget-authoring.md#livewidget-state-and-actions) |
 | Register an Action for use across Widgets         | [Plugin workflow](references/plugins.md)                                                    |
 

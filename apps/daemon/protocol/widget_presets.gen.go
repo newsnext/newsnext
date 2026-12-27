@@ -2,5 +2,5 @@
 package protocol
 
 func WidgetCreatePresets() []string {
-	return []string{"live-card", "data-only", "word-cloud", "custom", "view-only"}
+	return []string{"live-card", "data-only", "custom", "view-only"}
 }

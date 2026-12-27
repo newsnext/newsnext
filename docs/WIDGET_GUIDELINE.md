@@ -26,6 +26,16 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 - Gallery previews have no `liveWidgetId`. Use the normal visibility and
   snapshot rules, return empty instance reads and reject storage changes and
   instance Actions until the placement exists.
+- `widgets.preview` returns the local Web URL for a definition with a view.
+  Lazy-load the workbench at `/widget-preview/<widgetId>` on the daemon Web
+  entrypoint. Keep it outside the Board layout and its navigation effects.
+  Serve the app document for direct visits and reloads. Reserve `/widgets/`
+  for sandbox documents and assets.
+  Reuse the gallery card, including its sandbox and LiveCard renderer. Disable
+  the live query while a sample is selected and keep sample results outside
+  the query cache. For custom views, measure mount to frame readiness and
+  readiness to the first layout message. These intervals exclude later
+  refreshes and do not measure browser paint.
 
 ## Scheduling and snapshots
 
@@ -51,11 +61,24 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 
 Custom views declare `view.entry` as `view.js`. Serve the host's static
 `widgets/element.html` at `/widgets/<id>/index.html`. Fingerprint the view module
-for remounts. Bundle Lit and the frame bridge in `/widgets/lit.js`, outside the
-Board entry graph. Use [Light DOM](../skills/newsnext-sdk/references/widget-authoring.md#lit-views)
+and public asset paths, sizes and modification times for remounts. Keep view
+revisions independent of loader results. Bundle Lit and the frame bridge in
+`/widgets/lit.js`, outside the Board entry graph. Keep the optional `ui.js`,
+`state.js`, `word-cloud.js` and `line-chart.js` modules linked to that runtime and their public types in
+`/widgets/newsnext.d.ts`. Use [Light DOM](../skills/newsnext-sdk/references/widget-authoring.md#lit-views)
 inside each sandbox without native credentials.
 
-Once the element connects, it registers its listeners and posts
+The only host-rendered Widget preset is `live-card`. Treat a word cloud as a
+regular custom view. Let its loader choose the rows and its view supply
+localized labels. The `nn-word-cloud` element owns measurement, layout,
+cancellation, caching and accessible output within its document.
+
+Keep reusable Lit elements independent of host components, SDK data models and
+the Widget bridge. The item preview's lazy ranking adapter selects the last
+24 hours and supplies points and labels to `nn-line-chart`. Custom Widgets can
+import the same chart without loading the preview or ranking logic.
+
+Once the Widget root connects, it registers its listeners and posts
 `newsnext.widget.ready` (version 1). The host verifies the sender and sends the
 current theme and data. Subsequent theme changes send only
 `newsnext.widget.theme`. Keep the document mounted, validate the theme name and

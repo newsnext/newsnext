@@ -15,7 +15,7 @@ const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const empty = object({})
 const action = object({ name: text, input: record })
-export const widgetCreatePresets = ["live-card", "data-only", "word-cloud", "custom", "view-only"] as const
+export const widgetCreatePresets = ["live-card", "data-only", "custom", "view-only"] as const
 const widgetInput = { widgetId: id, liveWidgetId: Type.Optional(id), cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
@@ -105,6 +105,7 @@ export const rpcInputSchemas = {
   "widgets.list": empty,
   "widgets.data": object({ ...widgetInput, trigger: Type.Optional(Type.Union([Type.Literal("visible"), Type.Literal("manual")])) }),
   "widgets.readSnapshot": object(widgetInput),
+  "widgets.preview": object({ widgetId: text }),
   "widgets.validate": object({ widgetId: Type.Optional(text) }),
   "widgets.create": object({ widgetId: text, preset: Type.Optional(text), force: Type.Optional(Type.Boolean()) }),
   "history.search": object({

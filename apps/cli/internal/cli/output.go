@@ -245,6 +245,14 @@ func printSummary(output io.Writer, command string, value any, config configurat
 			}
 		}
 		fmt.Fprintf(rows, "\n%d Widgets, %d invalid.\n", len(widgets), invalid)
+	case "widget.preview":
+		var preview struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(data, &preview); err != nil {
+			return err
+		}
+		fmt.Fprintln(rows, preview.URL)
 	case "widget.create":
 		var widget struct {
 			ID, Directory string

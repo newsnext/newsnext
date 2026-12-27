@@ -8,7 +8,7 @@ import { RadarDeck } from "./radar-deck"
 
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock("@/store/settings", () => ({ currentBoardId: () => "board" }))
+vi.mock("@/store/settings", () => ({ recentBoardId: () => "board" }))
 vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", name: "Reading", color: "blue", nowLayer: { liveCards: [] } }], createLiveCard: vi.fn() }))
 
 const suggestion: ResolvedRadarSuggestion = {

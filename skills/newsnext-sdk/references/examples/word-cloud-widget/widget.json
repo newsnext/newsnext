@@ -21,8 +21,6 @@
     }
   },
   "view": {
-    "preset": "word-cloud",
-    "query": "cloud",
-    "sort": "desc"
+    "entry": "view.js"
   }
 }

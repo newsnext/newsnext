@@ -3,14 +3,9 @@ import type { LiveCard, LiveCardPatch } from "../lib/feed"
 import { getApplicationBoards } from "@newsnext/application/application/index"
 import { actions } from "../lib/actions"
 import { applicationState } from "./daemon-state"
-import { currentBoardId } from "./settings"
 
 export const applicationData = () => applicationState().data
 export const boards = () => getApplicationBoards(applicationData())
-export const currentBoard = () => {
-  const selectedId = currentBoardId()
-  return boards().find(board => board.id === selectedId)
-}
 export const createLiveCard = (input: {
   boardId: string
   browserConnectionId?: string

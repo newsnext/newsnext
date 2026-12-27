@@ -18,6 +18,5 @@ export * from "./source.js"
 export * from "./text.js"
 
 export * from "./util.js"
-export * from "./widget-view.js"
 
 export * from "./widget.js"

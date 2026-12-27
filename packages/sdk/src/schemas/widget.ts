@@ -44,19 +44,6 @@ const widgetView = Type.Union([
     query: Type.Optional(identifier()),
     presentation: Type.Optional(Type.Union([Type.Literal("ranking"), Type.Literal("list")])),
   }),
-  strictObject({
-    ...size,
-    preset: Type.Literal("word-cloud"),
-    query: Type.Optional(identifier()),
-    label: Type.Optional(Type.String({ minLength: 1, maxLength: 100, pattern: "\\S" })),
-    value: Type.Optional(Type.String({ minLength: 1, maxLength: 100, pattern: "\\S" })),
-    limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
-    sort: Type.Optional(Type.Union([
-      Type.Literal("none"),
-      Type.Literal("asc"),
-      Type.Literal("desc"),
-    ])),
-  }),
 ])
 
 const interval = Type.String({ pattern: "^[1-9][0-9]*(s|m|h|d)$" })

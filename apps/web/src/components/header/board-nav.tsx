@@ -7,15 +7,15 @@ import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
-import { useNavigate, useParams, useSearch } from "@tanstack/solid-router"
+import { useNavigate } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, For, lazy, Loading, onSettled } from "solid-js"
 import { PhCircleDashed, PhFileArrowUp, PhPlus, PhPlusCircle } from "@/components/icons/ph"
+import { useBoardRoute, useSwitchBoardLayer } from "@/hooks/use-board-route"
 import { resetBoardScrollPosition } from "@/hooks/use-board-scroll-restoration"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { getAdjacentBoardId } from "@/lib/board"
 import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
-import { currentBoardId as storeCurrentBoardId } from "@/store/settings"
 import { AddCardDialog } from "./add-card-dialog"
 import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 import { BoardPull } from "./board-pull"
@@ -48,10 +48,9 @@ export function BoardNav(props: BoardNavProps) {
   const i18n = useI18n()
   const boards = createMemo(storeBoards)
   const navigate = useNavigate()
+  const switchLayer = useSwitchBoardLayer()
   const scroll = useScrollProgressContext()
-  const routeSearch = useSearch({ strict: false })
-  const routeParams = useParams({ strict: false })
-  const currentBoardId = createMemo(() => routeParams().boardId ?? storeCurrentBoardId())
+  const { boardId: currentBoardId, explicitLayer, layer: currentLayer } = useBoardRoute()
   const adjacentBoard = (offset: -1 | 1) => createMemo(() => {
     const id = getAdjacentBoardId(boards(), currentBoardId(), offset)
     return boards().find(board => board.id === id)
@@ -63,7 +62,6 @@ export function BoardNav(props: BoardNavProps) {
   const updateBoard = storeUpdateBoard
   const deleteBoard = storeDeleteBoard
   const currentBoard = createMemo(() => boards().find(board => board.id === currentBoardId()))
-  const currentLayer = () => routeSearch().layer ?? currentBoard()?.layer
   const [creator, setCreator] = createSignal<{ boardId: string, layer: BoardLayer }>()
   const creatorBoard = createMemo(() => creator()?.boardId === currentBoardId() ? currentBoard() : undefined)
   const closeCreator = () => setCreator(undefined)
@@ -157,8 +155,8 @@ export function BoardNav(props: BoardNavProps) {
     },
   })
   onSettled(() => drag.cancel)
-  function openBoard(boardId: string) {
-    const layer = routeSearch().layer
+  function openBoard(boardId: string, replace = false) {
+    const layer = explicitLayer()
     if (layer) {
       boardLayers.set(currentBoardId(), layer)
     } else {
@@ -168,6 +166,7 @@ export function BoardNav(props: BoardNavProps) {
       to: "/board/$boardId",
       params: { boardId },
       search: { layer: boardLayers.get(boardId) },
+      replace,
     })
   }
   function switchBoard(offset: -1 | 1, event: KeyboardEvent): void {
@@ -217,9 +216,6 @@ export function BoardNav(props: BoardNavProps) {
       openBoard(result.boardId)
     }
   }
-  function switchLayer(boardId: string, layer: BoardLayer) {
-    return navigate({ to: "/board/$boardId", params: { boardId }, search: { layer }, replace: true })
-  }
   async function openCreator(layer: BoardLayer) {
     const board = currentBoard()
     if (!board) return
@@ -245,7 +241,7 @@ export function BoardNav(props: BoardNavProps) {
     if (!destinationBoardId)
       return
     await deleteBoard({ boardId, ...action })
-    openBoard(destinationBoardId)
+    await openBoard(destinationBoardId, true)
   }
   async function handleOpmlImport(event: (Event & {
     currentTarget: HTMLInputElement

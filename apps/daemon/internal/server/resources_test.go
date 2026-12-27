@@ -53,7 +53,7 @@ func TestBuiltWebSurvivesPortChange(t *testing.T) {
 		if !strings.HasPrefix(app.URL(), "http://localhost:") || app.web.settings()["localAddress"] != app.URL() {
 			t.Fatalf("unexpected local Web address: %s", app.URL())
 		}
-		for _, path := range []string{"/", "/index.html", "/board/main"} {
+		for _, path := range []string{"/", "/index.html", "/board/main", "/widget-preview/demo-midi", "/widget-preview/demo-midi/"} {
 			response, err := client.Get(app.URL() + path)
 			if err != nil {
 				t.Fatal(err)
@@ -110,6 +110,9 @@ func TestWidgetElementFilesAndRevision(t *testing.T) {
 	}
 	write(filepath.Join(web, "widgets", "element.html"), "<html><head></head><body><newsnext-widget></newsnext-widget></body></html>")
 	write(filepath.Join(web, "widgets", "lit.js"), "export class WidgetElement {}")
+	for _, resource := range []string{"state.js", "ui.js", "word-cloud.js", "line-chart.js", "newsnext.d.ts"} {
+		write(filepath.Join(web, "widgets", resource), "shared")
+	}
 	write(filepath.Join(dir, "index.html"), "private")
 	write(filepath.Join(dir, "data.js"), "private")
 	write(filepath.Join(dir, "view.js"), "export default class First {}")
@@ -148,7 +151,11 @@ func TestWidgetElementFilesAndRevision(t *testing.T) {
 	if before["url"] != "/widgets/sample/index.html" {
 		t.Fatal(before["url"])
 	}
-	for path, expected := range map[string]string{"sample/index.html": "<newsnext-widget>", "sample/view.js": "class First", "lit.js": "WidgetElement", "sample/assets/helper.js": "export {}", "sample/data.js": "", "sample/widget.json": "", "newsnext.js": ""} {
+	for path, expected := range map[string]string{
+		"ui.js": "shared", "state.js": "shared", "word-cloud.js": "shared", "line-chart.js": "shared", "newsnext.d.ts": "shared",
+		"sample/index.html": "<newsnext-widget>", "sample/view.js": "class First", "lit.js": "WidgetElement",
+		"sample/assets/helper.js": "export {}", "sample/data.js": "", "sample/widget.json": "", "newsnext.js": "",
+	} {
 		response, err := http.Get(app.URL() + "/widgets/" + path)
 		if err != nil {
 			t.Fatal(err)
@@ -171,9 +178,66 @@ func TestWidgetElementFilesAndRevision(t *testing.T) {
 			t.Fatal(response.Header)
 		}
 	}
+	write(filepath.Join(dir, "assets", "helper.js"), "export const answer = 42")
+	asset := read()
+	if before["viewRevision"] == asset["viewRevision"] || before["dataRevision"] != asset["dataRevision"] {
+		t.Fatal("helper edits must invalidate only the document")
+	}
+	before = asset
 	write(filepath.Join(dir, "view.js"), "export default class Second {}")
 	after := read()
 	if before["viewRevision"] == after["viewRevision"] || before["dataRevision"] != after["dataRevision"] {
 		t.Fatal("view changes must invalidate only the document")
+	}
+}
+
+func TestWidgetPreviewURLRequiresWebAccessAndAView(t *testing.T) {
+	app := browserTestApp(t)
+	preview := func(id string) (any, error) {
+		return app.dispatch(t.Context(), "widgets.preview", Object{"widgetId": id})
+	}
+	if _, err := preview("../private"); err == nil {
+		t.Fatal("expected invalid id to fail")
+	}
+	dir := filepath.Join(app.Config.Widgets, "preview-test")
+	write := func(name, body string) {
+		t.Helper()
+		if err := writePrivateBytes(filepath.Join(dir, name), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("data.js", "export function load() { throw new Error('should not execute') }")
+	write("widget.json", `{"title":"Data","loader":{"type":"custom","load":"./data.js#load"}}`)
+	if _, err := preview("preview-test"); err == nil || !strings.Contains(err.Error(), "no view") {
+		t.Fatalf("data only: %v", err)
+	}
+	write("widget.json", `{"title":"Feed","loader":{"type":"custom","load":"./data.js#load"},"view":{"preset":"live-card"}}`)
+	result, err := preview("preview-test")
+	if err != nil || object(result)["url"] != app.URL()+"/widget-preview/preview-test" {
+		t.Fatalf("preview = %v, %v", result, err)
+	}
+	for _, path := range []string{"/widget-preview/", "/widget-preview/preview-test/view.js", "/widget-preview/invalid.id"} {
+		response, err := http.Get(app.URL() + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusNotFound {
+			t.Fatalf("%s returned %d", path, response.StatusCode)
+		}
+	}
+	app.web.mu.Lock()
+	app.web.enabled = false
+	app.web.mu.Unlock()
+	response, err := http.Get(app.URL() + "/widget-preview/preview-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("preview served with Web access disabled: %d", response.StatusCode)
+	}
+	if _, err := preview("preview-test"); err == nil || !strings.Contains(err.Error(), "Web access") {
+		t.Fatalf("web disabled: %v", err)
 	}
 }

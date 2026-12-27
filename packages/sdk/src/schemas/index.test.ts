@@ -227,5 +227,5 @@ it("keeps instance capabilities in Widget views and validates local action expor
   expect(firstJsonSchemaIssue(widgetManifestSchema, widget)).toBeUndefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, actions: { increment: "../other.ts#x" } })).toBeDefined()
   expect(firstJsonSchemaIssue(widgetManifestSchema, { ...widget, view: { preset: "live-card" } })).toBeDefined()
-  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Words", loader: { type: "custom", load: "./words.js#load" }, view: { preset: "word-cloud" } })).toBeUndefined()
+  expect(firstJsonSchemaIssue(widgetManifestSchema, { title: "Words", loader: { type: "custom", load: "./words.js#load" }, view: { preset: "word-cloud" } })).toBeDefined()
 })

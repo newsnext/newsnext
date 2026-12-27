@@ -1,10 +1,9 @@
 import type { MotionValue } from "motion"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
-import { useLocation, useRouter, useSearch } from "@tanstack/solid-router"
+import { useLocation, useRouter } from "@tanstack/solid-router"
 import { motionValue, springValue } from "motion"
-import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
-import { currentBoard as storeCurrentBoard } from "@/store/board"
+import { createEffect, createSignal, onSettled } from "solid-js"
 
 const SCROLL_THRESHOLD_VIEWPORT_RATIO = 0.1
 const PROGRESS_SPRING = { stiffness: 400, damping: 40 }
@@ -15,13 +14,10 @@ export interface HeaderProgressState {
   opacity: MotionValue<number>
   scrollYProgress: MotionValue<number>
 }
-export function useHeaderProgress(): HeaderProgressState {
+export function useHeaderProgress(isNextLayer: () => boolean): HeaderProgressState {
   const scrollProgress = useScrollProgressContext()
   const router = useRouter()
   const routeHref = useLocation({ select: location => location.href })
-  const currentBoard = storeCurrentBoard
-  const search = useSearch({ strict: false })
-  const isNextLayer = createMemo(() => (search().layer ?? currentBoard()?.layer) === "next")
   const [isAtTop, setIsAtTop] = createSignal(true)
   const isAtTopRef = { current: true }
   const opacity = motionValue(0)

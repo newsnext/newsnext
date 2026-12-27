@@ -13,10 +13,15 @@ import (
 	"github.com/MoeForge/moego/regexp"
 )
 
+const widgetPreviewPrefix = "/widget-preview/"
+
 var appBoardRoute = regexp.MustCompile(`^/board/[^/]+/?$`)
 var hashedAsset = regexp.MustCompile(`-[\w-]{8}\.[^/.]+$`)
 
 func resourceType(path string) string {
+	if strings.HasSuffix(path, ".d.ts") {
+		return "text/plain; charset=utf-8"
+	}
 	switch filepath.Ext(path) {
 	case ".js", ".mjs":
 		return "text/javascript; charset=utf-8"
@@ -81,7 +86,9 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 	widget := strings.HasPrefix(path, "/widgets/")
 	if widget {
 		resource := strings.TrimPrefix(path, "/widgets/")
-		shared := resource == "lit.js" || resource == "newsnext.css" || resource == "themes.css"
+		shared := resource == "lit.js" || resource == "ui.js" || resource == "state.js" ||
+			resource == "word-cloud.js" || resource == "line-chart.js" ||
+			resource == "newsnext.d.ts" || resource == "newsnext.css" || resource == "themes.css"
 		var file string
 		var err error
 		if shared {
@@ -108,7 +115,9 @@ func (w *webServer) resource(response http.ResponseWriter, request *http.Request
 		w.serveResource(response, request, file, shared, 16<<20)
 		return
 	}
-	route := path == "/" || path == "/index.html" || appBoardRoute.MatchString(path)
+	previewID, preview := strings.CutPrefix(path, widgetPreviewPrefix)
+	route := path == "/" || path == "/index.html" || appBoardRoute.MatchString(path) ||
+		(preview && validPackageID(strings.TrimSuffix(previewID, "/")))
 	w.mu.RLock()
 	enabled := w.enabled
 	w.mu.RUnlock()

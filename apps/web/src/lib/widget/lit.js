@@ -2,7 +2,7 @@ import { adoptStyles, LitElement } from "lit"
 import { FrameController } from "./frame-controller.js"
 import { previewLink } from "./link-previews.js"
 
-export { css, html, nothing, svg } from "lit"
+export { css, html, LitElement, nothing, svg } from "lit"
 export { guard } from "lit/directives/guard.js"
 export { repeat } from "lit/directives/repeat.js"
 export { widget } from "./instance.js"

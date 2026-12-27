@@ -1,10 +1,9 @@
 import type { HeaderNotification } from "../notification"
 import type { TitleIslandFeature } from "./feature"
 import { DynamicIsland } from "@newsnext/ui/components/dynamic-island"
-import { useNavigate } from "@tanstack/solid-router"
 import { createMemo } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { currentBoard as storeCurrentBoard } from "@/store/board"
+import { useBoardRoute, useSwitchBoardLayer } from "@/hooks/use-board-route"
 import { daemonDisconnected } from "@/store/daemon-state"
 import { useHeaderProgress } from "../use-header-progress"
 import { resolveTitleIslandFeature } from "./feature"
@@ -18,9 +17,10 @@ export interface TitleIslandProps {
 }
 export function TitleIsland(props: TitleIslandProps) {
   const i18n = useI18n()
-  const progress = useHeaderProgress()
-  const themeColor = createMemo(() => storeCurrentBoard()?.color ?? "red")
-  const navigate = useNavigate()
+  const { board, boardId, layer } = useBoardRoute()
+  const progress = useHeaderProgress(() => layer() === "next")
+  const themeColor = createMemo(() => board()?.color ?? "red")
+  const switchLayer = useSwitchBoardLayer()
   const notificationFeature = useNotificationFeature(() => props.notification, props.onDismissNotification)
   const activeFeature = createMemo(() => resolveTitleIslandFeature([
     notificationFeature(),
@@ -32,15 +32,7 @@ export function TitleIsland(props: TitleIslandProps) {
         top={26}
         expanded={activeFeature()}
         onActivate={() => {
-          const board = storeCurrentBoard()
-          if (board) {
-            void navigate({
-              to: "/board/$boardId",
-              params: { boardId: board.id },
-              search: { layer: progress.isNextLayer ? "now" : "next" },
-              replace: true,
-            }).catch(console.error)
-          }
+          if (board()) void switchLayer(boardId(), progress.isNextLayer ? "now" : "next").catch(console.error)
         }}
         outerDecoration={<TitleIslandProgressGlow reconnecting={daemonDisconnected()} opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />}
       >

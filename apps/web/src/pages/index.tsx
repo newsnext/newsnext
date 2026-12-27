@@ -1,22 +1,26 @@
+import type { AppRouteSearch } from "@/lib/app-route-search"
 import { Navigate, useSearch } from "@tanstack/solid-router"
-import { createMemo } from "solid-js"
-import { boards as storeBoards } from "@/store/board"
-import { currentBoardId as storeCurrentBoardId, defaultBoardId as storeDefaultBoardId } from "@/store/settings"
+import { createMemo, Show } from "solid-js"
+import { applicationData } from "@/store/board"
+import { recentBoardId, defaultBoardId } from "@/store/settings"
 
 export function IndexComponent() {
-  const routeSearch = useSearch({ from: "/" })
-  const currentBoardId = storeCurrentBoardId
-  const defaultBoardId = storeDefaultBoardId
-  const boards = storeBoards
-  const preferredBoardId = createMemo(() => defaultBoardId() ?? currentBoardId())
-  const boardId = createMemo(() => boards().some(board => board.id === preferredBoardId())
-    ? preferredBoardId()
-    : boards()[0]?.id)
+  const search = useSearch({ from: "/_boards/" })
+  return <BoardRedirect preferred={defaultBoardId()} search={search()} />
+}
+
+// Only consult device history on entry or when an import, reset or deletion removed the active Board.
+export function BoardRedirect(props: { preferred?: string | null, search?: AppRouteSearch }) {
+  const target = createMemo(() => {
+    const ids = applicationData().boardOrder
+    const preferred = props.preferred
+    if (preferred && ids.includes(preferred)) return preferred
+    const recent = recentBoardId()
+    return ids.includes(recent) ? recent : ids[0]
+  })
   return (
-    <>
-      {boardId()
-        ? <Navigate to="/board/$boardId" params={{ boardId: boardId()! }} search={routeSearch()} replace />
-        : null}
-    </>
+    <Show when={target()} keyed>
+      {boardId => <Navigate to="/board/$boardId" params={{ boardId }} search={props.search} replace />}
+    </Show>
   )
 }

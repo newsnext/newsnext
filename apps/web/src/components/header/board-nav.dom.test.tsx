@@ -1,4 +1,5 @@
 /** @jest-environment happy-dom */
+import type { BoardDeleteAction } from "@/components/board-dialog"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
@@ -6,15 +7,21 @@ import { afterEach, expect, it, vi } from "bun:test"
 
 const navigate = vi.fn(async () => {})
 vi.mock("@tanstack/solid-router", () => ({
-  useParams: () => () => ({ boardId: "b" }),
-  useSearch: () => () => ({}),
+  getRouteApi: () => ({
+    useParams: () => () => ({ boardId: "b" }),
+    useSearch: () => () => ({}),
+  }),
   useNavigate: () => navigate,
 }))
 vi.mock("@/hooks/use-hotkeys", () => ({ useHotkeys: () => {} }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock("@/components/board-dialog", () => ({ BoardDialog: () => null }))
-vi.mock("@/store/settings", () => ({ currentBoardId: () => "b" }))
+vi.mock("@/components/board-dialog", () => ({
+  BoardDialog: (props: { currentBoardId: string, onDelete: (boardId: string, action: BoardDeleteAction) => void }) => (
+    <button type="button" data-transfer onClick={() => props.onDelete(props.currentBoardId, { mode: "transfer", targetBoardId: "c" })} />
+  ),
+}))
 vi.mock("@/store/board", () => ({
+  applicationData: () => ({ boards: { b: { layer: "now" } } }),
   boards: () => ["a", "b", "c"].map((id, index) => ({ id, name: id, color: ["pink", "blue", "green"][index] })),
   createBoard: vi.fn(),
   createBoardFromOpml: vi.fn(),
@@ -70,6 +77,14 @@ function setup(scrollHeight = 800) {
   }
   return { root, nav, track, items, send, finish }
 }
+
+it("replaces the deleted Board with its transfer destination in history", async () => {
+  const { root } = setup()
+  root.querySelector<HTMLButtonElement>("[data-board-tab=\"b\"]")!.click()
+  await vi.waitFor(() => expect(root.querySelector("[data-transfer]")).not.toBeNull())
+  root.querySelector<HTMLButtonElement>("[data-transfer]")!.click()
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ params: { boardId: "c" }, replace: true })))
+})
 
 it("moves the same labels and indicator into a column and back on release", () => {
   const { nav, track, items, send, finish } = setup()

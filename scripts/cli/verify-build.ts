@@ -43,16 +43,26 @@ try {
   assert.deepEqual(imported.board.nowLayer.liveCards[0].patch.params, { url: "https://example.com/rss" })
   assert.deepEqual(await cli(["eval", "return await client.actions.execute('board.list')"]), await cli(["eval", "return await client.actions.board.list()"]))
 
+  const { webUrl } = await cli(["eval", "return await client.status()"])
+  assert.equal(new URL(webUrl).hostname, "localhost")
+  await assert.rejects(cli(["widget", "create", "cloud", "--preset", "word-cloud"]), /invalid value for --preset/)
   for (const preset of widgetCreatePresets) {
     await cli(["widget", "create", preset, "--preset", preset], false)
     assert.equal((await cli(["widget", "validate", preset]))[0].valid, true)
     const directory = join(root, "widgets", preset)
     const definition = await Bun.file(join(directory, "widget.json")).json()
+    if (definition.view) {
+      const { url } = await cli(["widget", "preview", preset, "--json"])
+      assert.equal(url, `${webUrl}/widget-preview/${preset}`)
+      const preview = await fetch(url)
+      assert.equal(preview.status, 200)
+      assert.match(await preview.text(), /id="root"/)
+    }
     if (preset === "custom" || preset === "view-only") {
       assert.equal(definition.view.entry, "view.js")
       assert.match(await Bun.file(join(directory, "view.js")).text(), /extends WidgetElement/)
     }
-    if (preset === "custom" || preset === "word-cloud") {
+    if (preset === "custom") {
       assert.equal(definition.loader.load, "./data.js#load")
       assert(await Bun.file(join(directory, "data.js")).exists())
     }
@@ -70,17 +80,22 @@ try {
   await rpcCall(endpoint, "catalog.reload")
   assert.deepEqual((await cli(["eval", "return await client.widgets.data({widgetId:'event-check'})"])).data, { event: { widgetId: "event-check", name: "manual" } })
   assert.equal((await cli(["widget", "validate", "event-check"]))[0].valid, true)
-  const { webUrl } = await cli(["eval", "return await client.status()"])
   const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getWidgets", input: {} } }) })
   assert.equal(catalog.status, 200)
   const { result: widgets } = await catalog.json() as { result: { id: string, url?: string }[] }
   const custom = widgets.find(widget => widget.id === "custom")!.url!
   assert.equal(custom, `${webUrl}/widgets/custom/index.html`)
-  for (const path of [`${webUrl}/widgets/newsnext.css`, `${webUrl}/widgets/lit.js`, `${webUrl}/widgets/custom/view.js`, custom]) {
+  const optional = ["ui.js", "state.js", "word-cloud.js", "line-chart.js"]
+  const resources = ["newsnext.css", "lit.js", ...optional, "newsnext.d.ts", "custom/view.js"]
+  for (const path of [...resources.map(name => `${webUrl}/widgets/${name}`), custom]) {
     const response = await fetch(path)
     assert.equal(response.status, 200, path)
     const body = await response.text()
     assert.ok(body.length > 0, path)
+    if (optional.some(name => path.endsWith(`/${name}`)))
+      assert.match(body, /from\s*["']\.\/lit\.js["']/)
+    if (path.endsWith("/newsnext.d.ts"))
+      assert.match(body, /class WidgetElement/)
     if (path === custom) {
       assert.ok(body.includes("/widgets/newsnext.css") && body.includes("/widgets/lit.js") && body.includes("./view.js"))
     }

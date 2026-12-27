@@ -198,7 +198,7 @@ func run(parent context.Context, a arguments, c configuration, input io.Reader, 
 			return 0, err
 		}
 		return 0, ipc.WriteAll(diagnostics, []byte(result.Stderr))
-	case "widget.list", "widget.create", "widget.validate":
+	case "widget.list", "widget.create", "widget.validate", "widget.preview":
 		method := strings.Replace(a.Command, "widget.", "widgets.", 1)
 		params := map[string]any{}
 		if len(a.Positionals) > 0 {

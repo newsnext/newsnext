@@ -206,6 +206,23 @@ func (i *widgets) inputs(ctx context.Context, directory string, files []string, 
 	}
 	return result, nil
 }
+
+// Public helpers and styles can change independently of the entry module.
+// Use metadata so a catalog refresh never reads the contents of large assets.
+func widgetViewAssets(directory string) []any {
+	var files []any
+	root := filepath.Join(directory, "assets")
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err == nil && entry.Type().IsRegular() {
+			if info, err := entry.Info(); err == nil {
+				files = append(files, []any{strings.TrimPrefix(path, root), info.ModTime().UnixNano(), info.Size()})
+			}
+		}
+		return nil
+	})
+	return files
+}
+
 func (i *widgets) Refresh(ctx context.Context) error {
 	i.refreshMu.Lock()
 	defer i.refreshMu.Unlock()
@@ -254,7 +271,7 @@ func (i *widgets) Refresh(ctx context.Context) error {
 			if err != nil {
 				continue
 			}
-			entry["viewRevision"] = fingerprint("widget-view", []any{manifest["view"], body})
+			entry["viewRevision"] = fingerprint("widget-view", []any{manifest["view"], body, widgetViewAssets(directory)})
 			entry["url"] = "/widgets/" + id + "/index.html"
 		} else {
 			entry["viewRevision"] = fingerprint("widget-view", manifest["view"])
@@ -807,7 +824,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 }
 
 func prepareWidgetOutput(view Object, data any) error {
-	if view["preset"] == nil {
+	if view["preset"] != "live-card" {
 		return nil
 	}
 	result := object(data)
@@ -817,27 +834,9 @@ func prepareWidgetOutput(view Object, data any) error {
 	if len(result) == 0 {
 		return invalid("Widget view result must be an object")
 	}
-	if view["preset"] == "live-card" {
-		return prepareWidgetItems(result, true)
-	}
-	if view["preset"] == "word-cloud" && result["rows"] != nil {
-		label, value := text(view["label"]), text(view["value"])
-		if label == "" {
-			label = "label"
-		}
-		if value == "" {
-			value = "value"
-		}
-		for _, raw := range array(result["rows"]) {
-			row := object(raw)
-			_, ok := row[value].(float64)
-			if !ok || number(row[value]) < 0 || row[label] == nil || len(object(row[label])) > 0 {
-				return invalid("Invalid word cloud row")
-			}
-		}
-	}
-	return nil
+	return prepareWidgetItems(result, true)
 }
+
 func (i *widgets) Create(id, preset string, force bool) (any, error) {
 	if i.app.Config.Readonly {
 		return nil, fail("DATABASE_READ_ONLY", "Workspace is read-only")
@@ -867,10 +866,6 @@ func (i *widgets) Create(id, preset string, force bool) (any, error) {
 		} else {
 			scaffolds["view.js"] = "view-only.js"
 		}
-	case "word-cloud":
-		manifest["color"] = "teal"
-		manifest["view"] = Object{"preset": "word-cloud", "query": "observations"}
-		scaffolds["data.js"] = "word-cloud-data.js"
 	}
 	if scaffolds["data.js"] != "" {
 		manifest["loader"] = Object{"type": "custom", "load": "./data.js#load"}

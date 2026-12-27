@@ -64,7 +64,8 @@ export class FrameController {
       root.classList.add(data.theme)
       host.theme = data.theme
     } else if (data.type === "newsnext.widget.storage") {
-      host.storageChanged?.(data.keys)
+      if (!Array.isArray(data.keys)) return
+      host.dispatchEvent(new CustomEvent("storagechange", { detail: data.keys }))
     } else if (data.type === "newsnext.widget.data") {
       const layout = data.layout
       if (typeof data.active !== "boolean" || !Number.isSafeInteger(layout?.width) || layout.width < 2

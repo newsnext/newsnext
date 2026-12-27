@@ -87,17 +87,8 @@ describe("built-in Widget UI", () => {
   })
   it("rejects mixed renderers, unknown UIs and invalid presentation options", () => {
     expect(() => parseWidgetCatalog([{ ...widget, url: `${SERVER_URL}/widgets/feed/index.html` }], SERVER_URL)).toThrow("must not declare")
+    expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "word-cloud" } }], SERVER_URL)).toThrow("Invalid Widget UI")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "unknown" } }], SERVER_URL)).toThrow("Invalid Widget UI")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "live-card", query: "items", presentation: "invalid" } }], SERVER_URL)).toThrow("Invalid Widget UI")
-  })
-})
-
-describe("chart Widget manifests", () => {
-  it("parses chart mappings and rejects unknown or out-of-range configuration", () => {
-    const view = { preset: "word-cloud", query: "stats", label: "day", value: "count", limit: 30 } as const
-    expect(parseWidgetCatalog([{ ...manifest, view }], SERVER_URL)[0]?.view).toEqual(view)
-    for (const patch of [{ preset: "unknown" }, { limit: 0 }, { value: "" }, { unknown: true }]) {
-      expect(() => parseWidgetCatalog([{ ...manifest, view: { ...view, ...patch } }], SERVER_URL)).toThrow()
-    }
   })
 })

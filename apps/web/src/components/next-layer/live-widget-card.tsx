@@ -6,7 +6,7 @@ import type { BoardItemTarget } from "@/lib/board/board-item"
 import type { WidgetAppearanceSnapshot } from "./catalog/widget-appearance"
 import type { LocalWidgetManifest } from "./catalog/widget-manifest"
 import { validateFeedParamValue } from "@newsnext/source-engine/params"
-import { createMemo, createSignal, deep, untrack } from "solid-js"
+import { createMemo, createSignal, deep, onSettled, untrack } from "solid-js"
 import { CardBackFace } from "@/components/card-shell/card-back-face"
 import { CardFrontFace } from "@/components/card-shell/card-front-face"
 import { CardFrame } from "@/components/card-shell/card-frame"
@@ -21,10 +21,15 @@ import { useWidgetData } from "./data/use-live-widget-data"
 import { parseWidgetItems } from "./data/widget-items"
 import { WidgetEditForm } from "./widget-edit-form"
 import { WidgetFrame } from "./widget-frame"
-import { WidgetWordCloudContent } from "./word-cloud/word-cloud-content"
-import { parseWordCloudRows } from "./word-cloud/word-cloud-data"
+
+export type PreviewQuery = Pick<ReturnType<typeof useWidgetData>, "data" | "error" | "isLoading" | "isFetching" | "refetch">
 
 interface LiveWidgetCardProps {
+  preview?: {
+    sample?: PreviewQuery
+    bind: (query: PreviewQuery) => void
+    timing: (load: number, render: number) => void
+  }
   widget: LocalWidgetManifest
   cards: Board["nowLayer"]["liveCards"]
   /** Only a saved placement owns storage, drag handles and an editable back. */
@@ -45,7 +50,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const cardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.cardId) : [])
   const [previewMetadata, setPreviewMetadata] = createSignal<WidgetMetadata | null>(null)
   const title = createMemo(() => metadata()?.title || frame.widget.title)
-  const presentation = createMemo(() => metadata()?.presentation ?? (frame.widget.view?.preset === "live-card" ? frame.widget.view.presentation : undefined))
+  const presentation = createMemo(() => metadata()?.presentation ?? frame.widget.view?.presentation)
   const displayMode = createMemo(() => {
     const mode = presentation()
     return mode === "auto" ? undefined : mode
@@ -67,7 +72,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     }),
     ...selections().map(({ key, ids }) => [key, ids]),
   ]))
-  const dataQuery = useWidgetData(() => ({
+  const live = useWidgetData(() => ({
     widgetId: frame.widget.id,
     liveWidgetId: target?.id,
     browserConnectionId: frame.browserConnectionId,
@@ -75,42 +80,24 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     dataRevision: frame.widget.dataRevision,
     params: resolvedParams(),
     on: frame.widget.on,
-  }), () => active() && frame.widget.hasData)
-  const wordCloudView = createMemo(() => frame.widget.view?.preset === "word-cloud" ? frame.widget.view : undefined)
+  }), () => active() && frame.widget.hasData && !frame.preview?.sample)
+  if (untrack(() => frame.preview)) onSettled(() => frame.preview?.bind(live))
+  const dataQuery = () => frame.preview?.sample ?? live
   const errorMessage = createMemo(() => {
     if (frame.connectionError || !frame.widget.hasData)
       return frame.connectionError
-    if (dataQuery.data?.errors.includes("WIDGET_REFRESH_FAILED"))
+    if (dataQuery().data?.errors.includes("WIDGET_REFRESH_FAILED"))
       return i18n.t("widgetRefreshFailed")
-    return dataQuery.error?.message
+    return dataQuery().error?.message
   })
-  const isContentLoading = createMemo(() => frame.widget.hasData && !errorMessage() && dataQuery.isLoading)
+  const isContentLoading = createMemo(() => frame.widget.hasData && !errorMessage() && dataQuery().isLoading)
   const [viewStatus, setViewStatus] = createSignal<string>()
-  const viewData = createMemo(() => {
-    const data = dataQuery.data?.data
-    const key = frame.widget.view?.query
-    return key ? isRecord(data) ? data[key] : undefined : data
-  })
-  const wordCloudData = createMemo(() => {
-    const view = wordCloudView()
-    if (!view)
-      return undefined
-    const data = viewData()
-    try {
-      return {
-        rows: parseWordCloudRows(data, view),
-        error: undefined,
-      }
-    } catch (error) {
-      return {
-        rows: [],
-        error: error instanceof Error ? error.message : "Invalid word cloud data.",
-      }
-    }
-  })
   const liveCardData = createMemo(() => {
-    if (frame.widget.view?.preset !== "live-card" || !dataQuery.data) return undefined
-    const data = viewData()
+    const view = frame.widget.view
+    const result = dataQuery().data
+    if (!view || !result) return undefined
+    const raw = result.data
+    const data = view.query ? isRecord(raw) ? raw[view.query] : undefined : raw
     try {
       return { items: parseWidgetItems(data) }
     } catch (error) {
@@ -118,12 +105,9 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     }
   })
   const contentStatus = createMemo(() => {
-    if (frame.widget.hasData && !dataQuery.data) return viewStatus() ?? i18n.t("widgetDataEmpty")
+    if (frame.widget.hasData && !dataQuery().data) return viewStatus() ?? i18n.t("widgetDataEmpty")
     const list = liveCardData()
-    if (list) return list.error ?? (list.items.length === 0 && !dataQuery.data?.blockedCount ? "No matching items." : undefined)
-    const cloud = wordCloudData()
-    if (cloud)
-      return cloud.error ?? (cloud.rows.length === 0 ? i18n.t("widgetDataEmpty") : undefined)
+    if (list) return list.error ?? (list.items.length === 0 && !dataQuery().data?.blockedCount ? "No matching items." : undefined)
     return viewStatus()
   })
   const statusMessage = createMemo(() => isContentLoading() ? undefined : errorMessage() ?? contentStatus())
@@ -146,43 +130,40 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
             sourceTitle={title()}
             dragHandleRef={face.dragHandleRef}
             onFlip={target ? face.flip : undefined}
-            fetching={dataQuery.isFetching}
+            fetching={dataQuery().isFetching}
             status={statusMessage()}
-            clipOnChild={frame.widget.view?.preset === "live-card"}
+            clipOnChild={!!frame.widget.view}
           >
-            {frame.widget.view?.preset === "live-card"
+            {frame.widget.view
               ? (
                   <FeedImageProvider active={active()} browserConnectionId={frame.browserConnectionId}>
                     <CardNewsList
-                      blockedCount={dataQuery.data?.blockedCount}
+                      blockedCount={dataQuery().data?.blockedCount}
                       feedKey={target?.id ?? frame.widget.id}
-                      fetching={dataQuery.isFetching}
+                      fetching={dataQuery().isFetching}
                       presentationType={displayMode()}
                       items={liveCardData()?.items ?? []}
-                      fallback={liveCardData()?.error && <FeedErrorState onRefresh={dataQuery.refetch} />}
+                      fallback={liveCardData()?.error && <FeedErrorState onRefresh={dataQuery().refetch} />}
                     />
                   </FeedImageProvider>
                 )
               : (
-                  <div class="relative min-h-0 flex-1" aria-busy={dataQuery.isFetching ? "true" : "false"}>
-                    {wordCloudView()
-                      ? <WidgetWordCloudContent rows={wordCloudData()?.rows ?? []} layout={frame.layout} />
-                      : (
-                          <WidgetFrame
-                            widget={frame.widget}
-                            liveWidgetId={target?.id}
-                            layout={frame.layout}
-                            params={resolvedParams()}
-                            active={active() && face.active}
-                            title={title()}
-                            color={face.active ? color() : preview().color ?? color()}
-                            data={dataQuery.data}
-                            error={errorMessage()}
-                            loading={isContentLoading()}
-                            onStatus={setViewStatus}
-                            onRefresh={dataQuery.refetch}
-                          />
-                        )}
+                  <div class="relative min-h-0 flex-1" aria-busy={dataQuery().isFetching ? "true" : "false"}>
+                    <WidgetFrame
+                      widget={frame.widget}
+                      liveWidgetId={target?.id}
+                      layout={frame.layout}
+                      params={resolvedParams()}
+                      active={active() && face.active}
+                      title={title()}
+                      color={face.active ? color() : preview().color ?? color()}
+                      data={dataQuery().data}
+                      error={errorMessage()}
+                      loading={isContentLoading()}
+                      onTiming={frame.preview?.timing}
+                      onStatus={setViewStatus}
+                      onRefresh={dataQuery().refetch}
+                    />
                   </div>
                 )}
           </CardFrontFace>
@@ -191,8 +172,8 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
           <CardBackFace
             active={face.active && active()}
             definitionId={frame.widget.id}
-            refresh={frame.widget.hasData ? dataQuery : undefined}
-            updatedAt={frame.widget.hasData ? dataQuery.data?.refreshedAt : undefined}
+            refresh={frame.widget.hasData ? live : undefined}
+            updatedAt={frame.widget.hasData ? dataQuery().data?.refreshedAt : undefined}
             refreshError={errorMessage()}
             target={target}
             avatarSeed={frame.widget.id}

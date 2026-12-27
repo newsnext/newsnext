@@ -19,6 +19,7 @@ interface WidgetFrameProps {
   data?: WidgetDataResult
   error?: string
   loading: boolean
+  onTiming?: (load: number, render: number) => void
   onStatus: (message: string | undefined) => void
   onRefresh: () => Promise<unknown>
 }
@@ -38,6 +39,9 @@ export function WidgetFrame(props: WidgetFrameProps) {
 function WidgetDocument(props: WidgetFrameProps) {
   let iframe!: HTMLIFrameElement
   let ready = false
+  const timing = untrack(() => props.onTiming)
+  const start = timing ? performance.now() : 0
+  let readyAt: number | undefined
   const [height, setHeight] = createSignal<number>()
   const message = createMemo(() => {
     const data = props.widget.hasData ? deep(props.data) : undefined
@@ -85,8 +89,14 @@ function WidgetDocument(props: WidgetFrameProps) {
       if (!iframe.contentWindow || event.source !== iframe.contentWindow) return
       const data = event.data
       if (isWidgetStatus(data)) props.onStatus(data.message ?? undefined)
-      else if (isWidgetSize(data)) setHeight(data.height)
-      else if (isWidgetReady(data)) {
+      else if (isWidgetSize(data)) {
+        setHeight(data.height)
+        if (timing && readyAt !== undefined) {
+          timing(readyAt - start, performance.now() - readyAt)
+          readyAt = undefined
+        }
+      } else if (isWidgetReady(data)) {
+        if (timing) readyAt = performance.now()
         ready = true
         props.onStatus(undefined)
         postTheme()

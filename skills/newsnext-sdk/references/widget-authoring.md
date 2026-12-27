@@ -10,13 +10,15 @@ configured instance on a Board. Read the [manifest](schemas/widget.json) and
 newsnext widget create keyword-watch --preset data-only
 ```
 
-| Preset                | Files and behavior                                        |
+| CLI template          | Files and behavior                                        |
 | --------------------- | --------------------------------------------------------- |
 | `live-card` (default) | Manifest with a built-in LiveCard view and `latest` query |
 | `data-only`           | Manifest without a view                                   |
-| `word-cloud`          | Manifest and sample `data.js`                             |
 | `view-only`           | Manifest and `view.js`, no data pipeline                  |
 | `custom`              | Manifest, sample `data.js`, and `view.js`                 |
+
+Only `live-card` is a built-in `view.preset`. The other CLI templates create
+files for data loaders or custom views.
 
 The command prints the directory, whose name is the `widgetId`. Replacing files
 requires `--force`. Declare scripts with `loader.load` and custom views with `view.entry`. Files alone do not enable capabilities.
@@ -230,32 +232,63 @@ For the live-card preset, override `metadata.presentation` with `auto`, `list` o
 
 ## Word cloud
 
-Use the built-in view with named rows from `data.js`:
-
-```json
-{
-  "title": "Topic cloud",
-  "loader": { "type": "custom", "load": "./data.js#load" },
-  "color": "teal",
-  "view": { "preset": "word-cloud", "query": "observations" }
-}
-```
+Use a custom view with `"view": { "entry": "view.js" }`. Give the cloud a
+bounded height. The [working example](examples/word-cloud-widget/widget.json)
+selects and sorts topics in [data.js](examples/word-cloud-widget/data.js)
+and handles empty results in [view.js](examples/word-cloud-widget/view.js).
 
 ```js
-export function load() {
-  return { observations: { rows: [
-    { label: "Research", value: 42 },
-    { label: "Products", value: 28 },
-  ] } }
+import { css, html, WidgetElement } from "/widgets/lit.js"
+import "/widgets/word-cloud.js"
+
+export default class extends WidgetElement {
+  static fill = true
+  static styles = css`
+    newsnext-widget { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  `
+
+  render() {
+    const rows = this.data?.cloud?.rows ?? []
+    return html`
+      <strong>Topics today</strong>
+      <nn-word-cloud .rows=${rows} caption="Topics today"
+        label-header="Topic" value-header="Mentions"></nn-word-cloud>
+    `
+  }
 }
 ```
 
-Rows require a string or finite numeric `label` and a non-negative finite
-numeric `value`. View `label` / `value` options are literal field names.
-Sorting precedes the row limit; input may contain up to 10,000 rows. See the
-manifest schema for view options and bounds.
-The [working example](examples/word-cloud-widget/widget.json)
-uses scoped history and a matching [data script](examples/word-cloud-widget/data.js).
+Pass an array of `{ label, value }` objects as a property. A label is a string or
+finite number. Values must be finite, non-negative numbers. Replace the array
+when the data changes. The element takes the first 500 rows in input order.
+Sort or filter before binding to control which rows are included. The element
+resizes with its container and inherits the theme. Its accessible table
+includes even the words that do not fit on the graphic.
+
+## Line chart
+
+Import the chart in `view.js`. Supply points in ascending order by numeric
+`x`. Set `y` to a finite number or `null` for a gap. Replace the array on
+updates. By default the chart connects points with straight lines and shows
+the nearest sample on hover.
+
+```js
+import { html, WidgetElement } from "/widgets/lit.js"
+import "/widgets/line-chart.js"
+
+export default class extends WidgetElement {
+  render() {
+    const points = this.data?.samples ?? []
+    return html`<nn-line-chart .points=${points} label="Daily visits"
+      .formatX=${ms => new Date(ms).toLocaleDateString()}></nn-line-chart>`
+  }
+}
+```
+
+Use `curve="step"` to hold each value until the next sample, `reverse-y` to
+put smaller values at the top, and `.formatY=${n => "#" + n}` to format ranks.
+Set `end-label="Now"` to override the last axis label. The chart defaults to
+100 px high and follows its container width. Set the height with CSS.
 
 ## Validate and install
 
@@ -267,7 +300,22 @@ newsnext widget validate keyword-watch
 newsnext eval 'return await client.widgets.data({ widgetId: "keyword-watch", cardIds: ["saved-card-id"], params: { limit: 5 } })'
 ```
 
-Resolve the chosen Board, then create and verify its placement:
+For any Widget with a view, enable Web access and open the local URL printed by
+`newsnext widget preview <id>`. Use `--json` for a response with a
+`url` field. The preview uses the definition defaults without adding a placement.
+
+- Check sizes, colors and light or dark appearance. Select a Board for views
+  that need card inputs. Changes to `view.js` or `assets/` reload the view.
+- Live mode uses real snapshots and can run the loader. For a Widget with data,
+  try loading, empty and error states. Edit sample JSON to exercise specific
+  results. Enter the loader result before `view.query` selection, without a
+  surrounding `data` envelope. Sample edits stay in the page.
+- Download `newsnext.d.ts` from the preview for editor hints. Include it in
+  the project's `jsconfig.json` or save it next to `view.js` and add
+  `/// <reference path="./newsnext.d.ts" />` at the top of the module.
+  Use `// @ts-check` to enable JavaScript type checking.
+
+Resolve the chosen Board, then create and verify its placement.
 
 ```js
 const matches = (await client.actions.board.list()).filter(board => board.name === "<board name>")
@@ -336,31 +384,22 @@ export async function increment(input, { storage }) {
 }
 ```
 
-In `view.js`, read placement storage when the view first renders. The host
-calls `storageChanged(keys)` after changes to this placement. Use the same
-method to refresh any affected local state.
+In `view.js`, use `persisted` to follow the value written by the Action.
+It reads the saved value on mount and tracks subsequent changes. For manual
+reads, listen for `storagechange` on the Widget element. The event's
+`detail` contains the changed keys.
 
 ```js
 import { html, widget, WidgetElement } from "/widgets/lit.js"
+import { persisted } from "/widgets/state.js"
 
 export default class extends WidgetElement {
-  static properties = { count: { state: true } }
-
-  firstUpdated() {
-    this.loadCount()
-  }
-
-  storageChanged(keys) {
-    if (keys.includes("count")) this.loadCount()
-  }
-
-  async loadCount() {
-    this.count = await widget.storage.get("count") ?? 0
-  }
+  count = persisted(this, "count", 0)
 
   render() {
-    return html`<button @click=${() => widget.actions.execute("increment", { step: 1 })}>
-      ${this.count ?? "…"}
+    return html`<button ?disabled=${!this.frame.liveWidgetId}
+      @click=${() => widget.actions.execute("increment", { step: 1 })}>
+      ${this.count.value}
     </button>`
   }
 }
@@ -410,7 +449,7 @@ export default class extends WidgetElement {
   }
 
   render() {
-    const rows = this.data?.observations?.rows ?? []
+    const rows = this.data?.cloud?.rows ?? []
     const visible = this.expanded ? rows : rows.slice(0, 3)
     return html`
       <ol>${visible.map(row => html`<li>${row.label} ${row.value}</li>`)}</ol>
@@ -468,6 +507,44 @@ The host owns `liveWidget.load` and `liveWidget.readSnapshot`. Backend cache
 access, history export, diagnostics, Plugin Actions and workspace mutations
 are unavailable through the iframe client. Query Actions can read across Boards.
 Abort, unmount, or disconnect cancels active requests.
+
+### Controls and preferences
+
+Import `/widgets/ui.js` once for themed controls. Import `persisted` from
+`/widgets/state.js` for a per-placement preference that updates the view.
+Both modules are optional and share the host's Lit runtime.
+
+```js
+import { html, WidgetElement } from "/widgets/lit.js"
+import { persisted } from "/widgets/state.js"
+import "/widgets/ui.js"
+
+export default class extends WidgetElement {
+  speed = persisted(this, "speed", 1, value => value === 1 || value === 2)
+
+  render() {
+    return html`
+      <nn-segmented label="Speed" .options=${[1, 2]} .value=${this.speed.value}
+        @change=${event => { this.speed.value = event.currentTarget.value }}>
+      </nn-segmented>
+      <nn-metric label="Playback" .value=${this.speed.value + "×"}></nn-metric>
+    `
+  }
+}
+```
+
+Give controls a `label`. Bind properties with `.value` to preserve numbers.
+Use `@click` for `nn-button` with slotted text and `@change` for `nn-stepper`,
+`nn-segmented`, `nn-slider` and `nn-input`. Segments accept strings, numbers or
+`{ label, value }` entries. The stepper and slider accept `min` and `max`.
+Text inputs and sliders also send `@input` for live feedback while editing.
+
+Create a preference once per key. Its third argument is the initial value.
+The optional fourth argument validates saved and assigned values. By default
+their JavaScript type must match the initial value. Replace objects on edit.
+The controller reads saved values, serializes writes and follows storage changes
+from other views and Actions. Unsaved previews keep changes in memory.
+Use a saved placement to test persistence and instance Actions.
 
 ### Standard item preview links
 

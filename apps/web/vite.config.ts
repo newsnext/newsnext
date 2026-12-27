@@ -1,3 +1,4 @@
+import { basename } from "node:path"
 import process from "node:process"
 import { fileURLToPath, URL } from "node:url"
 import { newsnextUi } from "@newsnext/ui/vite"
@@ -20,14 +21,25 @@ export default defineConfig(({ mode }) => ({
       name: "newsnext-widget-element",
       apply: "build",
       async buildStart() {
-        // The sandbox only serves allowlisted resources. Keep Lit and its bridge
-        // in one ESM file, independent of the application's chunk graph.
+        // The app imports Lit normally. Inside a sandbox all optional entrypoints
+        // share the runtime and element registry of the host's lit.js.
+        const entries = ["lit.js", "ui.js", "state.js", "word-cloud.ts", "line-chart.ts"].map(name => fileURLToPath(new URL(`./src/lib/widget/${name}`, import.meta.url)))
+        const optional = new Set(entries.slice(1))
         const result = await Bun.build({
-          entrypoints: [fileURLToPath(new URL("./src/lib/widget/element.js", import.meta.url))],
+          entrypoints: entries,
+          plugins: [{
+            name: "shared-widget-runtime",
+            setup(build) {
+              build.onResolve({ filter: /^(lit|\.\/lit\.js)$/ }, ({ importer }) => {
+                if (optional.has(importer)) return { path: "./lit.js", external: true }
+              })
+            },
+          }],
           target: "browser",
           minify: true,
         })
-        this.emitFile({ type: "asset", fileName: "widgets/lit.js", source: await result.outputs[0]!.text() })
+        for (const file of result.outputs)
+          this.emitFile({ type: "asset", fileName: `widgets/${basename(file.path)}`, source: await file.text() })
       },
     },
     precompressAssets(),
@@ -35,6 +47,8 @@ export default defineConfig(({ mode }) => ({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: {
     rolldownOptions: {
+      // The Hosted route tree omits this dynamic import. Skip its orphan chunk in the offline cache.
+      external: mode === "hosted" ? ["@/pages/widget-preview"] : [],
       input: (mode === "playground" ? ["playground.html"] : mode === "hosted" ? ["index.html"] : ["index.html", "radar.html"])
         .map(file => fileURLToPath(new URL(file, import.meta.url))),
     },

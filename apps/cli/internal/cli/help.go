@@ -56,19 +56,20 @@ func commandTree(development bool) *cobra.Command {
 	log.Flags().Bool("follow", false, "Keep streaming new entries")
 	log.Flags().Int("limit", 50, "Recent entry `count` (0 to 500)")
 	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client for NewsNext and client.run(...) to test Feeds.\nEval has no filesystem, local imports or fetch. Only run trusted scripts.\nThey can modify NewsNext data and run installed Feeds, Widgets and Plugin Actions.\nReturn a value to print it as JSON.", "newsnext eval 'return await client.actions.board.list()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
-	widget := add(root, "widget", "Manage Widgets", "", "newsnext widget list\nnewsnext widget create digest --preset word-cloud\nnewsnext widget validate digest", groupArguments)
+	widget := add(root, "widget", "Manage Widgets", "", "newsnext widget list\nnewsnext widget create digest --preset custom\nnewsnext widget validate digest", groupArguments)
 	widget.RunE = showHelp
 	list := add(widget, "list", "List installed Widgets", "", "newsnext widget list\nnewsnext widget list --json", cobra.NoArgs)
-	create := add(widget, "create <id>", "Create a Widget", "", "newsnext widget create digest\nnewsnext widget create cloud --preset word-cloud\nnewsnext widget create dashboard --preset custom", cobra.ExactArgs(1))
+	create := add(widget, "create <id>", "Create a Widget", "", "newsnext widget create digest\nnewsnext widget create dashboard --preset custom", cobra.ExactArgs(1))
 	create.Flags().String("preset", "", "Preset `name`: "+widgetPresetChoices())
 	create.Flags().Bool("force", false, "Overwrite existing files")
+	preview := add(widget, "preview <id>", "Print the local Widget preview URL", "Open the URL in a browser with Web access enabled. Previews have no saved placement.", "newsnext widget preview clock", cobra.ExactArgs(1))
 	validate := add(widget, "validate [id]", "Validate Widget manifests", "Omit the ID to check all Widgets. Does not run data scripts.\nExits with code 1 if any manifest is invalid.", "newsnext widget validate\nnewsnext widget validate digest", cobra.MaximumNArgs(1))
 	install := add(root, "install-native-host [browser ...]", "Set up browser connections", "Open NewsNext first. Choose browsers or use --current-dir.\nBrowsers: "+strings.Join(presetBrowserIDs(), ", ")+".", "newsnext install-native-host chrome firefox\nnewsnext install-native-host brave zen", cobra.ArbitraryArgs)
 	install.Flags().String("current-dir", "", "Write a host manifest here for `family`: chromium-based or firefox-based")
 	install.Flags().Bool("registered", false, "Refresh existing NewsNext browser registrations")
 	native := add(root, "native-host", "", "", "", cobra.NoArgs)
 	native.Hidden = true
-	for _, command := range []*cobra.Command{status, doctor, widget, list, validate} {
+	for _, command := range []*cobra.Command{status, doctor, widget, list, validate, preview} {
 		resultFlags(command, true, true, true)
 	}
 	for _, command := range []*cobra.Command{start, restart, stop, create} {

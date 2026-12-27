@@ -1,15 +1,13 @@
-import type { FeedParamSchemaMap, LiveCardsSelection, WidgetTriggers, WidgetWordCloudView } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, LiveCardsSelection, WidgetTriggers } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
-import { isThemeColor, MIN_WIDGET_WIDTH, parseWidgetWordCloudView } from "@newsnext/sdk/models"
+import { isThemeColor, MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
 import { parseCatalogParams } from "@newsnext/source-engine/params"
-/** `widget.json.view` selector. Custom views explicitly declare an entry document. */
-export type WidgetView = WidgetWordCloudView
-/** Built-in LiveCard UI; `query` names the manifest query holding NewsItems. Omit `presentation` for auto timeline/list. */
-  | {
-    preset: "live-card"
-    query?: string
-    presentation?: "ranking" | "list"
-  }
+/** The only built-in view. A custom view has an entry URL instead. */
+interface LiveCardView {
+  preset: "live-card"
+  query?: string
+  presentation?: "ranking" | "list"
+}
 /** Validated Widget definition from the daemon catalog. Directory name is the Widget ID. */
 export interface LocalWidgetManifest {
   /** Optional placement-scoped settings; same param schema as Feeds. */
@@ -30,7 +28,7 @@ export interface LocalWidgetManifest {
   title: string
   /** Entry document URL; only custom views declare one. */
   url?: string
-  view?: WidgetView
+  view?: LiveCardView
   /** Data-pipeline fingerprint; view fingerprint remounts the placed frame. */
   dataRevision: string
   viewRevision: string
@@ -72,15 +70,17 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
     const params = parseCatalogParams(ordinary, `Widget ${candidate.id}.params`)
     const icon = typeof candidate.icon === "string" ? new URL(candidate.icon, expectedOrigin) : undefined
     if (icon && (icon.origin !== expectedOrigin || !icon.pathname.startsWith(`/widgets/${candidate.id}/`))) throw new Error("Invalid Widget icon")
-    const ui = parseWidgetView(candidate.view)
+    const view = candidate.view
     let url: URL | undefined
-    if (ui === undefined) {
+    if (view === undefined) {
       if (typeof candidate.url !== "string")
         throw new TypeError("Custom Widget UI requires an entry URL")
       url = new URL(candidate.url)
       if (url.origin !== expectedOrigin || url.pathname !== `/widgets/${candidate.id}/index.html`) {
         throw new Error(`Widget '${candidate.id}' has an invalid entry URL`)
       }
+    } else if (!isLiveCardView(view)) {
+      throw new Error("Invalid Widget UI")
     } else if (candidate.url !== undefined) {
       throw new Error("Built-in Widget UI must not declare an entry URL")
     }
@@ -110,7 +110,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       minWidth: candidate.minWidth,
       title: candidate.title,
       url: url?.href,
-      view: ui,
+      view,
       width: candidate.width,
     }]
   })
@@ -127,19 +127,9 @@ function isNonEmptyString(value: unknown): value is string {
 function isGridSize(value: unknown, minimum: number, maximum: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
 }
-function parseWidgetView(value: unknown): WidgetView | undefined {
-  if (value === undefined)
-    return undefined
-  if (isRecord(value) && value.preset === "word-cloud")
-    return parseWidgetWordCloudView(value)
-  if (isRecord(value) && value.preset === "live-card" && (value.query === undefined || isIdentifier(value.query))
+function isLiveCardView(value: unknown): value is LiveCardView {
+  return isRecord(value) && value.preset === "live-card"
+    && (value.query === undefined || isIdentifier(value.query))
     && (value.presentation === undefined || value.presentation === "ranking" || value.presentation === "list")
-    && Object.keys(value).every(key => key === "preset" || key === "query" || key === "presentation")) {
-    return {
-      preset: "live-card",
-      query: value.query,
-      ...(value.presentation === undefined ? {} : { presentation: value.presentation }),
-    }
-  }
-  throw new Error("Invalid Widget UI")
+    && Object.keys(value).every(key => key === "preset" || key === "query" || key === "presentation")
 }

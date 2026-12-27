@@ -1,7 +1,7 @@
 /** @jest-environment happy-dom */
 import { COLORS } from "@newsnext/shared/theme"
 import { afterEach, expect, it, vi } from "bun:test"
-import { css, guard, html, svg, widget, WidgetElement } from "./element.js"
+import { css, guard, html, svg, widget, WidgetElement } from "./lit.js"
 
 class SampleWidget extends WidgetElement {
   static properties = { expanded: { state: true } }
@@ -181,7 +181,7 @@ it("binds host events to one connected instance and checks sender, version and l
   const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
   const view = document.createElement("sample-widget")
   const changed = vi.fn()
-  view.storageChanged = changed
+  view.addEventListener("storagechange", event => changed(event.detail))
   document.body.append(view)
   expect(post).toHaveBeenCalledExactlyOnceWith({ type: "newsnext.widget.ready", version: 1 }, "*")
   for (const layout of [undefined, { width: 1, height: 2 }, { width: 2.5, height: 2 }, { width: 2, height: 0 }]) send({ layout })
@@ -194,6 +194,7 @@ it("binds host events to one connected instance and checks sender, version and l
   await view.updateComplete
   expect(view.frame).toMatchObject({ widgetId: "clock", liveWidgetId: "here", data: null })
   const storage = { type: "newsnext.widget.storage", keys: ["count"] }
+  send({ ...storage, keys: "count" })
   send(storage)
   expect(changed).toHaveBeenCalledExactlyOnceWith(["count"])
   view.remove()

@@ -190,6 +190,7 @@ func TestCommandResultPresentation(t *testing.T) {
 		"doctor":              json.RawMessage(`{"runtime":{"name":"go","version":"go1.27"},"platform":"darwin","database":"/db","configDirectory":"/config","daemon":{"connected":false,"error":"offline"},"nativeHosts":[]}`),
 		"install-native-host": map[string]any{"launcher": "/app/native-host", "manifests": []string{"/browser/manifest.json"}},
 		"widget.list":         json.RawMessage(`[]`),
+		"widget.preview":      map[string]any{"url": "http://localhost:2333/widget-preview/demo"},
 		"widget.validate":     json.RawMessage(`[{"id":"broken","valid":false,"error":"Missing title"}]`),
 		"widget.create":       map[string]any{"id": "demo", "directory": "/widgets/demo", "files": []string{"widget.json"}},
 	}
@@ -215,12 +216,15 @@ func TestCommandResultPresentation(t *testing.T) {
 			if err := printSummary(&text, id, value, configuration{}); err != nil || text.Len() == 0 {
 				t.Fatalf("%s text: %q, %v", id, &text, err)
 			}
+			if id == "widget.preview" && text.String() != "http://localhost:2333/widget-preview/demo\n" {
+				t.Fatalf("unexpected preview URL: %q", text.String())
+			}
+			base := strings.Fields(strings.ReplaceAll(id, ".", " "))
+			if id == "widget.create" || id == "widget.preview" {
+				base = append(base, "demo")
+			}
 			if command.Flags().Lookup("json") == nil {
-				argv := strings.Fields(strings.ReplaceAll(id, ".", " "))
-				if id == "widget.create" {
-					argv = append(argv, "demo")
-				}
-				args, err := parseArguments(argv)
+				args, err := parseArguments(base)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -231,10 +235,7 @@ func TestCommandResultPresentation(t *testing.T) {
 				continue
 			}
 			for _, pretty := range []bool{false, true} {
-				argv := append(strings.Fields(strings.ReplaceAll(id, ".", " ")), "--json")
-				if id == "widget.create" {
-					argv = append(argv, "demo")
-				}
+				argv := append(base, "--json")
 				if pretty {
 					argv = append(argv, "--pretty")
 				}

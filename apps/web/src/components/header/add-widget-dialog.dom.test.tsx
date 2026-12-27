@@ -39,14 +39,17 @@ vi.mock("@/lib/actions", () => ({ actions: {
   liveWidget: { create },
 } }))
 vi.mock("@tanstack/solid-router", () => ({
-  useParams: () => () => ({ boardId: "main" }),
-  useSearch: () => () => ({ layer }),
+  getRouteApi: () => ({
+    useParams: () => () => ({ boardId: "main" }),
+    useSearch: () => () => ({ layer }),
+  }),
   useNavigate: () => navigate,
 }))
 vi.mock("@/hooks/use-hotkeys", () => ({ useHotkeys: () => {} }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string, options?: { board?: string, widget?: string }) => [key, options?.board ?? options?.widget].filter(Boolean).join(" ") }) }))
-vi.mock("@/store/settings", () => ({ currentBoardId: () => "other", shortcutSettings: () => ({ toggleNextLayer: "Space" }) }))
+vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer: "Space" }) }))
 vi.mock("@/store/board", () => ({
+  applicationData: () => ({ boards: { main: { layer: "now" } } }),
   boards: () => [{ id: "main", name: "Main", layer: "now", nowLayer: { liveCards: [{ cardId: "local", source: { title: "Test" } }] } }],
   createBoard: vi.fn(),
   createBoardFromOpml: vi.fn(),

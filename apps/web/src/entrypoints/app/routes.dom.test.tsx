@@ -7,9 +7,9 @@ import { routeTree } from "./routes"
 
 vi.mock("@/pages/__root", async () => {
   const { createRootRouteWithContext } = await import("@tanstack/solid-router")
-  const { validateAppRouteSearch } = await import("@/lib/app-route-search")
-  return { Route: createRootRouteWithContext()({ validateSearch: validateAppRouteSearch, component: () => null }) }
+  return { Route: createRootRouteWithContext()({}) }
 })
+vi.mock("@/pages/board-layout", () => ({ BoardLayout: () => null }))
 vi.mock("@/pages/index", () => ({ IndexComponent: () => null }))
 vi.mock("@/pages/board/$boardId", () => ({ BoardIdComponent: () => null }))
 

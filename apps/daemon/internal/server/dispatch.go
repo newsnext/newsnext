@@ -161,6 +161,24 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		})
 	case "widgets.list":
 		return s.widgets.List(), nil
+	case "widgets.preview":
+		id := text(input["widgetId"])
+		manifest, err := s.widgets.manifest(s.widgets.directory(id))
+		if err != nil {
+			return nil, err
+		}
+		if len(object(manifest["view"])) == 0 {
+			return nil, invalid("This Widget has no view")
+		}
+		if s.web == nil {
+			return nil, invalid("Web server unavailable")
+		}
+		s.web.mu.RLock()
+		defer s.web.mu.RUnlock()
+		if !s.web.enabled {
+			return nil, invalid("Enable Web access in NewsNext to preview Widgets")
+		}
+		return Object{"url": s.web.loopbackURLLocked() + widgetPreviewPrefix + id}, nil
 	case "widgets.validate":
 		return s.widgets.Validate(text(input["widgetId"]))
 	case "widgets.create":

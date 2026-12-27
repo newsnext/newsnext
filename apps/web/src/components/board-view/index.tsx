@@ -2,7 +2,7 @@ import type { BoardTransitionTimeline } from "./scatter-card-layer"
 import type { BoardVisit } from "@/hooks/use-board-scroll-restoration"
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
-import { useNavigate } from "@tanstack/solid-router"
+import { useSwitchBoardLayer } from "@/hooks/use-board-route"
 import { createEffect, createMemo, createSignal, For, lazy, Loading, onSettled } from "solid-js"
 import { NowLayer } from "@/components/now-layer/index"
 import { useBoardScrollRestoration } from "@/hooks/use-board-scroll-restoration"
@@ -28,7 +28,7 @@ interface BoardTransition {
 }
 const isRestored = (phase: BoardTransition["phase"]) => phase === "restored" || phase === "entered"
 export function BoardView(props: BoardVisit) {
-  const navigate = useNavigate()
+  const switchLayer = useSwitchBoardLayer()
   // Select both views in the same computation. Relaying departure through an
   // effect first disposes the old keyed tree, then mounts it again for exit.
   const [transition, setTransition] = createSignal<BoardTransition>((previous) => {
@@ -86,13 +86,7 @@ export function BoardView(props: BoardVisit) {
     },
   }))
   const handleToggleLayer = () => {
-    const nextLayer = props.layer === "next" ? "now" : "next"
-    void navigate({
-      to: "/board/$boardId",
-      params: { boardId: props.boardId },
-      search: { layer: nextLayer },
-      replace: true,
-    })
+    void switchLayer(props.boardId, props.layer === "next" ? "now" : "next")
   }
   createEffect(() => shortcutSettings().toggleNextLayer, (chord) => {
     if (chord === null)

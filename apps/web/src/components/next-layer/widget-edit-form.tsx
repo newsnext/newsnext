@@ -81,7 +81,7 @@ export function WidgetEditForm(props: WidgetEditFormProps) {
       <ParameterSettings params={props.widget.params} initialValues={props.initialValues} onSave={saveParams} onReset={() => saveParams({})} />
       <CardMetadataSettings
         widget
-        liveCardPreset={props.widget.view?.preset === "live-card"}
+        liveCardPreset={!!props.widget.view}
         displayTitle={i18n.t("widgetDisplay")}
         metadata={props.metadata}
         onPreviewMetadataChange={props.onPreviewMetadataChange}

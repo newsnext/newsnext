@@ -14353,66 +14353,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "required": [
-                "preset"
-              ],
-              "properties": {
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                },
-                "height": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 100
-                },
-                "preset": {
-                  "type": "string",
-                  "const": "word-cloud"
-                },
-                "query": {
-                  "type": "string",
-                  "pattern": "^[A-Za-z0-9_-]+$"
-                },
-                "label": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100,
-                  "pattern": "\\S"
-                },
-                "value": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 100,
-                  "pattern": "\\S"
-                },
-                "limit": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 500
-                },
-                "sort": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "none"
-                    },
-                    {
-                      "type": "string",
-                      "const": "asc"
-                    },
-                    {
-                      "type": "string",
-                      "const": "desc"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
             }
           ]
         }
@@ -15777,6 +15717,18 @@
           "patternProperties": {
             "^.*$": {}
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.widgets.preview": {
+      "type": "object",
+      "required": [
+        "widgetId"
+      ],
+      "properties": {
+        "widgetId": {
+          "type": "string"
         }
       },
       "additionalProperties": false
