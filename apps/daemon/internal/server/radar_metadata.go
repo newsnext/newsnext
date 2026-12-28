@@ -38,8 +38,8 @@ func radarPageQueryKey(query Object) string {
 }
 
 func compileRadarMetadata(metadata, params Object, location string) (*radarMetadata, error) {
-	if kind, ok := metadata["type"].(string); ok && !isInputTemplate(kind) && kind != "list" && kind != "ranking" {
-		return nil, fmt.Errorf(`%s.type must be "list" or "ranking"`, location)
+	if _, present := metadata["type"]; present {
+		return nil, fmt.Errorf("%s.type belongs to the Feed or loader", location)
 	}
 	m := &radarMetadata{}
 	fields, err := m.record(metadata, params, location, "metadata")

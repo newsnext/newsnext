@@ -286,7 +286,7 @@ func (s *Server) outputFeed(load Load, err error) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := load.collection()
+	result, err := load.collection(true)
 	if err != nil {
 		return nil, err
 	}

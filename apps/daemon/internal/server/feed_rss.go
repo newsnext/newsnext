@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html"
 	"io"
-	"sort"
 	"strings"
 
 	"github.com/MoeForge/moego/json"
@@ -94,31 +93,6 @@ func rssFirst(values ...any) any {
 	return nil
 }
 
-type rssParsedItem struct {
-	item    Object
-	updated *int64
-}
-
-func rssParsedFeed(items []rssParsedItem, metadata Object) Object {
-	ordered := true
-	for index, item := range items {
-		if item.updated == nil || (index > 0 && *item.updated > *items[index-1].updated) {
-			ordered = false
-			break
-		}
-	}
-	if ordered {
-		sort.SliceStable(items, func(left, right int) bool {
-			return number(items[left].item["publishedAt"]) > number(items[right].item["publishedAt"])
-		})
-	}
-	values := make([]any, len(items))
-	for index, item := range items {
-		values[index] = item.item
-	}
-	return Object{"items": values, "metadata": metadata}
-}
-
 func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 	value, err := parseXML(ctx, source)
 	if err != nil {
@@ -145,7 +119,7 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 			items = []any{input}
 		}
 	}
-	parsed := []rssParsedItem{}
+	parsed := make([]any, 0, len(items))
 	for _, value := range items {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -162,14 +136,13 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 		if title == "" || url == "" {
 			continue
 		}
-		updated := rssTimestamp(entry["updated"])
 		item := Object{"title": title, "url": url}
 		if id := rssXMLIdentifier(rssFirst(entry["id"], entry["guid"])); id != "" {
 			item["id"] = id
 		}
 		published := rssTimestamp(rssFirst(entry["published"], entry["pubDate"], entry["created"]))
 		if published == nil {
-			published = updated
+			published = rssTimestamp(entry["updated"])
 		}
 		if published != nil {
 			item["publishedAt"] = *published
@@ -197,7 +170,7 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 		if body != "" && body != title {
 			item["content"] = Object{"html": body}
 		}
-		parsed = append(parsed, rssParsedItem{item, updated})
+		parsed = append(parsed, item)
 	}
 	metadata := Object{}
 	image := feed["image"]
@@ -209,7 +182,7 @@ func parseXMLRSS(ctx context.Context, source string) (Object, error) {
 			metadata[key] = value
 		}
 	}
-	return rssParsedFeed(parsed, metadata), nil
+	return Object{"items": parsed, "metadata": metadata}, nil
 }
 
 type feedContextReader struct {
@@ -267,7 +240,7 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		return nil, nil
 	}
 	home := rssString(feed["home_page_url"])
-	parsed := []rssParsedItem{}
+	parsed := make([]any, 0, len(items))
 	for _, value := range items {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -306,10 +279,9 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		if id := text(entry["id"]); rssString(id) != "" {
 			item["id"] = id
 		}
-		updated := rssTimestamp(entry["date_modified"])
 		published := rssTimestamp(entry["date_published"])
 		if published == nil {
-			published = updated
+			published = rssTimestamp(entry["date_modified"])
 		}
 		if published != nil {
 			item["publishedAt"] = *published
@@ -343,13 +315,14 @@ func parseJSONRSS(ctx context.Context, source []byte) (Object, error) {
 		if len(content) > 0 {
 			item["content"] = content
 		}
-		parsed = append(parsed, rssParsedItem{item, updated})
+		parsed = append(parsed, item)
 	}
 	icon := rssString(feed["icon"])
 	if icon == "" {
 		icon = rssString(feed["favicon"])
 	}
-	return rssParsedFeed(parsed, Object{"title": rssString(feed["title"]), "url": home, "icon": icon, "description": rssString(feed["description"])}), nil
+	metadata := Object{"title": rssString(feed["title"]), "url": home, "icon": icon, "description": rssString(feed["description"])}
+	return Object{"items": parsed, "metadata": metadata}, nil
 }
 
 func parseRSS(ctx context.Context, source []byte) (any, error) {

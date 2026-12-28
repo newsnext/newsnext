@@ -48,7 +48,7 @@ func TestWidgetEntryOrder(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			page := Object{"items": tc.rows}
 			for range 2 {
-				if err := prepareWidgetOutput(Object{"preset": "live-card", "presentation": "ranking"}, page); err != nil {
+				if err := prepareWidgetOutput(Object{"preset": "live-card", "type": "ranking"}, page); err != nil {
 					t.Fatal(err)
 				}
 				for i, v := range tc.rows {

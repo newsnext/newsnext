@@ -536,32 +536,20 @@ describe("source templates", () => {
     expect(() => resolveTestFeed(createFeedConfig(radar))).not.toThrow()
   })
 
-  it.each(["list", "ranking"] as const)("allows the %s presentation type", (type) => {
+  it.each(["list", "ranking", "timeline"] as const)("allows the %s presentation type", (type) => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       metadata: {
         type,
       },
     })).not.toThrow()
-
-    expect(() => resolveTestFeed(createFeedConfig([
-      {
-        id: "test",
-        match: { hosts: ["example.com"] },
-        patch: {
-          metadata: {
-            type,
-          },
-        },
-      },
-    ] satisfies FeedRadarRule[]))).not.toThrow()
   })
 
   it("rejects an unsupported source presentation type", () => {
     expect(() => resolveTestFeed({
       ...createFeedConfig([]),
       metadata: {
-        type: "timeline",
+        type: "auto",
       },
     } as unknown as FeedConfig)).toThrow(
       ".metadata.type",
@@ -571,10 +559,10 @@ describe("source templates", () => {
       id: "test",
       match: { hosts: ["example.com"] },
       patch: { metadata: {
-        type: "timeline",
+        type: "ranking",
       } },
     }] as unknown as FeedRadarRule[]))).toThrow(
-      "test:test.radar.0.patch.metadata.type must be \"list\" or \"ranking\"",
+      "metadata",
     )
   })
 

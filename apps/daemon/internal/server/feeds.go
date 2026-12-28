@@ -49,6 +49,16 @@ func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, 
 }
 
 func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease, maxAge int64) (Load, error) {
+	load, err := s.loadSharedFeed(ctx, execution, requested, requestID, lease, maxAge)
+	if err == nil && execution.feed["id"] == rssFeedID {
+		return s.resolveRSS(ctx, "daemon", load, nil)
+	}
+	return load, err
+}
+
+// Cards resolve RSS under the history writer lock, after selecting the last
+// compatible snapshot. Other callers resolve it on return from this cache.
+func (s *Server) loadSharedFeed(ctx context.Context, execution *feedExecution, requested Object, requestID string, lease *BrowserLease, maxAge int64) (Load, error) {
 	feed := execution.feed
 	feedID := text(feed["id"])
 	if !execution.mayUseBrowser() {
@@ -63,7 +73,11 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 	s.loadMu.Lock()
 	generation := s.generation
 	s.loadMu.Unlock()
-	cacheIdentity := []any{feedID, feed["version"], execution.revision, params}
+	var requestParams any = params
+	if feedID == rssFeedID {
+		requestParams = params["url"]
+	}
+	cacheIdentity := []any{feedID, feed["version"], execution.revision, requestParams}
 	if lease != nil {
 		cacheIdentity = append(cacheIdentity, lease.ID, lease.Revision)
 	}
@@ -84,6 +98,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 				}
 			}
 			recordWidgetDependencies(ctx, cached.Dependencies)
+			cached.Load.Params = params
 			cached.Load.FetchProtected = true
 			cached.Load.LoadedAt = now()
 			return cached.Load, nil
@@ -147,6 +162,7 @@ func (s *Server) loadResolvedFeed(ctx context.Context, execution *feedExecution,
 		}
 	}
 	recordWidgetDependencies(ctx, shared.Dependencies)
+	shared.Load.Params = params
 	return shared.Load, nil
 }
 
@@ -453,7 +469,7 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture(card.BrowserConnectionID)
 	}
-	load, err := s.loadResolvedFeed(ctx, execution, object(card.Patch["params"]), "", lease, maxAge)
+	load, err := s.loadSharedFeed(ctx, execution, object(card.Patch["params"]), "", lease, maxAge)
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -501,6 +517,12 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	previous, err := latestCardSnapshot(ctx, cardID, current, execution.feed, entries, s.readonlyCardLoads)
 	if err != nil {
 		return Load{}, nil, err
+	}
+	if current.FeedID == rssFeedID {
+		load, err = s.resolveRSS(ctx, current.HistoryScopeID, load, previous)
+		if err != nil {
+			return Load{}, nil, err
+		}
 	}
 	observation := load
 	var connectionID string
@@ -653,6 +675,9 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 		lease = s.browsers.Capture("")
 	}
 	load, err := s.executeFeed(ctx, execution, params, lease, traces)
+	if err == nil && feedID == rssFeedID {
+		load, err = s.resolveRSS(ctx, "daemon", load, nil)
+	}
 	if err != nil {
 		failure := *errorValue(err)
 		if traces != nil {

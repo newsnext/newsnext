@@ -1,4 +1,4 @@
-import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, FeedMetadata, LiveCard, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
+import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, LiveCard, LiveCardDefaults, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
 import * as Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
 import { strictObject } from "../schemas/common.js"
@@ -19,13 +19,12 @@ const BoardConfigurationFields = {
   layer: Type.Optional(stringEnum(["now", "next"] as const)),
 }
 
-const FeedMetadataSchema = Type.Unsafe<FeedMetadata>(strictObject(feedMetadataDefinition.properties))
+const CardDefaultsSchema = Type.Unsafe<LiveCardDefaults>(strictObject(Type.Omit(feedMetadataDefinition, ["type"]).properties))
 const LiveCardMetadataSchema = strictObject({
   title: Type.Optional(feedTitleDefinition),
   badge: Type.Optional(Type.String()),
   desc: Type.Optional(Type.String()),
   home: Type.Optional(Type.String()),
-  type: Type.Optional(stringEnum(["list", "ranking"] as const)),
 })
 
 const LiveCardPatchSchema = Type.Unsafe<LiveCardPatch>(strictObject({
@@ -39,7 +38,7 @@ const BrowserConnectionOverride = Type.Optional(Type.Union([Identifier, Type.Nul
 
 const LiveCardCreationParams = Type.Object({
   browserConnectionId: Type.Optional(Identifier),
-  metadata: Type.Optional(FeedMetadataSchema),
+  metadata: Type.Optional(CardDefaultsSchema),
   patch: LiveCardPatchSchema,
   feedId: FeedIdParam,
 }, { additionalProperties: false })
@@ -60,7 +59,7 @@ const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
   browserConnectionId: Type.Optional(Identifier),
   cardId: Identifier,
   createdAt: Type.Number(),
-  metadata: Type.Optional(FeedMetadataSchema),
+  metadata: Type.Optional(CardDefaultsSchema),
   patch: LiveCardPatchSchema,
   source: SourceIdentityResult,
   feedId: Identifier,
@@ -69,7 +68,6 @@ const LiveCardResult = Type.Unsafe<LiveCard>(strictObject({
 
 const LiveWidgetMetadataResult = strictObject({
   icon: Type.Optional(Type.String()),
-  presentation: Type.Optional(stringEnum(["auto", "list", "ranking"] as const)),
   badge: Type.Optional(Type.String()),
   color: Type.Optional(stringEnum(COLORS)),
   desc: Type.Optional(Type.String()),

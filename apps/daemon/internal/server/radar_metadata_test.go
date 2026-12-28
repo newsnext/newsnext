@@ -94,7 +94,7 @@ func TestRadarMetadataValidation(t *testing.T) {
 		metadata Object
 		path     string
 	}{
-		{Object{"type": "timeline"}, "metadata.type"},
+		{Object{"type": "ranking"}, "metadata.type"},
 		{Object{"title": "{{ feed.params.missing }}"}, "metadata.title"},
 		{Object{"description": Object{"select": []any{}}}, "metadata.description.select"},
 		{Object{"icon": Object{"attr": "invalid attribute"}}, "metadata.icon.attr"},

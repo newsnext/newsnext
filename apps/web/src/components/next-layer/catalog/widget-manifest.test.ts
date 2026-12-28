@@ -86,10 +86,11 @@ describe("built-in Widget UI", () => {
     expect(parsed?.view).toEqual(widget.view)
     expect(parsed?.url).toBeUndefined()
   })
-  it("rejects mixed renderers, unknown UIs and invalid presentation options", () => {
+  it("rejects mixed renderers, unknown UIs and invalid live-card types", () => {
     expect(() => parseWidgetCatalog([{ ...widget, url: "/widgets/feed/index.html" }], SERVER_URL)).toThrow("must not declare")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "word-cloud" } }], SERVER_URL)).toThrow("Invalid Widget UI")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "unknown" } }], SERVER_URL)).toThrow("Invalid Widget UI")
-    expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "live-card", query: "items", presentation: "invalid" } }], SERVER_URL)).toThrow("Invalid Widget UI")
+    for (const fields of [{ type: "auto" }, { type: "unknown" }, { presentation: "ranking" }])
+      expect(() => parseWidgetCatalog([{ ...widget, view: { ...widget.view, ...fields } }], SERVER_URL)).toThrow("Invalid Widget UI")
   })
 })

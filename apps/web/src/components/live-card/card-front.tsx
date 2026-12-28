@@ -69,7 +69,7 @@ export function LiveCardFront(props: LiveCardFrontProps) {
         fetching={props.isContentFetching}
         items={items()}
         rankingHistory={props.rankingHistory}
-        presentationType={props.feed.metadata.type ?? props.collection?.kind}
+        kind={props.collection?.kind}
         fallback={props.feedRecovery
           ? <div class="flex min-h-56 items-center justify-center px-4">{props.feedRecovery}</div>
           : props.feedLoginUrl

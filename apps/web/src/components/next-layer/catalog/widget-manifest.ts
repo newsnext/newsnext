@@ -1,12 +1,12 @@
-import type { FeedParamSchemaMap, LiveCardsSelection, WidgetTriggers } from "@newsnext/sdk/models"
+import type { FeedParamSchemaMap, FeedType, LiveCardsSelection, WidgetTriggers } from "@newsnext/sdk/models"
 import type { Color } from "@newsnext/shared/theme"
-import { isThemeColor, MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
+import { isFeedType, isThemeColor, MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
 import { parseCatalogParams } from "@newsnext/source-engine/params"
 /** The only built-in view. A custom view has an entry URL instead. */
 interface LiveCardView {
   preset: "live-card"
   query?: string
-  presentation?: "ranking" | "list"
+  type?: FeedType
 }
 /** Validated Widget definition from the daemon catalog. Directory name is the Widget ID. */
 export interface LocalWidgetManifest {
@@ -131,6 +131,6 @@ function isGridSize(value: unknown, minimum: number, maximum: number): value is 
 function isLiveCardView(value: unknown): value is LiveCardView {
   return isRecord(value) && value.preset === "live-card"
     && (value.query === undefined || isIdentifier(value.query))
-    && (value.presentation === undefined || value.presentation === "ranking" || value.presentation === "list")
-    && Object.keys(value).every(key => key === "preset" || key === "query" || key === "presentation")
+    && (value.type === undefined || isFeedType(value.type))
+    && Object.keys(value).every(key => key === "preset" || key === "query" || key === "type")
 }

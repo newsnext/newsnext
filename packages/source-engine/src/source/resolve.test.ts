@@ -56,7 +56,7 @@ describe("source manifest resolution", () => {
       { vars: { labels: { all: "All" } } },
       { params: { limit: { type: "number", title: "Limit", default: "ten" } } },
       { capabilities: { network: "example.com" } },
-      { loader: { sortByTimestamp: "yes" } },
+      { loader: { sortByTimestamp: true } },
     ]) {
       const invalid = { ...source, feeds: [{ ...source.feeds[0], ...patch }] }
       for (const input of [invalid, JSON.parse(JSON.stringify(invalid))]) {

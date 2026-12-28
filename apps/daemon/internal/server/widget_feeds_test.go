@@ -90,15 +90,21 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		t.Fatal(err)
 	}
 	placement := object(jsonValueForSchema(created))["liveWidgetId"]
-	for _, mode := range []string{"ranking", "list", "auto"} {
-		metadata := Object{"presentation": mode, "icon": "https://example.org/icon.png"}
-		_, err = app.Call(ctx, "actions.execute", Object{"name": "liveWidget.configure", "input": Object{"liveWidgetId": placement, "patch": Object{"metadata": metadata}}})
-		if err != nil {
-			t.Fatal(err)
+	configure := func(metadata Object) error {
+		_, err := app.Call(ctx, "actions.execute", Object{"name": "liveWidget.configure", "input": Object{"liveWidgetId": placement, "patch": Object{"metadata": metadata}}})
+		return err
+	}
+	for _, key := range []string{"type", "presentation"} {
+		if err := configure(Object{key: "ranking"}); err == nil {
+			t.Fatalf("accepted placement metadata.%s", key)
 		}
-		if saved := object(app.workspace.readData().LiveWidgets[text(placement)].Patch["metadata"]); saved["presentation"] != mode || saved["icon"] != metadata["icon"] {
-			t.Fatal(saved)
-		}
+	}
+	const icon = "https://example.org/icon.png"
+	if err := configure(Object{"icon": icon}); err != nil {
+		t.Fatal(err)
+	}
+	if saved := object(app.workspace.readData().LiveWidgets[text(placement)].Patch["metadata"]); saved["icon"] != icon {
+		t.Fatal(saved)
 	}
 	snapshot, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "first", snapshot: true})
 	if err != nil || canonical(snapshot) != canonical(result) {

@@ -7728,7 +7728,7 @@
         }
       }
     },
-    "error": "Invalid Feed loader result: metadata.type must be \"list\" or \"ranking\""
+    "error": "Invalid Feed loader result: metadata.type must be \"list\", \"ranking\" or \"timeline\""
   },
   {
     "name": "output/metadata-title",
@@ -7767,7 +7767,7 @@
     "error": "Invalid Feed loader result: metadata.url must be a non-empty string"
   },
   {
-    "name": "output/limit",
+    "name": "output/validate-before-selection",
     "operation": "output",
     "input": {
       "value": {
@@ -8196,6 +8196,26 @@
         {
           "title": ["Post 49"],
           "url": "/post/49"
+        },
+        {
+          "title": ["Post 50"],
+          "url": "/post/50"
+        },
+        {
+          "title": ["Post 51"],
+          "url": "/post/51"
+        },
+        {
+          "title": ["Post 52"],
+          "url": "/post/52"
+        },
+        {
+          "title": ["Post 53"],
+          "url": "/post/53"
+        },
+        {
+          "title": ["Post 54"],
+          "url": "/post/54"
         }
       ]
     }
@@ -9131,88 +9151,6 @@
     "operation": "rss",
     "input": {
       "body": "{\"version\":\"https://jsonfeed.org/version/1.1\",\"title\":\"Feed\",\"items\":[{\"title\":\"Post 0\",\"url\":\"/post/0\",\"date_published\":\"1970-01-01T00:00:01.000Z\",\"date_modified\":\"1970-01-01T00:00:30.000Z\"},{\"title\":\"Post 1\",\"url\":\"/post/1\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:20.000Z\"},{\"title\":\"Post 2\",\"url\":\"/post/2\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:10.000Z\"}]}"
-    },
-    "expected": {
-      "items": [
-        {
-          "title": "Post 1",
-          "url": "/post/1",
-          "publishedAt": 3000,
-          "info": {
-            "author": []
-          }
-        },
-        {
-          "title": "Post 2",
-          "url": "/post/2",
-          "publishedAt": 3000,
-          "info": {
-            "author": []
-          }
-        },
-        {
-          "title": "Post 0",
-          "url": "/post/0",
-          "publishedAt": 1000,
-          "info": {
-            "author": []
-          }
-        }
-      ],
-      "metadata": {
-        "icon": "",
-        "description": "",
-        "url": "",
-        "title": "Feed"
-      }
-    }
-  },
-  {
-    "name": "rss/json-order/equal",
-    "operation": "rss",
-    "input": {
-      "body": "{\"version\":\"https://jsonfeed.org/version/1.1\",\"title\":\"Feed\",\"items\":[{\"title\":\"Post 0\",\"url\":\"/post/0\",\"date_published\":\"1970-01-01T00:00:01.000Z\",\"date_modified\":\"1970-01-01T00:00:30.000Z\"},{\"title\":\"Post 1\",\"url\":\"/post/1\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:30.000Z\"},{\"title\":\"Post 2\",\"url\":\"/post/2\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:30.000Z\"}]}"
-    },
-    "expected": {
-      "items": [
-        {
-          "title": "Post 1",
-          "url": "/post/1",
-          "publishedAt": 3000,
-          "info": {
-            "author": []
-          }
-        },
-        {
-          "title": "Post 2",
-          "url": "/post/2",
-          "publishedAt": 3000,
-          "info": {
-            "author": []
-          }
-        },
-        {
-          "title": "Post 0",
-          "url": "/post/0",
-          "publishedAt": 1000,
-          "info": {
-            "author": []
-          }
-        }
-      ],
-      "metadata": {
-        "icon": "",
-        "description": "",
-        "url": "",
-        "title": "Feed"
-      }
-    }
-  },
-  {
-    "name": "rss/json-order/unordered",
-    "operation": "rss",
-    "input": {
-      "body": "{\"version\":\"https://jsonfeed.org/version/1.1\",\"title\":\"Feed\",\"items\":[{\"title\":\"Post 0\",\"url\":\"/post/0\",\"date_published\":\"1970-01-01T00:00:01.000Z\",\"date_modified\":\"1970-01-01T00:00:20.000Z\"},{\"title\":\"Post 1\",\"url\":\"/post/1\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:30.000Z\"},{\"title\":\"Post 2\",\"url\":\"/post/2\",\"date_published\":\"1970-01-01T00:00:03.000Z\",\"date_modified\":\"1970-01-01T00:00:10.000Z\"}]}"
     },
     "expected": {
       "items": [

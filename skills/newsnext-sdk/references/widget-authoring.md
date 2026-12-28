@@ -90,7 +90,8 @@ named `source.json` next to `widget.json`. Its Feed IDs (such as `recent`)
 are local to this Widget. Use JSON, HTML or RSS extraction there. Each Feed
 uses its own permissions. Private Feeds stay outside public discovery, Radar
 and subscriptions. A qualified ID always selects a public Feed. For example,
-`rss:feed` accepts `params: { url }`. Widget callbacks cannot submit
+`rss:feed` accepts `params: { url }` and an optional `type` parameter
+(`auto`, `timeline`, `ranking` or `list`). Widget callbacks cannot submit
 inline manifests or use `client.run()`.
 
 Use `client.actions.liveCard.load({ cardId })` to refresh a saved subscription
@@ -98,6 +99,11 @@ or `client.actions.liveCard.readSnapshot({ cardId })` to read it without a refre
 For a live-card preset, omit `view.query` to render the whole result. A single
 history query is selected automatically. For multiple history queries, set
 `view.query` to the desired name.
+
+Set `view.type` in `widget.json` for all placements of a live-card preset.
+`list` (the default) and `ranking` preserve the loader's order. `timeline` sorts
+the current items by publication time, newest first, with undated items last.
+Widgets manage their own history.
 
 ### History
 
@@ -112,7 +118,7 @@ Declare retained-history queries in `widget.json`:
       "feed": { "type": "latest", "keyword": "AI", "limit": 30 }
     }
   },
-  "view": { "preset": "live-card", "query": "feed" }
+  "view": { "preset": "live-card", "type": "timeline", "query": "feed" }
 }
 ```
 
@@ -228,7 +234,6 @@ Placements store sparse overrides. Use `liveWidget.configure` with
 identity. Set a parameter or an entire section to `null` to restore its default.
 Display metadata supports `title`, `color`, `icon`, `badge`, `desc`, and `home`. Defaults
 come from `widget.json.title` / `color`. Metadata edits do not rerun data.
-For the live-card preset, override `metadata.presentation` with `auto`, `list` or `ranking`. Reset metadata to restore the manifest defaults.
 
 ## Word cloud
 

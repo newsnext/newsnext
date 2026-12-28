@@ -31,7 +31,6 @@ const inputPolicy = {
 const feedExtraction = {
   ...input,
   items: Type.Optional(Type.String()),
-  sortByTimestamp: Type.Optional(Type.Boolean()),
   allowEmpty: Type.Optional(Type.Boolean()),
 }
 export const loaderDefs = {

@@ -27,7 +27,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	if err != nil || feed == nil {
 		t.Fatalf("built-in RSS did not resolve: %v", err)
 	}
-	if text(object(feed["source"])["title"]) != "RSS" || number(feed["version"]) != 2 {
+	if text(object(feed["source"])["title"]) != "RSS" || number(feed["version"]) != 3 {
 		t.Fatalf("unexpected RSS descriptor: %s", raw(feed))
 	}
 	if cat.SourceCount() != 0 || len(cat.Feeds()) != 0 {
@@ -45,7 +45,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 		t.Fatalf("missing RSS with required URL in LiveCard picker: %s, %v", raw(result), err)
 	}
 	defaults, err := normalizeFeedParams(ctx, entries[0], nil)
-	if err != nil || defaults["url"] != "https://news.ycombinator.com/rss" {
+	if err != nil || defaults["url"] != rssDefaultURL || defaults["type"] != "auto" {
 		t.Fatalf("unexpected RSS picker defaults: %v, %v", defaults, err)
 	}
 	if _, err := app.action(ctx, ActionDescriptor{Name: "source.get"}, Object{"sourceId": "rss"}); err == nil {
@@ -388,6 +388,101 @@ func TestRSSConfigRejectsInvalidRules(t *testing.T) {
 		}
 		if err := app.loadRSSConfig(); err == nil {
 			t.Fatalf("Accepted invalid rss.json: %s", config)
+		}
+	}
+}
+
+func TestRSSModeUsesOneResponseAndKeepsAutomaticChoice(t *testing.T) {
+	service := builtinRSSTestServer(t)
+	ctx := t.Context()
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// One out-of-order pair out of ten is exactly 90% newest first.
+		dates := []int{1, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2}
+		if requests.Add(1) > 1 {
+			dates = []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+		}
+		fmt.Fprint(w, "<feed>")
+		for i, day := range dates {
+			fmt.Fprintf(w, `<entry><title>%d</title><link href="https://example.org/%d"/><published>2026-01-%02dT00:00:00Z</published><updated>2026-02-%02dT00:00:00Z</updated></entry>`, day, day, day, 20-i)
+		}
+		fmt.Fprint(w, "</feed>")
+	}))
+	defer upstream.Close()
+	subscribe := func(mode string) string {
+		params := Object{"url": upstream.URL}
+		if mode != "" {
+			params["type"] = mode
+		}
+		card := bindingAction(t, service, "liveCard.create", Object{"boardId": service.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+		return text(card["cardId"])
+	}
+	check := func(id, kind, first string) {
+		t.Helper()
+		state, err := service.loadCard(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content := object(state["content"])
+		entries := content["items"].([]FeedEntry)
+		if content["kind"] != kind || len(entries) != 11 || feedText(object(entries[0].Value)["title"]) != first {
+			t.Fatalf("wanted %s with %s first, got %s", kind, first, raw(content))
+		}
+		if kind == "timeline" {
+			for i, entry := range entries {
+				if feedText(object(entry.Value)["title"]) != fmt.Sprint(11-i) {
+					t.Fatalf("timeline item %d out of order: %s", i, entry.Value)
+				}
+			}
+		}
+	}
+	automatic := subscribe("")
+	check(automatic, "timeline", "11")
+	check(subscribe("ranking"), "ranking", "1")
+	check(subscribe("list"), "list", "1")
+	check(subscribe("timeline"), "timeline", "11")
+	if requests.Load() != 1 {
+		t.Fatalf("modes made %d requests", requests.Load())
+	}
+	service.invalidateFeedRequests()
+	// A newly created card with no snapshot can recover the choice from history.
+	check(subscribe("auto"), "timeline", "11")
+	check(automatic, "timeline", "11")
+	if requests.Load() != 2 {
+		t.Fatal(requests.Load())
+	}
+	// A different URL has no history and starts with the now ascending response.
+	load, err := service.loadFeed(ctx, rssFeedID, Object{"url": upstream.URL + "/other"}, "", nil)
+	if err != nil || load.Result.Metadata["type"] != "list" {
+		t.Fatal(err, load.Result.Metadata)
+	}
+	if _, err := service.loadFeed(ctx, rssFeedID, Object{"url": upstream.URL, "type": "invalid"}, "", nil); err == nil {
+		t.Fatal("unsupported mode accepted")
+	}
+}
+
+func TestRSSAutomaticDates(t *testing.T) {
+	for _, tc := range []struct {
+		dates []int
+		want  string
+	}{
+		{nil, "list"}, {[]int{-1, -1}, "list"}, {[]int{3, -1, 1}, "list"}, {[]int{1, 2, 3, 4, 5}, "list"},
+		{[]int{5, 4, -1, 2, 1}, "timeline"}, {[]int{1, 5, 4, 3, 2}, "list"}, {[]int{3, 3, 1}, "timeline"},
+		{[]int{1, 10, 9, 8, 7, 6, 5, 4, 3, 2}, "list"},         // 8/9, just below 90%.
+		{[]int{1, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2}, "timeline"}, // 9/10.
+		{[]int{1, -1, 10, 9, 8, 7, 6, 5, 4, 3, 2}, "list"},     // Missing dates do not mask a jump.
+		{[]int{12, 10, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1}, "timeline"},
+	} {
+		var items []json.RawMessage
+		for _, date := range tc.dates {
+			item := Object{}
+			if date >= 0 {
+				item["publishedAt"] = date
+			}
+			items = append(items, raw(item))
+		}
+		if got := inferRSSType(items); got != tc.want {
+			t.Errorf("%v: got %s", tc.dates, got)
 		}
 	}
 }

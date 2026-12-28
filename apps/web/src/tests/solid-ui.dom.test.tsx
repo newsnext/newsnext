@@ -488,20 +488,24 @@ describe("solid presentation contracts", () => {
     }
   })
   it("switches the shared item list between timeline, ranking and plain rows", async () => {
-    const [type, setType] = createSignal<"ranking" | "list">()
-    const items = [{ position: 1, value: { url: "https://example.com/entry", title: ["Entry"], publishedAt: Date.now() - 60000 } }]
+    const [type, setType] = createSignal<"ranking" | "list" | "timeline" | undefined>("timeline")
+    const items = [
+      { position: 1, value: { url: "https://example.com/entry", title: ["Entry"], publishedAt: Date.now() - 60000 } },
+      { position: 2, value: { url: "https://example.com/undated", title: ["Undated"] } },
+    ]
     const scroller = document.createElement("div")
     document.body.append(scroller)
     Object.defineProperties(scroller, { clientWidth: { value: 400 }, clientHeight: { value: 180 } })
     const root = mount(() => (
       <Context>
         <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
-          <LiveCardItems items={items} presentationType={type()} scrollElement={scroller} />
+          <LiveCardItems items={items} kind={type()} scrollElement={scroller} />
         </CardIdentityContext>
       </Context>
     ))
     const rail = () => root.querySelector("svg path[stroke='var(--timeline-rail-color)']")
     await vi.waitFor(() => expect(rail()).not.toBeNull())
+    expect(root.querySelectorAll("[data-news-item]")[1]?.textContent).toBe("Undated")
     setType("ranking")
     await settle()
     expect(rail()).toBeNull()
@@ -511,6 +515,9 @@ describe("solid presentation contracts", () => {
     expect(rail()).toBeNull()
     expect(root.querySelector("[data-news-item]")?.textContent).toStartWith("Entry")
     setType(undefined)
+    await settle()
+    expect(rail()).toBeNull()
+    setType("timeline")
     await settle()
     expect(rail()).not.toBeNull()
   })
@@ -527,7 +534,7 @@ describe("solid presentation contracts", () => {
         <ImageProxyContext value={proxy}>
           <CardIdentityContext value={{ title: ["Feed"], color: "blue" }}>
             <FeedMarkScaleProvider items={items()} feedKey="feed">
-              <LiveCardItems items={items()} scrollElement={scroller} presentationType="list" />
+              <LiveCardItems items={items()} scrollElement={scroller} kind="list" />
             </FeedMarkScaleProvider>
           </CardIdentityContext>
         </ImageProxyContext>

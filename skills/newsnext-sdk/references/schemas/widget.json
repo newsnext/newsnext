@@ -1314,15 +1314,19 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]+$"
             },
-            "presentation": {
+            "type": {
               "anyOf": [
+                {
+                  "type": "string",
+                  "const": "list"
+                },
                 {
                   "type": "string",
                   "const": "ranking"
                 },
                 {
                   "type": "string",
-                  "const": "list"
+                  "const": "timeline"
                 }
               ]
             }

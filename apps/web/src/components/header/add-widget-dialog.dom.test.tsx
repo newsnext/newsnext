@@ -12,7 +12,7 @@ const list = {
   title: "Headlines",
   url: undefined,
   hasData: true,
-  view: { preset: "live-card", presentation: "list" },
+  view: { preset: "live-card", type: "list" },
   width: 2,
   height: 2,
   usesBoard: true,

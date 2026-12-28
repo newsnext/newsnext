@@ -4,9 +4,9 @@ import type { FeedParamSchemaMap } from "./params.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 import type { MaybeArray } from "./util.js"
-import type { FEED_PRESENTATION_TYPES } from "../values/feed.js"
+import { FEED_TYPES } from "../values/feed.js"
 
-export { FEED_PRESENTATION_TYPES } from "../values/feed.js"
+export { FEED_TYPES }
 
 /**
  * Secret (cookie/localStorage): origin + itemKey locate it; custom loaders
@@ -91,7 +91,7 @@ export type FeedRadarParam = string | FeedRadarPageParam
 export type FeedRadarParams = Record<string, FeedRadarParam>
 
 export type FeedRadarMetadataFields = {
-  [K in Exclude<keyof FeedMetadata, "info" | "title">]?: HtmlField
+  [K in Exclude<keyof FeedMetadata, "info" | "title" | "type">]?: HtmlField
 } & { title?: HtmlField | (HtmlField | FeedEntityFields<HtmlField>)[], info?: Record<string, FeedInfoField<HtmlField>> }
 
 export interface FeedRadarPatch {
@@ -121,13 +121,18 @@ export interface FeedMetadata {
   title?: FeedTitle
   description?: string
   info?: FeedInfo
-  type?: FeedPresentationType
+  /** Defaults to list. Loaders may override the declared type for a parameter variant. */
+  type?: FeedType
 }
 
 /** Author input accepts a single plain-text title; resolved metadata always uses segments. */
 export type FeedMetadataInput = Omit<FeedMetadata, "title"> & { title?: string | FeedTitle }
 
-export type FeedPresentationType = typeof FEED_PRESENTATION_TYPES[number]
+export type FeedType = typeof FEED_TYPES[number]
+
+export function isFeedType(value: unknown): value is FeedType {
+  return typeof value === "string" && FEED_TYPES.includes(value as FeedType)
+}
 
 export interface FeedLoaderResult {
   items: NewsItem[]
@@ -135,7 +140,7 @@ export interface FeedLoaderResult {
 }
 
 /**
- * Loader output: items (max 50, order preserved) + optional metadata.
+ * Loader output: items + optional metadata. Timelines select the newest 50.
  * Items need title + url; entries without both are dropped. Unparseable
  * dates leave the time unset so one bad entry never fails the whole load.
  */

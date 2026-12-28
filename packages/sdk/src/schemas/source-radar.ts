@@ -3,7 +3,7 @@ import { identifier, nonBlank, schemaRef, strictObject } from "./common"
 import { htmlExtraction } from "./source-fields"
 
 export const radarMetadataFields = strictObject({
-  ...htmlExtraction.metadata.properties,
+  ...Type.Omit(htmlExtraction.metadata, ["type"]).properties,
   info: Type.Optional(Type.Record(identifier(), htmlExtraction.infoField)),
 })
 const stringArray = () => Type.Array(Type.String())

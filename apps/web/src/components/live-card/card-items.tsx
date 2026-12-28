@@ -1,11 +1,11 @@
-import type { FeedKind } from "@newsnext/sdk/models"
+import type { FeedType } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import type { RankingHistoryFeed } from "@/lib/feed/ranking-history"
 import type { CardEntry } from "@/lib/feed/item-layout"
 import { ImageRequestContext } from "@newsnext/ui/hooks/use-proxied-image"
 import { createMemo, createSignal, Show, useContext } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
-import { getCardRows, getNewsItemsPresentation } from "@/lib/feed/item-layout"
+import { getCardRows } from "@/lib/feed/item-layout"
 import { FeedMarkScaleProvider } from "./feed-mark-scale"
 import { Ranking } from "./ranking"
 import { Timeline } from "./timeline"
@@ -14,7 +14,7 @@ import { UnorderedList } from "./unordered-list"
 interface LiveCardItemsProps {
   items: CardEntry[]
   rankingHistory?: RankingHistoryFeed
-  presentationType?: FeedKind
+  kind?: FeedType
   scrollElement: HTMLDivElement | null
 }
 export function CardNewsList(props: Omit<LiveCardItemsProps, "scrollElement"> & {
@@ -32,7 +32,7 @@ export function CardNewsList(props: Omit<LiveCardItemsProps, "scrollElement"> & 
         {props.items.length > 0
           ? (
               <FeedMarkScaleProvider items={props.items} feedKey={props.feedKey}>
-                <LiveCardItems items={props.items} rankingHistory={props.rankingHistory} presentationType={props.presentationType} scrollElement={scrollElement()} />
+                <LiveCardItems items={props.items} rankingHistory={props.rankingHistory} kind={props.kind} scrollElement={scrollElement()} />
               </FeedMarkScaleProvider>
             )
           : allBlocked()
@@ -46,19 +46,14 @@ export function CardNewsList(props: Omit<LiveCardItemsProps, "scrollElement"> & 
 export function LiveCardItems(props: LiveCardItemsProps): JSX.Element {
   const scope = useContext(ImageRequestContext)
   const rows = createMemo(() => getCardRows(props.items, scope))
-  const presentation = createMemo(() => getNewsItemsPresentation(props.items, props.presentationType))
-  const timeline = () => {
-    const view = presentation()
-    return view.type === "timeline" && view.times
-  }
   return (
     <Show
-      when={timeline()}
-      fallback={presentation().type === "ranking"
+      when={props.kind === "timeline"}
+      fallback={props.kind === "ranking"
         ? <Ranking items={rows()} scrollElement={props.scrollElement} rankingHistory={props.rankingHistory} />
         : <UnorderedList items={rows()} scrollElement={props.scrollElement} />}
     >
-      {times => <Timeline items={rows()} scrollElement={props.scrollElement} times={times()} />}
+      <Timeline items={rows()} scrollElement={props.scrollElement} />
     </Show>
   )
 }

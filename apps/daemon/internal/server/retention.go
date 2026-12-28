@@ -159,16 +159,9 @@ func (d *Database) retainLocked(ctx context.Context, scope string, load Load, pr
 }
 
 func refreshSearchTimes(ctx context.Context, tx *sql.Tx, datasetID, streamID, previousAt int64, load Load) (bool, error) {
-	keys := make([]string, 0, len(load.Result.Items))
-	for _, entry := range load.Result.Items {
-		var item struct {
-			ID  string `json:"id"`
-			URL string `json:"url"`
-		}
-		if err := json.Unmarshal(entry, &item); err != nil {
-			return false, nil
-		}
-		keys = append(keys, feedItemKey(Object{"id": item.ID, "url": item.URL}))
+	keys := make([]string, len(load.Result.Items))
+	for i, entry := range load.Result.Items {
+		keys[i] = rawFeedItemKey(entry)
 	}
 	// A timestamp shared by two versions does not identify a unique publisher.
 	result, err := tx.ExecContext(ctx, `UPDATE history_search_items SET observed_at=?
@@ -210,13 +203,14 @@ func (d *Database) retainSnapshots(ctx context.Context, tx *sql.Tx, scope, sourc
 		if url == "" {
 			return 0, 0, invalid("Retained item has no URL")
 		}
-		itemKey := feedItemKey(item)
+		id := text(item["id"])
+		itemKey := feedItemKey(id, url)
 		fullText := foldText(item)
 		stats, hasStats := item["stats"]
 		// Metrics belong to the observation. Only content is versioned.
 		delete(item, "stats")
 		identityKey := itemKey
-		if id := text(item["id"]); id != "" {
+		if id != "" {
 			identityKey = fingerprint("history-item-id", []any{scope, feedID, load.Params, id})
 		} else {
 			delete(item, "url")

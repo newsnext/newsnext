@@ -10,7 +10,7 @@ import (
 
 func TestLoaderJSONProjection(t *testing.T) {
 	loader := Object{
-		"type": "json", "items": "data.#(ad==~null || ad!=1)#", "sortByTimestamp": true,
+		"type": "json", "items": "data.#(ad==~null || ad!=1)#",
 		"fields": Object{
 			"title": []any{Object{"name": "author", "url": "profile"}, "headline"},
 			"id":    "id", "url": Object{"template": "/posts/{{ item.id }}"},
@@ -55,6 +55,7 @@ func TestLoaderJSONProjection(t *testing.T) {
 	}
 	want := Object{
 		"items": []any{
+			Object{"id": "1", "title": []any{"Undated"}, "url": "https://example.test/posts/1"},
 			Object{"id": "0", "title": []any{Object{"name": "Ada", "url": "https://example.test/ada"}, "Post"}, "url": "https://example.test/posts/0",
 				"publishedAt": 0, "stats": Object{"likes": 12},
 				"info":    Object{"tracking": Object{"value": false, "text": "", "hidden": true}, "owners": []any{Object{"name": "No ID"}, Object{"name": "With ID", "url": "https://example.test/people/7", "id": "user:7"}}},
@@ -62,7 +63,6 @@ func TestLoaderJSONProjection(t *testing.T) {
 				"mark":    Object{"src": "https://example.test/mark", "label": "Hot"}},
 			Object{"id": "3", "title": []any{"Old"}, "url": "https://example.test/posts/3", "publishedAt": -1},
 			Object{"id": "4", "title": []any{"Same time"}, "url": "https://example.test/posts/4", "publishedAt": -1},
-			Object{"id": "1", "title": []any{"Undated"}, "url": "https://example.test/posts/1"},
 		},
 		"metadata": Object{"title": []any{"New Stories"}, "url": "https://api.test/rows", "info": Object{"group": []any{Object{"name": "Main"}}}},
 	}

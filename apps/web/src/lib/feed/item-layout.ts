@@ -1,4 +1,4 @@
-import type { FeedEntry, FeedKind } from "@newsnext/sdk/models"
+import type { FeedEntry } from "@newsnext/sdk/models"
 import { getNewsItemKey } from "@newsnext/sdk/models"
 
 /** Widget rows may come from different cards and Feeds. */
@@ -28,37 +28,4 @@ export function getCardRows(items: readonly CardEntry[], scope?: { feedId?: stri
 
 export function getCardRowKey(row: CardRow) {
   return row.rowKey
-}
-
-type NewsItemsPresentation = {
-  type: "list"
-} | {
-  type: "ranking"
-} | {
-  type: "timeline"
-  times: number[]
-}
-export function getTimelineItemTimes(items: readonly FeedEntry[]): number[] | undefined {
-  if (items.length === 0)
-    return undefined
-  const times: number[] = []
-  let previousTimestamp = Number.POSITIVE_INFINITY
-  for (const { value: item } of items) {
-    const timestamp = item.publishedAt
-    if (timestamp === undefined || !Number.isFinite(timestamp) || timestamp > previousTimestamp) {
-      return undefined
-    }
-    times.push(timestamp)
-    previousTimestamp = timestamp
-  }
-  return times
-}
-export function getNewsItemsPresentation(items: readonly FeedEntry[], declaredType?: FeedKind): NewsItemsPresentation {
-  if (declaredType === "ranking" || declaredType === "list") {
-    return {
-      type: declaredType,
-    }
-  }
-  const times = getTimelineItemTimes(items)
-  return times ? { type: "timeline", times } : { type: "list" }
 }

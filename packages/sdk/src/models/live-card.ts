@@ -1,8 +1,10 @@
 import type { CardMetadata } from "./card.js"
-import type { FeedDescriptor, FeedMetadata, FeedPresentationType } from "./feed.js"
+import type { FeedDescriptor, FeedMetadata } from "./feed.js"
 import type { FeedCollection } from "./load-result.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
+
+export type LiveCardDefaults = Omit<FeedMetadata, "type">
 
 export interface LiveCard {
   /** Saved browser connection for extension requests. Omit to follow the default. */
@@ -14,7 +16,7 @@ export interface LiveCard {
   /** Immutable source presentation captured when the LiveCard is created. */
   source: SourceIdentity
   /** Card-specific Feed defaults from Radar or OPML. User edits live in patch.metadata. */
-  metadata?: FeedMetadata
+  metadata?: LiveCardDefaults
   patch: LiveCardPatch
   createdAt: number
 }
@@ -22,9 +24,8 @@ export interface LiveCard {
 /** Explicit presentation overrides; Feed identity stays in the automatic metadata. */
 export interface LiveCardMetadata extends Omit<CardMetadata, "color" | "title"> {
   title?: FeedTitle
-  type?: FeedPresentationType
 }
-export const LIVE_CARD_METADATA_KEYS = ["title", "badge", "desc", "home", "type"] as const satisfies readonly (keyof LiveCardMetadata)[]
+export const LIVE_CARD_METADATA_KEYS = ["title", "badge", "desc", "home"] as const satisfies readonly (keyof LiveCardMetadata)[]
 
 export interface LiveCardPatch {
   params?: Record<string, unknown>

@@ -38,7 +38,7 @@ it("updates mounted rankings and preview navigation from daemon projections with
   const dispose = render(() => (
     <ItemPreviewProvider>
       <CardIdentityContext value={{ title: ["News"], color: "red" }}>
-        <CardNewsList blockedCount={items.length - visible().length} feedKey={feed.id} fetching={false} presentationType="ranking" items={visible()} rankingHistory={{ cardId: feed.id, feedVersion: 1, params: {} }} />
+        <CardNewsList blockedCount={items.length - visible().length} feedKey={feed.id} fetching={false} kind="ranking" items={visible()} rankingHistory={{ cardId: feed.id, feedVersion: 1, params: {} }} />
       </CardIdentityContext>
     </ItemPreviewProvider>
   ), root)
@@ -105,7 +105,7 @@ it("keeps duplicate rows, navigates using each Feed and only requests the primar
   const dispose = render(() => (
     <ItemPreviewProvider>
       <CardIdentityContext value={{ title: ["News"], color: "red" }}>
-        <CardNewsList feedKey="news" fetching={false} presentationType="ranking" items={items} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }} />
+        <CardNewsList feedKey="news" fetching={false} kind="ranking" items={items} rankingHistory={{ cardId: "card", feedVersion: 1, params: {} }} />
       </CardIdentityContext>
     </ItemPreviewProvider>
   ), root)

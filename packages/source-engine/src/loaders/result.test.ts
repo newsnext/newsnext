@@ -59,12 +59,12 @@ describe("feed loader result", () => {
       }],
     })).toThrow("items[0].content.iframe is not supported")
   })
-  it("limits loader results to the first 50 items", () => {
+  it("keeps all validated candidates for type-specific selection", () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
       title: [`Item ${index + 1}`],
       url: `https://example.com/${index + 1}`,
     }))
-    expect(validateFeedLoaderOutput({ items }).items).toEqual(items.slice(0, 50))
+    expect(validateFeedLoaderOutput({ items }).items).toEqual(items)
   })
   it("validates every item before limiting the result", () => {
     const items = Array.from({ length: 51 }, (_, index) => ({
@@ -165,9 +165,9 @@ describe("feed loader result", () => {
     expect(() => validateFeedLoaderOutput({
       items: [{ title: ["Example"], url: "https://example.com" }],
       metadata: {
-        type: "timeline",
+        type: "auto",
       },
-    } as unknown as FeedLoaderResult)).toThrow("metadata.type must be \"list\" or \"ranking\"")
+    } as unknown as FeedLoaderResult)).toThrow("metadata.type must be \"list\", \"ranking\" or \"timeline\"")
   })
   it.each(["author", "attributes", "icon"])("rejects the removed %s item shape", (field) => {
     expect(() => validateFeedLoaderOutput({ items: [{ title: ["Post"], url: "/post", [field]: {} }] })).toThrow(`${field} is not supported`)

@@ -154,6 +154,15 @@ Read or cancel response bodies to release concurrency. These limits are
 owned by the daemon, not independent SDK instances. Built-in `rss:feed` uses
 its own native HTTP client without hostname throttling.
 
+For `rss:feed`, pass `params: { url, type }`. Omitting `type` uses the same
+dataset as `"auto"`. Auto chooses `timeline` when at least 80% of
+entries have publication dates and at least 90% of adjacent pairs among dated
+entries are newest first (ties count). Otherwise it chooses `list`. Auto decides
+before sorting. Saved subscriptions reuse the choice from their snapshot or
+retained history for the same Feed version. Set `timeline`, `ranking`
+or `list` explicitly to override it. Each explicit mode has separate history
+and can share the same URL fetch.
+
 ## Actions
 
 Call `client.actions.<domain>.<method>(input, options)`. Common reads:
@@ -233,8 +242,11 @@ For `liveCard.load` and `liveCard.readSnapshot`, read `content.items`. For
 `feed.load`, read `result.items`. Each entry has `{ position, value }`. Access
 news fields through `entry.value`. Positions start at one and may have gaps
 after blocking. Only `kind === "ranking"` describes source ranks. The other
-kinds are `list` and `timeline`. A card display override leaves this kind
-unchanged. `blockedCount` is present when the host hid entries.
+kinds are `list` and `timeline`. Use `content.kind` or `result.kind` directly.
+Timelines show the newest posts first, with undated entries last. A timeline
+card merges up to 50 posts across refreshes by stable ID or URL. Lists and
+rankings keep the latest collection in source order. `blockedCount` is present
+when the host hid entries.
 `client.run()` inspects normalized Source output, so `data` contains NewsItems
 directly.
 

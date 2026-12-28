@@ -1,5 +1,6 @@
 import type { NewsItem } from "../models/items.js"
-import type { FeedEntry, FeedKind } from "../models/load-result.js"
+import type { FeedType } from "../models/feed.js"
+import type { FeedEntry } from "../models/load-result.js"
 import type { BrowserConnectionsStatus } from "../models/service"
 
 export type { BrowserConnection, BrowserConnectionsStatus } from "../models/service"
@@ -62,7 +63,7 @@ export interface Completeness {
 
 export interface ObservationSummary {
   itemCount: number
-  kind: FeedKind
+  kind: FeedType
   metadata?: JsonValue
   observedAt: number
   feedVersion: number

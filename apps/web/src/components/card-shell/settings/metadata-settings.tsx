@@ -5,12 +5,10 @@ import { createEffect, createMemo, createSignal } from "solid-js"
 import { CardColorSelector } from "@/components/card-shell/settings/card-color-selector"
 import { EditableImage, EditableInput, Info } from "@/components/card-shell/settings/fields"
 import { CardSettingsSection } from "@/components/card-shell/settings/settings-section"
-import { ParamField } from "./param-field"
 import { useI18n } from "@/hooks/use-i18n"
 
 interface CardMetadataSettingsProps {
   widget?: boolean
-  liveCardPreset?: boolean
   metadata: WidgetMetadata
   defaults: WidgetMetadata
   onPreviewMetadataChange?: (metadata: WidgetMetadata | null) => void
@@ -63,21 +61,6 @@ export function CardMetadataSettings(props: CardMetadataSettingsProps): JSX.Elem
         <Info label={i18n.t("widgetIconUrl")}>
           <EditableInput label={i18n.t("widgetIconUrl")} text={current().icon ?? ""} editable={isEditing()} onChange={icon => setDraft(previous => ({ ...previous, icon }))} />
         </Info>
-      )}
-      {props.liveCardPreset && (
-        <ParamField
-          param={{ type: "select", title: i18n.t("widgetPresentation"), default: "auto", values: [
-            { value: "auto", label: i18n.t("widgetAutomatic") },
-            { value: "list", label: i18n.t("widgetList") },
-            { value: "ranking", label: i18n.t("widgetRanking") },
-          ] }}
-          editable={isEditing()}
-          value={current().presentation}
-          onChange={(presentation) => {
-            if (presentation === "auto" || presentation === "ranking" || presentation === "list")
-              setDraft(previous => ({ ...previous, presentation }))
-          }}
-        />
       )}
       {props.widget && (
         <Info label={i18n.t("themeColor")}>

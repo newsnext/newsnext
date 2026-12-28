@@ -4,7 +4,6 @@ import type { FeedLoaderContext, FeedLoaderDefinition } from "./types"
 
 interface ExtractionOptions {
   allowEmpty?: boolean
-  sortByTimestamp?: boolean
 }
 
 export type LoaderMetadataFields<TField> = {

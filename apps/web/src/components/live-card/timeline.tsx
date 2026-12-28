@@ -12,14 +12,14 @@ import { TimelineRail } from "./timeline-rail"
 interface Props {
   items: CardRow[]
   scrollElement: HTMLDivElement | null
-  times: readonly number[]
 }
 export function Timeline(props: Props) {
   const scrollAnchoring = () => persistedSettings().appearance.timelineScrollAnchoring
-  const timeLabels = useRelativeTimes(() => props.times)
+  const times = createMemo(() => props.items.map(row => row.value.publishedAt))
+  const timeLabels = useRelativeTimes(times)
   const renderItem = (item: Accessor<CardRow>, index: Accessor<number>) => {
     const timeLabel = createMemo(() => timeLabels()[index()])
-    const showTimeLabel = createMemo(() => index() === 0 || timeLabel() !== timeLabels()[index() - 1])
+    const showTimeLabel = createMemo(() => !!timeLabel() && (index() === 0 || timeLabel() !== timeLabels()[index() - 1]))
     return (
       <div class={cn("relative min-w-0 pb-(--inset-panel)", index() === props.items.length - 1 && "pb-0")}>
         <TimelineRail showLabel={showTimeLabel()} />

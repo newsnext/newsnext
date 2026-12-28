@@ -283,18 +283,6 @@
                           ]
                         }
                       }
-                    },
-                    "type": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "const": "list"
-                        },
-                        {
-                          "type": "string",
-                          "const": "ranking"
-                        }
-                      ]
                     }
                   },
                   "additionalProperties": false
@@ -344,13 +332,6 @@
                         },
                         "home": {
                           "type": "string"
-                        },
-                        "type": {
-                          "type": "string",
-                          "enum": [
-                            "list",
-                            "ranking"
-                          ]
                         }
                       },
                       "additionalProperties": false
@@ -622,18 +603,6 @@
                                   ]
                                 }
                               }
-                            },
-                            "type": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "const": "list"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "ranking"
-                                }
-                              ]
                             }
                           },
                           "additionalProperties": false
@@ -683,13 +652,6 @@
                                 },
                                 "home": {
                                   "type": "string"
-                                },
-                                "type": {
-                                  "type": "string",
-                                  "enum": [
-                                    "list",
-                                    "ranking"
-                                  ]
                                 }
                               },
                               "additionalProperties": false
@@ -819,14 +781,6 @@
                               "properties": {
                                 "icon": {
                                   "type": "string"
-                                },
-                                "presentation": {
-                                  "type": "string",
-                                  "enum": [
-                                    "auto",
-                                    "list",
-                                    "ranking"
-                                  ]
                                 },
                                 "badge": {
                                   "type": "string"
@@ -1150,18 +1104,6 @@
                                   ]
                                 }
                               }
-                            },
-                            "type": {
-                              "anyOf": [
-                                {
-                                  "type": "string",
-                                  "const": "list"
-                                },
-                                {
-                                  "type": "string",
-                                  "const": "ranking"
-                                }
-                              ]
                             }
                           },
                           "additionalProperties": false
@@ -1211,13 +1153,6 @@
                                 },
                                 "home": {
                                   "type": "string"
-                                },
-                                "type": {
-                                  "type": "string",
-                                  "enum": [
-                                    "list",
-                                    "ranking"
-                                  ]
                                 }
                               },
                               "additionalProperties": false
@@ -1347,14 +1282,6 @@
                               "properties": {
                                 "icon": {
                                   "type": "string"
-                                },
-                                "presentation": {
-                                  "type": "string",
-                                  "enum": [
-                                    "auto",
-                                    "list",
-                                    "ranking"
-                                  ]
                                 },
                                 "badge": {
                                   "type": "string"
@@ -1719,18 +1646,6 @@
                               ]
                             }
                           }
-                        },
-                        "type": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "const": "list"
-                            },
-                            {
-                              "type": "string",
-                              "const": "ranking"
-                            }
-                          ]
                         }
                       },
                       "additionalProperties": false
@@ -1780,13 +1695,6 @@
                             },
                             "home": {
                               "type": "string"
-                            },
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "list",
-                                "ranking"
-                              ]
                             }
                           },
                           "additionalProperties": false
@@ -1916,14 +1824,6 @@
                           "properties": {
                             "icon": {
                               "type": "string"
-                            },
-                            "presentation": {
-                              "type": "string",
-                              "enum": [
-                                "auto",
-                                "list",
-                                "ranking"
-                              ]
                             },
                             "badge": {
                               "type": "string"
@@ -2170,14 +2070,6 @@
                     "icon": {
                       "type": "string"
                     },
-                    "presentation": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "list",
-                        "ranking"
-                      ]
-                    },
                     "badge": {
                       "type": "string"
                     },
@@ -2404,14 +2296,6 @@
                   "icon": {
                     "type": "string"
                   },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
-                  },
                   "badge": {
                     "type": "string"
                   },
@@ -2568,14 +2452,6 @@
                       "icon": {
                         "type": "string"
                       },
-                      "presentation": {
-                        "type": "string",
-                        "enum": [
-                          "auto",
-                          "list",
-                          "ranking"
-                        ]
-                      },
                       "badge": {
                         "type": "string"
                       },
@@ -2705,14 +2581,6 @@
                   "properties": {
                     "icon": {
                       "type": "string"
-                    },
-                    "presentation": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "list",
-                        "ranking"
-                      ]
                     },
                     "badge": {
                       "type": "string"
@@ -2862,14 +2730,6 @@
                 "properties": {
                   "icon": {
                     "type": "string"
-                  },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
                   },
                   "badge": {
                     "type": "string"
@@ -3026,14 +2886,6 @@
                     "icon": {
                       "type": "string"
                     },
-                    "presentation": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "list",
-                        "ranking"
-                      ]
-                    },
                     "badge": {
                       "type": "string"
                     },
@@ -3143,14 +2995,6 @@
                       "icon": {
                         "type": "string"
                       },
-                      "presentation": {
-                        "type": "string",
-                        "enum": [
-                          "auto",
-                          "list",
-                          "ranking"
-                        ]
-                      },
                       "badge": {
                         "type": "string"
                       },
@@ -3241,14 +3085,6 @@
                 "properties": {
                   "icon": {
                     "type": "string"
-                  },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
                   },
                   "badge": {
                     "type": "string"
@@ -3372,14 +3208,6 @@
                   "icon": {
                     "type": "string"
                   },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
-                  },
                   "badge": {
                     "type": "string"
                   },
@@ -3502,14 +3330,6 @@
                   "icon": {
                     "type": "string"
                   },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
-                  },
                   "badge": {
                     "type": "string"
                   },
@@ -3631,14 +3451,6 @@
                 "properties": {
                   "icon": {
                     "type": "string"
-                  },
-                  "presentation": {
-                    "type": "string",
-                    "enum": [
-                      "auto",
-                      "list",
-                      "ranking"
-                    ]
                   },
                   "badge": {
                     "type": "string"
@@ -3879,18 +3691,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -3940,13 +3740,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -4177,18 +3970,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -4238,13 +4019,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -4439,18 +4213,6 @@
                         ]
                       }
                     }
-                  },
-                  "type": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "const": "list"
-                      },
-                      {
-                        "type": "string",
-                        "const": "ranking"
-                      }
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -4500,13 +4262,6 @@
                       },
                       "home": {
                         "type": "string"
-                      },
-                      "type": {
-                        "type": "string",
-                        "enum": [
-                          "list",
-                          "ranking"
-                        ]
                       }
                     },
                     "additionalProperties": false
@@ -4652,13 +4407,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -4837,18 +4585,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -4898,13 +4634,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -5154,18 +4883,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -5215,13 +4932,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -5471,18 +5181,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -5532,13 +5230,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -5958,18 +5649,6 @@
                                 ]
                               }
                             }
-                          },
-                          "type": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "const": "list"
-                              },
-                              {
-                                "type": "string",
-                                "const": "ranking"
-                              }
-                            ]
                           }
                         },
                         "additionalProperties": false
@@ -6019,13 +5698,6 @@
                               },
                               "home": {
                                 "type": "string"
-                              },
-                              "type": {
-                                "type": "string",
-                                "enum": [
-                                  "list",
-                                  "ranking"
-                                ]
                               }
                             },
                             "additionalProperties": false
@@ -6155,14 +5827,6 @@
                             "properties": {
                               "icon": {
                                 "type": "string"
-                              },
-                              "presentation": {
-                                "type": "string",
-                                "enum": [
-                                  "auto",
-                                  "list",
-                                  "ranking"
-                                ]
                               },
                               "badge": {
                                 "type": "string"
@@ -6474,18 +6138,6 @@
                               ]
                             }
                           }
-                        },
-                        "type": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "const": "list"
-                            },
-                            {
-                              "type": "string",
-                              "const": "ranking"
-                            }
-                          ]
                         }
                       },
                       "additionalProperties": false
@@ -6535,13 +6187,6 @@
                             },
                             "home": {
                               "type": "string"
-                            },
-                            "type": {
-                              "type": "string",
-                              "enum": [
-                                "list",
-                                "ranking"
-                              ]
                             }
                           },
                           "additionalProperties": false
@@ -6671,14 +6316,6 @@
                           "properties": {
                             "icon": {
                               "type": "string"
-                            },
-                            "presentation": {
-                              "type": "string",
-                              "enum": [
-                                "auto",
-                                "list",
-                                "ranking"
-                              ]
                             },
                             "badge": {
                               "type": "string"
@@ -6918,18 +6555,6 @@
                       ]
                     }
                   }
-                },
-                "type": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "list"
-                    },
-                    {
-                      "type": "string",
-                      "const": "ranking"
-                    }
-                  ]
                 }
               },
               "additionalProperties": false
@@ -6979,13 +6604,6 @@
                     },
                     "home": {
                       "type": "string"
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "list",
-                        "ranking"
-                      ]
                     }
                   },
                   "additionalProperties": false
@@ -7229,18 +6847,6 @@
                       ]
                     }
                   }
-                },
-                "type": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "list"
-                    },
-                    {
-                      "type": "string",
-                      "const": "ranking"
-                    }
-                  ]
                 }
               },
               "additionalProperties": false
@@ -7290,13 +6896,6 @@
                     },
                     "home": {
                       "type": "string"
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "list",
-                        "ranking"
-                      ]
                     }
                   },
                   "additionalProperties": false
@@ -7547,18 +7146,6 @@
                     ]
                   }
                 }
-              },
-              "type": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "const": "list"
-                  },
-                  {
-                    "type": "string",
-                    "const": "ranking"
-                  }
-                ]
               }
             },
             "additionalProperties": false
@@ -7608,13 +7195,6 @@
                   },
                   "home": {
                     "type": "string"
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "list",
-                      "ranking"
-                    ]
                   }
                 },
                 "additionalProperties": false
@@ -7745,14 +7325,6 @@
                   "properties": {
                     "icon": {
                       "type": "string"
-                    },
-                    "presentation": {
-                      "type": "string",
-                      "enum": [
-                        "auto",
-                        "list",
-                        "ranking"
-                      ]
                     },
                     "badge": {
                       "type": "string"
@@ -11631,9 +11203,6 @@
             "items": {
               "type": "string"
             },
-            "sortByTimestamp": {
-              "type": "boolean"
-            },
             "allowEmpty": {
               "type": "boolean"
             },
@@ -11795,9 +11364,6 @@
             },
             "items": {
               "type": "string"
-            },
-            "sortByTimestamp": {
-              "type": "boolean"
             },
             "allowEmpty": {
               "type": "boolean"
@@ -12590,6 +12156,10 @@
                 {
                   "type": "string",
                   "const": "ranking"
+                },
+                {
+                  "type": "string",
+                  "const": "timeline"
                 }
               ]
             }
@@ -12919,9 +12489,6 @@
               "$ref": "#/$defs/htmlField"
             },
             "description": {
-              "$ref": "#/$defs/htmlField"
-            },
-            "type": {
               "$ref": "#/$defs/htmlField"
             },
             "info": {
@@ -14296,15 +13863,19 @@
                   "type": "string",
                   "pattern": "^[A-Za-z0-9_-]+$"
                 },
-                "presentation": {
+                "type": {
                   "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "list"
+                    },
                     {
                       "type": "string",
                       "const": "ranking"
                     },
                     {
                       "type": "string",
-                      "const": "list"
+                      "const": "timeline"
                     }
                   ]
                 }

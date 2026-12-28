@@ -1,5 +1,6 @@
 import * as Type from "typebox"
 import { COLORS } from "@newsnext/shared/theme"
+import { FEED_TYPES } from "../values/feed.js"
 import { identifier, nonBlank, strictObject } from "./common"
 import { execRules, feedSecret, networkRules } from "./feed"
 import { loaderDefs } from "./source-loaders"
@@ -42,7 +43,7 @@ const widgetView = Type.Union([
     ...size,
     preset: Type.Literal("live-card"),
     query: Type.Optional(identifier()),
-    presentation: Type.Optional(Type.Union([Type.Literal("ranking"), Type.Literal("list")])),
+    type: Type.Optional(Type.Union(FEED_TYPES.map(type => Type.Literal(type)))),
   }),
 ])
 

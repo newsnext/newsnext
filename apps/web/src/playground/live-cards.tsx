@@ -1,4 +1,4 @@
-import type { FeedCollection, FeedKind, FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
+import type { FeedCollection, FeedType, FeedParamSchemaMap, LiveCardMetadata } from "@newsnext/sdk/models"
 import type { LiveCardViewModel, NewsItem } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { CardFrame } from "@/components/card-shell/card-frame"
@@ -28,7 +28,7 @@ export const sampleItems: NewsItem[] = [
   content: { text: `${title}\n\nA local sample article for previewing reading styles, hover cards and keyboard navigation.\n\nClear hierarchy, comfortable spacing and shared theme colors.` },
 }))
 
-export function sampleCollection(items: NewsItem[], kind: FeedKind): FeedCollection {
+export function sampleCollection(items: NewsItem[], kind: FeedType): FeedCollection {
   return { kind, items: items.map((value, index) => ({ value, position: index + 1 })) }
 }
 const sampleRanking = sampleCollection(sampleItems, "ranking")
@@ -50,20 +50,20 @@ function createSampleFeed(): LiveCardViewModel {
     version: 1,
     network: [],
     source: { title: "NewsNext", color: "blue" },
-    metadata: { title: ["Morning reading"], type: "ranking" },
+    metadata: { title: ["Morning reading"] },
     feedMetadata: { title: ["Morning reading"] },
     params: sampleParams,
   }
 }
 
-function LayoutSample(props: { layout: FeedKind }) {
+function LayoutSample(props: { layout: FeedType }) {
   const [items, setItems] = createSignal(sampleItems)
-  const feed = createMemo<LiveCardViewModel>(() => ({ ...createSampleFeed(), metadata: { title: ["Morning reading"], type: props.layout === "timeline" ? undefined : props.layout } }))
+  const feed = createSampleFeed()
   const refresh = () => setItems(items => [...items.slice(1), items[0]!])
   return (
     <div class="space-y-3">
       <Button variant="secondary" size="sm" onClick={refresh}>Refresh sample</Button>
-      <div class={sampleCardClass}><LiveCardFront feed={feed()} collection={sampleCollection(items(), props.layout)} isContentFetching={false} onRefresh={refresh} /></div>
+      <div class={sampleCardClass}><LiveCardFront feed={feed} collection={sampleCollection(items(), props.layout)} isContentFetching={false} onRefresh={refresh} /></div>
     </div>
   )
 }

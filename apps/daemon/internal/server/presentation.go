@@ -227,7 +227,7 @@ func cardReadState(ctx context.Context, cardID string, card Card, definition Obj
 	}
 	state["content"] = nil
 	if snapshot != nil {
-		content, err := snapshot.collection()
+		content, err := snapshot.collection(false)
 		if err != nil {
 			return nil, err
 		}

@@ -77,7 +77,7 @@ function useRelativeTime(options: {
   const i18n = useI18n()
   return createMemo(() => formatRelativeTime(options.date, sampleClock(clock()), i18n.locale, i18n.t("justNow")))
 }
-export function useRelativeTimes(dates: Accessor<readonly number[]>): Accessor<string[]> {
+export function useRelativeTimes(dates: Accessor<readonly (number | undefined)[]>): Accessor<string[]> {
   const clock = useClock()
   const i18n = useI18n()
   return createMemo(() => {
@@ -86,7 +86,7 @@ export function useRelativeTimes(dates: Accessor<readonly number[]>): Accessor<s
     const now = sampleClock(clock())
     const locale = i18n.locale
     const justNow = i18n.t("justNow")
-    return values.map(date => formatRelativeTime(date, now, locale, justNow))
+    return values.map(date => date === undefined ? "" : formatRelativeTime(date, now, locale, justNow))
   })
 }
 export function RelativeTime(props: {

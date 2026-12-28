@@ -84,7 +84,7 @@ describe("source envelope and complete Feed schemas", () => {
     [false, { loader: { ...loader, fetchOptions: { retry: "{{ feed.params.count }}" } } }],
     [true, { loader: { ...loader, embeddedJson: { select: "script" } } }],
     [false, { loader: { ...loader, embeddedJson: { select: "script", attr: "" } } }],
-    [false, { loader: { ...loader, sortByTimestamp: "yes" } }],
+    [false, { loader: { ...loader, sortByTimestamp: true } }],
     [false, { loader: { ...loader, query: { nested: {} } } }],
     [false, { loader: { type: "custom", load: { module: "./loaders.js", export: "loadItems" } } }],
     [true, { loader: { type: "custom", load: "./loaders.ts#loadItems" } }],

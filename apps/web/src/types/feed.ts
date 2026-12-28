@@ -1,4 +1,4 @@
-import type { FeedDescriptor, FeedMetadata, LiveCardMetadata, NewsItem, SemanticPicture } from "@newsnext/sdk/models"
+import type { FeedDescriptor, FeedMetadata, LiveCardDefaults, LiveCardMetadata, NewsItem, SemanticPicture } from "@newsnext/sdk/models"
 
 export type { FeedDescriptor, NewsItem, SemanticPicture }
 /**
@@ -13,7 +13,7 @@ export type LiveCardViewModel = Omit<FeedDescriptor, "id" | "metadata"> & {
   browserConnectionId?: string
   boardId: string | null
   createdAt?: number
-  cardDefaults?: FeedDescriptor["metadata"]
+  cardDefaults?: LiveCardDefaults
   metadataValue?: LiveCardMetadata
   paramsValue?: Record<string, unknown>
 }

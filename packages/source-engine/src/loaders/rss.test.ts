@@ -1,5 +1,4 @@
 import { Buffer } from "node:buffer"
-import { feedText } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import { parseRss } from "../../test/runtime"
 import { readLoaderBytes } from "./response"
@@ -180,36 +179,7 @@ describe("parseRss", () => {
       content: { markdown: "Hello **from RSS**." },
     }])
   })
-  it("uses publication time when both publication and update times exist", () => {
-    expect(parseRss(`
-      <feed xmlns="http://www.w3.org/2005/Atom">
-        <entry>
-          <title>Newer publication</title>
-          <link href="https://example.com/newer" />
-          <published>2026-07-24T00:00:00Z</published>
-          <updated>2026-07-25T00:00:00Z</updated>
-        </entry>
-        <entry>
-          <title>Older publication</title>
-          <link href="https://example.com/older" />
-          <published>2026-07-23T00:00:00Z</published>
-          <updated>2026-07-26T00:00:00Z</updated>
-        </entry>
-      </feed>
-    `)?.items).toEqual([
-      {
-        title: ["Newer publication"],
-        url: "https://example.com/newer",
-        publishedAt: 1784851200000,
-      },
-      {
-        title: ["Older publication"],
-        url: "https://example.com/older",
-        publishedAt: 1784764800000,
-      },
-    ])
-  })
-  it("reorders update-sorted feeds by publication time", () => {
+  it("preserves Atom order and prefers publication dates over update dates", () => {
     expect(parseRss(`
       <feed xmlns="http://www.w3.org/2005/Atom">
         <entry>
@@ -227,75 +197,18 @@ describe("parseRss", () => {
       </feed>
     `)?.items).toEqual([
       {
-        title: ["Previously updated"],
-        url: "https://example.com/previously-updated",
-        publishedAt: 1784851200000,
-      },
-      {
         title: ["Recently updated"],
         url: "https://example.com/recently-updated",
         publishedAt: 1784764800000,
       },
-    ])
-  })
-  it("retains timestamps when feed order expresses a different ranking", () => {
-    expect(parseRss(`
-      <feed xmlns="http://www.w3.org/2005/Atom">
-        <entry>
-          <title>First ranked entry</title>
-          <link href="https://example.com/first" />
-          <published>2026-07-23T00:00:00Z</published>
-          <updated>2026-07-25T00:00:00Z</updated>
-        </entry>
-        <entry>
-          <title>Second ranked entry</title>
-          <link href="https://example.com/second" />
-          <published>2026-07-24T00:00:00Z</published>
-          <updated>2026-07-26T00:00:00Z</updated>
-        </entry>
-      </feed>
-    `)?.items).toEqual([
       {
-        title: ["First ranked entry"],
-        url: "https://example.com/first",
-        publishedAt: 1784764800000,
-      },
-      {
-        title: ["Second ranked entry"],
-        url: "https://example.com/second",
+        title: ["Previously updated"],
+        url: "https://example.com/previously-updated",
         publishedAt: 1784851200000,
       },
     ])
   })
-  it.each([
-    ["descending updates", [30, 20, 10], ["Second", "Third", "First"]],
-    ["equal updates", [30, 30, 30], ["Second", "Third", "First"]],
-    ["unordered updates", [20, 30, 10], ["First", "Second", "Third"]],
-    ["missing updates", [30, undefined, 10], ["First", "Second", "Third"]],
-    ["invalid updates", [30, "invalid", 10], ["First", "Second", "Third"]],
-  ])("handles JSON Feed %s", (_description, updates, expected) => {
-    const items = [
-      { title: "First", publication: 1 },
-      { title: "Second", publication: 3 },
-      { title: "Third", publication: 3 },
-    ].map(({ title, publication }, index) => {
-      const update = updates[index]
-      return {
-        title,
-        url: `https://example.com/${title}`,
-        date_published: new Date(publication * 1000).toISOString(),
-        date_modified: typeof update === "number" ? new Date(update * 1000).toISOString() : update,
-      }
-    })
-    const result = parseRss(JSON.stringify({
-      version: "https://jsonfeed.org/version/1.1",
-      title: "Feed",
-      items,
-    }))
-    expect(result?.items.map(item => feedText(item.title))).toEqual(expected)
-    expect(result?.items.every(item => !("updatedAt" in item))).toBe(true)
-  })
-  it("uses update time as publication time for undated entries when sorting", () => {
+  it("preserves JSON Feed order and falls back to the update date", () => {
     expect(parseRss(JSON.stringify({
       version: "https://jsonfeed.org/version/1.1",
       title: "Feed",
@@ -310,13 +223,13 @@ describe("parseRss", () => {
         date_modified: "2026-07-25T00:00:00Z",
       }],
     }))?.items).toEqual([{
-      title: ["Update only"],
-      url: "https://example.com/update-only",
-      publishedAt: 1784937600000,
-    }, {
       title: ["Older publication"],
       url: "https://example.com/older",
       publishedAt: 1784764800000,
+    }, {
+      title: ["Update only"],
+      url: "https://example.com/update-only",
+      publishedAt: 1784937600000,
     }])
   })
   it("filters invalid entries and omits invalid timestamps", () => {

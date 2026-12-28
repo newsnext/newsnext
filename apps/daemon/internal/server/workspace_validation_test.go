@@ -35,6 +35,12 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, edit := range map[string]func(ApplicationData){
+		"card type patch": func(data ApplicationData) { data.LiveCards["card-0"].Patch["metadata"] = Object{"type": "ranking"} },
+		"card type default": func(data ApplicationData) {
+			card := data.LiveCards["card-0"]
+			card.Metadata = Object{"type": "timeline"}
+			data.LiveCards["card-0"] = card
+		},
 		"invalid card source": func(data ApplicationData) { data.LiveCards["card-0"].Source["color"] = "unknown" },
 		"invalid widget layout": func(data ApplicationData) {
 			widget := data.LiveWidgets["widget-0"]

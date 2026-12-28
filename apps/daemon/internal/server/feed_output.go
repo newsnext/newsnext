@@ -289,7 +289,7 @@ func normalizeFeedOutput(ctx context.Context, value any) (Object, error) {
 	if err := feedOutputKeys(output, []string{"items", "metadata", "allowEmpty"}, "Feed loader output"); err != nil {
 		return nil, err
 	}
-	normalized := make([]any, 0, min(50, len(items)))
+	normalized := make([]any, 0, len(items))
 	for index, item := range items {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -298,9 +298,7 @@ func normalizeFeedOutput(ctx context.Context, value any) (Object, error) {
 		if err := validateFeedItem(value, index); err != nil {
 			return nil, err
 		}
-		if index < 50 {
-			normalized = append(normalized, value)
-		}
+		normalized = append(normalized, value)
 	}
 	result := Object{"items": normalized}
 	if value, present := output["metadata"]; present {
@@ -317,8 +315,8 @@ func normalizeFeedOutput(ctx context.Context, value any) (Object, error) {
 			case "info":
 				err = validateFeedInfo(value, "metadata.info")
 			case "type":
-				if value != "list" && value != "ranking" {
-					err = invalidFeedOutput(`metadata.type must be "list" or "ranking"`)
+				if !validFeedType(value) {
+					err = invalidFeedOutput(`metadata.type must be "list", "ranking" or "timeline"`)
 				}
 			case "id", "icon", "url", "description":
 				err = feedOutputString(value, "metadata."+key, true)

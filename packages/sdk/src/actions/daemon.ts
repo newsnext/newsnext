@@ -2,12 +2,12 @@ import type { WidgetDataResult } from "../client/types.js"
 import type { FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
-import { FEED_KINDS } from "../values/feed.js"
+import { FEED_TYPES } from "../values/feed.js"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
 
 const FeedCollectionFields = {
-  kind: stringEnum(FEED_KINDS),
+  kind: stringEnum(FEED_TYPES),
   items: Type.Array(Type.Object({
     position: Type.Integer({ minimum: 1 }),
     value: RecordValue,

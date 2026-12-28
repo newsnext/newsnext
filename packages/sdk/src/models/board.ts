@@ -28,7 +28,6 @@ export interface LiveWidgetInstallSize {
 
 export interface WidgetMetadata extends CardMetadata {
   icon?: string
-  presentation?: "auto" | "list" | "ranking"
 }
 
 export interface WidgetPatch {

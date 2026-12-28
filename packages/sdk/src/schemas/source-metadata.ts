@@ -1,5 +1,5 @@
 import * as Type from "typebox"
-import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
+import { FEED_TYPES } from "../values/feed.js"
 import { identifier, strictObject } from "./common"
 
 const informationValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()])
@@ -23,7 +23,7 @@ export const feedMetadataDefinition = strictObject({
     Type.Array(feedEntityDefinition),
     strictObject({ value: informationValue, text: Type.Optional(Type.String()), hidden: Type.Optional(Type.Boolean()) }),
   ]))),
-  type: Type.Optional(Type.Union(FEED_PRESENTATION_TYPES.map(type => Type.Literal(type)))),
+  type: Type.Optional(Type.Union(FEED_TYPES.map(type => Type.Literal(type)))),
 })
 
 /** Definition shorthand is normalized before descriptors or collected results leave the engine. */

@@ -43,7 +43,7 @@ function SampleRadarCard(props: RadarDeckCardProps) {
         front={face => (
           <LiveCardFront
             feed={props.feed}
-            collection={sampleCollection(visibleItems(), props.feed.metadata.type ?? "list")}
+            collection={sampleCollection(visibleItems(), props.feed.feedMetadata.type ?? "list")}
             isContentFetching={false}
             onRefresh={() => setItems(items => [...items.slice(1), items[0]!])}
             onFlip={face.flip}

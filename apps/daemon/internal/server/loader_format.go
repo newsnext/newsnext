@@ -1,11 +1,9 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"newsnext/server/internal/feedvalue"
 	"newsnext/server/internal/htmlprocessing"
@@ -51,7 +49,7 @@ func compileLoaderFormat(loader Object, baseURL string, params Object) (loaderFo
 	default:
 		return nil, fmt.Errorf("Unknown loader format: %s", format)
 	}
-	sorted, allowEmpty := boolean(loader["sortByTimestamp"]), boolean(loader["allowEmpty"])
+	allowEmpty := boolean(loader["allowEmpty"])
 	return func(ctx context.Context, body []byte, requestURL string, values Object) (Object, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -86,9 +84,6 @@ func compileLoaderFormat(loader Object, baseURL string, params Object) (loaderFo
 		result := Object{"items": items}
 		if allowEmpty && empty {
 			result["allowEmpty"] = true
-		}
-		if sorted {
-			slices.SortStableFunc(items, compareLoaderTimestamp)
 		}
 		if len(projectMetadata) > 0 {
 			meta, err := projectMetadata.project(scope, document)
@@ -132,18 +127,6 @@ func prepareLoaderItem(item Object) {
 	} else {
 		delete(item, "publishedAt")
 	}
-}
-
-func compareLoaderTimestamp(left, right any) int {
-	a, b := left.(Object)["publishedAt"], right.(Object)["publishedAt"]
-	// Missing dates follow even zero or pre-epoch dates.
-	if a == nil && b != nil {
-		return 1
-	}
-	if b == nil && a != nil {
-		return -1
-	}
-	return cmp.Compare(number(b), number(a))
 }
 
 func prepareLoaderMetadata(meta Object) {

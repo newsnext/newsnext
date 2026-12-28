@@ -30,9 +30,9 @@ vi.mock("@/store/board", () => ({
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
 vi.mock("@/hooks/use-dnd-context", () => ({ DndContext: (props: { children: JSX.Element }) => props.children }))
 vi.mock("@/components/live-card/card-items", () => ({
-  CardNewsList: (props: { items: unknown, presentationType?: string }) => {
+  CardNewsList: (props: { items: unknown, kind?: string }) => {
     const identity = useCardIdentity()
-    return <output data-title={identity.title[0]} data-color={identity.color} data-icon={identity.icon} data-owned={String(identity.appOwnedIcon)} data-mode={props.presentationType}>{JSON.stringify(props.items)}</output>
+    return <output data-title={identity.title[0]} data-color={identity.color} data-icon={identity.icon} data-owned={String(identity.appOwnedIcon)} data-mode={props.kind}>{JSON.stringify(props.items)}</output>
   },
 }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
@@ -123,33 +123,49 @@ it("reveals the error state if the daemon disconnects before the first catalog a
   expect(ready).toHaveBeenCalledExactlyOnceWith(null)
 })
 
-it("applies placement display overrides without loading the data again", async () => {
-  const [metadata, setMetadata] = createSignal<{ title?: string, color?: string, icon?: string, presentation?: string }>({})
+for (const type of [undefined, "list", "ranking", "timeline"]) {
+  it(`renders the live-card preset with ${type ?? "the default list"} order`, async () => {
+    const items = [
+      ...saved.data.items.items,
+      { position: 2, value: { title: ["Old"], url: "https://example.com/old", publishedAt: 1 } },
+      { position: 3, value: { title: ["New"], url: "https://example.com/new", publishedAt: 2 } },
+      { position: 4, value: { title: ["Tie"], url: "https://example.com/tie", publishedAt: 2 } },
+    ]
+    const snapshot = { ...saved, data: { items: { items } } }
+    mocks.snapshot.mockResolvedValueOnce(snapshot)
+    mocks.data.mockResolvedValueOnce(snapshot)
+    const { root } = mountGrid({ ...manifest, view: { ...manifest.view, type } })
+    await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
+    const output = root.querySelector("output")!
+    expect(output.dataset.mode).toBe(type ?? "list")
+    const positions = JSON.parse(output.textContent!).map((row: { position: number }) => row.position)
+    expect(positions).toEqual(type === "timeline" ? [3, 4, 2, 1] : [1, 2, 3, 4])
+  })
+}
+
+it("updates placement metadata without changing the view type or reloading data", async () => {
+  const [metadata, setMetadata] = createSignal<{ title?: string, color?: string, icon?: string }>({})
   mocks.metadata.mockImplementation(metadata)
-  const { root } = mountGrid({ ...manifest, icon: "/widgets/clock/icon.svg", view: { ...manifest.view, presentation: "ranking" } })
-  const mode = () => root.querySelector("output")?.getAttribute("data-mode")
+  const { root } = mountGrid({ ...manifest, icon: "/widgets/clock/icon.svg", view: { ...manifest.view, type: "ranking" } })
   const icon = () => root.querySelector("header")?.dataset.icon
   await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
-  expect(mode()).toBe("ranking")
   const output = root.querySelector("output")!
-  setMetadata({ title: "Updated", color: "teal", icon: "https://example.org/other.png", presentation: "list" })
+  expect(output.dataset.mode).toBe("ranking")
+  setMetadata({ title: "Updated", color: "teal", icon: "https://example.org/other.png" })
   flush()
-  expect(mode()).toBe("list")
+  expect(output.dataset.mode).toBe("ranking")
   expect(root.querySelector("output")).toBe(output)
   expect(output.dataset.title).toBe("Updated")
   expect(output.dataset.color).toBe("teal")
   expect(icon()).toBe("https://example.org/other.png")
   expect(output.dataset.icon).toBe(icon())
   expect(output.dataset.owned).toBe("false")
-  setMetadata({ presentation: "auto" })
+  setMetadata({})
   flush()
-  expect(mode()).toBeNull()
   expect(icon()).toBe("http://127.0.0.1:2333/widgets/clock/icon.svg")
   expect(output.dataset.icon).toBe(icon())
   expect(output.dataset.owned).toBe("true")
-  setMetadata({})
-  flush()
-  expect(mode()).toBe("ranking")
+  expect(output.dataset.mode).toBe("ranking")
   expect(mocks.cards).not.toHaveBeenCalled()
   expect(mocks.data).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "placed", trigger: "visible" }, { signal: expect.any(AbortSignal) })
   expect(mocks.snapshot).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "placed" }, { signal: expect.any(AbortSignal) })

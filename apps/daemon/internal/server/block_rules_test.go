@@ -242,7 +242,7 @@ func TestNewsBlockRankingLoaderAndCache(t *testing.T) {
 	if err != nil || !cached.FetchProtected {
 		t.Fatal("missing shared Feed cache", err)
 	}
-	unfiltered, err := cached.collection()
+	unfiltered, err := cached.collection(true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestNewsBlockWidgetProjections(t *testing.T) {
 
 func TestNewsBlockWidgetCache(t *testing.T) {
 	manifest := dataWidget(Object{"visible": Object{}})
-	manifest["view"] = Object{"preset": "live-card", "query": "feed", "presentation": "ranking"}
+	manifest["view"] = Object{"preset": "live-card", "query": "feed", "type": "ranking"}
 	s, dir := widgetTestServer(t, manifest)
 	s.workspace = workspaceTestServer(t).workspace
 	if err := writePrivate(filepath.Join(dir, "data.json"), Object{"items": []any{
@@ -485,7 +485,7 @@ func BenchmarkNewsBlockCard(b *testing.B) {
 			rules := testNewsRules(b, rawRules...)
 			b.ReportAllocs()
 			for b.Loop() {
-				page, _ := (Load{Result: FeedResult{Metadata: Object{"type": "ranking"}, Items: items}}).collection()
+				page, _ := (Load{Result: FeedResult{Metadata: Object{"type": "ranking"}, Items: items}}).collection(true)
 				rules.filter("test:news", "card-0", "Tech").project(page)
 			}
 		})

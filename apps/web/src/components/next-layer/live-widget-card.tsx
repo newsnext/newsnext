@@ -52,11 +52,6 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const boardCardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.cardId).sort() : [], { lazy: true })
   const [previewMetadata, setPreviewMetadata] = createSignal<WidgetMetadata | null>(null)
   const title = createMemo(() => metadata()?.title || frame.widget.title)
-  const presentation = createMemo(() => metadata()?.presentation ?? frame.widget.view?.presentation)
-  const displayMode = createMemo(() => {
-    const mode = presentation()
-    return mode === "auto" ? undefined : mode
-  })
   const preview = createMemo(() => ({ ...metadata(), ...previewMetadata() }), { lazy: true })
   const color = createMemo(() => metadata()?.color ?? frame.widget.color)
   const sortable = target ? useSortable(() => frame.sortable ? target : undefined) : undefined
@@ -113,7 +108,10 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     const raw = result.data
     const data = view.query ? isRecord(raw) ? raw[view.query] : undefined : raw
     try {
-      return { items: parseWidgetItems(data) }
+      const items = parseWidgetItems(data)
+      if (view.type === "timeline")
+        items.sort((a, b) => (b.value.publishedAt ?? -Infinity) - (a.value.publishedAt ?? -Infinity))
+      return { items }
     } catch (error) {
       return { items: [], error: error instanceof Error ? error.message : "Invalid Widget data" }
     }
@@ -155,7 +153,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
                       blockedCount={dataQuery().data?.blockedCount}
                       feedKey={target?.id ?? frame.widget.id}
                       fetching={dataQuery().isFetching}
-                      presentationType={displayMode()}
+                      kind={frame.widget.view?.type ?? "list"}
                       items={liveCardData()?.items ?? []}
                       fallback={liveCardData()?.error && <FeedErrorState onRefresh={dataQuery().refetch} />}
                     />
@@ -205,7 +203,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
               widget={frame.widget}
               selections={selections()}
               initialValues={frame.patch?.params}
-              metadata={{ ...metadata(), title: title(), color: color(), presentation: presentation() }}
+              metadata={{ ...metadata(), title: title(), color: color() }}
               onPreviewMetadataChange={setPreviewMetadata}
             />
           </CardBackFace>

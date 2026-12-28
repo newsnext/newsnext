@@ -35,13 +35,16 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	feed := Object{"id": "forum:topics", "version": 1}
+	feed := Object{"id": "forum:topics", "version": 1, "metadata": Object{"type": "timeline"}}
 	load := func(at int64, url string) Load {
 		return Load{Params: Object{}, FetchedAt: at, LoadedAt: at, Result: FeedResult{Feed: feed, Items: []json.RawMessage{raw(Object{"id": "topic:1", "url": url, "title": []any{"Post"}, "publishedAt": 100, "stats": Object{"comments": at}})}}}
 	}
 	before, after := load(1, "https://example.test/t/1#reply1"), load(2, "https://example.test/t/1#reply2")
-	merged := mergeTimelineItems(after.Result.Items, before.Result.Items)
-	if len(merged) != 1 || object(merged[0])["url"] != object(after.Result.Items[0])["url"] {
+	merged, err := db.displaySnapshot(t.Context(), "scope", after, &cardSnapshot{Load: before})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(merged.Result.Items) != 1 || object(merged.Result.Items[0])["url"] != object(after.Result.Items[0])["url"] {
 		t.Fatal("Timeline did not replace a changed link by ID")
 	}
 	for _, entry := range []Load{before, after} {
@@ -111,14 +114,14 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 	}
 }
 
-func TestCardRankingOverridePreservesFeedOrder(t *testing.T) {
+func TestLoaderListOverridePreservesFeedOrder(t *testing.T) {
 	feed := Object{"id": "test:list", "metadata": Object{"type": "ranking"}}
 	items := []any{Object{"title": "One", "url": "/1"}, Object{"title": "Two", "url": "/2"}}
 	load, err := finalizeFeedCollection(t.Context(), feed, nil, Object{"metadata": Object{"type": "list"}, "items": items})
 	if err != nil {
 		t.Fatal(err)
 	}
-	card := Card{FeedID: "test:list", Patch: Object{"metadata": Object{"type": "ranking"}}}
+	card := Card{FeedID: "test:list", Patch: Object{}}
 	state, err := cardReadState(t.Context(), "card", card, feed, false, &load, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +129,7 @@ func TestCardRankingOverridePreservesFeedOrder(t *testing.T) {
 	content := object(state["content"])
 	rows := content["items"].([]FeedEntry)
 	if content["kind"] != "list" || rows[1].Position != 2 || object(load.Result.Items[1])["position"] != nil {
-		t.Fatalf("card ranking leaked into list or lost its order: %s %s", raw(state), raw(load))
+		t.Fatalf("loader override lost its kind or order: %s %s", raw(state), raw(load))
 	}
 }
 
@@ -142,7 +145,7 @@ func TestRankingMovementDoesNotEditContent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, err := load.collection()
+		page, err := load.collection(true)
 		if err != nil || page["items"].([]FeedEntry)[1].Position != 2 || object(load.Result.Items[1])["position"] != nil || a["position"] != nil || b["position"] != nil {
 			t.Fatalf("invalid ranking or input mutation: %s", raw(load))
 		}
@@ -276,7 +279,7 @@ func TestBlockingDoesNotReclassifyACollection(t *testing.T) {
 		raw(Object{"title": []any{"Hidden"}}),
 		raw(Object{"title": []any{"Visible"}, "publishedAt": 1}),
 	}}}
-	page, err := load.collection()
+	page, err := load.collection(true)
 	if err != nil {
 		t.Fatal(err)
 	}

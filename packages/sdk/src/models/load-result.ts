@@ -1,7 +1,7 @@
-import type { FEED_KINDS } from "../values/feed.js"
 import type {
   FeedDescriptor,
   FeedMetadata,
+  FeedType,
 } from "./feed.js"
 import type { NewsItem } from "./items.js"
 
@@ -10,8 +10,6 @@ export type LoadedFeedDescriptor = Pick<
   "id" | "metadata" | "network" | "params" | "source" | "version"
 >
 
-export type FeedKind = typeof FEED_KINDS[number]
-
 export interface FeedEntry {
   /** One-based order before filtering. A source rank only in a ranking collection. */
   position: number
@@ -19,7 +17,7 @@ export interface FeedEntry {
 }
 
 export interface FeedCollection {
-  kind: FeedKind
+  kind: FeedType
   items: FeedEntry[]
   /** Number of items hidden by block rules, omitted when none were hidden. */
   blockedCount?: number

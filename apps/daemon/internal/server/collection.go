@@ -118,7 +118,7 @@ func (p *collectionPolicy) observe(load Load) {
 	observation := &collectionObservation{Fetched: load.FetchedAt, Fingerprint: fingerprint("feed-content", []any{load.Params, load.Result.Feed["id"], load.Result.Feed["version"], load.Result.Items, load.Result.Metadata}), Items: []collectionItem{}}
 	for _, data := range load.Result.Items {
 		item := object(data)
-		observation.Items = append(observation.Items, collectionItem{Key: feedItemKey(item), Revision: fingerprint("item-content", item)})
+		observation.Items = append(observation.Items, collectionItem{Key: feedItemKey(text(item["id"]), text(item["url"])), Revision: fingerprint("item-content", item)})
 	}
 	p.Attempt = pointer(now())
 	p.Outcome = pointer("fresh")

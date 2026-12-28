@@ -191,8 +191,8 @@ Import `parseHtml`, `htmlToMarkdown`, `parseRss` and the [callback helpers](#cal
 `@newsnext/sdk/source` for reusable processing. These functions process supplied
 data without network requests, field configuration or template interpolation.
 `parseRss(stringOrUint8Array)` accepts RSS, Atom and JSON Feed, returns
-`{ items, metadata? }` with source URLs and HTML bodies intact, and throws on
-invalid input. An invalid publication date keeps the item and falls back to
+`{ items, metadata? }` in source order with URLs and HTML bodies intact, and
+throws on invalid input. An invalid publication date keeps the item and falls back to
 its update time. If both are missing or invalid, `publishedAt` is omitted.
 Custom loader output converts `content.html` to Markdown at the
 Source boundary. Use `htmlToMarkdown(html, baseUrl)` to convert earlier or supply
@@ -354,10 +354,17 @@ Read only the relevant generated schema; keep its directory intact for `$ref`:
 - Model user choices as validated parameters. Share one Feed across variants
   with the same output shape. Radar suggestions must capture all meaningful
   URL and page state needed to create the configured Feed.
-- Preserve upstream order. Use `metadata.type: "ranking"` for rankings;
-  `sortByTimestamp` is for chronological normalization. Declare every network
-  hostname and avoid metadata-only requests. Increase `version` when behavior
-  or result shape must invalidate stored results.
+- Set Feed `metadata.type` to `timeline` for a stream of posts, `ranking` for
+  meaningful ranks, or `list` for an ordered selection (the default). A date
+  alone never changes the type. Return items in upstream order. NewsNext sorts
+  timelines by `publishedAt` descending before applying the 50-item limit.
+  Ties keep their order and undated entries come last. Timeline cards retain
+  earlier posts. Lists and rankings replace the previous collection.
+- A loader can override the Feed type per request. For example, return
+  `{ items, metadata: { type: params.sort === "latest" ? "timeline" : "ranking" } }`
+  when a parameter switches between recent posts and a leaderboard.
+- Declare every network hostname and avoid metadata-only requests. Increase
+  `version` when behavior or result shape must invalidate stored results.
 
 Radar uses declarative `query`, `date-range` or `selected` rules. It fills
 declared Feed parameters from same-name path captures. A path such
@@ -584,7 +591,7 @@ return { execution: result.execution, itemCount: result.data.length, sample: res
 ```
 
 Check the complete result for meaningful titles/URLs, publication times, order,
-ranking/list semantics, collection metadata, authors, stats, and media. Exercise
+timeline/ranking/list semantics, collection metadata, authors, stats, and media. Exercise
 relative URLs, redirects, non-ASCII text, missing optional fields, and login
 failures. The daemon retains up to 50 items. Empty results fail unless explicitly
 allowed. For an inbox, use `metadata.type: "list"` and set `loader.allowEmpty`

@@ -159,6 +159,10 @@
             {
               "type": "string",
               "const": "ranking"
+            },
+            {
+              "type": "string",
+              "const": "timeline"
             }
           ]
         }
@@ -515,9 +519,6 @@
           "$ref": "fields.json#/$defs/htmlField"
         },
         "description": {
-          "$ref": "fields.json#/$defs/htmlField"
-        },
-        "type": {
           "$ref": "fields.json#/$defs/htmlField"
         },
         "info": {

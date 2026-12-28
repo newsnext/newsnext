@@ -379,8 +379,11 @@ of specific Bun releases and canary revisions.
   in their original order. Expose Feed and LiveCard items as FeedEntry records
   with a one-based position and a NewsItem value. History observations add
   identity to each entry. Determine kind before applying any output rules.
-  Keep card presentation overrides local. Preserve gaps when filtering a
-  collection. Keep every occurrence in raw data and use the first visible
+  Resolve `metadata.type` from the loader, then the Feed, then `list`. LiveCards
+  follow the collection kind. Only built-in `rss:feed` infers a type in `auto`
+  mode, reusing its snapshot or exact dataset history. Share the URL fetch
+  across RSS modes while isolating their datasets. Preserve gaps when filtering
+  a collection. Keep every occurrence in raw data and use the first visible
   occurrence per identity for ranking trends and historical comparisons.
   Search results carry the owning card and Feed without a collection position.
 - The history database atomically commits each raw collection observation and its
@@ -392,9 +395,10 @@ of specific Bun releases and canary revisions.
   Initialize a timeline card from its exact history dataset on the first refresh,
   even for a partial result. Later refreshes merge at most 50 saved and 50 incoming
   items by stable ID or URL. The latest collection wins and the newest 50 by
-  publication time remain visible. New parameters or Feed versions start a new
-  projection. Lists and rankings replace their items. Read card projections
-  by ID without scanning history.
+  publication time remain visible. Select by time before truncation. Preserve
+  equal-time order and place undated items last. New parameters or Feed versions
+  start a new projection. Lists and rankings replace their items. Read card
+  projections by ID without scanning history.
   Keep public dataset IDs stable and use integer keys for observations.
   Read content through history_json(payload). Each row stores plain JSON text
   or an independent Zstd frame with an optional database-local Source dictionary.

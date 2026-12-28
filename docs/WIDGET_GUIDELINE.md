@@ -16,8 +16,8 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
 - Identify shared computations by inputs, including the extension binding
   and dependencies of loaded Feeds. Use the same extension for scheduled runs,
   frame data requests, instance Actions and nested Feed calls. Instance
-  metadata overrides (including icon and live-card presentation) have no
-  effect on data identity or scheduled runs.
+  metadata overrides such as title and icon have no effect on data identity
+  or scheduled runs.
   Instance storage is keyed by `liveWidgetId`.
 - Use `liveWidget.readSnapshot` and `liveWidget.load` for saved placements.
   Resolve the Widget, Board, card scope and overrides from one Workspace read.
@@ -78,10 +78,13 @@ revisions independent of loader results. Bundle Lit and the frame bridge in
 `/widgets/newsnext.d.ts`. Use [Light DOM](../skills/newsnext-sdk/references/widget-authoring.md#lit-views)
 inside each sandbox without native credentials.
 
-The only host-rendered Widget preset is `live-card`. Treat a word cloud as a
-regular custom view. Let its loader choose the rows and its view supply
-localized labels. The `nn-word-cloud` element owns measurement, layout,
-cancellation, caching and accessible output within its document.
+The only host-rendered Widget preset is `live-card`. Its `view.type` applies to
+every placement and defaults to `list`. Sort the current items by publication
+time only for `timeline`. Keep the Widget snapshot and entry positions intact.
+
+Treat a word cloud as a regular custom view. Let its loader choose the rows and
+its view supply localized labels. The `nn-word-cloud` element owns measurement,
+layout, cancellation, caching and accessible output within its document.
 
 Keep reusable Lit elements independent of host components, SDK data models and
 the Widget bridge. The item preview's lazy ranking adapter selects the last
