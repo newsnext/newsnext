@@ -3,7 +3,7 @@ export interface PictureTransform {
   x: number
   y: number
 }
-export interface PictureGeometry {
+interface PictureGeometry {
   width: number
   height: number
   imageWidth: number

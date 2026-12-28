@@ -5,8 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush } from "solid-js"
 import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 
-const origin = "http://localhost:7332"
-const clock = { id: "world-time", title: "Clock", color: "slate", width: 3, height: 1, minWidth: 2, minHeight: 1, hasData: false, hasView: true, dataRevision: "1", viewRevision: "1", url: `${origin}/widgets/world-time/index.html` }
+const clock = { id: "world-time", title: "Clock", color: "slate", width: 3, height: 1, minWidth: 2, minHeight: 1, hasData: false, hasView: true, dataRevision: "1", viewRevision: "1", url: "/widgets/world-time/index.html" }
 const list = {
   ...clock,
   id: "brief",
@@ -35,7 +34,7 @@ const navigate = vi.fn(async (options: { search: { layer: string } }) => {
 })
 vi.mock("./add-card-dialog", () => ({ AddCardDialog: () => <div data-card-creator={layer} /> }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getStatus: async () => ({ state: "connected", widgetServerOrigin: origin }), getWidgets },
+  daemon: { getWidgets },
   liveWidget: { create },
 } }))
 vi.mock("@tanstack/solid-router", () => ({
@@ -171,7 +170,7 @@ it("opens Next before browsing and adds the clicked preview once without confirm
   show("world-time")
   await vi.waitFor(() => expect(previews().querySelector("iframe")).not.toBeNull())
   const frame = previews().querySelector("iframe")!
-  expect(frame.getAttribute("src")).toBe(clock.url)
+  expect(frame.getAttribute("src")).toBe(new URL(clock.url, location.origin).href)
   expect(frame.hasAttribute("sandbox")).toBe(true)
   const post = vi.spyOn(frame.contentWindow!, "postMessage")
   frame.dispatchEvent(new Event("load"))
@@ -298,7 +297,8 @@ it("retries catalog failures and disables creation when no definition has a view
   expect(tile("hidden")).toBeNull()
   await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   await vi.waitFor(() => expect(tile("brief")).toBeTruthy())
-  client.setQueryData(["widget-catalog"], [pipeline])
+  getWidgets.mockResolvedValueOnce([pipeline])
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
   await vi.waitFor(() => expect(tile("brief")).toBeNull())
   expect(create).not.toHaveBeenCalled()
 })

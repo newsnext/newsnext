@@ -237,34 +237,31 @@ func (d *DOM) Execute(request DOMRequest) (any, error) {
 		for _, node := range nodes {
 			if err := walk(d.ctx, node, func(current *html.Node) error {
 				if current.Type == html.TextNode {
-					_, err := buffer.WriteString(current.Data)
-					return err
+					return buffer.write(current.Data)
 				}
 				return nil
 			}); err != nil {
 				return nil, err
 			}
 		}
-		return buffer.String(), nil
+		return buffer.value.String(), nil
 	case "html", "outerHtml":
 		if request.Op == "html" && (len(nodes) == 0 || nodes[0].Type != html.ElementNode && nodes[0].Type != html.DocumentNode) {
 			return nil, nil
 		}
 		buffer := &limitedBuffer{limit: MaxBytes}
 		if request.Op == "html" {
-			for child := nodes[0].FirstChild; child != nil; child = child.NextSibling {
-				if err := renderExtraction(d.ctx, buffer, child); err != nil {
-					return nil, err
-				}
+			if err := renderChildren(d.ctx, buffer, nodes[0], false); err != nil {
+				return nil, err
 			}
 		} else {
 			for _, node := range nodes {
-				if err := renderExtraction(d.ctx, buffer, node); err != nil {
+				if err := renderDOM(d.ctx, buffer, node, false); err != nil {
 					return nil, err
 				}
 			}
 		}
-		return buffer.String(), nil
+		return buffer.value.String(), nil
 	case "attr":
 		if len(nodes) == 0 {
 			return nil, nil

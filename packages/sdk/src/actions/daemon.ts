@@ -1,5 +1,5 @@
 import type { WidgetDataResult } from "../client/types.js"
-import type { DaemonStatus, FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
 import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
 import { FEED_KINDS } from "../values/feed.js"
@@ -39,14 +39,6 @@ const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
     ...FeedCollectionFields,
     fetchedAt: Type.Number(),
   }, { additionalProperties: false }), Type.Null()]),
-}, { additionalProperties: false }))
-
-const DaemonStatusResult = Type.Unsafe<DaemonStatus>(Type.Object({
-  ready: Type.Boolean(),
-  daemonVersion: Type.Optional(Type.String()),
-  capabilities: Type.Array(Type.String()),
-  state: stringEnum(["connected", "serviceNotRunning"] as const),
-  widgetServerOrigin: Type.Optional(Type.String()),
 }, { additionalProperties: false }))
 
 const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
@@ -122,18 +114,10 @@ const feedCancelAction = defineActionContract({
   result: EmptyObject,
 })
 
-const daemonGetStatusAction = defineActionContract({
-  name: "daemon.getStatus",
-  kind: "query",
-  description: "Get the local NewsNext daemon connection status.",
-  params: EmptyObject,
-  result: DaemonStatusResult,
-})
-
 const daemonGetWidgetsAction = defineActionContract({
   name: "daemon.getWidgets",
   kind: "query",
-  description: "List Widget definitions, including data-only definitions and renderable view entry URLs.",
+  description: "List Widget definitions, including data-only definitions and root-relative view entry paths.",
   params: EmptyObject,
   result: Type.Array(widgetCatalogEntrySchema),
 })
@@ -209,7 +193,6 @@ export const daemonActionContracts = [
   developerInspectFeedAction,
   feedLoadAction,
   feedCancelAction,
-  daemonGetStatusAction,
   daemonGetWidgetsAction,
   daemonGetLogsAction,
   daemonSetLogLevelAction,

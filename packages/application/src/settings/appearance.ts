@@ -4,8 +4,8 @@ import * as Type from "typebox"
 import { LOCALE_PREFERENCES } from "../i18n/locale"
 
 export const DEFAULT_FONT_SIZE = 16
-export const MIN_FONT_SIZE = 12
-export const MAX_FONT_SIZE = 24
+const MIN_FONT_SIZE = 12
+const MAX_FONT_SIZE = 24
 
 export const appearanceSettingsSchema = Type.Object({
   localePreference: Type.Enum(LOCALE_PREFERENCES, { default: "system" }),

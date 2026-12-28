@@ -41,7 +41,7 @@ vi.mock("@/components/card-shell/feed-icon", () => ({
   ),
 }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getStatus: async () => ({ state: "connected", widgetServerOrigin: "http://127.0.0.1:2333" }), getWidgets: probe.catalog },
+  daemon: { getWidgets: probe.catalog },
   feed: { get: probe.definition },
   liveCard: {
     readSummaries: probe.readSummaries,
@@ -431,7 +431,7 @@ it("omits refresh and data details for a view-only Widget", async () => {
     if (name === "src") this.srcdoc = "<!doctype html>"
     else Element.prototype.setAttribute.call(this, name, value)
   })
-  probe.catalog.mockResolvedValueOnce([{ ...manifest, hasData: false, view: undefined, url: "http://127.0.0.1:2333/widgets/notes/index.html" }])
+  probe.catalog.mockResolvedValueOnce([{ ...manifest, hasData: false, view: undefined, url: "/widgets/notes/index.html" }])
   const { slot, button } = await openBack("next")
   expect(button("widgetFront")).not.toBeNull()
   expect(button("refresh")).toBeNull()

@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer"
 import { createPrivateKey, createPublicKey, timingSafeEqual } from "node:crypto"
 import process from "node:process"
 
-export const desktopUpdateRepository = "newsnext/app"
+const desktopUpdateRepository = "newsnext/app"
 
 function decodeKey(value: string, size: number, label: string): Buffer {
   const normalized = value.trim()

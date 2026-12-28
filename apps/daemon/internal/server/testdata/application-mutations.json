@@ -188,6 +188,11 @@
     },
     {
       "name": "board.update",
+      "input": { "boardId": "reading" },
+      "invalid": true
+    },
+    {
+      "name": "board.update",
       "input": {
         "boardId": "reading",
         "name": " "
@@ -819,95 +824,7 @@
           "params": null
         }
       },
-      "expected": {
-        "version": 15,
-        "boardOrder": ["reading", "target"],
-        "boards": {
-          "reading": {
-            "color": "blue",
-            "createdAt": 1,
-            "layer": "now",
-            "name": "Reading",
-            "nowLayer": {
-              "liveCards": ["one", "two"]
-            },
-            "nextLayer": {
-              "liveWidgets": ["first", "second"]
-            }
-          },
-          "target": {
-            "color": "purple",
-            "createdAt": 2,
-            "layer": "next",
-            "name": "Target",
-            "nowLayer": {
-              "liveCards": []
-            },
-            "nextLayer": {
-              "liveWidgets": []
-            }
-          }
-        },
-        "liveCards": {
-          "one": {
-            "createdAt": 1,
-            "patch": {
-              "params": {
-                "name": "alice",
-                "limit": 10
-              },
-              "metadata": {
-                "desc": "Custom"
-              }
-            },
-            "metadata": {
-              "title": ["Alice"]
-            },
-            "source": {
-              "color": "blue",
-              "title": "Test"
-            },
-            "feedId": "test:feed",
-            "historyScopeId": "daemon"
-          },
-          "two": {
-            "createdAt": 2,
-            "patch": {},
-            "source": {
-              "color": "blue",
-              "title": "Test"
-            },
-            "feedId": "test:feed",
-            "historyScopeId": "daemon"
-          }
-        },
-        "liveWidgets": {
-          "first": {
-            "widgetId": "test",
-            "createdAt": 1,
-            "layout": {
-              "width": 2,
-              "height": 2
-            },
-            "patch": {
-              "metadata": {
-                "title": "Original"
-              },
-              "params": {
-                "limit": 10
-              }
-            }
-          },
-          "second": {
-            "widgetId": "test",
-            "createdAt": 1,
-            "layout": {
-              "width": 2,
-              "height": 2
-            }
-          }
-        }
-      }
+      "invalid": true
     },
     {
       "name": "liveCard.resetMetadata",

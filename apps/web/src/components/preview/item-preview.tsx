@@ -48,7 +48,7 @@ export function createMarkdownPreview(load: () => Promise<typeof import("@newsne
     )
   }
 }
-const Markdown = createMarkdownPreview(() => import("@newsnext/ui/components/markdown"))
+export const MarkdownPreview = createMarkdownPreview(() => import("@newsnext/ui/components/markdown"))
 
 interface PreviewContentProps {
   item: NewsItem
@@ -118,7 +118,7 @@ export function ItemPreview(props: ItemPreviewProps): JSX.Element {
               }}
             >
               <div inert>
-                <Markdown markdown={item().content!.markdown!} />
+                <MarkdownPreview markdown={item().content!.markdown!} />
               </div>
             </div>
           )
@@ -306,7 +306,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
                 {hasBody() && (
                   <div class="mt-4 min-w-0 text-justify text-base text-foreground/90">
                     {presentation().content?.markdown
-                      ? <Markdown markdown={presentation().content!.markdown!} class="min-w-0 wrap-anywhere" />
+                      ? <MarkdownPreview markdown={presentation().content!.markdown!} class="min-w-0 wrap-anywhere" />
                       : <p class="whitespace-pre-wrap wrap-anywhere">{presentation().content?.text}</p>}
                   </div>
                 )}

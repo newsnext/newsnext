@@ -30,7 +30,7 @@ export function getCardRowKey(row: CardRow) {
   return row.rowKey
 }
 
-export type NewsItemsPresentation = {
+type NewsItemsPresentation = {
   type: "list"
 } | {
   type: "ranking"

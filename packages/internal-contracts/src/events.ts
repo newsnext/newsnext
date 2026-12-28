@@ -3,7 +3,6 @@ import type { Static } from "typebox"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { logEntrySchema } from "@newsnext/sdk/models"
 import * as Type from "typebox"
-import { createEventCatalog, defineEventContract } from "./event-definition"
 import { rpcInputSchemas } from "./rpc"
 
 const EmptyObject = Type.Object({}, { additionalProperties: false })
@@ -13,140 +12,38 @@ const SettingsFields = {
   settings: Type.Record(Type.String(), Type.Unknown()),
 }
 
-const stateEvent = defineEventContract({
-  description: "Authoritative application state after a committed mutation.",
-  name: "state",
-  payload: Type.Object({ ...SettingsFields, data: actionContracts["application.replace"].params }, { additionalProperties: false }),
-})
-
-const settingsChangedEvent = defineEventContract({
-  description: "Revisioned settings update; re-read app.state after a missed revision.",
-  name: "settings.changed",
-  payload: Type.Object(SettingsFields, { additionalProperties: false }),
-})
-
-const liveCardChangedEvent = defineEventContract({
-  description: "Daemon-ordered LiveCard content and presentation update.",
-  name: "liveCard.changed",
-  payload: Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
-})
-
-const liveCardSummaryEvent = defineEventContract({
-  description: "Presentation change for a LiveCard outside this Web client's active queries.",
-  name: "liveCard.summary",
-  payload: Type.Unsafe<LiveCardSummary>(Type.Index(actionContracts["liveCard.readSummaries"].result, Type.Number())),
-})
-
-const itemsReadEvent = defineEventContract({
-  description: "Item IDs marked as read within one Feed.",
-  name: "itemsRead",
-  payload: rpcInputSchemas["app.readItems"],
-})
-
-const itemsReadClearedEvent = defineEventContract({
-  description: "Read records were removed. Refresh mounted item status.",
-  name: "itemsRead.cleared",
-  payload: EmptyObject,
-})
-
-const collectionChangedEvent = defineEventContract({
-  description: "Collection status changed; re-read collection.status.",
-  name: "collection.changed",
-  payload: EmptyObject,
-})
-
-const collectionFailedEvent = defineEventContract({
-  description: "An automatic collection attempt failed; repeated failures are suppressed until recovery.",
-  name: "collection.failed",
-  payload: Type.Object({
+/** Go validation and TypeScript subscribers share these wire payloads. */
+export const eventPayloadSchemas = {
+  "state": Type.Object({ ...SettingsFields, data: actionContracts["application.replace"].params }, { additionalProperties: false }),
+  // Re-read app.state after a missed revision.
+  "settings.changed": Type.Object(SettingsFields, { additionalProperties: false }),
+  "liveCard.changed": Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
+  // Inactive LiveCards receive only their presentation summary.
+  "liveCard.summary": Type.Unsafe<LiveCardSummary>(Type.Index(actionContracts["liveCard.readSummaries"].result, Type.Number())),
+  "itemsRead": rpcInputSchemas["app.readItems"],
+  "itemsRead.cleared": EmptyObject,
+  "collection.changed": EmptyObject,
+  "collection.failed": Type.Object({
     cardId: Type.String({ minLength: 1 }),
     feedId: Type.String({ minLength: 1 }),
   }, { additionalProperties: false }),
-})
-
-const webServerChangedEvent = defineEventContract({
-  description: "Reconnect to the Web server's new port.",
-  name: "daemon.webServerChanged",
-  payload: Type.Object({ port: Type.Integer({ minimum: 1, maximum: 65535 }) }, { additionalProperties: false }),
-})
-
-const logsChangedEvent = defineEventContract({
-  description: "New diagnostic log entries on the IPC log stream.",
-  name: "logsChanged",
-  payload: Type.Object({ entries: Type.Array(logEntrySchema) }, { additionalProperties: false }),
-})
-
-// Daemon-to-UI invalidation signals. Catalog changes identify affected Feeds;
-// receivers re-pull authoritative state rather than executable definitions.
-const daemonStatusChangedEvent = defineEventContract({
-  description: "Widget catalog or daemon state changed; re-read daemon.getStatus and daemon.getWidgets.",
-  name: "daemon.statusChanged",
-  payload: EmptyObject,
-})
-
-const feedCatalogChangedEvent = defineEventContract({
-  description: "Feed definitions or catalog priority changed; re-read Feed descriptors and data.",
-  name: "source.catalogChanged",
-  payload: Type.Object({ feedIds: Type.Array(Type.String(), { uniqueItems: true }) }, { additionalProperties: false }),
-})
-
-const browserChangedEvent = defineEventContract({
-  description: "Browser connections or selection changed; re-read app.connection.",
-  name: "browser.changed",
-  payload: EmptyObject,
-})
-
-const browserOfflineEvent = defineEventContract({
-  description: "The default browser disconnected.",
-  name: "browser.offline",
-  payload: EmptyObject,
-})
-
-const browserSelectionChangedEvent = defineEventContract({
-  description: "The default browser changed. Refresh data that follows the default.",
-  name: "browser.selectionChanged",
-  payload: EmptyObject,
-})
-
-const widgetChangedEvent = defineEventContract({
-  description: "Re-read the persisted Widget snapshot for matching parameters and card scope.",
-  name: "widget.changed",
-  payload: Type.Object({
+  "daemon.webServerChanged": Type.Object({ port: Type.Integer({ minimum: 1, maximum: 65535 }) }, { additionalProperties: false }),
+  "logsChanged": Type.Object({ entries: Type.Array(logEntrySchema) }, { additionalProperties: false }),
+  "browser.selectionChanged": EmptyObject,
+  "browser.changed": EmptyObject,
+  "browser.offline": EmptyObject,
+  // A Widget catalog or Web access change invalidates the current catalog.
+  "daemon.statusChanged": EmptyObject,
+  "source.catalogChanged": Type.Object({ feedIds: Type.Array(Type.String(), { uniqueItems: true }) }, { additionalProperties: false }),
+  "widget.changed": Type.Object({
     widgetId: Type.String(),
     inputKey: Type.String({ pattern: "^[0-9a-f]{16}$" }),
   }, { additionalProperties: false }),
-})
+  "widget.storageChanged": Type.Object({ liveWidgetId: Type.String(), keys: Type.Array(Type.String()) }, { additionalProperties: false }),
+}
 
-export const eventContracts = createEventCatalog([
-  stateEvent,
-  settingsChangedEvent,
-  liveCardChangedEvent,
-  liveCardSummaryEvent,
-  itemsReadEvent,
-  itemsReadClearedEvent,
-  collectionChangedEvent,
-  collectionFailedEvent,
-  webServerChangedEvent,
-  logsChangedEvent,
-  browserSelectionChangedEvent,
-  browserChangedEvent,
-  browserOfflineEvent,
-  daemonStatusChangedEvent,
-  feedCatalogChangedEvent,
-  widgetChangedEvent,
-  defineEventContract({
-    name: "widget.storageChanged",
-    description: "An instance committed storage changes. Read changed keys from its own storage.",
-    payload: Type.Object({ liveWidgetId: Type.String(), keys: Type.Array(Type.String()) }, { additionalProperties: false }),
-  }),
-])
-export type AllEventName = keyof typeof eventContracts
-export type EventPayload<Name extends AllEventName> = Static<typeof eventContracts[Name]["payload"]>
+export type AllEventName = keyof typeof eventPayloadSchemas
+export type EventPayload<Name extends AllEventName> = Static<typeof eventPayloadSchemas[Name]>
 export type EventEnvelope<Name extends AllEventName = AllEventName> = {
   [EventName in Name]: { name: EventName, payload: EventPayload<EventName> }
 }[Name]
-
-/** Generated Go contracts consume the same payload schemas as TypeScript subscribers. */
-export const eventPayloadSchemas = Object.fromEntries(Object.values(eventContracts).map(event => [event.name, event.payload])) as {
-  [Name in AllEventName]: typeof eventContracts[Name]["payload"]
-}

@@ -29,6 +29,10 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   the Board when that parameter is absent. Keep other selections independent
   and watch their resolved IDs for data changes. Standalone requests supply
   the available card IDs explicitly.
+- Read the catalog with `daemon.getWidgets`. Custom entries return the same
+  root-relative path over HTTP and the SDK. Validate the path against the
+  Widget ID and resolve it using the selected daemon origin. Retain the last
+  valid catalog on disconnect or a failed refresh.
 - Gallery previews have no `liveWidgetId`. Use the normal visibility and
   snapshot rules, return empty instance reads and reject storage changes and
   instance Actions until the placement exists.

@@ -3,7 +3,6 @@ import type { DraftFeedQueryTarget } from "./query-target"
 import { createId } from "@newsnext/application/id"
 import { actions } from "../actions"
 
-export type { FeedLoadResponse, FeedLoadResult } from "@newsnext/sdk/models"
 export async function loadFeed({ feedId, browserConnectionId, params }: DraftFeedQueryTarget, signal: AbortSignal): Promise<FeedLoadResponse> {
   signal.throwIfAborted()
   const requestId = createId()

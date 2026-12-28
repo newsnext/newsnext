@@ -19,7 +19,7 @@ export const browserOperationSchema = object({
 const installation = object({ installationId: id, browser: id, extensionVersion: id })
 export const nativeHelloSchema = object({ type: Type.Literal("hello"), protocolVersion: uint, browser: installation })
 export const browserRegisterSchema = object({ type: Type.Literal("register"), protocolVersion: uint, browser: installation })
-export const hostToExtensionSchema = Type.Union([
+const hostToExtensionSchema = Type.Union([
   object({
     type: Type.Literal("ready"),
     protocolVersion: uint,
@@ -38,9 +38,6 @@ export function parseNativeValue<T extends TSchema>(schema: T, value: unknown): 
   return value
 }
 
-export function parseHostMessage(value: unknown): HostToExtension {
+export function parseHostMessage(value: unknown): Static<typeof hostToExtensionSchema> {
   return parseNativeValue(hostToExtensionSchema, value)
 }
-export type HostToExtension = Static<typeof hostToExtensionSchema>
-
-export type BrowserOperation = Static<typeof browserOperationSchema>

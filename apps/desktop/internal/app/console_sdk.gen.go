@@ -60,7 +60,6 @@ var consoleMethods = [...]struct{ path, hint string }{
 	{"actions.developer.inspectFeed", "{ feedId } | { sourceId, source, feedId }"},
 	{"actions.feed.load", "{ params?, requestId?, browserConnectionId?, feedId }"},
 	{"actions.feed.cancel", "{ requestId }"},
-	{"actions.daemon.getStatus", ""},
 	{"actions.daemon.getWidgets", ""},
 	{"actions.daemon.getLogs", ""},
 	{"actions.daemon.setLogLevel", "{ level }"},

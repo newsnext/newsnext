@@ -237,18 +237,14 @@ func nodeValue(ctx context.Context, node *html.Node, field Field, limit int) (st
 	}
 	buffer := &limitedBuffer{limit: limit}
 	if field.Content == "html" || field.Content == "outerHtml" {
-		if field.Content == "outerHtml" {
-			if err := renderExtraction(ctx, buffer, node); err != nil {
-				return "", false, err
-			}
-		} else {
-			for child := node.FirstChild; child != nil; child = child.NextSibling {
-				if err := renderExtraction(ctx, buffer, child); err != nil {
-					return "", false, err
-				}
-			}
+		render := renderDOM
+		if field.Content == "html" {
+			render = renderChildren
 		}
-		return buffer.String(), true, ctx.Err()
+		if err := render(ctx, buffer, node, false); err != nil {
+			return "", false, err
+		}
+		return buffer.value.String(), true, ctx.Err()
 	}
 	err := walk(ctx, node, func(current *html.Node) error {
 		text := ""
@@ -257,16 +253,15 @@ func nodeValue(ctx context.Context, node *html.Node, field Field, limit int) (st
 		} else if current.Type == html.ElementNode && current.Data == "br" && field.BrSeparator != nil {
 			text = *field.BrSeparator
 		}
-		_, err := buffer.WriteString(text)
-		return err
+		return buffer.write(text)
 	})
 	if err != nil {
 		return "", false, err
 	}
 	if field.RawText {
-		return buffer.String(), true, nil
+		return buffer.value.String(), true, nil
 	}
-	value := strings.TrimFunc(buffer.String(), jsWhitespace)
+	value := strings.TrimFunc(buffer.value.String(), jsWhitespace)
 	return value, value != "", nil
 }
 

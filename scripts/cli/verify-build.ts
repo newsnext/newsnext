@@ -83,8 +83,10 @@ try {
   const catalog = await fetch(`${webUrl}/api/rpc`, { method: "POST", headers: { "Content-Type": "application/json", "X-NewsNext-Client": "web" }, body: JSON.stringify({ method: "app.action", params: { name: "daemon.getWidgets", input: {} } }) })
   assert.equal(catalog.status, 200)
   const { result: widgets } = await catalog.json() as { result: { id: string, url?: string }[] }
-  const custom = widgets.find(widget => widget.id === "custom")!.url!
-  assert.equal(custom, `${webUrl}/widgets/custom/index.html`)
+  const entry = widgets.find(widget => widget.id === "custom")!.url!
+  assert.equal(entry, "/widgets/custom/index.html")
+  assert.deepEqual(await cli(["eval", "return await client.actions.daemon.getWidgets({})"]), widgets)
+  const custom = new URL(entry, webUrl).href
   const optional = ["ui.js", "state.js", "word-cloud.js", "line-chart.js"]
   const resources = ["newsnext.css", "lit.js", ...optional, "newsnext.d.ts", "custom/view.js"]
   for (const path of [...resources.map(name => `${webUrl}/widgets/${name}`), custom]) {

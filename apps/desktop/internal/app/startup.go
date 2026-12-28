@@ -70,11 +70,19 @@ func (a *desktopApp) setSilentStart(value string) error {
 		return errors.New("invalid silent startup setting")
 	}
 	p := startupPreferences{SilentStart: value}
-	data, err := json.MarshalIndent(p, "", "  ")
+	if err := a.writePreferences("startup.json", p); err != nil {
+		return err
+	}
+	a.startup = p
+	return nil
+}
+
+func (a *desktopApp) writePreferences(name string, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(a.root, ".startup-*.json")
+	file, err := os.CreateTemp(a.root, "."+name+"-*")
 	if err != nil {
 		return err
 	}
@@ -83,11 +91,7 @@ func (a *desktopApp) setSilentStart(value string) error {
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return err
 	}
-	if err := os.Rename(file.Name(), filepath.Join(a.root, "startup.json")); err != nil {
-		return err
-	}
-	a.startup = p
-	return nil
+	return os.Rename(file.Name(), filepath.Join(a.root, name))
 }
 
 func (s *nativeSettings) syncStartup() {

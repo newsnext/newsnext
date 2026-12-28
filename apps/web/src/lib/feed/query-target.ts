@@ -1,5 +1,5 @@
 export const FEED_QUERY_KEY = ["feed"] as const
-export interface LiveCardQueryTarget {
+interface LiveCardQueryTarget {
   cardId: string
 }
 export interface DraftFeedQueryTarget {

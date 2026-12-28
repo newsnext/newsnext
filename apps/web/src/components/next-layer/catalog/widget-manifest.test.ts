@@ -15,7 +15,7 @@ const manifest = {
   hasView: true,
   viewRevision: "rev",
 }
-const custom = { ...manifest, url: `${SERVER_URL}/widgets/feed/index.html` }
+const custom = { ...manifest, url: "/widgets/feed/index.html" }
 
 describe("parseWidgetCatalog", () => {
   it("accepts shared parameter definitions and rejects invalid defaults", () => {
@@ -44,16 +44,17 @@ describe("parseWidgetCatalog", () => {
 
   it("accepts only entry documents served under the Widget's own path", () => {
     const [parsed] = parseWidgetCatalog([custom], SERVER_URL)
-    expect(parsed?.url).toBe(custom.url)
+    expect(parsed?.url).toBe(`${SERVER_URL}${custom.url}`)
     expect(parsed?.view).toBeUndefined()
     for (const url of [
       "https://example.com/widgets/feed/index.html",
-      `${SERVER_URL}/widgets/other/index.html`,
-      `${SERVER_URL}/widgets/feed/other.html`,
-      `${SERVER_URL}/widgets/feed/view.js`,
-      `${SERVER_URL}/index.html`,
+      `${SERVER_URL}${custom.url}`,
+      "/widgets/other/index.html",
+      "/widgets/feed/other.html",
+      "/widgets/feed/view.js",
+      "/index.html",
     ]) {
-      expect(() => parseWidgetCatalog([{ ...custom, url }], SERVER_URL)).toThrow("invalid entry URL")
+      expect(() => parseWidgetCatalog([{ ...custom, url }], SERVER_URL)).toThrow("invalid entry path")
     }
   })
 
@@ -86,7 +87,7 @@ describe("built-in Widget UI", () => {
     expect(parsed?.url).toBeUndefined()
   })
   it("rejects mixed renderers, unknown UIs and invalid presentation options", () => {
-    expect(() => parseWidgetCatalog([{ ...widget, url: `${SERVER_URL}/widgets/feed/index.html` }], SERVER_URL)).toThrow("must not declare")
+    expect(() => parseWidgetCatalog([{ ...widget, url: "/widgets/feed/index.html" }], SERVER_URL)).toThrow("must not declare")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "word-cloud" } }], SERVER_URL)).toThrow("Invalid Widget UI")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "unknown" } }], SERVER_URL)).toThrow("Invalid Widget UI")
     expect(() => parseWidgetCatalog([{ ...widget, view: { preset: "live-card", query: "items", presentation: "invalid" } }], SERVER_URL)).toThrow("Invalid Widget UI")

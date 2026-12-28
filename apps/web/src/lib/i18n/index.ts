@@ -1,22 +1,11 @@
 import type { Locale, LocalePreference } from "@newsnext/application/i18n/locale"
-import type { MessageKey } from "./resources/en"
 import i18next from "i18next"
 import { createContext } from "solid-js"
 import { en } from "./resources/en"
 import { zhCN } from "./resources/zh-CN"
 import { zhTW } from "./resources/zh-TW"
 
-export type { MessageKey } from "./resources/en"
-export type { Locale, LocalePreference } from "@newsnext/application/i18n/locale"
-type PlaceholderKeys<Key extends MessageKey> = ExtractPlaceholders<typeof en[Key]>
-type ExtractPlaceholders<Value extends string> = Value extends `${string}{{${infer Key}}}${infer Rest}` ? Key | ExtractPlaceholders<Rest> : never
-export type StaticMessageKey = {
-  [Key in MessageKey]: [
-    PlaceholderKeys<Key>,
-  ] extends [
-    never,
-  ] ? Key : never;
-}[MessageKey]
+export type { Locale } from "@newsnext/application/i18n/locale"
 const resources = {
   "en": { translation: en },
   "zh-CN": { translation: zhCN },

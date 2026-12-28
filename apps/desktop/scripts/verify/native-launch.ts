@@ -1,12 +1,13 @@
 import type { Status } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import process from "node:process"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
 import { stopDaemon } from "@newsnext/tooling/daemon/dev/server-process"
 import { desktopEndpoint } from "./desktop-paths.ts"
+import { connectedDesktop, deferredFeed, waitForDesktopExit } from "./server-harness.ts"
 
 function terminate(pid: number): void {
   try {
@@ -21,43 +22,9 @@ export async function verifyNative(app: string, production = false): Promise<voi
   const endpoint = endpointPath(scopedIpcName(join(root, "data", "newsnext.history.db"), root, production))
   const directory = await realpath(join(app, "Contents", "MacOS"))
   const manifest = await Bun.file(join(app, "Contents/Resources/build.json")).json()
-  const release = join(root, "release-source")
-  const loading = join(root, "source-loading")
-  const unused = join(root, "unused-source-executed")
-  const source = join(root, "sources/startup")
-  await mkdir(source, { recursive: true })
-  await writeFile(join(source, "source.json"), JSON.stringify({
-    title: "Startup",
-    color: "slate",
-    feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.js#loadFeed" } }],
-  }))
-  await writeFile(join(source, "loaders.js"), `
-import { access, writeFile } from "node:fs/promises";
-export async function loadFeed(_, {signal}) {
-  await writeFile(${JSON.stringify(loading)}, "loading");
-  while (!await access(${JSON.stringify(release)}).then(() => true, () => false)) {
-    signal.throwIfAborted();
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  return {items: [{title: "Post", url: "https://example.test/post"}]};
-}
-`)
-  await Promise.all(Array.from({ length: 500 }, async (_, index) => {
-    const directory = join(root, `sources/unused-${index}`)
-    await mkdir(directory)
-    await writeFile(join(directory, "source.json"), JSON.stringify({
-      title: "Unused",
-      color: "slate",
-      feeds: [{ id: "feed", loader: { type: "custom", transport: "native", load: "./loaders.js#loadFeed" } }],
-    }))
-    await writeFile(join(directory, "loaders.js"), `
-import { writeFile } from "node:fs/promises";
-export async function loadFeed() {
-  await writeFile(${JSON.stringify(unused)}, "executed");
-  throw new Error("Unrequested Feed executed");
-}
-`)
-  }))
+  await using feed = deferredFeed()
+  await feed.install(root, "slow")
+  await Promise.all(Array.from({ length: 500 }, (_, index) => feed.install(root, `unused-${index}`)))
   const child = Bun.spawn([resolve(app, "Contents/Resources", manifest.launcher)], {
     cwd: directory,
     env: { ...process.env, NEWSNEXT_CONFIG_DIR: root, NEWSNEXT_WEB_PORT: "0", NEWSNEXT_WEB_HOST: "127.0.0.1" },
@@ -83,34 +50,17 @@ export async function loadFeed() {
       await Bun.sleep(100)
     }
     assert.ok(daemonPid, `Native desktop failed to start its daemon: ${output}`)
-    const state = await rpcCall(desktopEndpoint(endpoint), "status") as Status
+    const state = await connectedDesktop(endpoint, daemonPid)
     nativePid = state.pid
-    assert.equal(state.daemonPid, daemonPid)
     assert.ok(state.trayVisible)
     assert.equal(state.settingsVisible, false)
     assert.equal((await fetch(state.backend)).status, 200)
-    await assert.rejects(() => stat(loading), { code: "ENOENT" })
-    await assert.rejects(() => stat(unused), { code: "ENOENT" })
     assert.equal((await rpcCall(endpoint, "status") as { sourceCount: number }).sourceCount, 501)
-    const descriptor = await rpcCall(endpoint, "actions.execute", { name: "feed.get", input: { feedId: "startup:feed" } }) as { id: string }
-    assert.equal(descriptor.id, "startup:feed")
-    await assert.rejects(() => stat(loading), { code: "ENOENT" })
-    const requested = rpcCall(endpoint, "actions.execute", { name: "feed.load", input: { feedId: "startup:feed" } }, 10000)
-    void requested.catch(() => {})
-    let resolving = false
-    for (let attempt = 0; attempt < 200; attempt++) {
-      if (await stat(loading).catch(() => undefined)) {
-        resolving = true
-        break
-      }
-      await Bun.sleep(10)
-    }
-    assert.ok(resolving, "The requested Feed must execute on demand")
-    assert.ok(await rpcCall(endpoint, "app.state", {}, 500), "An executing Feed must not block application state")
+    const { requested } = await feed.start(endpoint)
     assert.equal((await rpcCall(desktopEndpoint(endpoint), "status") as Status).trayVisible, true)
-    await writeFile(release, "ready")
-    assert.equal((await requested as { items: { url: string }[] }).items[0]?.url, "https://example.test/post")
-    await assert.rejects(() => stat(unused), { code: "ENOENT" })
+    feed.release()
+    const { result: loaded } = await requested as { result: { items: { value: { url: string } }[] } }
+    assert.equal(loaded.items[0]?.value.url, "https://example.com/post")
     const result = await rpcCall(endpoint, "javascript.eval", { script: "return (await client.status()).pid", timeoutMs: 5000 }) as { stdout: string }
     assert.equal(JSON.parse(result.stdout), daemonPid)
     assert.ok(nativePid)
@@ -119,18 +69,7 @@ export async function loadFeed() {
     assert.ok(command.includes("/runtime/server/snapshot-") && command.includes("/bin/newsnext-server"), `Unexpected daemon process: ${command}`)
     assert.ok(command.includes("--runtime-directory"), `Unexpected backend entrypoint: ${command}`)
     terminate(nativePid)
-    let stopped = false
-    for (let attempt = 0; attempt < 100; attempt++) {
-      try {
-        process.kill(nativePid, 0)
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
-        stopped = true
-        break
-      }
-      await Bun.sleep(100)
-    }
-    assert.ok(stopped, `Native shutdown timed out: ${output}`)
+    await waitForDesktopExit(nativePid)
     nativePid = undefined
     assert.equal((await rpcCall(endpoint, "status") as { pid: number }).pid, daemonPid, "Client quit must preserve the server")
     console.log("Native macOS desktop opened with 501 static Sources, executed a requested Feed independently and kept its Go server running after client shutdown")

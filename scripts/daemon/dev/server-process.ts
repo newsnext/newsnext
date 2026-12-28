@@ -6,7 +6,7 @@ import process from "node:process"
 import { daemonBuildDirectory } from "../build.ts"
 import { rpcCall } from "./ipc-client.ts"
 
-export const DAEMON_BUSY_EXIT_CODE = 75
+const DAEMON_BUSY_EXIT_CODE = 75
 export async function ensureDaemon(config: Config, readyTimeoutMs = 15000) {
   try {
     return await rpcCall(config.endpoint, "status", {}, 1000)

@@ -70,7 +70,7 @@ export function useMinuteDate(): Accessor<Date> {
   const clock = useClock()
   return createMemo(() => sampleClock(clock()))
 }
-export function useRelativeTime(options: {
+function useRelativeTime(options: {
   date: number
 }): Accessor<string> {
   const clock = useClock()

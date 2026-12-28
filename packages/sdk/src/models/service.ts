@@ -10,15 +10,6 @@ const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const response = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: true })
 
-export const longTaskProgressSchema = response({
-  id: text,
-  label: text,
-  stage: text,
-  completedSteps: uint,
-  totalSteps: positive,
-  startedAt: uint,
-  elapsedMs: uint,
-})
 export const widgetCatalogEntrySchema = response({
   usesBoard: Type.Optional(Type.Boolean()),
   usesBrowser: Type.Optional(Type.Boolean()),
@@ -30,7 +21,7 @@ export const widgetCatalogEntrySchema = response({
   height: positive,
   minWidth: positive,
   minHeight: positive,
-  /** Custom entry document served by the Web host; built-in views use `view`. */
+  /** Root-relative entry path for custom views. Built-in views use `view`. */
   url: Type.Optional(text),
   view: Type.Optional(Type.Unknown()),
   params: Type.Unknown(),
@@ -43,15 +34,10 @@ export const widgetCatalogEntrySchema = response({
   hasView: Type.Boolean(),
   on: Type.Optional(widgetTriggersDefinition),
 })
-export const widgetCatalogSchema = Type.Array(widgetCatalogEntrySchema)
-export const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])
+const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])
 export const logEntrySchema = response({ id: uint, timestamp: text, level: logLevelSchema, target: text, message: text })
-export const logsSchema = Type.Array(logEntrySchema)
 export const logsSetLevelParamsSchema = object({ level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]) })
-export type LongTaskProgress = Static<typeof longTaskProgressSchema>
 export type WidgetCatalogEntry = Static<typeof widgetCatalogEntrySchema>
-export type LogLevel = Static<typeof logLevelSchema>
-export type LogEntry = Static<typeof logEntrySchema>
 
 export interface BrowserConnection {
   /** Stable connection ID assigned by the daemon. */

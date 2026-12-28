@@ -71,18 +71,15 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
     const icon = typeof candidate.icon === "string" ? new URL(candidate.icon, expectedOrigin) : undefined
     if (icon && (icon.origin !== expectedOrigin || !icon.pathname.startsWith(`/widgets/${candidate.id}/`))) throw new Error("Invalid Widget icon")
     const view = candidate.view
-    let url: URL | undefined
+    let url: string | undefined
     if (view === undefined) {
-      if (typeof candidate.url !== "string")
-        throw new TypeError("Custom Widget UI requires an entry URL")
-      url = new URL(candidate.url)
-      if (url.origin !== expectedOrigin || url.pathname !== `/widgets/${candidate.id}/index.html`) {
-        throw new Error(`Widget '${candidate.id}' has an invalid entry URL`)
-      }
+      if (candidate.url !== `/widgets/${candidate.id}/index.html`)
+        throw new Error(`Widget '${candidate.id}' has an invalid entry path`)
+      url = new URL(candidate.url, expectedOrigin).href
     } else if (!isLiveCardView(view)) {
       throw new Error("Invalid Widget UI")
     } else if (candidate.url !== undefined) {
-      throw new Error("Built-in Widget UI must not declare an entry URL")
+      throw new Error("Built-in Widget UI must not declare an entry path")
     }
     const dataRevision = candidate.dataRevision
     if (typeof dataRevision !== "string")
@@ -109,7 +106,7 @@ export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalW
       minHeight: candidate.minHeight,
       minWidth: candidate.minWidth,
       title: candidate.title,
-      url: url?.href,
+      url,
       view,
       width: candidate.width,
     }]

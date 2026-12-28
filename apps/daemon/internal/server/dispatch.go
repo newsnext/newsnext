@@ -344,8 +344,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	name := descriptor.Name
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	switch name {
-	case "daemon.getStatus":
-		return Object{"ready": true, "state": "connected", "capabilities": []string{"history", "collectionStatus", "widgetData"}, "widgetServerOrigin": "", "daemonVersion": contracts.Version}, nil
 	case "daemon.getWidgets":
 		return s.widgets.Entries(), nil
 	case "daemon.getLogs":

@@ -1,6 +1,6 @@
 import type { Static, TSchema } from "typebox"
 
-export type ActionKind = "mutation" | "query" | "command"
+type ActionKind = "mutation" | "query" | "command"
 
 export interface ActionDescriptor {
   pluginId?: string
@@ -11,7 +11,7 @@ export interface ActionDescriptor {
   kind: ActionKind
 }
 
-export interface ActionContract<
+interface ActionContract<
   Name extends string = string,
   Params extends TSchema = TSchema,
   Result extends TSchema = TSchema,
@@ -22,7 +22,6 @@ export interface ActionContract<
   name: Name
   params: Params
   result: Result
-  validate?: (params: Static<Params>) => void
 }
 
 export function defineActionContract<

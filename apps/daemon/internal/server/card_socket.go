@@ -13,7 +13,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-func (w *webServer) cardSocket(response http.ResponseWriter, request *http.Request, origin string, port int, accessChanged <-chan struct{}) {
+func (w *webServer) cardSocket(response http.ResponseWriter, request *http.Request, port int, accessChanged <-chan struct{}) {
 	// HTTP shutdown does not wait for upgraded connections. Keep the workspace
 	// alive until the socket, its reader and all outstanding calls have stopped.
 	app := w.app
@@ -140,7 +140,7 @@ func (w *webServer) cardSocket(response http.ResponseWriter, request *http.Reque
 				call, stop := context.WithCancel(ctx)
 				pending[requestID] = stop
 				workers.Go(func() {
-					reply := app.callCardSocket(call, input, origin, streamID)
+					reply := app.callCardSocket(call, input, streamID)
 					select {
 					case replies <- reply:
 					case <-ctx.Done():
@@ -171,10 +171,10 @@ type cardSocketReply struct {
 	Error     *Error `json:"error,omitempty"`
 }
 
-func (s *Server) callCardSocket(ctx context.Context, input Object, origin, streamID string) cardSocketReply {
+func (s *Server) callCardSocket(ctx context.Context, input Object, streamID string) cardSocketReply {
 	reply := cardSocketReply{ID: text(input["id"])}
 	// The generated cardSocket.input schema restricts methods and actions before dispatch.
-	result, err := s.webCall(ctx, text(input["method"]), object(input["params"]), origin, streamID)
+	result, err := s.webCall(ctx, text(input["method"]), object(input["params"]), streamID)
 	if err != nil {
 		reply.Error = errorValue(err)
 		return reply

@@ -45,7 +45,7 @@ func TestCommandDiagnostics(t *testing.T) {
 	if _, err := app.Call(ctx, "doctor.commands", Object{"command": "arbitrary"}); err == nil {
 		t.Fatal("Accepted arbitrary lookup")
 	}
-	if _, err := app.webCall(ctx, "doctor.commands", Object{}, "", ""); err == nil || errorValue(err).Code != "FORBIDDEN" {
+	if _, err := app.webCall(ctx, "doctor.commands", Object{}, ""); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal("Web client could inspect command paths", err)
 	}
 }

@@ -1,7 +1,7 @@
 import { isThemeColor } from "@newsnext/sdk/models"
 import { syncBrowserTheme } from "./browser-theme"
 
-export const THEME_COLOR_KEY = "newsnext-theme-color"
+const THEME_COLOR_KEY = "newsnext-theme-color"
 export const THEME_MODE_KEY = "newsnext-theme-mode"
 export type ThemeMode = "light" | "dark" | "system"
 export function handleThemeSwitch(color: string): void {

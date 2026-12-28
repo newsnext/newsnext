@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
+import { parseHostMessage, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { endpointPath, rpcCall } from "./ipc-client.ts"
 import { RpcPeer } from "./rpc-peer.ts"
 import { configFor } from "./server-config.ts"
@@ -21,29 +21,40 @@ export async function eventually(check: () => boolean | Promise<boolean>, timeou
   }
   throw new Error("Condition did not become true")
 }
-export async function browser(endpoint: string, installationId: string, handler: (method: string, params: unknown) => Promise<unknown> = async () => []) {
+type BrowserHandler = (method: string, params: unknown) => Promise<unknown>
+
+export async function browser(endpoint: string, installationId: string, handler?: BrowserHandler) {
   const peer = await RpcPeer.connect(endpoint)
   const ready = new Promise<Record<string, unknown>>(resolve => peer.on("envelope", (frame) => {
     if (frame.type === "ready" || frame.type === "error") resolve(frame)
   }))
   await peer.send({ type: "register", protocolVersion: PROTOCOL_VERSION, browser: { installationId, browser: "Test", extensionVersion: "1" } })
-  const bootstrap = await ready
-  if (bootstrap.type !== "ready") throw new Error(String(bootstrap.message))
+  const bootstrap = parseHostMessage(await ready)
+  if (bootstrap.type === "error") throw new Error(bootstrap.message)
   const controller = new AbortController()
   peer.on("closed", () => controller.abort())
-  const url = String(bootstrap.url)
-  const sessionResponse = await fetch(`${url}/api/browser/session`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket: bootstrap.ticket }) })
+  await connectBrowser(bootstrap, controller.signal, handler)
+  return { peer, ready: bootstrap }
+}
+
+export async function connectBrowser({ url, ticket }: { url: string, ticket: string }, signal: AbortSignal, handler: BrowserHandler = async () => []) {
+  const sessionResponse = await fetch(`${url}/api/browser/session`, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }) })
+  if (!sessionResponse.ok) throw new Error(`Browser session failed: ${sessionResponse.status}`)
   const session = await sessionResponse.json() as { token: string }
-  const send = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, signal: controller.signal, headers: { authorization: `Bearer ${session.token}`, ...init.headers } })
-  const connected = Promise.withResolvers<void>()
+  const send = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, signal, headers: { authorization: `Bearer ${session.token}`, ...init.headers } })
   const response = await send("/api/browser/events")
-  const reader = response.body!.getReader()
+  if (!response.ok || !response.body) throw new Error(`Browser events failed: ${response.status}`)
+  const connected = Promise.withResolvers<void>()
+  const reader = response.body.getReader()
   void (async () => {
     let buffer = ""
     const decoder = new TextDecoder()
     while (true) {
       const read = await reader.read()
-      if (read.done) break
+      if (read.done) {
+        connected.reject(new Error("Browser stream closed before ready"))
+        return
+      }
       buffer += decoder.decode(read.value, { stream: true })
       let end = buffer.indexOf("\n\n")
       while (end >= 0) {
@@ -68,7 +79,6 @@ export async function browser(endpoint: string, installationId: string, handler:
     }
   })().catch(error => connected.reject(error))
   await connected.promise
-  return { peer, ready: bootstrap }
 }
 export async function fixture(fn: (context: { root: string, path: string, endpoint: string }) => Promise<void>, options: { readonly?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), "newsnext-native-"))

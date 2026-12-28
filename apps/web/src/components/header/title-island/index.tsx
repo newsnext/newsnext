@@ -10,7 +10,7 @@ import { resolveTitleIslandFeature } from "./feature"
 import { useNotificationFeature } from "./notification-feature"
 import { TitleIslandProgress, TitleIslandProgressGlow } from "./progress"
 
-export interface TitleIslandProps {
+interface TitleIslandProps {
   additionalFeatures?: readonly TitleIslandFeature[]
   notification: HeaderNotification | null
   onDismissNotification: () => void

@@ -10,5 +10,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["internal/**/*.ts", "reader/**/*.ts", "mygo.config.ts", "scripts/**/*.ts"]
+  "include": ["internal/**/*.ts", "mygo.config.ts", "scripts/**/*.ts"]
 }

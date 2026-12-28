@@ -1,11 +1,39 @@
 import { DESKTOP_PROTOCOL_VERSION } from "../../internal/control/control.gen.ts"
-import type { Connection } from "../../internal/control/control.gen.ts"
+import type { Connection, Status } from "../../internal/control/control.gen.ts"
 import assert from "node:assert/strict"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import process from "node:process"
 import { rpcCall } from "@newsnext/tooling/daemon/dev/ipc-client"
 import { RpcPeer } from "@newsnext/tooling/daemon/dev/rpc-peer"
+import { eventually } from "@newsnext/tooling/daemon/dev/test-fixtures"
+import { desktopEndpoint } from "./desktop-paths.ts"
+
+export async function connectedDesktop(endpoint: string, daemonPid: number): Promise<Status> {
+  const deadline = Date.now() + 15000
+  while (Date.now() < deadline) {
+    try {
+      const state = await rpcCall(desktopEndpoint(endpoint), "status", {}, 1000) as Status
+      if (state.daemonPid === daemonPid && state.backendState === "ready") return state
+    } catch (error) {
+      if (!["ENOENT", "ECONNREFUSED"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error
+    }
+    await Bun.sleep(50)
+  }
+  throw new Error(`Desktop did not connect to server ${daemonPid}`)
+}
+
+export async function waitForDesktopExit(pid: number): Promise<void> {
+  await eventually(() => {
+    try {
+      process.kill(pid, 0)
+      return false
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error
+      return true
+    }
+  }, 10000)
+}
 
 /** Exercise the packaged server and independent desktop session without GUI. */
 export function verificationHost(resources: string, root: string) {
@@ -99,53 +127,76 @@ export function verificationHost(resources: string, root: string) {
   }
 }
 
-export async function verifyFeedShutdown(resources: string, root: string): Promise<void> {
-  const source = join(root, "sources/slow")
-  await mkdir(source, { recursive: true })
+/** Hold an authorized request open without granting the loader filesystem access. */
+export function deferredFeed() {
   const started = Promise.withResolvers<void>()
   const response = Promise.withResolvers<Response>()
+  const requests: string[] = []
   const upstream = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch() {
+    fetch(request) {
+      requests.push(new URL(request.url).pathname)
       started.resolve()
       return response.promise
     },
   })
-  let host: ReturnType<typeof verificationHost> | undefined
-  let replacement: ReturnType<typeof verificationHost> | undefined
-  try {
-    await writeFile(join(source, "source.json"), JSON.stringify({
-      title: "Slow",
-      color: "slate",
-      feeds: [{
-        id: "feed",
-        network: [{ scheme: "http", host: upstream.url.host }],
-        loader: { type: "custom", load: "./loaders.js#loadFeed" },
-      }],
-    }))
-    await writeFile(join(source, "loaders.js"), `
-      export async function loadFeed(_, {fetch,signal}) {
-        await fetch(${JSON.stringify(upstream.url.href)}, {signal, retry: 0, timeout: false});
-        return {items: [{title: "Post", url: "https://example.com/post"}]};
-      }
-    `)
-    host = verificationHost(resources, root)
-    const connection = await host.ready()
-    const requested = rpcCall(connection.endpoint, "actions.execute", { name: "feed.load", input: { feedId: "slow:feed" } }, 20000)
-    const timeout = Promise.withResolvers<never>()
-    const timer = setTimeout(() => timeout.reject(new Error("The Feed loader must begin execution")), 15000)
-    try {
+  return {
+    async install(root: string, id: string) {
+      const source = join(root, "sources", id)
+      await mkdir(source, { recursive: true })
+      await writeFile(join(source, "source.json"), JSON.stringify({
+        title: id,
+        color: "slate",
+        feeds: [{
+          id: "feed",
+          network: [{ scheme: "http", host: upstream.url.host }],
+          loader: { type: "custom", load: "./loaders.js#loadFeed" },
+        }],
+      }))
+      await writeFile(join(source, "loaders.js"), `
+        export async function loadFeed(_, {fetch}) {
+          await fetch(${JSON.stringify(new URL(id, upstream.url).href)}, {retry: 0})
+          return {items: [{title: "Post", url: "https://example.com/post"}]}
+        }
+      `)
+    },
+    async start(endpoint: string) {
+      const input = { feedId: "slow:feed" }
+      const descriptor = await rpcCall(endpoint, "actions.execute", { name: "feed.get", input }) as { id: string }
+      assert.equal(descriptor.id, input.feedId)
+      assert.deepEqual(requests, [], "Discovery must not execute a Feed")
+      const requested = rpcCall(endpoint, "actions.execute", { name: "feed.load", input }, 20000)
       await Promise.race([
         started.promise,
         requested.then(() => {
           throw new Error("The Feed completed before its request reached the upstream")
         }),
-        timeout.promise,
       ])
-    } finally {
-      clearTimeout(timer)
-    }
+      assert.deepEqual(requests, ["/slow"])
+      assert.ok(await rpcCall(endpoint, "app.state", {}, 500), "An executing Feed must not block application state")
+      return { requested }
+    },
+    release() {
+      response.resolve(new Response(null, { status: 204 }))
+      assert.deepEqual(requests, ["/slow"])
+    },
+    async [Symbol.asyncDispose]() {
+      response.resolve(new Response(null, { status: 204 }))
+      await upstream.stop(true)
+    },
+  }
+}
+
+export async function verifyFeedShutdown(resources: string, root: string): Promise<void> {
+  await using feed = deferredFeed()
+  await feed.install(root, "slow")
+  let host: ReturnType<typeof verificationHost> | undefined
+  let replacement: ReturnType<typeof verificationHost> | undefined
+  try {
+    host = verificationHost(resources, root)
+    const connection = await host.ready()
+    const { requested } = await feed.start(connection.endpoint)
     replacement = verificationHost(resources, root)
     const ready = replacement.ready()
     assert.equal(await Promise.race([ready.then(() => true), Bun.sleep(150).then(() => false)]), false, "Feed execution must retain daemon ownership")
@@ -154,8 +205,6 @@ export async function verifyFeedShutdown(resources: string, root: string): Promi
     assert.ok(await ready, "Ownership must become available after Feed shutdown drains")
     assert.equal(await (await host.process()).exited, 0)
   } finally {
-    response.resolve(new Response(null, { status: 204 }))
-    await upstream.stop(true)
     await replacement?.close()
     await host?.close()
   }

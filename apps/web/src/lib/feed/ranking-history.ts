@@ -1,6 +1,6 @@
 import { daemonCall } from "../daemon"
 
-export interface RankingPosition {
+interface RankingPosition {
   observedAt: number
   position: number | null
 }
@@ -13,7 +13,7 @@ export interface RankingHistoryFeed {
   feedVersion: number
   params: Record<string, unknown>
 }
-export interface RankingHistoryQuery extends RankingHistoryFeed {
+interface RankingHistoryQuery extends RankingHistoryFeed {
   id?: string
   url: string
 }

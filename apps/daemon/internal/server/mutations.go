@@ -55,9 +55,6 @@ func mutateBoardData(data *ApplicationData, name string, input Object, feeds map
 			if err != nil {
 				return nil, err
 			}
-			if len(input) < 2 {
-				return nil, invalid("Board update requires a change")
-			}
 		}
 		if value, ok := input["name"]; ok {
 			board.Name = strings.TrimSpace(text(value))

@@ -3,7 +3,7 @@ import { FEED_PRESENTATION_TYPES } from "../values/feed.js"
 import { identifier, strictObject } from "./common"
 
 const informationValue = Type.Union([Type.String(), Type.Number(), Type.Boolean()])
-export const feedEntityDefinition = strictObject({
+const feedEntityDefinition = strictObject({
   id: Type.Optional(Type.String()),
   name: Type.String(),
   icon: Type.Optional(Type.String()),

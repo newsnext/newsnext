@@ -21,11 +21,6 @@ export interface ApplicationData {
   liveWidgets: Record<string, StoredLiveWidget>
 }
 
-export interface ApplicationBoardContext {
-  boardId: string
-  boardName: string
-}
-
 export interface ApplicationNowLayerLiveCard {
   boardId: string
   cardId: string

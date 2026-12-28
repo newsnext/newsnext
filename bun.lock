@@ -23,9 +23,7 @@
       "name": "@newsnext/daemon",
       "version": "1.0.0-alpha.2",
       "dependencies": {
-        "@newsnext/internal-contracts": "workspace:*",
         "@newsnext/sdk": "workspace:*",
-        "@newsnext/shared": "workspace:*",
         "@newsnext/source-engine": "workspace:*",
       },
       "devDependencies": {
@@ -36,7 +34,6 @@
       "name": "@newsnext/desktop",
       "version": "1.0.0-alpha.2",
       "dependencies": {
-        "@newsnext/application": "workspace:*",
         "@newsnext/daemon": "workspace:*",
         "@newsnext/internal-contracts": "workspace:*",
       },
@@ -57,7 +54,6 @@
         "@wxt-dev/browser": "catalog:",
       },
       "devDependencies": {
-        "@newsnext/tsconfigs": "workspace:*",
         "vite": "catalog:",
         "wxt": "^0.21.5",
       },

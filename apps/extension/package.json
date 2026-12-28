@@ -15,7 +15,6 @@
     "@wxt-dev/browser": "catalog:"
   },
   "devDependencies": {
-    "@newsnext/tsconfigs": "workspace:*",
     "vite": "catalog:",
     "wxt": "^0.21.5"
   }

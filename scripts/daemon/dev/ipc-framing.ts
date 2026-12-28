@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer"
 import { endianness } from "node:os"
 
-export const MAX_IPC_BYTES = 64 * 1024 * 1024
+const MAX_IPC_BYTES = 64 * 1024 * 1024
 const littleEndian = endianness() === "LE"
 export function encodeFrame(value: unknown, limit = MAX_IPC_BYTES): Buffer {
   const json = JSON.stringify(value)

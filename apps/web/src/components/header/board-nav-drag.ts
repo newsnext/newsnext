@@ -1,4 +1,4 @@
-export function rotateBoards<T>(boards: readonly T[], first: number) {
+function rotateBoards<T>(boards: readonly T[], first: number) {
   return first === 0 ? boards : [...boards.slice(first), ...boards.slice(0, first)]
 }
 

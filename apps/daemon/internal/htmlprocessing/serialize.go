@@ -34,16 +34,15 @@ func writeEncodedHTML(ctx context.Context, output *limitedBuffer, value string) 
 		if escaped == "" {
 			continue
 		}
-		if _, err := output.WriteString(value[start:index]); err != nil {
+		if err := output.write(value[start:index]); err != nil {
 			return err
 		}
-		if _, err := output.WriteString(escaped); err != nil {
+		if err := output.write(escaped); err != nil {
 			return err
 		}
 		start = index + len(string(character))
 	}
-	_, err := output.WriteString(value[start:])
-	return err
+	return output.write(value[start:])
 }
 
 func voidElement(tag string) bool {
@@ -54,17 +53,22 @@ func voidElement(tag string) bool {
 	return false
 }
 
-// Match the existing HTML serializer's omitted empty attributes and void tags.
-// SVG and MathML use the HTML foreign-content serialization rules.
-func renderExtraction(ctx context.Context, output *limitedBuffer, node *html.Node) error {
-	return renderDOM(ctx, output, node, false)
+func renderChildren(ctx context.Context, output *limitedBuffer, node *html.Node, foreign bool) error {
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if err := renderDOM(ctx, output, child, foreign); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
+// Omit empty attributes and closing tags for void elements.
+// SVG and MathML use the HTML foreign-content serialization rules.
 func renderDOM(ctx context.Context, output *limitedBuffer, node *html.Node, foreign bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	write := func(value string) error { _, err := output.WriteString(value); return err }
+	write := output.write
 	switch node.Type {
 	case html.TextNode:
 		if !foreign && node.Parent != nil && rawElement(node.Parent.Data) {
@@ -126,10 +130,8 @@ func renderDOM(ctx context.Context, output *limitedBuffer, node *html.Node, fore
 			return err
 		}
 	}
-	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		if err := renderDOM(ctx, output, child, foreign); err != nil {
-			return err
-		}
+	if err := renderChildren(ctx, output, node, foreign); err != nil {
+		return err
 	}
 	if node.Type == html.ElementNode && (foreign || !voidElement(node.Data)) {
 		name := node.Data

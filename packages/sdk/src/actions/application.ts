@@ -13,11 +13,11 @@ const BoardAutoCollectionSchema = strictObject({
   intervalMs: Type.Integer({ minimum: 60_000, maximum: 86_400_000 }),
 })
 
-const BoardConfigurationParams = Type.Object({
+const BoardConfigurationFields = {
   autoCollection: Type.Optional(BoardAutoCollectionSchema),
   color: Type.Optional(stringEnum(COLORS)),
   layer: Type.Optional(stringEnum(["now", "next"] as const)),
-}, { additionalProperties: false })
+}
 
 const FeedMetadataSchema = Type.Unsafe<FeedMetadata>(strictObject(feedMetadataDefinition.properties))
 const LiveCardMetadataSchema = strictObject({
@@ -144,7 +144,7 @@ const boardCreateAction = defineActionContract({
   kind: "mutation",
   description: "Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query.",
   params: Type.Object({
-    ...BoardConfigurationParams.properties,
+    ...BoardConfigurationFields,
     liveCards: Type.Optional(Type.Array(LiveCardCreationParams)),
     name: Identifier,
   }, { additionalProperties: false }),
@@ -164,19 +164,11 @@ const boardUpdateAction = defineActionContract({
   kind: "mutation",
   description: "Atomically update a Board. Returns the updated Board so callers can verify without a follow-up query.",
   params: Type.Object({
-    ...BoardConfigurationParams.properties,
+    ...BoardConfigurationFields,
     boardId: BoardIdParam,
     name: Type.Optional(Identifier),
-  }, { additionalProperties: false }),
+  }, { additionalProperties: false, minProperties: 2 }),
   result: BoardResult,
-  validate(input) {
-    if (input.name === undefined
-      && input.color === undefined
-      && input.layer === undefined
-      && input.autoCollection === undefined) {
-      throw new Error("Board update requires at least one change")
-    }
-  },
 })
 
 const BoardDeleteParams = Type.Unsafe<BoardDeleteInput>(Type.Union([

@@ -39,20 +39,7 @@ func (a *desktopApp) setNotificationEnabled(id string, enabled bool) error {
 		next = make(map[string]bool)
 	}
 	next[id] = enabled
-	data, err := json.MarshalIndent(next, "", "  ")
-	if err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(a.root, ".notifications-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	_, writeErr := file.Write(append(data, '\n'))
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		return err
-	}
-	if err := os.Rename(file.Name(), filepath.Join(a.root, "notifications.json")); err != nil {
+	if err := a.writePreferences("notifications.json", next); err != nil {
 		return err
 	}
 	a.notificationPreferences = next

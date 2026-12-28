@@ -7,11 +7,9 @@ import { compileInterpolation } from "./interpolation"
 import { feedTemplatePaths } from "./policy"
 import { compileTemplateTree } from "./tree"
 
-export type { FeedTemplateSlot } from "./policy"
+type TemplateOutput = "html" | "plain"
 
-export type TemplateOutput = "html" | "plain"
-
-export interface CompiledFeedTemplate {
+interface CompiledFeedTemplate {
   readonly location: string
   readonly output: TemplateOutput
   readonly render: (context: object) => string
@@ -21,7 +19,7 @@ export interface CompiledFeedTemplate {
 export type CompiledFeedTemplateValue<T> = CompiledTemplateValue<T>
 
 /** Text leaves render as strings; arrays and objects preserve their structure. */
-export type InterpolatedValue<T>
+type InterpolatedValue<T>
   = T extends string ? string
     : T extends (...args: never[]) => unknown ? T
     : T extends object ? { [K in keyof T]: InterpolatedValue<T[K]> } : T
@@ -34,7 +32,6 @@ export interface FeedTemplateCompileOptions {
 }
 
 const CACHE_LIMIT = 256
-const reportedTemplateErrors = new LRUCache<string, true>({ max: CACHE_LIMIT })
 
 export class TemplateValidationError extends Error {
   location: string
@@ -58,16 +55,6 @@ export class TemplateRenderError extends Error {
     this.location = location
     this.slot = slot
   }
-}
-
-export function reportTemplateError(error: unknown): void {
-  const key = error instanceof Error
-    ? `${error.name}\0${error.message}`
-    : String(error)
-  if (reportedTemplateErrors.has(key)) return
-
-  reportedTemplateErrors.set(key, true)
-  console.error("Feed template failed", error)
 }
 
 const feedTemplatePrograms = new LRUCache<string, CompiledInterpolation>({ max: CACHE_LIMIT })

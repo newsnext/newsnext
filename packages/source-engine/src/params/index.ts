@@ -3,11 +3,11 @@ import type { FeedParamSchema, FeedParamSchemaMap, InferFeedParams, InferFeedPar
 import { FeedParamValueError } from "@newsnext/sdk/models"
 import { checkParamsSchema, compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
 
-export type FeedParamValidationResult<TValue> =
+type FeedParamValidationResult<TValue> =
   | { valid: true, value: TValue }
   | { error: string, valid: false }
 
-export type FeedParamsValidationResult<TParams extends FeedParamSchemaMap> =
+type FeedParamsValidationResult<TParams extends FeedParamSchemaMap> =
   | {
     errors: Partial<Record<keyof TParams, string>>
     valid: true

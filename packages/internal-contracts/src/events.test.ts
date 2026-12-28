@@ -1,29 +1,21 @@
 import { actionContracts } from "@newsnext/sdk/actions"
-import * as Type from "typebox"
+import { APPLICATION_DATA_VERSION } from "@newsnext/sdk/models"
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
-import { createEventCatalog, defineEventContract } from "./event-definition.js"
 import { eventPayloadSchemas } from "./events"
 
-const EmptyObject = Type.Object({}, { additionalProperties: false })
-
 describe("event catalog", () => {
-  const statusChanged = defineEventContract({
-    description: "Status changed",
-    name: "daemon.statusChanged",
-    payload: EmptyObject,
+  it("scopes Widget updates to the loaded input", () => {
+    const schema = eventPayloadSchemas["widget.changed"]
+    expect(Value.Check(schema, { widgetId: "clock", inputKey: "abcdef0123456789" })).toBe(true)
+    expect(Value.Check(schema, { widgetId: "clock" })).toBe(false)
+    expect(Value.Check(schema, { widgetId: "clock", inputKey: "short" })).toBe(false)
   })
 
-  it("indexes contracts by their declared names", () => {
-    const catalog = createEventCatalog([statusChanged])
-
-    expect(Object.keys(catalog)).toEqual(["daemon.statusChanged"])
-    expect(catalog["daemon.statusChanged"]).toBe(statusChanged)
-  })
-
-  it("rejects duplicate names instead of replacing a contract", () => {
-    expect(() => createEventCatalog([statusChanged, { ...statusChanged }]))
-      .toThrow("Duplicate Event name 'daemon.statusChanged'")
+  it("scopes storage changes to the placed LiveWidget", () => {
+    const schema = eventPayloadSchemas["widget.storageChanged"]
+    expect(Value.Check(schema, { liveWidgetId: "first", keys: ["timezone"] })).toBe(true)
+    expect(Value.Check(schema, { widgetId: "clock", keys: ["timezone"] })).toBe(false)
   })
 
   it("shares application and LiveCard schemas with their Action contracts", () => {
@@ -32,7 +24,7 @@ describe("event catalog", () => {
   })
 
   it("checks revisioned state envelopes without duplicating application settings", () => {
-    const data = { version: 15, boardOrder: [], boards: {}, liveCards: {}, liveWidgets: {} }
+    const data = { version: APPLICATION_DATA_VERSION, boardOrder: [], boards: {}, liveCards: {}, liveWidgets: {} }
     expect(Value.Check(eventPayloadSchemas.state, { revision: 1, data, settings: {} })).toBe(true)
     expect(Value.Check(eventPayloadSchemas["settings.changed"], { revision: 2, settings: { appearance: { themeMode: "dark" } } })).toBe(true)
     for (const payload of [{ revision: -1, settings: {} }, { revision: 0.5, settings: {} }, { revision: 1, settings: [] }, { revision: 1, settings: {}, data }])

@@ -22,7 +22,7 @@ export async function rpcCall(endpoint: string, method: string, params: unknown 
   }
 }
 
-export function defaultIpcName(production = false) {
+function defaultIpcName(production = false) {
   return `${appEnvironment(production).ipcPrefix}.${process.getuid?.() ?? createHash("sha256").update(homedir()).digest("hex").slice(0, 12)}`
 }
 

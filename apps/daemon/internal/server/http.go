@@ -380,7 +380,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 		}
 		defer w.streams.Add(-1)
 		if path == "/api/live" {
-			w.cardSocket(response, request, origin, port, accessChanged)
+			w.cardSocket(response, request, port, accessChanged)
 		} else {
 			w.eventStream(response, request, port, accessChanged, desktop)
 		}
@@ -452,7 +452,7 @@ func (w *webServer) api(response http.ResponseWriter, request *http.Request, ori
 				streamID = streams[0]
 			}
 		}
-		result, err := w.app.webCall(ctx, method, params, origin, streamID)
+		result, err := w.app.webCall(ctx, method, params, streamID)
 		if err != nil {
 			return err
 		}
@@ -564,38 +564,16 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 		writeEvent(event)
 	}
 }
-func (s *Server) webCall(ctx context.Context, method string, input Object, origin, streamID string) (any, error) {
+func (s *Server) webCall(ctx context.Context, method string, input Object, streamID string) (any, error) {
 	if !strings.HasPrefix(method, "app.") {
 		return nil, fail("FORBIDDEN", "Method unavailable to application clients")
 	}
-	var action string
-	if method == "app.action" {
-		action = text(input["name"])
-	}
-	if action == "liveCard.load" && streamID != "" {
+	if method == "app.action" && text(input["name"]) == "liveCard.load" && streamID != "" {
 		ctx = context.WithValue(ctx, cardLoadStreamKey{}, streamID)
 	}
-	result, err := s.Call(ctx, method, input)
-	if err != nil {
-		return nil, err
-	}
-	switch action {
-	case "daemon.getStatus":
-		value := object(result)
-		value["widgetServerOrigin"] = origin
-		return value, nil
-	case "daemon.getWidgets":
-		// The Action already returned a private copy of the catalog.
-		entries := result.([]Object)
-		for _, entry := range entries {
-			if path := text(entry["url"]); path != "" {
-				entry["url"] = origin + path
-			}
-		}
-		return entries, nil
-	}
-	return result, nil
+	return s.Call(ctx, method, input)
 }
+
 func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
 	if emptyWidgetSearch(input) {
 		return []any{emptyWidgetPage()}, nil

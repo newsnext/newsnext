@@ -7,13 +7,13 @@ import { createSignal, flush } from "solid-js"
 import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 import { useCardIdentity } from "@/components/card-shell/card-identity"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
-import { daemonEvents } from "@/lib/daemon"
+import { daemonEvents, setDaemonBackend } from "@/lib/daemon"
 import { widgetInputKey } from "./data/use-live-widget-data"
 import { NextLayer } from "./index"
 
-const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), status: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getStatus: mocks.status, getWidgets: mocks.catalog },
+  daemon: { getWidgets: mocks.catalog },
   liveWidget: { load: mocks.data, readSnapshot: mocks.snapshot },
 } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -43,6 +43,7 @@ const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
   document.body.replaceChildren()
+  setDaemonBackend("")
   localStorage.clear()
   vi.restoreAllMocks()
   vi.resetAllMocks()
@@ -50,7 +51,7 @@ afterEach(() => {
 
 function mountGrid(entry: Record<string, unknown> = manifest, visible = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  mocks.status.mockResolvedValue({ state: "connected", ready: true, widgetServerOrigin: "http://127.0.0.1:2333" })
+  setDaemonBackend("http://127.0.0.1:2333")
   mocks.catalog.mockResolvedValue([entry])
   mocks.snapshot.mockResolvedValue(saved)
   mocks.data.mockResolvedValue(saved)
@@ -92,8 +93,8 @@ it("waits for the measured Widget slot before starting a cold Board entrance", a
   const catalog = Promise.withResolvers<typeof manifest[]>()
   mocks.catalog.mockReturnValueOnce(catalog.promise)
   mocks.snapshot.mockReturnValueOnce(Promise.withResolvers<never>().promise)
-  const { client, root, ready } = mountGrid()
-  await vi.waitFor(() => expect(client.getQueryData(["daemon-status"])).toBeDefined())
+  const { root, ready } = mountGrid()
+  await vi.waitFor(() => expect(mocks.catalog).toHaveBeenCalledOnce())
   expect(ready).not.toHaveBeenCalled()
   catalog.resolve([manifest])
   await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce())
@@ -102,7 +103,7 @@ it("waits for the measured Widget slot before starting a cold Board entrance", a
   expect(ready).toHaveBeenCalledWith(target)
 })
 
-it("reveals the offline state when both initial queries are paused", async () => {
+it("reveals the offline state when the initial catalog query is paused", async () => {
   const online = onlineManager.isOnline()
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(online))
@@ -112,10 +113,10 @@ it("reveals the offline state when both initial queries are paused", async () =>
   expect(mocks.catalog).not.toHaveBeenCalled()
 })
 
-it("reveals the error state if the daemon disconnects before the first status arrives", async () => {
-  mocks.status.mockReturnValueOnce(Promise.withResolvers<never>().promise)
-  const { client, root, ready } = mountGrid()
-  await vi.waitFor(() => expect(client.getQueryData(["widget-catalog"])).toBeDefined())
+it("reveals the error state if the daemon disconnects before the first catalog arrives", async () => {
+  mocks.catalog.mockReturnValueOnce(Promise.withResolvers<never>().promise)
+  const { root, ready } = mountGrid()
+  await vi.waitFor(() => expect(mocks.catalog).toHaveBeenCalledOnce())
   expect(ready).not.toHaveBeenCalled()
   daemonEvents.dispatchEvent(new Event("disconnected"))
   await vi.waitFor(() => expect(root.textContent).toContain("serviceNotRunning"))
@@ -206,7 +207,7 @@ function signalWidgetReady(frame: HTMLIFrameElement) {
   window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
 }
 
-const frameUrl = "http://127.0.0.1:2333/widgets/clock/index.html"
+const frameUrl = "/widgets/clock/index.html"
 
 it("preserves the reported content height when the iframe finishes loading", async () => {
   isolateFrame()

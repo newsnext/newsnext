@@ -1,6 +1,5 @@
 import type { JSX } from "@solidjs/web"
 import type { CardSearchSelection } from "./card-search"
-import { SHORTCUT_DEFINITIONS } from "@newsnext/application/settings/shortcuts"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { CommandDialogContent } from "@newsnext/ui/components/command"
 import { Dialog, DialogTrigger } from "@newsnext/ui/components/dialog"
@@ -23,8 +22,8 @@ export function SearchDialog(): JSX.Element {
   const [isDragging, setIsDragging] = createSignal(false)
   useHotkey(() => shortcutSettings().search, () => setOpen(prev => !prev), {
     meta: {
-      name: SHORTCUT_DEFINITIONS.search.label,
-      description: SHORTCUT_DEFINITIONS.search.description,
+      name: "Search",
+      description: "Open or close LiveCard search.",
     },
     requireReset: true,
   })

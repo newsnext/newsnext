@@ -36,7 +36,7 @@ const requestTarget = {
 }
 const methods = Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] }))
 const fetchRule = strictObject({ ...requestTarget, methods })
-export const networkRule = Type.Union([
+const networkRule = Type.Union([
   strictObject({
     ...address,
     transport: Type.Literal("extension.render"),

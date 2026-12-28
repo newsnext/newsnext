@@ -3,7 +3,7 @@ import {
   getFavicon,
 } from "@newsnext/shared/favicon"
 
-export type FeedIconService = "faviconIm" | "google" | "vemetric" | "duckDuckGo" | "custom"
+type FeedIconService = "faviconIm" | "google" | "vemetric" | "duckDuckGo" | "custom"
 
 export interface FeedIconSettings {
   source: FeedIconService

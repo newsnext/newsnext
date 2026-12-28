@@ -18,7 +18,6 @@
     "check:catalogs": "bun run --bun mygo i18n check -generated"
   },
   "dependencies": {
-    "@newsnext/application": "workspace:*",
     "@newsnext/daemon": "workspace:*",
     "@newsnext/internal-contracts": "workspace:*"
   },

@@ -5,7 +5,6 @@ import { Button } from "@newsnext/ui/components/button"
 import { CardPanel, CardShell } from "@newsnext/ui/components/card-shell"
 import { PhCheckIcon } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
-import { Markdown } from "@newsnext/ui/components/markdown"
 import { PopupViewport } from "@newsnext/ui/components/popup-viewport"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@newsnext/ui/components/tabs"
@@ -13,6 +12,7 @@ import { Textarea } from "@newsnext/ui/components/textarea"
 import { ThemeSelector } from "@newsnext/ui/components/theme-selector"
 import { squircleClasses } from "@newsnext/ui/lib/squircle"
 import { createSignal, For } from "solid-js"
+import { MarkdownPreview } from "@/components/preview/item-preview"
 import { InputGroups, Lists, SelectionControls, Selects } from "./controls"
 import { IslandPills, TitleIslandSample } from "./island-pills"
 import { LiveCardDetailsFixture, LiveCardMediaFixture, LiveCardsFixture, LiveCardStatesFixture, ParametersFixture } from "./live-cards"
@@ -270,7 +270,7 @@ function Island() {
 }
 
 function Reading() {
-  return <Section title="Article content" surface><div class="max-w-2xl select-text"><Markdown markdown={`# A quieter way to follow the news\n\nKeep **important sources** together, with enough context to decide what to read next.\n\n## Your daily reading\n\n- Follow a source\n- Collect updates\n  - Keep related topics together\n  - Save articles for later\n- Open an article\n\n> A good preview preserves the original reading hierarchy.\n\nUse \`Feed\` definitions to describe a collection. [Visit NewsNext](https://newsnext.app).\n\n| Collection | Sources |\n| --- | --- |\n| Design | 12 |\n| Science | 8 |\n\n\`\`\`ts\nconst title = "Morning reading"\n\`\`\`\n\n---\n\n![Reading chart](${samplePicture})`} /></div></Section>
+  return <Section title="Article content" surface><div class="max-w-2xl select-text"><MarkdownPreview markdown={`# A quieter way to follow the news\n\nKeep **important sources** together, with enough context to decide what to read next.\n\n## Your daily reading\n\n- Follow a source\n- Collect updates\n  - Keep related topics together\n  - Save articles for later\n- Open an article\n\n> A good preview preserves the original reading hierarchy.\n\nUse \`Feed\` definitions to describe a collection. [Visit NewsNext](https://newsnext.app).\n\n| Collection | Sources |\n| --- | --- |\n| Design | 12 |\n| Science | 8 |\n\n\`\`\`ts\nconst title = "Morning reading"\n\`\`\`\n\n---\n\n![Reading chart](${samplePicture})`} /></div></Section>
 }
 
 export const fixtures: { id: string, group: "Basics" | "Patterns" | "LiveCards", title: string, description: string, component: () => JSX.Element }[] = [

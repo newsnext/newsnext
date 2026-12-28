@@ -72,7 +72,6 @@
     "liveCard.get",
     "liveWidget.list",
     "nowLayer.getLiveCards",
-    "daemon.getStatus",
     "daemon.getWidgets",
     "liveCard.load",
     "liveCard.readSnapshot",
@@ -1482,7 +1481,8 @@
             "minLength": 1
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "minProperties": 2
       },
       "outputSchema": {
         "type": "object",
@@ -8289,52 +8289,9 @@
       }
     },
     {
-      "name": "daemon.getStatus",
-      "kind": "query",
-      "description": "Get the local NewsNext daemon connection status.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
-      },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "ready",
-          "capabilities",
-          "state"
-        ],
-        "properties": {
-          "ready": {
-            "type": "boolean"
-          },
-          "daemonVersion": {
-            "type": "string"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "connected",
-              "serviceNotRunning"
-            ]
-          },
-          "widgetServerOrigin": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    {
       "name": "daemon.getWidgets",
       "kind": "query",
-      "description": "List Widget definitions, including data-only definitions and renderable view entry URLs.",
+      "description": "List Widget definitions, including data-only definitions and root-relative view entry paths.",
       "inputSchema": {
         "type": "object",
         "properties": {},

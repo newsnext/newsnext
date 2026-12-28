@@ -121,29 +121,16 @@ func walk(ctx context.Context, root *html.Node, visit func(*html.Node) error) er
 }
 
 type limitedBuffer struct {
-	strings.Builder
+	value strings.Builder
 	limit int
 }
 
-func (b *limitedBuffer) WriteString(value string) (int, error) {
-	if len(value) > b.limit-b.Len() {
-		return 0, fmt.Errorf("HTML processing result exceeds 16 MiB")
-	}
-	return b.Builder.WriteString(value)
-}
-
-func (b *limitedBuffer) WriteByte(value byte) error {
-	if b.Len() >= b.limit {
+func (b *limitedBuffer) write(value string) error {
+	if len(value) > b.limit-b.value.Len() {
 		return fmt.Errorf("HTML processing result exceeds 16 MiB")
 	}
-	return b.Builder.WriteByte(value)
-}
-
-func (b *limitedBuffer) Write(data []byte) (int, error) {
-	if len(data) > b.limit-b.Len() {
-		return 0, fmt.Errorf("HTML processing result exceeds 16 MiB")
-	}
-	return b.Builder.Write(data)
+	_, err := b.value.WriteString(value)
+	return err
 }
 
 func jsWhitespace(character rune) bool {

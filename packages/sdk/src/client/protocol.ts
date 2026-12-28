@@ -1,7 +1,7 @@
 import type { FeedFetchResult } from "../models/developer.js"
 import type { HistoryTime } from "./types.js"
 
-export const DEFAULT_TIMEOUT_MS = 60_000
+const DEFAULT_TIMEOUT_MS = 60_000
 const MAX_REQUEST_BYTES = 8 * 1024 * 1024
 
 /** Shared request envelope and limits for embedded and Widget transports. */
@@ -46,7 +46,7 @@ export async function singleResponse<T>(responses: AsyncIterable<unknown> | Iter
   return result as T
 }
 
-export type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string, diagnostics?: FeedFetchResult[] } }
+type Frame = { type: "data", data: unknown } | { type: "end" } | { type: "error", error: { code: string, message: string, loginUrl?: string, diagnostics?: FeedFetchResult[] } }
 
 export function parseFrameValue(value: unknown): Frame {
   if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1 || !("type" in value)) {

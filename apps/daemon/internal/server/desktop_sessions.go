@@ -1,7 +1,6 @@
 package server
 
 import (
-	"errors"
 	daemonprotocol "newsnext/server/protocol"
 	daemonruntime "newsnext/server/runtime"
 	"os"
@@ -75,24 +74,7 @@ func (s *Server) desktopAuthorized(credential string) bool {
 }
 func (s *Server) publishServerInfo() error {
 	previous, _ := daemonruntime.ReadInfo(s.Config.Root)
-	path := daemonruntime.InfoPath(s.Config.Root)
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return err
-	}
-	body, err := json.Marshal(s.serverInfo())
-	if err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".server-*.json")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	_, writeErr := file.Write(body)
-	if err = errors.Join(writeErr, file.Close()); err != nil {
-		return err
-	}
-	if err := os.Rename(file.Name(), path); err != nil {
+	if err := writePrivate(daemonruntime.InfoPath(s.Config.Root), s.serverInfo()); err != nil {
 		return err
 	}
 	directory := filepath.Join(s.Config.Root, "runtime", "server")
