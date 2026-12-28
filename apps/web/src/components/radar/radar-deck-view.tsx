@@ -5,11 +5,11 @@ import type { ResolvedRadarSuggestion } from "@/lib/radar"
 import type { LiveCardViewModel } from "@/types/feed"
 import { Button } from "@newsnext/ui/components/button"
 import { DynamicIslandBackdrop } from "@newsnext/ui/components/dynamic-island"
+import { PhArrowCircleLeft } from "@newsnext/ui/components/icons"
 import { cn } from "@newsnext/ui/lib/utils"
 import { dynamic } from "@solidjs/web"
 import { createMemo, createSignal, For, onCleanup, onSettled } from "solid-js"
 import { BoardFolder } from "@/components/board-folder"
-import { PhArrowCircleLeftRegular } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { mergeLiveCardPatch } from "@/lib/feed"
@@ -284,13 +284,13 @@ function RadarDeckContent(props: RadarDeckViewProps) {
         {hasMultipleCards() && (
           <div class="flex shrink-0 items-center gap-1">
             <Button variant="ghost" size="icon" onClick={() => moveDeck(-1)} aria-label={i18n.t("previousRadarSuggestion")} title={i18n.t("previousRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME)}>
-              <PhArrowCircleLeftRegular />
+              <PhArrowCircleLeft />
             </Button>
             <span class="min-w-8 text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
               {`${activeIndex() + 1}/${props.suggestions.length}`}
             </span>
             <Button variant="ghost" size="icon" onClick={() => moveDeck(1)} aria-label={i18n.t("nextRadarSuggestion")} title={i18n.t("nextRadarSuggestion")} class={cn("size-auto gap-0 p-0 [&_svg:not([class*='size-'])]:size-[1.2em]", RADAR_DECK_NAV_BUTTON_CLASS_NAME, "rotate-180")}>
-              <PhArrowCircleLeftRegular />
+              <PhArrowCircleLeft />
             </Button>
           </div>
         )}

@@ -124,11 +124,11 @@ func blockTargets(state settingsSnapshot, titles map[string]string) map[string][
 }
 
 var blockScopeIcons = map[string]*ui.SVG{
-	"all":       settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/>`),
-	"source":    settingsIcon(`<path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>`),
-	"feed":      settingsIcon(`<path d="M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10"/><circle cx="5.5" cy="18.5" r="1.5"/>`),
-	"liveCard":  settingsIcon(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>`),
-	"cardTitle": settingsIcon(`<path d="M5 8V5h14v3M12 5v14M9 19h6"/>`),
+	"all":       phGlobe,
+	"source":    phStack,
+	"feed":      phRss,
+	"liveCard":  phArticle,
+	"cardTitle": phTextT,
 }
 
 type blockSettingsView struct {

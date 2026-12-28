@@ -5,7 +5,7 @@ import { Select as PrimitiveSelect, SelectContent as PrimitiveContent, SelectIte
 import { createContext, createMemo, For, omit, useContext } from "solid-js"
 import { tv } from "tailwind-variants"
 import { popupItemIndicatorStyle, popupItemStyle, popupListStyle, popupListTransition, popupOffset } from "../lib/popup-style"
-import { LucideChevronDown, PhCheckIcon } from "./icons"
+import { PhCaretDown, PhCheck } from "./icons"
 import { controlFocusStyle, controlInvalidStyle, controlSurfaceStyle, inlineControlHeight, inlineControlStyle } from "../lib/control-style"
 
 interface SelectOption<Value extends string = string> {
@@ -38,7 +38,7 @@ const optionStyle = tv({
 })
 
 export function Select<Value extends string = string>(props: {
-  options: SelectOption<Value>[]
+  options: readonly SelectOption<Value>[]
   value?: Value | null
   defaultValue?: Value
   onValueChange?: (value: Value) => void
@@ -92,7 +92,7 @@ export function SelectTrigger(props: Omit<ComponentProps<typeof PrimitiveTrigger
       class={trigger({ variant: context.variant, size: props.size, class: cn(props.class) })}
     >
       {props.children}
-      <LucideChevronDown class="pointer-events-none size-4 text-muted-foreground" />
+      <PhCaretDown class="pointer-events-none size-4 text-muted-foreground" />
     </PrimitiveTrigger>
   )
 }
@@ -112,7 +112,7 @@ export function SelectContent(props: Omit<ComponentProps<typeof PrimitiveContent
             {option => (
               <SelectItem value={option().value} label={option().label} disabled={option().disabled} title={option().title} data-variant={context.variant} class={optionStyle({ variant: context.variant, class: option().class })}>
                 <span data-slot="select-item-text" class="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap">{typeof option().content === "string" ? <span class="truncate">{option().content}</span> : option().content}</span>
-                {option().showIndicator !== false && <SelectItemIndicator class={popupItemIndicatorStyle}><PhCheckIcon /></SelectItemIndicator>}
+                {option().showIndicator !== false && <SelectItemIndicator class={popupItemIndicatorStyle}><PhCheck /></SelectItemIndicator>}
               </SelectItem>
             )}
           </For>

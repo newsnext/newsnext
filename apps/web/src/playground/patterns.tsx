@@ -2,13 +2,13 @@ import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Command, CommandDialogContent, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPanel, CommandPreview, createCommandSelection } from "@newsnext/ui/components/command"
 import { Dialog, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { FlipAnimate } from "@newsnext/ui/components/flip-animate"
+import { PhTrash } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { Switch } from "@newsnext/ui/components/switch"
 import { createSignal, createUniqueId, For, untrack } from "solid-js"
 import { ConfigSection } from "@/components/common/config-section"
 import { ConfirmDestructiveButton } from "@/components/common/confirm-destructive-button"
-import { PhTrashDuotone } from "@/components/icons/ph"
 import { initializeState, Section, State, StateGrid } from "./section"
 
 function CommandSample(props: { query: string }) {
@@ -112,7 +112,7 @@ function ConfirmationSample(props: { state: "idle" | "armed" | "pending" | "disa
   }
   return (
     <div ref={root} class="space-y-3">
-      {props.icon ? <ConfirmDestructiveButton appearance="icon-expand" icon={<PhTrashDuotone />} label="Delete sample" confirmLabel="Delete" pendingLabel="Wait…" disabled={state === "disabled"} pending={pending()} onArm={onArm} onConfirm={onConfirm} /> : <ConfirmDestructiveButton label="Remove sample" confirmLabel="Confirm removal" pendingLabel="Removing…" disabled={state === "disabled"} pending={pending()} onArm={onArm} onConfirm={onConfirm} />}
+      {props.icon ? <ConfirmDestructiveButton appearance="icon-expand" icon={<PhTrash />} label="Delete sample" confirmLabel="Delete" pendingLabel="Wait…" disabled={state === "disabled"} pending={pending()} onArm={onArm} onConfirm={onConfirm} /> : <ConfirmDestructiveButton label="Remove sample" confirmLabel="Confirm removal" pendingLabel="Removing…" disabled={state === "disabled"} pending={pending()} onArm={onArm} onConfirm={onConfirm} />}
       <output class="block text-xs text-muted-foreground">
         {removed()}
         {" "}

@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import type { BoardItemTarget } from "@/lib/board/board-item"
+import { PhTrashDuotone } from "@newsnext/ui/components/icons"
 import { ConfirmDestructiveButton } from "@/components/common/confirm-destructive-button"
-import { PhTrashDuotone } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { deleteBoardItem } from "@/store/board-item"

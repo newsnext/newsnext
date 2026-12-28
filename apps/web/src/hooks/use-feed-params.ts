@@ -2,45 +2,63 @@ import type { FeedParamSchema } from "@newsnext/sdk/models"
 import type { FeedParamValues } from "@/lib/feed"
 import { validateFeedParamPatch } from "@newsnext/source-engine/params"
 import { isEqual } from "es-toolkit"
-import { createMemo, createStore, deep, reconcile, snapshot } from "solid-js"
+import { createMemo, createSignal, deep, snapshot } from "solid-js"
 import { useI18n } from "@/hooks/use-i18n"
 import { sanitizeFeedParamPatch } from "@/lib/feed"
 
-export interface UseFeedParamsOptions {
+export interface FeedParamsOptions {
   params?: Record<string, FeedParamSchema>
   initialValues?: FeedParamValues
+  onSave: (values: FeedParamValues) => Promise<void> | void
+  onReset: () => Promise<void> | void
 }
-export function useFeedParams(options: UseFeedParamsOptions) {
+
+export function useFeedParams(options: FeedParamsOptions) {
   const i18n = useI18n()
-  // A Widget's card selection shares storage with ordinary fields. Changing
-  // that separate selection must not invalidate an unfinished parameter edit.
-  const reset = createMemo(() => ({
-    schema: deep(options.params),
-    values: sanitizeFeedParamPatch(deep(options.initialValues), options.params),
-  }), { equals: isEqual })
-  const [state, setState] = createStore(() => {
-    const initial = reset().values
-    return { savedParams: structuredClone(initial), draftParams: structuredClone(initial) }
+  const incoming = createMemo(() => sanitizeFeedParamPatch(snapshot(deep(options.initialValues ?? {})), options.params), { equals: isEqual })
+  const [saved, setSaved] = createSignal(() => incoming())
+  // Only edited fields shadow incoming values. Cancel reveals the latest saved values.
+  const [changes, setChanges] = createSignal<FeedParamValues>({})
+  const draft = createMemo(() => ({ ...saved(), ...sanitizeFeedParamPatch(changes(), options.params) }))
+
+  function update(key: string, value: unknown) {
+    const next = { ...changes() }
+    const original = saved()[key] ?? options.params?.[key]?.default
+    if (isEqual(value, original) || (typeof original === "number" && value === String(original)))
+      delete next[key]
+    else
+      next[key] = value
+    setChanges(next)
+  }
+
+  const validation = createMemo(() => {
+    const values = draft()
+    const result = validateFeedParamPatch(options.params, values)
+    const errors = result.errors
+    for (const [key, value] of Object.entries(values)) {
+      const param = options.params?.[key]
+      if (param?.type !== "number" || (value !== "" && !errors[key])) continue
+      // A cleared input is unfinished even if zero is allowed by the schema.
+      const number = Number(value)
+      if (value === "" || !Number.isFinite(number)) errors[key] = i18n.t("enterNumber")
+      else if (param.min !== undefined && number < param.min) errors[key] = i18n.t("numberMin", { min: param.min })
+      else if (param.max !== undefined && number > param.max) errors[key] = i18n.t("numberMax", { max: param.max })
+    }
+    const pending = result.valid && !Object.keys(errors).length && !isEqual(saved(), result.values) ? result.values : undefined
+    return { errors, pending }
   })
-  const validation = createMemo(() => validateFeedParamPatch(options.params, state.draftParams))
-  const commitParams = (next: FeedParamValues) => setState((d) => {
-    reconcile(structuredClone(next))(d.savedParams)
-    reconcile(structuredClone(next))(d.draftParams)
+
+  const save = createMemo(() => {
+    const next = validation().pending
+    if (!next) return
+    return async () => {
+      await options.onSave(next)
+      setSaved(next)
+    }
   })
-  return { get draftParams() {
-    return state.draftParams
-  }, get validation() {
-    return validation()
-  }, get isDirty() {
-    return !isEqual(deep(state.savedParams), deep(state.draftParams))
-  }, updateDraftParam: (key: string, value: unknown) => setState((d) => {
-    d.draftParams[key] = value
-  }), getDraftParams: () => {
-    const result = validation()
-    if (!result.valid)
-      throw new Error(Object.values(result.errors)[0] ?? i18n.t("invalidFeedParameters"))
-    return result.values
-  }, commitParams, discardDraftParams: () => setState((d) => {
-    reconcile(structuredClone(snapshot(state.savedParams)))(d.draftParams)
-  }) }
+  async function reset() {
+    await options.onReset()
+    setSaved({})
+  }
+  return { draft, update, errors: () => validation().errors, save, reset, discard: () => setChanges({}) }
 }

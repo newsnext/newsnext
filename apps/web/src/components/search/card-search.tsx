@@ -6,11 +6,11 @@ import { RSS_FEED_ID } from "@newsnext/application/feed/builtin-rss"
 import { feedText } from "@newsnext/sdk/models"
 import { Button } from "@newsnext/ui/components/button"
 import { CommandGroup, CommandItem, CommandPanel, CommandPreview, createCommandSelection, isMobileSearch } from "@newsnext/ui/components/command"
+import { PhArrowCircleLeft, PhCheck, PhEye, PhX } from "@newsnext/ui/components/icons"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
-import { createEffect, createMemo, For, Show } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js"
 import { FeedIcon } from "@/components/card-shell/feed-icon"
 import { FeedImageProvider } from "@/components/feed-image-provider"
-import { PhCheck, PhPlus } from "@/components/icons/ph"
 import { useFeedIcon } from "@/hooks/use-feed-icon"
 import { useI18n } from "@/hooks/use-i18n"
 import { getCardHeader } from "@/lib/feed/card-presentation"
@@ -38,14 +38,46 @@ export function CardSearch<T extends SearchItem>(props: {
   // Keep the keyed row accessor so a refreshed result updates its preview in place.
   const { selected: activeRow, track } = createCommandSelection<Accessor<T>>()
   const selected = () => activeRow()?.()
+  const media = window.matchMedia("(width < 40rem)")
+  const [narrow, setNarrow] = createSignal(media.matches)
+  // Defer loading on narrow screens, then retain the editor until the highlighted row changes.
+  const [preview, setPreview] = createSignal<"idle" | "open" | "hidden">(() => {
+    activeRow()
+    return "idle" as const
+  })
+  const expanded = () => narrow() && preview() === "open"
+  const previewRow = () => narrow() && preview() === "idle" ? undefined : activeRow()
+  onSettled(() => {
+    const sync = () => {
+      if (media.matches) setPreview("hidden")
+      setNarrow(media.matches)
+    }
+    media.addEventListener("change", sync)
+    return () => media.removeEventListener("change", sync)
+  })
   return (
     <>
       <CommandPanel
         label={props.label}
-        placeholder={props.placeholder}
+        placeholder={narrow() ? i18n.t("search") : props.placeholder}
         highlightOnHover={false}
         multiselectable={!!props.selection}
         empty={props.empty}
+        previewOpen={expanded()}
+        onInputFocus={() => expanded() && setPreview("hidden")}
+        inputAction={narrow() && activeRow() && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="mr-(--inset-panel) gap-1.5"
+            aria-expanded={expanded() ? "true" : "false"}
+            onClick={() => setPreview(expanded() ? "hidden" : "open")}
+          >
+            {expanded() ? <PhArrowCircleLeft /> : <PhEye />}
+            {i18n.t(expanded() ? "backToResults" : "previewCard")}
+          </Button>
+        )}
         footer={(
           <>
             {props.selection && <SelectedCards groups={props.groups} selection={props.selection} />}
@@ -64,8 +96,8 @@ export function CardSearch<T extends SearchItem>(props: {
           )}
         </For>
       </CommandPanel>
-      <CommandPreview label={i18n.t("liveCard")}>
-        <Show when={activeRow()} keyed>{props.preview}</Show>
+      <CommandPreview label={i18n.t("liveCard")} hidden={!activeRow() || (narrow() && !expanded())}>
+        <Show when={previewRow()} keyed>{props.preview}</Show>
       </CommandPreview>
     </>
   )
@@ -144,7 +176,7 @@ function SelectedCards(props: {
                 >
                   <span class="truncate">{item().label}</span>
                   {item().context && <span class="max-w-[45%] truncate text-muted-foreground">{`· ${item().context}`}</span>}
-                  <PhPlus class="size-3 rotate-45 text-muted-foreground" />
+                  <PhX class="size-3 text-muted-foreground" />
                 </Button>
               </li>
             )}

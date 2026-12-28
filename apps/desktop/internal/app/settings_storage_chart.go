@@ -131,20 +131,16 @@ func (st *storageSettings) ring(rows []storageRow) {
 	})
 }
 
-var storageDetachedIcon = settingsIcon(`<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>`)
-var storageRemovedIcon = settingsIcon(`<path d="M4 5h16M4 11h12M4 17h5m5 0h7"/><circle cx="17.5" cy="17" r="5"/>`)
-var storageMissingIcon = settingsIcon(`<path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M12 11v3m0 3v.1"/>`)
-
 func (st *storageSettings) itemRow(item storageRow, i int, source bool) {
 	color := storageColors[min(i, len(storageColors)-1)]
 	body := func() {
 		ui.Box().Style(s.Width(26), s.Height(settingsControlHeight), s.Radius(settingsControlRadius), s.Align(s.Center), s.Justify(s.Center), s.Background(color)).Children(func() {
 			if specialHistory(item.id) {
-				icon := storageDetachedIcon
+				icon := phArchive
 				if item.id == missingHistory {
-					icon = storageMissingIcon
+					icon = phFileDashed
 				} else if item.id == removedHistory {
-					icon = storageRemovedIcon
+					icon = phMinusCircle
 				}
 				ui.Icon(icon).Style(s.Width(16), s.Height(16), s.TextColor(s.Hex("#ffffff")))
 				return

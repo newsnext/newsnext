@@ -4,7 +4,7 @@ import type { RankingHistoryData } from "@/lib/feed/ranking-history"
 import type { NewsItem } from "@/types/feed"
 import { feedText } from "@newsnext/sdk/models"
 import { Dialog, DialogContent, DialogTitle } from "@newsnext/ui/components/dialog"
-import { LucideChevronDown as ChevronDown, LucideChevronLeft as ChevronLeft, LucideChevronRight as ChevronRight, LucideChevronUp as ChevronUp, LucideExternalLink as ExternalLink } from "@newsnext/ui/components/icons"
+import { PhArrowSquareOut, PhCaretDown, PhCaretLeft, PhCaretRight, PhCaretUp } from "@newsnext/ui/components/icons"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
@@ -207,7 +207,7 @@ function PictureNavigationButton(props: {
   label: string
   onClick: () => void
 }): JSX.Element {
-  const Icon = dynamic(() => props.direction === "previous" ? ChevronLeft : ChevronRight)
+  const Icon = dynamic(() => props.direction === "previous" ? PhCaretLeft : PhCaretRight)
   return (
     <button
       type="button"
@@ -333,7 +333,7 @@ export function ItemPreviewDialog(props: ItemPreviewDialogProps): JSX.Element {
                   title={`${i18n.t("openOriginal")} (o)`}
                   class="flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400"
                 >
-                  <ExternalLink class="size-5" />
+                  <PhArrowSquareOut class="size-5" />
                 </a>
               </div>
             </footer>
@@ -348,7 +348,7 @@ function ItemNavigationButton(props: {
   label: string
   onClick?: () => void
 }): JSX.Element {
-  const Icon = dynamic(() => props.direction === "previous" ? ChevronUp : ChevronDown)
+  const Icon = dynamic(() => props.direction === "previous" ? PhCaretUp : PhCaretDown)
   return (
     <button type="button" aria-label={props.label} aria-keyshortcuts={props.direction === "previous" ? "ArrowUp" : "ArrowDown"} title={`${props.label} (${props.direction === "previous" ? "↑" : "↓"})`} disabled={!props.onClick} onClick={() => props.onClick?.()} class="flex size-9 shrink-0 items-center justify-center rounded-full outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-theme-400 disabled:pointer-events-none disabled:opacity-30">
       <Icon class="size-5" />

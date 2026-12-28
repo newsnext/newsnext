@@ -3,6 +3,7 @@ import type { LocalWidgetManifest } from "@/components/next-layer/catalog/widget
 import type { PreviewQuery } from "@/components/next-layer/live-widget-card"
 import type { ThemeMode } from "@/lib/appearance/theme"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
+import { PhArrowClockwise, PhArrowCounterClockwise, PhCaretDown, PhDownloadSimple, PhMonitor, PhMoon, PhSun } from "@newsnext/ui/components/icons"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@newsnext/ui/components/select"
 import { Textarea } from "@newsnext/ui/components/textarea"
@@ -11,7 +12,6 @@ import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { cn } from "@newsnext/ui/lib/utils"
 import { getRouteApi } from "@tanstack/solid-router"
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js"
-import { PhArrowCounterClockwiseDuotone, PhCaretDown, PhMonitor, PhMoon, PhRepeat, PhSun } from "@/components/icons/ph"
 import { useWidgetDefinitions } from "@/components/next-layer/catalog/use-widget-definitions"
 import { getWidgetSlotFrame } from "@/components/next-layer/grid/widget-layout"
 import { LiveWidgetCard } from "@/components/next-layer/live-widget-card"
@@ -72,9 +72,7 @@ export function WidgetPreview() {
             aria-label={i18n.t("previewTypes")}
             title={i18n.t("previewTypes")}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
-            </svg>
+            <PhDownloadSimple class="size-4" />
             <span class="hidden sm:inline">{i18n.t("previewTypes")}</span>
           </a>
         </div>
@@ -211,7 +209,7 @@ function Workbench(props: { widget: LocalWidgetManifest }) {
           <div class="sticky top-0 z-10 flex items-center justify-between bg-white py-3 dark:bg-neutral-900">
             <h2 class="font-semibold">{i18n.t("previewInspector")}</h2>
             <Button variant="ghost" size="sm" class="-mr-2 gap-1 px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" onClick={reset}>
-              <PhArrowCounterClockwiseDuotone class="size-4" />
+              <PhArrowCounterClockwise class="size-4" />
               {i18n.t("reset")}
             </Button>
           </div>
@@ -277,7 +275,7 @@ function Workbench(props: { widget: LocalWidgetManifest }) {
                         title={i18n.t("refresh")}
                         onClick={() => void live()?.refetch()}
                       >
-                        <PhRepeat class="size-4" />
+                        <PhArrowClockwise class="size-4" />
                       </Button>
                     )}
                   </div>

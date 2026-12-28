@@ -4,6 +4,7 @@ import type { Board } from "@/lib/board"
 import { Button } from "@newsnext/ui/components/button"
 import { CommandDialogContent } from "@newsnext/ui/components/command"
 import { Dialog } from "@newsnext/ui/components/dialog"
+import { PhCircleDashed, PhPlus } from "@newsnext/ui/components/icons"
 import { pickBy } from "es-toolkit"
 import { createMemo, createSignal } from "solid-js"
 import { LiveCard } from "@/components/live-card"
@@ -14,7 +15,6 @@ import { daemonCall } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
 import { applyLiveCardPatch } from "@/lib/feed/live-cards"
 import { createLiveCard } from "@/store/board"
-import { PhCircleDashed, PhPlus } from "../icons/ph"
 
 export function AddCardDialog(props: {
   board: Pick<Board, "id" | "name">
@@ -82,9 +82,9 @@ export function AddCardDialog(props: {
             )
           }}
           footer={selected => (
-            <div class="shrink-0 p-(--inset-panel)">
+            <div hidden={!selected() && !create.error} class="shrink-0 p-(--inset-panel)">
               {create.error && <p role="alert" class="mb-2 text-sm text-destructive">{create.error}</p>}
-              <Button class="w-full" disabled={!selected() || create.isPending} onClick={() => void add(selected()?.id)}>
+              <Button class="w-full disabled:opacity-40" disabled={!selected() || create.isPending} onClick={() => void add(selected()?.id)}>
                 {create.isPending ? <PhCircleDashed class="animate-spin" /> : <PhPlus />}
                 <span class="truncate">{label()}</span>
               </Button>

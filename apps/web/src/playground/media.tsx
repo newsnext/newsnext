@@ -3,7 +3,7 @@ import { Avatar, AvatarBadge, AvatarFallback, AvatarGroup, AvatarGroupCount, Ava
 import { Button } from "@newsnext/ui/components/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@newsnext/ui/components/card"
 import { GeneratedAvatar } from "@newsnext/ui/components/generated-avatar"
-import { LucideExternalLink, PhCheckIcon, PhGithubLogo, PhMagnifyingGlassIcon } from "@newsnext/ui/components/icons"
+import { PhArrowSquareOut, PhCheck, PhGithubLogo, PhMagnifyingGlass } from "@newsnext/ui/components/icons"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
@@ -25,7 +25,7 @@ export function Avatars() {
               <Avatar size={size}>
                 <AvatarImage src="/icon/red.svg" alt="NewsNext" />
                 <AvatarFallback>N</AvatarFallback>
-                <AvatarBadge><PhCheckIcon /></AvatarBadge>
+                <AvatarBadge><PhCheck /></AvatarBadge>
               </Avatar>
             )}
           </For>
@@ -120,9 +120,9 @@ export function Branding() {
       <Section title="Wordmark" surface><WordmarkLogo class="h-auto w-64 max-w-full" /></Section>
       <Section title="Interface icons" surface>
         <div class="flex items-center gap-6 text-2xl">
-          <PhMagnifyingGlassIcon />
-          <PhCheckIcon />
-          <LucideExternalLink />
+          <PhMagnifyingGlass />
+          <PhCheck />
+          <PhArrowSquareOut />
           <PhGithubLogo />
         </div>
       </Section>

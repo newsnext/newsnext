@@ -1,10 +1,10 @@
 import type { Color } from "@newsnext/shared/theme"
 import type { HeaderProgressState } from "../use-header-progress"
+import { PhArrowFatUp } from "@newsnext/ui/components/icons"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { GoToTopWordmark, NewsNowWordmarkLogo, WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
 import { animateElement } from "@newsnext/ui/lib/animate"
 import { createEffect, onSettled } from "solid-js"
-import { PhArrowFatUp } from "../../icons/ph"
 
 type RingProps = Pick<HeaderProgressState, "opacity" | "scrollYProgress"> & {
   reconnecting?: boolean

@@ -33,7 +33,7 @@ vi.mock("@/components/live-card", () => ({
 }))
 const { AddCardDialog } = await import("./add-card-dialog")
 
-async function mountDialog() {
+async function mountDialog(narrow = false) {
   const client = new QueryClient()
   createLiveCard.mockClear()
   const close = vi.fn()
@@ -50,7 +50,7 @@ async function mountDialog() {
     client.clear()
     root.remove()
   })
-  await vi.waitFor(() => expect(document.querySelector("[data-preview]")).toBeTruthy())
+  await vi.waitFor(() => expect(document.querySelector(narrow ? "[role=dialog] button[aria-expanded=false]" : "[data-preview]")).toBeTruthy())
   const dialog = document.querySelector<HTMLElement>("[role=dialog]")!
   const input = dialog.querySelector("input")!
   const add = [...dialog.querySelectorAll("button")].find(button => button.textContent?.includes("addCardToBoard"))!
@@ -68,13 +68,31 @@ it("keeps mobile feed selection out of the search field", async () => {
   Object.defineProperty(media, "matches", { value: true })
   const matchMedia = vi.spyOn(window, "matchMedia").mockReturnValue(media)
   onTestFinished(() => matchMedia.mockRestore())
-  const { dialog, input, options, preview } = await mountDialog()
+  const { dialog, input, options, preview, search } = await mountDialog(true)
   expect(input.autofocus).toBe(false)
   input.focus()
   expect(document.activeElement).toBe(input)
   options[1]!.click()
+  await vi.waitFor(() => expect(document.activeElement).toBe(dialog))
+  expect(preview()).toBeNull()
+  const toggle = () => dialog.querySelector<HTMLButtonElement>("button[aria-expanded]")!
+  toggle().click()
   await vi.waitFor(() => expect(preview()?.dataset.preview).toBe("demo:local"))
-  expect(document.activeElement).toBe(dialog)
+  const pane = dialog.querySelector("aside")!
+  expect(pane.hidden).toBe(false)
+  const editor = preview()
+  input.focus()
+  await vi.waitFor(() => expect(pane.hidden).toBe(true))
+  toggle().click()
+  await vi.waitFor(() => expect(pane.hidden).toBe(false))
+  expect(preview()).toBe(editor)
+  toggle().click()
+  search("nothing")
+  await vi.waitFor(() => expect(toggle()).toBeNull())
+  expect(pane.hidden).toBe(true)
+  search("Neighborhood")
+  await vi.waitFor(() => expect(toggle()).not.toBeNull())
+  expect(preview()).toBeNull()
 })
 
 it("previews a feed and keeps edits per feed until explicit creation", async () => {
@@ -96,6 +114,8 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
   expect(createLiveCard).not.toHaveBeenCalled()
   search("no-match")
   await vi.waitFor(() => expect(add.disabled).toBe(true))
+  expect(dialog.querySelector("aside")?.hidden).toBe(true)
+  expect(add.closest("[hidden]")).not.toBeNull()
   expect(preview()).toBeNull()
   search("demo:local")
   await vi.waitFor(() => expect(add.disabled).toBe(false))

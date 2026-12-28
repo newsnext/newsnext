@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web"
 import { COLORS, SPACING } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { CardPanel, CardShell } from "@newsnext/ui/components/card-shell"
-import { PhCheckIcon } from "@newsnext/ui/components/icons"
+import { PhCheck } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { PopupViewport } from "@newsnext/ui/components/popup-viewport"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
@@ -47,10 +47,10 @@ function Buttons() {
       <Section title="Sizes"><div class="flex flex-wrap items-end gap-5"><For each={["xs", "sm", "default"] as const}>{size => <State title={size}><Button size={size} onClick={() => setCount(value => value + 1)}>Button</Button></State>}</For></div></Section>
       <Section title="Icon buttons">
         <div class="flex flex-wrap items-end gap-5">
-          <State title="Icon"><Button size="icon" variant="secondary" aria-label="Icon button" onClick={() => setCount(value => value + 1)}><PhCheckIcon /></Button></State>
+          <State title="Icon"><Button size="icon" variant="secondary" aria-label="Icon button" onClick={() => setCount(value => value + 1)}><PhCheck /></Button></State>
           <State title="With label">
             <Button onClick={() => setCount(value => value + 1)}>
-              <PhCheckIcon />
+              <PhCheck />
               With icon
             </Button>
           </State>

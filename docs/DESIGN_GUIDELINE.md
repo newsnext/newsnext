@@ -213,8 +213,12 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   the status inside the compact island and keep the Board visible.
 - Depth comes from layered translucency. LiveCards,
   modals and nested modal surfaces have no hairline rings.
-- Squircles for major/nested containers. Quiet decoration. Phosphor Bold
-  everywhere; LiveCard header actions keep Duotone.
+- Squircles for major/nested containers. Quiet decoration.
+- Use Phosphor Bold for controls. Reserve Duotone for actions in the top-right
+  corner of LiveCard and LiveWidget headers on both faces. Use a clockwise
+  arrow for refresh and a counterclockwise arrow for reset. Keep the SVG paths
+  in `packages/ui/src/components/icons.tsx` for Web and
+  `apps/desktop/internal/app/icons.go` for native controls.
 - Page spacing is 24px above the Header and 72px below Board content. `xs` = 30rem; Board horizontal insets
   are 24px at/above `xs`, 8px below. Below `sm`, the entire Board viewport
   scrolls horizontally without snapping, including empty space behind the Header
@@ -301,8 +305,13 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   and LiveCards share `CardNewsList` for scrolling and item presentation.
 - Use the same kind, Board ID and instance ID for moving and deleting a saved
   item from its back or the Island. Keep these actions out of drafts and picker
-  previews. Parameter edits stay local until save succeeds. A Widget's card
-  selection is independent of its ordinary parameter edits and resets.
+  previews. Edit parameters and display settings separately. Keep edited
+  fields local while untouched values follow incoming changes. Preserve
+  unfinished numeric input and validate its bounds without clamping.
+  Reset previews the defaults. Undo restores the draft, Cancel discards
+  the edit and Save applies it. Dim Save for unchanged or invalid fields.
+  A Widget's card selection is independent of its ordinary parameter edits
+  and resets.
   Show one row per selection with “Follow board” or the selected count.
   Open the shared Search dialog directly from this row. Highlighting a
   result previews the card front without drag or editing. Click or Enter
@@ -943,6 +952,11 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Supply `CommandGroup` and `CommandItem` children, an optional footer and a
   sibling `CommandPreview` for two-pane layouts. Keep result data and rendering
   in the caller. Highlighting controls the preview, while activation runs an action.
+  Below `sm`, start with the full results list. Offer Preview in the search
+  row and return to results on request or when the input regains focus.
+  Keep the query, highlighted row, checked cards and footer in place. Load
+  a narrow preview on demand and retain its editor while the row stays active.
+  With no matches, hide the preview and Add action and center the empty state.
 
 - Create LiveCard in the Board + menu shares the Search layout, input and result
   rows. Group Feeds by Source in catalog order. Show the Source title in the

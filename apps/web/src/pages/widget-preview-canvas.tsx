@@ -1,8 +1,8 @@
 import type { ParentProps } from "solid-js"
 import { Button } from "@newsnext/ui/components/button"
+import { PhCornersOut, PhMinus, PhPlus } from "@newsnext/ui/components/icons"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
 import { createMemo, createSignal, onSettled } from "solid-js"
-import { PhPlus } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 
 interface CanvasProps {
@@ -54,7 +54,7 @@ export function PreviewCanvas(props: ParentProps<CanvasProps>) {
       </div>
       <div class="flex items-center gap-1 self-center rounded-full bg-white p-1 shadow-sm ring-1 ring-border/40 dark:bg-neutral-800">
         <Button variant="ghost" size="icon" class={action} aria-label={i18n.t("previewZoomOut")} disabled={scale() <= 0.1} onClick={() => step(-1)}>
-          <span aria-hidden="true" class="h-0.5 w-3 rounded-full bg-current" />
+          <PhMinus class="size-4" />
         </Button>
         <Button variant="ghost" size="sm" class="w-16 px-1 text-xs tabular-nums hover:bg-foreground/8" title={i18n.t("previewActualSize")} onClick={() => props.onZoom(1)}>
           {Math.round(scale() * 100)}
@@ -71,9 +71,7 @@ export function PreviewCanvas(props: ParentProps<CanvasProps>) {
           aria-pressed={props.zoom === undefined ? "true" : "false"}
           onClick={() => props.onZoom()}
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
-          </svg>
+          <PhCornersOut class="size-4" />
           {i18n.t("previewFit")}
         </Button>
       </div>

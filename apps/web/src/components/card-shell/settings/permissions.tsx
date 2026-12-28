@@ -1,8 +1,8 @@
 import type { FeedDescriptor, FeedNetworkRule } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import type { BoardItemTarget } from "@/lib/board/board-item"
+import { PhCaretDown } from "@newsnext/ui/components/icons"
 import { createMemo } from "solid-js"
-import { PhCaretDown } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { CardBrowserSelect } from "./browser-select"
 

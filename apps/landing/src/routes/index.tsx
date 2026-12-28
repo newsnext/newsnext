@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web"
 import iconUrl from "@newsnext/ui/assets/brand/icon.svg?url"
-import { PhGithubLogo as GithubLogo } from "@newsnext/ui/components/icons"
+import { PhGithubLogo } from "@newsnext/ui/components/icons"
 import { WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
 import { createFileRoute } from "@tanstack/solid-router"
 import confetti from "canvas-confetti"
@@ -47,7 +47,7 @@ function LandingPage() {
           </p>
         </div>
         <a class="mt-7 inline-flex min-h-12 w-56 items-center justify-center gap-2 rounded-full bg-(--action) px-6 py-3 text-sm leading-normal font-medium text-(--background) transition-colors duration-150 ease-out hover:bg-(--action-hover) motion-reduce:transition-none" href="https://github.com/newsnext/newsnext" target="_blank" rel="noreferrer">
-          <GithubLogo size={16} aria-hidden="true" />
+          <PhGithubLogo class="size-4" />
           <span>Explore on GitHub</span>
         </a>
         {joined() ? <WaitlistJoined /> : <WaitlistCta />}

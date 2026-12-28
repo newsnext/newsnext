@@ -5,7 +5,7 @@ import { omit } from "solid-js"
 import { tv } from "tailwind-variants"
 import { popupInset, popupItemIndicatorStyle, popupItemStyle, popupListStyle, popupListTransition, popupOffset } from "../lib/popup-style"
 import { cn } from "../lib/utils"
-import { LucideChevronRight, PhCheckIcon } from "./icons"
+import { PhCaretRight, PhCheck } from "./icons"
 
 export { Menu as DropdownMenu, MenuGroup as DropdownMenuGroup, MenuRadioGroup as DropdownMenuRadioGroup, MenuSub as DropdownMenuSub, MenuTrigger as DropdownMenuTrigger } from "@ui-sdk/solid/menu"
 
@@ -37,7 +37,7 @@ export function DropdownMenuSubTrigger(props: Omit<ComponentProps<typeof Menu.Me
   return (
     <Menu.MenuSubTrigger {...omit(props, "class", "inset", "variant", "children")} class={itemStyle({ inset: props.inset, variant: props.variant, class: cn("data-open:bg-foreground/5", props.class) })}>
       {props.children}
-      <LucideChevronRight class="ml-auto size-4" />
+      <PhCaretRight class="ml-auto size-4" />
     </Menu.MenuSubTrigger>
   )
 }
@@ -52,7 +52,7 @@ export function DropdownMenuCheckboxItem(props: Omit<ComponentProps<typeof Menu.
   return (
     <Menu.MenuCheckboxItem {...omit(props, "class", "inset", "variant", "children")} class={itemStyle({ inset: props.inset, variant: props.variant, class: cn("pr-8", props.class) })}>
       {props.children}
-      <Menu.MenuItemIndicator class={popupItemIndicatorStyle}><PhCheckIcon /></Menu.MenuItemIndicator>
+      <Menu.MenuItemIndicator class={popupItemIndicatorStyle}><PhCheck /></Menu.MenuItemIndicator>
     </Menu.MenuCheckboxItem>
   )
 }
@@ -60,7 +60,7 @@ export function DropdownMenuRadioItem(props: Omit<ComponentProps<typeof Menu.Men
   return (
     <Menu.MenuRadioItem {...omit(props, "class", "inset", "variant", "children")} class={itemStyle({ inset: props.inset, variant: props.variant, class: cn("pr-8", props.class) })}>
       {props.children}
-      <Menu.MenuItemIndicator class={popupItemIndicatorStyle}><PhCheckIcon /></Menu.MenuItemIndicator>
+      <Menu.MenuItemIndicator class={popupItemIndicatorStyle}><PhCheck /></Menu.MenuItemIndicator>
     </Menu.MenuRadioItem>
   )
 }

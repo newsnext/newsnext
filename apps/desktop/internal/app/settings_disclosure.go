@@ -7,15 +7,11 @@ import (
 
 const settingsRowIconSize = 24
 
-var settingsPlusIcon = settingsIcon(`<path d="M5 12h14M12 5v14"/>`)
-var settingsChevronIcon = settingsIcon(`<path d="m9 6 6 6-6 6"/>`)
-var settingsExpandedIcon = settingsIcon(`<path d="m6 9 6 6 6-6"/>`)
-
 func settingsChevron(expanded func() bool) {
 	ui.DynamicOn(expanded, func(open bool) {
-		icon := settingsChevronIcon
+		icon := phCaretRight
 		if open {
-			icon = settingsExpandedIcon
+			icon = phCaretDown
 		}
 		ui.Icon(icon).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(settingsInk(settingsInkTextMuted)))
 	})
@@ -61,7 +57,7 @@ func settingsAddDisclosure(adding *ui.Signal[bool], hasSaved func() bool, prompt
 				s.Padding(0, settingsControlInset), s.Gap(settingsRowInset), s.Radius(settingsControlRadius))
 			settingsButtonSurface(trigger, false).Children(func() {
 				ui.Show(func() bool { return hasSaved() && !adding.Get() }, func() {
-					ui.Icon(settingsPlusIcon).Style(s.Width(16), s.Height(16))
+					ui.Icon(phPlus).Style(s.Width(16), s.Height(16))
 				}, func() { settingsChevron(adding.Get) })
 				settingsLabel(prompt).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500))
 			})

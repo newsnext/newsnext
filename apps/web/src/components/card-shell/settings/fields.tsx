@@ -2,74 +2,59 @@ import type { ParentProps } from "solid-js"
 import { INSET_STEPS, SPACING } from "@newsnext/shared/theme"
 import { Button } from "@newsnext/ui/components/button"
 import { HoverCard, HoverCardButton, HoverCardContent } from "@newsnext/ui/components/hover-card"
+import { PhInfo } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { ProxiedImage } from "@newsnext/ui/components/proxied-image"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
-import { PhInfo } from "@/components/icons/ph"
 
-export function EditableInput(props: {
-  text: string
+interface EditableInputProps {
   label: string
-  editable?: boolean
-  onChange?: (value: string) => void
-}) {
+  text: string
+  editable: boolean
+  number?: { min?: number, max?: number }
+  onChange: (value: string) => void
+}
+
+export function EditableInput(props: EditableInputProps) {
+  const range = () => {
+    const { min, max } = props.number ?? {}
+    return min !== undefined && max !== undefined ? `${min} – ${max}` : undefined
+  }
   return (
     <>
-      {!(props.editable ?? false)
-        ? <Text text={props.text} />
-        : (
+      {props.editable
+        ? (
             <Input
               aria-label={props.label}
               variant="inline"
+              type={props.number ? "number" : "text"}
               value={props.text}
-              onValueChange={value => props.onChange?.(value)}
-              onClick={e => e.stopPropagation()}
+              onValueChange={props.onChange}
+              min={props.number?.min}
+              max={props.number?.max}
+              step={props.number ? "any" : undefined}
+              placeholder={range()}
+              onClick={event => event.stopPropagation()}
             />
-          )}
+          )
+        : <Text text={props.text} />}
     </>
   )
 }
-export function EditableImage(props: {
-  src: string
-  alt: string
-  label: string
-  rounded?: boolean
-  editable?: boolean
-  onChange?: (value: string) => void
-}) {
+
+export function EditableImage(props: EditableInputProps & { alt: string }) {
   return (
     <>
-      {props.editable ?? false
-        ? <EditableInput text={props.src} label={props.label} editable onChange={props.onChange} />
+      {props.editable
+        ? <EditableInput label={props.label} text={props.text} editable onChange={props.onChange} />
         : (
-            <>
-              {!props.src
-                ? <Text text="" />
-                : (
-                    <Button type="button" variant="ghost" size="icon" shape={props.rounded ? "pill" : "row"} class="ml-2 size-5 shrink-0 overflow-hidden bg-background/40 p-0 [&_svg:not([class*='size-'])]:size-3" title={props.src} onClick={() => window.open(props.src, "_blank")}>
-                      <ProxiedImage class="size-full object-cover" src={props.src} alt={props.alt} />
-                    </Button>
-                  )}
-            </>
+            <Button type="button" variant="ghost" size="icon" class="ml-2 size-5 shrink-0 overflow-hidden bg-background/40 p-0" title={props.text} onClick={() => window.open(props.text, "_blank")}>
+              <ProxiedImage class="size-full object-cover" src={props.text} alt={props.alt} />
+            </Button>
           )}
     </>
   )
-}
-interface NumberInputProps {
-  label: string
-  num?: number
-  editable?: boolean
-  max?: number
-  min?: number
-  onChange?: (value: number) => void
-}
-export function NumberInput(props: NumberInputProps) {
-  const handleChange = (val: number) => {
-    const newValue = Math.max(props.min ?? -Infinity, Math.min(props.max ?? Infinity, val))
-    props.onChange?.(newValue)
-  }
-  return <>{!props.editable ? <Text text={(props.num ?? 0).toString()} /> : (<Input aria-label={props.label} type="number" variant="inline" value={props.num ?? 0} onValueChange={value => handleChange(Number(value))} min={props.min ?? -Infinity} max={props.max ?? Infinity} onClick={e => e.stopPropagation()} />)}</>
 }
 export function Text(props: {
   text: string
@@ -106,7 +91,7 @@ export function Info(props: ParentProps<{ label: string, description?: string }>
   const description = createMemo(() => props.description?.trim())
   return (
     <div class="mb-1 flex min-h-(--control-inline) w-full items-center gap-3 last:mb-0">
-      <span class="flex w-1/4 shrink-0 items-center gap-2 text-sm leading-5 wrap-anywhere text-muted-foreground">
+      <span class="flex w-1/4 min-w-[min(38%,6em)] shrink-0 items-center gap-2 text-sm leading-5 wrap-anywhere text-muted-foreground">
         {props.label}
         {description() && (
           <HoverCard>

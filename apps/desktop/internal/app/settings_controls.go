@@ -27,8 +27,6 @@ func settingsButtonRow() ui.Element {
 		s.Padding(0, settingsRowInset-uiSpacing), s.Gap(uiInsetPanel), s.Radius(settingsGroupRadius-uiSpacing), settingsControlFill(false))
 }
 
-var settingsLinkIcon = settingsIcon(`<path d="M6 18 18 6M7 6h11v11"/>`)
-
 func settingsLink(label, url string, filled bool) ui.Element {
 	c := ui.Current()
 	link := ui.ButtonBase().FocusRing(false).Label(label).
@@ -36,7 +34,7 @@ func settingsLink(label, url string, filled bool) ui.Element {
 		OnClick(func() { c.OpenURL(url) })
 	settingsButtonSurface(link, filled).Children(func() {
 		ui.Text(label).Style(s.FontSize(settingsTextSize(12)), s.FontWeight(500), s.SingleLine(true))
-		ui.Icon(settingsLinkIcon).Style(s.Width(14), s.Height(14))
+		ui.Icon(phArrowSquareOut).Style(s.Width(14), s.Height(14))
 	})
 	return link
 }

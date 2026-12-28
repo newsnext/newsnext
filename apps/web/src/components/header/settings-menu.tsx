@@ -1,10 +1,10 @@
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from "@newsnext/ui/components/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
+import { PhArrowClockwise, PhGear, PhMonitor } from "@newsnext/ui/components/icons"
 import { useI18n } from "@/hooks/use-i18n"
 import { getDaemonBackend, isLoopbackDaemon } from "@/lib/daemon"
 import { openSettings } from "@/lib/settings/navigation"
-import { PhArrowCircleLeft, PhGear, PhMonitor } from "../icons/ph"
 
 function SettingsIcon(props: { pending: boolean }) {
   return (
@@ -37,9 +37,9 @@ export function SettingsMenu(props: { onSwitch?: () => void, onRefresh?: () => v
           <div class="break-all text-sm">{address}</div>
           <DialogDescription>{i18n.t("settingsOnHost")}</DialogDescription>
           <DialogFooter class="mt-2">
-            {props.onRefresh && <DialogClose type="button" class={buttonClassName()} onClick={props.onRefresh}>{i18n.t("refresh")}</DialogClose>}
+            <DialogClose type="button" class={buttonClassName({ variant: "ghost", class: "hover:bg-foreground/5" })}>{i18n.t("close")}</DialogClose>
+            {props.onRefresh && <DialogClose type="button" class={buttonClassName({ variant: props.onSwitch ? "secondary" : "default" })} onClick={props.onRefresh}>{i18n.t("refresh")}</DialogClose>}
             {props.onSwitch && <Button onClick={props.onSwitch}>{i18n.t("backendSwitch")}</Button>}
-            <DialogClose type="button" class={buttonClassName({ variant: "secondary" })}>{i18n.t("close")}</DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -60,7 +60,7 @@ export function SettingsMenu(props: { onSwitch?: () => void, onRefresh?: () => v
       <DropdownMenuContent align="end">
         {props.onRefresh && (
           <DropdownMenuItem onSelect={props.onRefresh}>
-            <PhArrowCircleLeft class="rotate-90" />
+            <PhArrowClockwise />
             {i18n.t("refresh")}
           </DropdownMenuItem>
         )}

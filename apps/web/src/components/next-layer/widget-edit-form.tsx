@@ -4,12 +4,12 @@ import type { LocalWidgetManifest } from "./catalog/widget-manifest"
 import { Button, buttonClassName } from "@newsnext/ui/components/button"
 import { CommandDialogContent } from "@newsnext/ui/components/command"
 import { Dialog, DialogClose, DialogTrigger } from "@newsnext/ui/components/dialog"
+import { PhCheck, PhCircleDashed, PhMagnifyingGlass } from "@newsnext/ui/components/icons"
 import { isEqual } from "es-toolkit"
 import { createMemo, createSignal, For } from "solid-js"
 import { CardMetadataSettings } from "@/components/card-shell/settings/metadata-settings"
 import { ParameterSettings } from "@/components/card-shell/settings/parameter-settings"
 import { CardPermissions } from "@/components/card-shell/settings/permissions"
-import { PhCheck, PhCircleDashed, PhMagnifyingGlass } from "@/components/icons/ph"
 import { LiveCardSearchPanel } from "@/components/search"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
@@ -26,7 +26,6 @@ interface WidgetEditFormProps {
 }
 
 export function WidgetEditForm(props: WidgetEditFormProps) {
-  const i18n = useI18n()
   const save = async (patch: Parameters<typeof actions.liveWidget.configure>[0]["patch"]) => {
     await actions.liveWidget.configure({ liveWidgetId: props.target.id, patch })
   }
@@ -43,8 +42,8 @@ export function WidgetEditForm(props: WidgetEditFormProps) {
       <CardMetadataSettings
         widget
         liveCardPreset={!!props.widget.view}
-        displayTitle={i18n.t("widgetDisplay")}
         metadata={props.metadata}
+        defaults={{ title: props.widget.title, color: props.widget.color, presentation: props.widget.view?.presentation, badge: "", icon: "", desc: "", home: "" }}
         onPreviewMetadataChange={props.onPreviewMetadataChange}
         onReset={() => save({ metadata: null })}
         onSave={metadata => save({ metadata })}

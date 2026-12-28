@@ -1,6 +1,6 @@
 import { Button } from "@newsnext/ui/components/button"
 import { Checkbox } from "@newsnext/ui/components/checkbox"
-import { PhCheckIcon, PhMagnifyingGlassIcon } from "@newsnext/ui/components/icons"
+import { PhCheck, PhMagnifyingGlass } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupText, InputGroupTextarea } from "@newsnext/ui/components/input-group"
 import { RadioGroup, RadioGroupItem } from "@newsnext/ui/components/radio-group"
@@ -50,7 +50,7 @@ export function InputGroups() {
             {state => (
               <State title={state}>
                 <InputGroup>
-                  <InputGroupAddon><PhMagnifyingGlassIcon /></InputGroupAddon>
+                  <InputGroupAddon><PhMagnifyingGlass /></InputGroupAddon>
                   <InputGroupInput aria-label={`${state} search`} placeholder="Search sources…" defaultValue={state === "Empty" ? "" : "Design"} aria-invalid={state === "Invalid" ? "true" : undefined} disabled={state === "Disabled"} />
                   <InputGroupAddon align="inline-end"><InputGroupButton disabled={state === "Disabled"}>Search</InputGroupButton></InputGroupAddon>
                 </InputGroup>
@@ -229,7 +229,7 @@ function ListSample(props: { query?: string, selected?: number, reversed?: boole
           renderItem={item => (
             <button type="button" aria-pressed={selected() === item().id ? "true" : "false"} class="flex h-13 w-full items-center justify-between gap-3 px-4 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted aria-pressed:bg-muted" onClick={() => setSelected(item().id)}>
               <span>{item().title}</span>
-              {selected() === item().id && <PhCheckIcon class="size-4" />}
+              {selected() === item().id && <PhCheck class="size-4" />}
             </button>
           )}
         />

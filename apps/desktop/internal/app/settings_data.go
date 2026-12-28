@@ -22,15 +22,13 @@ func (settings *nativeSettings) dataView() {
 	})
 }
 
-var settingsConfirmIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>`)
-
 func settingsResetRow(confirm func()) {
 	ui.Row().Key("clearAllData").Style(s.Width(s.Fill), s.Padding(settingsRowInset), s.Gap(settingsRowInset)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(uiSpacing)).Children(func() {
 			settingsLabel(settingsText("clearAllData"))
 			ui.Text(settingsText("clearDataDescription")).Style(s.Width(s.Fill), s.FontSize(settingsTextSize(12)), s.TextColor(settingsInk(settingsInkTextMuted)))
 		})
-		settingsConfirmAction("resetAction", "confirmClear", settingsResetIcon, confirm)
+		settingsConfirmAction("resetAction", "confirmClear", phArrowCounterClockwise, confirm)
 	})
 }
 
@@ -55,7 +53,7 @@ func settingsConfirmAction(action, confirmation string, icon *ui.SVG, confirm fu
 		ui.Show(func() bool { return armed.Get() || icon != nil }, func() {
 			ui.Icon(func() *ui.SVG {
 				if armed.Get() {
-					return settingsConfirmIcon
+					return phCheckCircle
 				}
 				return icon
 			}).Style(s.Width(14), s.Height(14))

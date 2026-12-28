@@ -1,8 +1,8 @@
 import type { ComponentProps, JSX } from "@solidjs/web"
 import { Button } from "@newsnext/ui/components/button"
+import { PhCheckCircle } from "@newsnext/ui/components/icons"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createEffect, createMemo, createSignal, omit } from "solid-js"
-import { PhCheckCircle } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 
 interface BaseConfirmDestructiveButtonProps extends Omit<ComponentProps<typeof Button>, "children" | "onBlur" | "onClick" | "variant"> {

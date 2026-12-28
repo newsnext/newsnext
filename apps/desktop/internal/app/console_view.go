@@ -9,17 +9,6 @@ import (
 	"newsnext/desktop/internal/app/locales"
 )
 
-var (
-	consoleFilter  = settingsIcon(`<path d="M3 6h18M6 12h12M10 18h4"/>`)
-	consoleDismiss = settingsIcon(`<path d="m6 6 12 12M18 6 6 18"/>`)
-	consoleUp      = settingsIcon(`<path d="m6 15 6-6 6 6"/>`)
-	consoleDown    = settingsIcon(`<path d="m6 9 6 6 6-6"/>`)
-	consoleRight   = settingsIcon(`<path d="m9 6 6 6-6 6"/>`)
-	consoleCopy    = settingsIcon(`<rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/>`)
-	consoleClear   = settingsIcon(`<path d="M3 6h18M9 6V3h6v3m4 0-1 13q0 2-2 2H8q-2 0-2-2L5 6m5 4v7m4-7v7"/>`)
-	consoleSend    = settingsIcon(`<path d="M12 19V5m-6 6 6-6 6 6"/>`)
-)
-
 func consoleTool(icon *ui.SVG, label string, action func()) ui.Element {
 	b := ui.ButtonBase().Style(s.Width(28), s.Height(28), s.Radius(14), s.Padding(0)).Label(label).Tooltip(label).OnClick(action).FocusRing(false)
 	settingsButtonSurface(b, false).Children(func() { ui.Icon(icon).Style(s.Width(16), s.Height(16)) })
@@ -44,16 +33,16 @@ func (c *nativeConsole) header(move func(int), toggleFilter func()) {
 		ui.Text(locales.ConsoleTitle).Style(s.FontSize(settingsTextSize(15)), s.FontWeight(600), s.TextColor(settingsInk(settingsInkTextPrimary)))
 		ui.Spacer()
 		ui.Show(c.disconnected.Get, func() {
-			consoleTool(settingsResetIcon, locales.ConsoleReconnect(), func() { c.disconnected.Set(false); go c.follow() })
+			consoleTool(phArrowClockwise, locales.ConsoleReconnect(), func() { c.disconnected.Set(false); go c.follow() })
 		})
-		consoleTool(consoleFilter, locales.ConsoleFilter(), toggleFilter)
-		consoleTool(consoleUp, locales.ConsolePrevious(), func() { move(-1) }).Disabled(func() bool { return c.selectedIndex() <= 0 })
-		consoleTool(consoleDown, locales.ConsoleNext(), func() { move(1) }).Disabled(func() bool { return c.selectedIndex() >= len(c.shown())-1 })
+		consoleTool(phFunnelSimple, locales.ConsoleFilter(), toggleFilter)
+		consoleTool(phCaretUp, locales.ConsolePrevious(), func() { move(-1) }).Disabled(func() bool { return c.selectedIndex() <= 0 })
+		consoleTool(phCaretDown, locales.ConsoleNext(), func() { move(1) }).Disabled(func() bool { return c.selectedIndex() >= len(c.shown())-1 })
 		ui.Box().Style(s.Width(1), s.Height(14), s.Background(settingsInk(settingsInkEdge)))
-		consoleTool(consoleCopy, locales.ConsoleCopy(), func() {
+		consoleTool(phCopy, locales.ConsoleCopy(), func() {
 			ctx.WriteClipboard(c.copyBlocks())
 		}).Disabled(func() bool { return c.selectedIndex() < 0 })
-		consoleTool(consoleClear, locales.ConsoleClear(), func() { c.reveal.Set(0); c.selectOne(0); c.blocks.Set(nil) })
+		consoleTool(phTrash, locales.ConsoleClear(), func() { c.reveal.Set(0); c.selectOne(0); c.blocks.Set(nil) })
 	})
 }
 
@@ -168,7 +157,7 @@ func (c *nativeConsole) filters(closeFilter func()) *ui.TextInputElement {
 		settingsPicker("consoleLevel", c.level.Get, func() []settingsChoice {
 			return []settingsChoice{{"all", locales.ConsoleAll(), false}, {"eval", "Eval", false}, {"error", "Error", false}, {"warn", "Warn", false}, {"info", "Info", false}, {"debug", "Debug", false}, {"trace", "Trace", false}}
 		}, c.level.Set)
-		consoleTool(consoleDismiss, locales.ConsoleFilterClose(), closeFilter)
+		consoleTool(phX, locales.ConsoleFilterClose(), closeFilter)
 	})
 	return search
 }
@@ -182,7 +171,7 @@ func (c *nativeConsole) prompt(move func(int), submit func()) *ui.TextAreaElemen
 	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(uiInsetPanel, settingsPageInset, settingsPageInset), s.Gap(uiSpacing)).Children(func() {
 		box.view()
 		ui.Row().Style(s.Width(s.Fill), s.MinHeight(28+2*uiInsetPanel), s.Padding(uiInsetPanel), s.Gap(uiInsetPanel), s.Radius(14+uiInsetPanel), s.Background(settingsInk(settingsInkControl))).Children(func() {
-			ui.Icon(consoleRight).Style(s.Width(16), s.Height(16), s.TextColor(settingsInk(settingsInkTextMuted)))
+			ui.Icon(phCaretRight).Style(s.Width(16), s.Height(16), s.TextColor(settingsInk(settingsInkTextMuted)))
 			field = ui.TextAreaBase(c.input).Lines(1, 5).OnTextKey(func(k ui.TextKey) bool {
 				if box.key(k) {
 					return true
@@ -230,7 +219,7 @@ func (c *nativeConsole) prompt(move func(int), submit func()) *ui.TextAreaElemen
 				}
 				return ctx.Theme().Accent
 			})).Disabled(disabled).OnClick(submit).Label(locales.ConsoleRun()).Tooltip(locales.ConsoleRun()).Children(func() {
-				ui.Icon(consoleSend).Style(s.Width(17), s.Height(17), s.TextColor(func() s.Color {
+				ui.Icon(phArrowUp).Style(s.Width(17), s.Height(17), s.TextColor(func() s.Color {
 					if disabled() {
 						return settingsInkForTheme(ctx.Theme(), settingsInkTextBody)
 					}
@@ -276,9 +265,9 @@ func (c *nativeConsole) renderRow(r consoleRow, row ui.ListRow, bodies consoleBo
 			settingsButtonSurface(b, false).Children(func() {
 				ui.Icon(func() *ui.SVG {
 					if r.collapsed() {
-						return consoleRight
+						return phCaretRight
 					}
-					return consoleDown
+					return phCaretDown
 				}).Style(s.Width(14), s.Height(14))
 			})
 		} else {

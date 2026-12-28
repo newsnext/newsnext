@@ -1,6 +1,6 @@
 import type { ComponentProps, JSX } from "@solidjs/web"
 import { ContentDialogContent, DialogDescription, DialogTitle } from "@newsnext/ui/components/dialog"
-import { PhMagnifyingGlassIcon as MagnifyingGlassIcon } from "@newsnext/ui/components/icons"
+import { PhMagnifyingGlass } from "@newsnext/ui/components/icons"
 import { InputGroup, InputGroupAddon } from "@newsnext/ui/components/input-group"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { overlayScrollbarsRef } from "@newsnext/ui/hooks/use-overlay-scrollbars"
@@ -43,7 +43,7 @@ export function CommandInput(props: CommandInputProps) {
       <InputGroup class={props.inputGroupClassName}>
         <CommandInputPrimitive class={cn("w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50", props.class)} {...rest} />
         <InputGroupAddon>
-          <MagnifyingGlassIcon class="size-4 shrink-0 opacity-50" />
+          <PhMagnifyingGlass class="size-4 shrink-0 opacity-50" />
         </InputGroupAddon>
       </InputGroup>
     </div>
@@ -123,7 +123,7 @@ export function CommandDialogContent(props: {
   return (
     <ContentDialogContent
       initialFocus={isMobileSearch() ? "content" : "auto"}
-      class={cn("curve-command dialog-elevation overflow-visible h-[min(31.75rem,calc(100dvh-2rem))] max-sm:h-[calc(100dvh-2rem)] sm:max-w-lg sm:has-[[data-slot=command-preview]]:max-w-[50.5rem]", hidden())}
+      class={cn("curve-command dialog-elevation overflow-visible h-[min(31.75rem,calc(100dvh-2rem))] max-sm:h-[calc(100dvh-2rem)] sm:max-w-lg sm:has-[[data-slot=command-preview]]:max-w-[min(50.5rem,calc(100%-2rem))]", hidden())}
       overlayClassName={hidden()}
       variant="bare"
       surfaceClassName="isolate p-(--inset-command)"
@@ -132,7 +132,7 @@ export function CommandDialogContent(props: {
       <SquircleBox aria-hidden="true" radius="command" class="pointer-events-none absolute inset-0 -z-10 bg-background dialog-surface zenith-theme-400/30" />
       <DialogTitle class="sr-only">{props.title}</DialogTitle>
       {props.description && <DialogDescription class="sr-only">{props.description}</DialogDescription>}
-      <div class="grid min-h-0 min-w-0 grid-flow-col auto-cols-[minmax(0,25rem)] grid-cols-1 grid-rows-1 max-sm:grid-flow-row max-sm:auto-rows-[minmax(0,60%)]">
+      <div class="grid min-h-0 min-w-0 grid-flow-col auto-cols-fr grid-cols-1 grid-rows-1 max-sm:flex max-sm:flex-col">
         {props.children}
       </div>
     </ContentDialogContent>
@@ -145,35 +145,46 @@ export function CommandPanel(props: {
   highlightOnHover?: boolean
   multiselectable?: boolean
   empty?: JSX.Element
+  inputAction?: JSX.Element
+  previewOpen?: boolean
+  onInputFocus?: () => void
   children: JSX.Element
   footer?: JSX.Element
 }) {
   return (
-    <div class="flex min-h-0 min-w-0 flex-col">
-      <Command class="relative min-h-0 min-w-0 flex-1 gap-0 rounded-none bg-transparent p-0" highlightOnHover={props.highlightOnHover}>
-        <CommandInput autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent px-(--inset-panel) transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+    <div class="flex min-h-0 min-w-0 flex-col max-sm:contents">
+      <Command class={cn("relative min-h-0 min-w-0 flex-1 gap-0 rounded-none bg-transparent p-0", props.previewOpen && "max-sm:h-auto max-sm:flex-none")} highlightOnHover={props.highlightOnHover}>
+        <div class="flex shrink-0 items-center">
+          <CommandInput wrapperClassName="min-w-0 flex-1" onFocus={props.onInputFocus} autofocus={!isMobileSearch()} aria-label={props.label} placeholder={props.placeholder ?? props.label} inputGroupClassName="h-12 gap-2 rounded-none border-0 bg-transparent px-(--inset-panel) transition-none has-[>:is(input,textarea):focus-visible]:ring-0" class="placeholder:text-foreground/50" />
+          {props.inputAction}
+        </div>
         <CommandList
           aria-multiselectable={props.multiselectable ? "true" : undefined}
-          class="min-h-0 max-h-none flex-1 p-(--inset-panel)"
+          class={cn("min-h-0 max-h-none flex-1 p-(--inset-panel)", props.previewOpen && "max-sm:hidden")}
           onClick={(event) => {
             if (!(event.target instanceof Element) || !event.target.closest("[role=option]:not([data-disabled])") || !isMobileSearch()) return
             event.currentTarget.closest<HTMLElement>("[role=dialog]")?.focus({ preventScroll: true })
           }}
         >
           {props.children}
-          {props.empty && <CommandEmpty class="flex h-full min-h-32 flex-col items-center justify-center gap-1 px-6 text-center font-medium text-foreground">{props.empty}</CommandEmpty>}
+          {props.empty && (
+            <CommandEmpty class="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
+              <PhMagnifyingGlass class="size-6 opacity-60" />
+              {props.empty}
+            </CommandEmpty>
+          )}
         </CommandList>
         {/* Paint the edge fade over the results without masking the scrolling layer. */}
         <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-12 bottom-0 bg-[linear-gradient(color-mix(in_srgb,var(--color-theme-400)_3.5%,var(--background)),transparent_0.5rem,transparent_calc(100%_-_0.5rem),var(--background))]" />
       </Command>
-      {props.footer}
+      <div class="order-last flex shrink-0 flex-col empty:hidden">{props.footer}</div>
     </div>
   )
 }
 
-export function CommandPreview(props: { label: string, children: JSX.Element }) {
+export function CommandPreview(props: { label: string, hidden?: boolean, children: JSX.Element }) {
   return (
-    <aside data-slot="command-preview" aria-label={props.label} class="min-h-0 min-w-0 overflow-hidden">
+    <aside data-slot="command-preview" aria-label={props.label} hidden={props.hidden} class="min-h-0 min-w-0 flex-1 overflow-hidden">
       {props.children}
     </aside>
   )

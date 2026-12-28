@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web"
 import type { NewsItem } from "@/types/feed"
+import { PhArrowFatUp, PhChatCircle, PhEye, PhHeart, PhRepeat, PhStar } from "@newsnext/ui/components/icons"
 import { cn } from "@newsnext/ui/lib/utils"
 import { createMemo } from "solid-js"
-import { PhArrowFatUp, PhChatCircle, PhEye, PhHeart, PhRepeat, PhStar } from "../icons/ph"
 
 const compactNumberFormatter = new Intl.NumberFormat("en-US", {
   notation: "compact",

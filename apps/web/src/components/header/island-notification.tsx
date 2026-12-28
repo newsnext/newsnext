@@ -1,8 +1,8 @@
 import type { JSX } from "@solidjs/web"
 import type { HeaderNotification } from "./notification"
 import { Button } from "@newsnext/ui/components/button"
+import { PhArrowCircleLeft, PhCheckCircle, PhInfo, PhWarningCircle } from "@newsnext/ui/components/icons"
 import { dynamic } from "@solidjs/web"
-import { PhArrowCircleLeft, PhCheckCircle, PhInfo, PhWarningCircle } from "../icons/ph"
 
 const icons = { default: PhInfo, update: PhArrowCircleLeft, success: PhCheckCircle, error: PhWarningCircle }
 const colors = { default: "text-theme-400", update: "rotate-90 text-theme-500", success: "text-green-500", error: "text-destructive" }

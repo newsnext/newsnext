@@ -32,7 +32,6 @@ import { NewsItemAnnotation } from "@/components/live-card/news-item-annotation"
 import { NewsItemLink } from "@/components/live-card/news-item-row"
 import { ItemPreviewDialog } from "@/components/preview/item-preview"
 import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
-import { useFeedParams } from "@/hooks/use-feed-params"
 import { useHotkey, useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
 import { displayQuery } from "@/lib/display-query"
@@ -869,41 +868,86 @@ describe("solid presentation contracts", () => {
     expect(state.value).toBe("b")
     expect(trigger.textContent).toContain("Beta")
   })
-  it("keeps parameter drafts through unrelated metadata changes and resets external values", async () => {
-    const [state, setState] = createStore({ unrelated: 0, initial: { limit: 5 } })
-    const schema = { limit: { type: "number" as const, title: "Limit", default: 10 } }
-    function Form() {
-      const model = useFeedParams({ get params() {
-        void state.unrelated
-        return schema
-      }, get initialValues() {
-        return state.initial
-      } })
-      return (
-        <>
-          <input value={String(model.draftParams.limit)} onInput={event => model.updateDraftParam("limit", Number(event.currentTarget.value))} />
-          <output>{String(model.isDirty)}</output>
-        </>
-      )
-    }
-    const root = mount(() => <Context><Form /></Context>)
+  it("merges untouched fields and cancels edits against the latest saved parameters", async () => {
+    const [state, setState] = createStore({ limit: 5, label: "first", selection: ["a"] })
+    const schema = { limit: { type: "number" as const, title: "Limit", default: 10 }, label: { type: "text" as const, title: "Label", default: "" } }
+    const root = mount(() => <Context><ParameterSettings params={schema} initialValues={state} onSave={vi.fn()} onReset={vi.fn()} /></Context>)
+    const edit = () => root.querySelector<HTMLButtonElement>("button[title='Edit parameters']")!.click()
+    const field = (label: string) => root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
     await settle()
-    const input = root.querySelector("input")!
+    edit()
+    await settle()
+    const input = field("Limit")
     input.value = "17"
     input.dispatchEvent(new Event("input", { bubbles: true }))
     await settle()
-    expect(root.querySelector("output")?.textContent).toBe("true")
     setState((d) => {
-      d.unrelated++
+      d.selection.push("b")
     })
     await settle()
+    expect(field("Limit")).toBe(input)
     expect(input.value).toBe("17")
     setState((d) => {
-      d.initial.limit = 8
+      d.limit = 8
+      d.label = "second"
     })
     await settle()
-    expect(input.value).toBe("8")
-    expect(root.querySelector("output")?.textContent).toBe("false")
+    expect(field("Limit").value).toBe("17")
+    expect(field("Label").value).toBe("second")
+    const save = () => root.querySelector<HTMLButtonElement>("button[aria-label='Save']")!
+    expect(save().disabled).toBe(false)
+    Array.from(root.querySelectorAll("button")).find(button => button.textContent === "Cancel")!.click()
+    await settle()
+    edit()
+    await settle()
+    expect(field("Limit").value).toBe("8")
+    expect(save().disabled).toBe(true)
+  })
+  it("keeps unfinished numbers and reset previews local until save", async () => {
+    const onSave = vi.fn()
+    const onReset = vi.fn()
+    const schema = { count: { type: "number" as const, title: "Count", default: 10, min: 0, max: 100 } }
+    const root = mount(() => <Context><ParameterSettings params={schema} initialValues={{ count: 20 }} onSave={onSave} onReset={onReset} /></Context>)
+    await settle()
+    const button = (label: string) => [...root.querySelectorAll("button")].find(node => node.textContent === label || node.getAttribute("aria-label") === label)!
+    const enter = async (value: string) => {
+      const input = root.querySelector("input")!
+      input.value = value
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      await settle()
+      expect(input.value).toBe(value)
+    }
+    button("Edit").click()
+    await settle()
+    expect(button("Save").disabled).toBe(true)
+    await enter("")
+    expect(button("Save").disabled).toBe(true)
+    expect(root.querySelector("[role=alert]")?.textContent).toBe("Enter a number")
+    await enter("105")
+    expect(button("Save").disabled).toBe(true)
+    expect(root.querySelector("[role=alert]")?.textContent).toBe("Maximum 100")
+    await enter("20")
+    expect(button("Save").disabled).toBe(true)
+    await enter("5")
+    expect(button("Save").disabled).toBe(false)
+    button("Reset").click()
+    await settle()
+    expect(root.textContent).toContain("10")
+    expect(onReset).not.toHaveBeenCalled()
+    button("Undo reset").click()
+    await settle()
+    expect(root.querySelector("input")!.value).toBe("5")
+    button("Save").click()
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ count: 5 }))
+    await settle()
+    button("Edit").click()
+    await settle()
+    button("Reset").click()
+    await settle()
+    button("Cancel").click()
+    await settle()
+    expect(root.textContent).toContain("5")
+    expect(onReset).not.toHaveBeenCalled()
   })
   it("keeps parameter input nodes and focus while validation and draft values change", async () => {
     const schema = { limit: { type: "number" as const, title: "Limit", default: 5, min: 0 } }

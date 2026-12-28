@@ -1,8 +1,8 @@
 import type { ComponentProps } from "@solidjs/web"
 import type { BoardItemTarget } from "@/lib/board/board-item"
 import { Button } from "@newsnext/ui/components/button"
+import { PhArrowClockwise, PhCheck, PhCopy } from "@newsnext/ui/components/icons"
 import { createEffect, createSignal, createUniqueId, Show } from "solid-js"
-import { PhArrowCounterClockwiseDuotone, PhCheck } from "@/components/icons/ph"
 import { useI18n } from "@/hooks/use-i18n"
 import { copyText } from "@/lib/clipboard"
 
@@ -52,7 +52,7 @@ export function CardBackFooter(props: CardRefreshProps & { definitionId: string,
               onClick={() => void props.refresh?.refetch()}
             >
               {updated()}
-              <PhArrowCounterClockwiseDuotone class={props.active && props.refresh.isFetching ? "motion-safe:animate-spin [animation-direction:reverse]" : undefined} />
+              <PhArrowClockwise class={props.active && props.refresh.isFetching ? "motion-safe:animate-spin" : undefined} />
             </FooterButton>
           )
         : props.updatedAt !== undefined && <div class="px-2 py-1 text-xs text-muted-foreground">{updated()}</div>}
@@ -94,10 +94,7 @@ function CardId(props: { definitionId: string, target: BoardItemTarget }) {
                 </>
               )
             : (
-                <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-                  <rect x="8" y="8" width="13" height="13" rx="3" />
-                  <path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2" />
-                </svg>
+                <PhCopy class="size-4" />
               )}
       </span>
     </FooterButton>

@@ -1,11 +1,11 @@
 import { Button } from "@newsnext/ui/components/button"
 import { Card } from "@newsnext/ui/components/card"
+import { PhInfo, PhMonitor, PhWarningCircle } from "@newsnext/ui/components/icons"
 import { Input } from "@newsnext/ui/components/input"
 import { createSignal, Show } from "solid-js"
 import { localWebFallback } from "@/lib/backend"
 import { i18next } from "@/lib/i18n"
 import { renderPersistentSolidRoot } from "@/lib/solid-root"
-import { PhInfoDuotone, PhMonitor, PhWarningCircle } from "@/components/icons/ph"
 
 interface ConnectProps {
   connect: (address: string) => Promise<void>
@@ -81,7 +81,7 @@ function Connect(props: ConnectProps) {
               keyed
               fallback={(
                 <p class="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-                  <PhInfoDuotone class="size-4 translate-y-1/8 shrink-0" />
+                  <PhInfo class="size-4 translate-y-1/8 shrink-0" />
                   {t("backendHelp")}
                 </p>
               )}

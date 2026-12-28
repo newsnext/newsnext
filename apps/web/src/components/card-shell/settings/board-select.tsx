@@ -1,7 +1,7 @@
 import type { BoardItemTarget } from "@/lib/board/board-item"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
+import { PhCaretDown } from "@newsnext/ui/components/icons"
 import { For } from "solid-js"
-import { PhCaretDown } from "@/components/icons/ph"
 import { useAsyncAction } from "@/hooks/use-async-action"
 import { useI18n } from "@/hooks/use-i18n"
 import { applicationData } from "@/store/board"

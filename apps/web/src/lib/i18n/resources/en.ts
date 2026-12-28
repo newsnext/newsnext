@@ -84,7 +84,7 @@ export const en = {
   searchDescription: "Find and open LiveCards from all boards.",
   deselectLiveCard: "Deselect {{card}}",
   searchLiveCards: "Search LiveCards",
-  searchPlaceholder: "Search by LiveCard, source, or board",
+  searchPlaceholder: "LiveCard, source, or board",
   settings: "Settings",
   blocking: "Blocked words",
   allItemsBlocked: "All items are hidden by your rules.",
@@ -140,6 +140,10 @@ export const en = {
   refresh: "Refresh",
   refreshFeed: "Refresh source",
   reset: "Reset",
+  undoReset: "Undo reset",
+  saveToReset: "Save to restore defaults",
+  previewCard: "Preview",
+  backToResults: "Results",
   save: "Save",
   widgetIconUrl: "Widget icon URL",
   widgetPresentation: "Display mode",
@@ -218,7 +222,9 @@ export const en = {
   notFound: "Not Found",
   nextLayerTitle: "Next Layer",
   radarTitle: "Radar",
-  invalidFeedParameters: "Invalid source parameters",
+  enterNumber: "Enter a number",
+  numberMin: "Minimum {{min}}",
+  numberMax: "Maximum {{max}}",
 } as const
 type MessageKey = keyof typeof en
 export type Messages = Record<MessageKey, string>

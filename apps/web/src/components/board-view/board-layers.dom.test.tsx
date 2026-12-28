@@ -513,7 +513,7 @@ async function openCardPicker(slot: HTMLElement, count: number, mobile: boolean)
   const input = dialog.querySelector<HTMLInputElement>("input[aria-label=searchLiveCards]")!
   const follow = dialog.querySelector<HTMLButtonElement>("button[aria-pressed]")!
   const preview = dialog.querySelector<HTMLElement>("[data-slot=command-preview]")!
-  await vi.waitFor(() => expect(preview.childElementCount).toBe(1))
+  await vi.waitFor(() => expect(preview.childElementCount).toBe(mobile ? 0 : 1))
   await vi.waitFor(() => expect(document.activeElement === (mobile ? dialog : input)).toBe(true))
   const search = (text: string) => {
     input.value = text
@@ -784,7 +784,21 @@ it("retains a Widget parameter edit across flips, selection changes and failed s
   flush()
   expect(owner().value).toBe("bob")
   expect(slot().querySelector("[role=alert]")).toBeNull()
-  action("reset").click()
+  button("reset")!.click()
+  flush()
+  expect(probe.configureWidget).toHaveBeenCalledOnce()
+  expect(owner()).toBeNull()
+  button("undoReset")!.click()
+  flush()
+  expect(owner().value).toBe("bob")
+  button("reset")!.click()
+  flush()
+  probe.configureWidget.mockRejectedValueOnce(new Error("Reset failed"))
+  action("save").click()
+  await vi.waitFor(() => expect(slot().querySelector("[role=alert]")?.textContent).toBe("Reset failed"))
+  expect(button("undoReset")).not.toBeNull()
+  expect(owner()).toBeNull()
+  action("save").click()
   await vi.waitFor(() => expect(button("editParameters")).not.toBeNull())
   expect(probe.configureWidget).toHaveBeenLastCalledWith({ liveWidgetId: "shared", patch: { params: { owner: null, tags: null } } })
 })
@@ -816,7 +830,10 @@ it("keeps a saved LiveCard's parameter and metadata actions separate from the sa
     await vi.waitFor(() => expect(button(section)).not.toBeNull())
     button(section)!.click()
     flush()
-    action("reset").click()
+    button("reset")!.click()
+    flush()
+    expect(section === "editParameters" ? probe.resetParams : probe.resetMetadata).not.toHaveBeenCalled()
+    action("save").click()
     await vi.waitFor(() => expect(button(section)).not.toBeNull())
   }
   await edit("editParameters", "Owner", "carol")

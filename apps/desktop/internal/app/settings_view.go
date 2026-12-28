@@ -27,24 +27,18 @@ func settingsTextSize(size float32) func() float32 {
 	return func() float32 { return c.Theme().Rem(size / settingsBaseFontSize) }
 }
 
-func settingsIcon(path string) *ui.SVG {
-	return ui.MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">` + path + `</svg>`))
-}
-
-var settingsBrowserIcon = settingsIcon(`<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M6 6.5h.01M9 6.5h.01"/>`)
-
 var settingsTabs = [...]settingsTab{
-	{id: "general", icon: settingsIcon(`<path d="M10 2.5h4l.7 2.3 1.8 1 2.4-.5 2 3.4-1.7 1.9v2.8l1.7 1.9-2 3.4-2.4-.5-1.8 1-.7 2.3h-4l-.7-2.3-1.8-1-2.4.5-2-3.4 1.7-1.9v-2.8L3.1 8.7l2-3.4 2.4.5 1.8-1Z"/><circle cx="12" cy="12" r="3.3"/>`)},
-	{id: "appearance", icon: settingsIcon(`<path d="M12 2.5a9.5 9.5 0 0 0 0 19c1.9 0 2.4-1.6 1.5-3.1-1.1-1.9.1-3.9 2.3-3.9H18c2.1 0 3.5-1.6 3.5-3.7C21.5 6.2 17 2.5 12 2.5Z"/><g fill="currentColor" stroke="none"><circle cx="6.8" cy="12" r="1.5"/><circle cx="9.1" cy="7.6" r="1.5"/><circle cx="14" cy="6.9" r="1.5"/><circle cx="17.5" cy="10.3" r="1.5"/></g>`)},
-	{id: "shortcuts", icon: settingsIcon(`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h.01M12 9h.01M17 9h.01M7 12h.01M12 12h.01M17 12h.01M8 15h8"/>`)},
-	{id: "blocking", icon: settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>`)},
+	{id: "general", icon: phGear},
+	{id: "appearance", icon: phPalette},
+	{id: "shortcuts", icon: phKeyboard},
+	{id: "blocking", icon: phProhibit},
 
-	{id: "webAccess", groupStart: true, icon: settingsIcon(`<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>`)},
-	{id: "browser", icon: settingsBrowserIcon},
-	{id: "data", icon: settingsIcon(`<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/>`)},
-	{id: "developer", icon: settingsIcon(`<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/>`)},
+	{id: "webAccess", groupStart: true, icon: phLink},
+	{id: "browser", icon: phBrowser},
+	{id: "data", icon: phDatabase},
+	{id: "developer", icon: phTerminalWindow},
 
-	{id: "about", groupStart: true, icon: settingsHelpIcon},
+	{id: "about", groupStart: true, icon: phInfo},
 }
 
 func (settings *nativeSettings) view() {
@@ -344,9 +338,6 @@ func settingsGroup(body func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Radius(settingsGroupRadius), s.Background(fill)).Children(body)
 }
 
-var settingsHelpIcon = settingsIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>`)
-var settingsResetIcon = settingsIcon(`<path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8M3 3v5h5"/>`)
-
 func settingsHelp(text func() string) {
 	settingsHelpAfter(text, nil)
 }
@@ -368,7 +359,7 @@ func settingsHelpPanel(text func() string, title *ui.Element, key string) {
 		ui.Show(func() bool { return text() != "" }, func() {
 			anchor := ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center))
 			anchor.Children(func() {
-				ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(settingsInk(settingsInkTextFaint)))
+				ui.Icon(phInfo).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(settingsInk(settingsInkTextFaint)))
 			})
 			ui.TooltipBase(anchor, text, func(panel ui.Element) {
 				size := panel.Size()
@@ -449,7 +440,7 @@ func settingsHelpPanel(text func() string, title *ui.Element, key string) {
 				})
 				ui.Row().Style(s.Width(s.Fill), s.Gap(uiInsetPanel), s.Reverse(expandLeft)).Children(func() {
 					// Keep the icon on the line nearest the trigger.
-					ui.Icon(settingsHelpIcon).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Dynamic(func() s.Attr {
+					ui.Icon(phInfo).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true), s.Dynamic(func() s.Attr {
 						if above() {
 							return s.Of(s.AlignSelf(s.End), s.Translate(0, bottomOverflow()))
 						}
@@ -589,7 +580,7 @@ func (settings *nativeSettings) shortcutsView() {
 					shortcutValue := value()
 					return shortcutValue != nil && *shortcutValue == shortcut.defaultValue
 				}).OnClick(func() { settings.patch("shortcuts", id, shortcut.defaultValue) })
-				settingsButtonSurface(reset, false).Children(func() { ui.Icon(settingsResetIcon).Style(s.Width(14), s.Height(14)) })
+				settingsButtonSurface(reset, false).Children(func() { ui.Icon(phArrowCounterClockwise).Style(s.Width(14), s.Height(14)) })
 			})
 		}
 	})

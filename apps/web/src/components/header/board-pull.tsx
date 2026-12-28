@@ -1,8 +1,8 @@
 import type { Board } from "@/lib/board"
+import { PhCaretDown } from "@newsnext/ui/components/icons"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { prefersReducedMotion } from "@newsnext/ui/lib/animate"
 import { createEffect, createSignal } from "solid-js"
-import { PhCaretDown } from "@/components/icons/ph"
 
 const wheelEndDelay = 160
 const touchDistance = 84

@@ -38,7 +38,7 @@ func (settings *nativeSettings) aboutView() {
 		} {
 			settingsButtonRow().Role(ui.RoleLink).Label(link.label).OnClick(func() { c.OpenURL(link.url) }).Children(func() {
 				settingsLabel(link.label).Style(s.Grow(1))
-				ui.Icon(settingsLinkIcon).Style(s.Width(14), s.Height(14), s.TextColor(settingsInk(settingsInkTextMuted)))
+				ui.Icon(phArrowSquareOut).Style(s.Width(14), s.Height(14), s.TextColor(settingsInk(settingsInkTextMuted)))
 			})
 		}
 	})

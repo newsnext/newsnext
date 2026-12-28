@@ -98,7 +98,7 @@ func (view browserSettingsView) browserPicker(hasSaved func() bool, adding *ui.S
 		}
 		return ""
 	}, func() {
-		browserIconAction("browserRecheck", settingsResetIcon).Disabled(func() bool { return ui.IsPending(func() { local.Get() }) }).OnClick(view.rescan)
+		browserIconAction("browserRecheck", phArrowClockwise).Disabled(func() bool { return ui.IsPending(func() { local.Get() }) }).OnClick(view.rescan)
 	}, func() {
 		ui.OnCleanup(func() { selected.Set(browserSetup{}) })
 		view.browserChoices(selected)
@@ -188,7 +188,7 @@ func browserChoice(app browser.Browser, local *ui.Async[localBrowsers], selected
 	})
 	button.Children(func() {
 		if app.ID == "" {
-			ui.Icon(settingsBrowserIcon).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.TextColor(settingsInk(settingsInkTextMuted)))
+			ui.Icon(phBrowser).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.TextColor(settingsInk(settingsInkTextMuted)))
 		} else {
 			browserIcon(app.ID, local)
 		}
@@ -252,7 +252,7 @@ func installedBrowserID(app mygo.InstalledApp) string {
 
 func browserIcon(id string, local *ui.Async[localBrowsers]) {
 	fallback := func() {
-		ui.Icon(settingsBrowserIcon).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.NoShrink(true))
+		ui.Icon(phBrowser).Style(s.Width(settingsRowIconSize), s.Height(settingsRowIconSize), s.NoShrink(true))
 	}
 	ui.Loading(fallback, func() {
 		ui.DynamicOn(func() *ui.Bitmap { return local.Get().icons[id] }, func(icon *ui.Bitmap) {

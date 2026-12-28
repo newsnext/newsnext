@@ -42,11 +42,16 @@ export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
         <ParameterSettings params={props.feed.params} initialValues={props.feed.paramsValue} onSave={params => save({ params })} onReset={resetParams} />
       )}
       <CardMetadataSettings
+        defaults={{
+          title: feedText(props.feed.feedMetadata.title) || props.feed.source.title,
+          badge: props.feed.feedMetadata.icon ?? "",
+          home: props.feed.feedMetadata.url ?? "",
+          desc: props.feed.feedMetadata.description ?? "",
+        }}
         metadata={{ ...props.feed.metadata, title: feedText(props.feed.metadata.title) || props.feed.source.title }}
         onSave={({ title, ...fields }) => save({ metadata: title === undefined ? fields : { ...fields, title: [title] } })}
         onReset={resetMetadata()}
         onPreviewMetadataChange={props.onPreviewMetadataChange}
-        enableCustomColor={false}
       />
       {props.definitionReady && (
         <CardPermissions feed={props.feed} target={props.target.kind === "card" ? props.target : undefined} initiallyOpen={props.target.kind === "draft"} />
