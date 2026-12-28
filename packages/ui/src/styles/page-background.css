@@ -7,13 +7,6 @@
   --zenith-shoulder-position: 38;
   --zenith-start: color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.24%), var(--zenith-base));
   --zenith-shoulder: color-mix(in srgb, --value(--color-*) calc(var(--zenith-opacity) * 0.14%), var(--zenith-base));
-  /* The visible top center is below the offscreen gradient origin. */
-  --zenith-top-color: color-mix(
-    in srgb,
-    var(--zenith-start)
-      calc((1 + var(--zenith-center-y) / var(--zenith-radius-y) * 100 / var(--zenith-shoulder-position)) * 100%),
-    var(--zenith-shoulder)
-  );
   background-image: radial-gradient(
     ellipse 120% calc(var(--zenith-radius-y) * 1%) at 50% calc(var(--zenith-center-y) * 1%) in srgb,
     var(--zenith-start) 0%,
@@ -31,17 +24,22 @@
 }
 
 @layer components {
-  body,
-  .grid-texture-background {
+  body {
     position: relative;
-    background-color: var(--background);
+    /* The visible top center is below the offscreen gradient origin. */
+    --zenith-top-color: color-mix(
+      in srgb,
+      var(--zenith-start)
+        calc((1 + var(--zenith-center-y) / var(--zenith-radius-y) * 100 / var(--zenith-shoulder-position)) * 100%),
+      var(--zenith-shoulder)
+    );
+    background-color: var(--zenith-top-color, var(--background));
   }
 
-  body::before,
-  .grid-texture-background::before {
+  body::before {
     content: "";
     pointer-events: none;
-    position: absolute;
+    position: fixed;
     inset: 0;
     z-index: 0;
     background-image:
@@ -51,17 +49,8 @@
     mask-image: radial-gradient(ellipse 70% 60% at 50% 100%, var(--color-black) 60%, transparent 100%);
   }
 
-  body::before {
-    position: fixed;
-  }
-
-  body > *,
-  .grid-texture-background > * {
+  body > * {
     position: relative;
     z-index: 1;
-  }
-
-  .grid-texture-background {
-    isolation: isolate;
   }
 }

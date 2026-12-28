@@ -248,15 +248,14 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - `zenith-*` precomposes its stops against `--background` in sRGB to reduce
   Safari banding. Translucent surfaces use `zenith-base-background/70` instead
   of `bg-background/70` so the gradient includes the base exactly once.
-- Blocking head script resolves light/dark/system + theme color before entry;
-  mode + color classes on `<html>`, `html`/`body` on `var(--background)`.
-- Bootstrap loads global styles before connecting to the daemon and synchronizes
-  browser `theme-color` from the body's `--zenith-top-color`. The shared gradient
-  derives this top-center color from its geometry and precomposed stops, including
-  the offscreen origin; do not use the stronger first stop as the visible top color.
-  Normalize it through an sRGB canvas to opaque `#RRGGBB` for browser chrome parsers.
-  Board theme, appearance preference and system appearance changes update the same
-  metadata.
+- The blocking head script sets mode and color classes on `<html>` before entry.
+  Keep `--background` on `<html>`. Set the body's background color to
+  `--zenith-top-color` so browsers that read the solid fill under the gradient
+  pick up the visible top-center color. The gradient derives this color from
+  its stops and offscreen origin.
+- Bootstrap loads global styles and copies the body's computed background color
+  to `<meta name="theme-color">` before connecting to the daemon. Repeat this
+  when the Board theme, appearance preference or system appearance changes.
 - App icon color is a shared Workspace appearance preference. Browser and desktop
   favicons use the same canonical brand SVG variant, updated from confirmed daemon
   snapshots before Solid mounts and through SSE. Keep one static red 96×96 PNG
