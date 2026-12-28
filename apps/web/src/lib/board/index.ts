@@ -1,3 +1,3 @@
 export { isSortableData } from "./sortable-data"
-export type { Board, BoardCreateInput, BoardLayer, LiveWidget, LiveWidgetLayout } from "@newsnext/application/board/board"
+export type { Board, BoardLayer, LiveWidget, LiveWidgetLayout } from "@newsnext/application/board/board"
 export { DEFAULT_BOARD_COLOR, DEFAULT_BOARD_LAYER, getAdjacentBoardId } from "@newsnext/application/board/board"

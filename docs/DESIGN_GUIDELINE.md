@@ -235,9 +235,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Widget docs use `scrollbar-hidden` — never custom instances there. Keep
   keyboard scroll, scroll refs, virtual lists. Widget docs never scroll; host
   panel owns scrolling.
-- Tracks sit on the surface's outer edge. Board dialogs: move shell's
-  8px inset into the scroller so text keeps inset, scrollbar reaches
-  edge.
+- Tracks sit on the surface's outer edge. In Board dialogs, keep the
+  horizontal inset inside the scroller so the track reaches the edge.
 
 ### App background
 
@@ -351,8 +350,8 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   matching subscription rule for RSS. Allow following the default or pinning
   a saved connection. Show its name, falling back to a short ID for unnamed
   profiles of the same browser. Keep offline bindings visible until changed.
-- The collapsed island shows the Board icon in `currentColor`. Use the
-  six-column `ThemeSelector` in the Board dialog to edit its color.
+- The collapsed island shows the Board icon in `currentColor`. In the Board
+  dialog, preview the draft color with `ThemeIcon` beside the name.
 - Widgets: separate inline `CardColorSelector` (swatch at rest, compact
   six-column menu when editing, shared Select surface, circular hover/rings;
   never the board icon palette). LiveCards: no color editing (palette always
@@ -616,22 +615,20 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 ### Shared modal foundation
 
-- Create/Edit Board: `min(70vh, 640px)`; Search: 508px. Max widths:
-  board dialogs 520px, Search 808px. 16px horizontal viewport
-  margins below `sm`. Inner content scrolls; shell + header fixed.
-  Confirmations fit content.
+- Create/Edit Board fits its content up to 448px wide and
+  `min(90dvh, 640px)` tall. Search is 508px tall and up to 808px wide.
+  Keep 16px horizontal viewport margins below `sm`. Scroll the body
+  independently of the title and actions. Confirmations fit content.
 - Compose `DialogContent`, `DialogTitle` and `DialogDescription` from `@newsnext/ui/components/dialog`.
   Overlay: `bg-black/75`, no blur, 150ms fade. The centered shell uses a `shell` squircle,
   opaque `bg-background`, 8px inset and one `zenith-theme-400/60` wash. Content
   containers/scrollers stay transparent; stronger accents belong to controls.
   Escape/backdrop dismisses the modal; consequential tasks may provide Cancel.
   Anchored popovers have no modal overlay.
-- Task modals with visible title: compact header in exposed top shell (title
-  never in nested content); descriptions/fields/content below. Board create/edit:
-  submit upper-right, title centered; destructive edit actions in content.
-  `DialogContent` = shell; callers compose `DialogHeader` + transparent
-  inset scroller; sections use shared subtle Card. Command dialogs
-  (Search) may skip visible header (hidden accessible title/description kept).
+- Put the visible task title in a compact header on the shell. Compose
+  `DialogHeader` and a transparent scroller inside `DialogContent`. Use a
+  subtle Card for related settings. Command dialogs such as Search can
+  hide the accessible title and description visually.
 - Closing floating surfaces release pointer interception immediately, including
   backdrops. Exits retain animation DOM only, with bounded cleanup if playback
   completion stalls. Reopening cancels stale exit and focus-restoration work.
@@ -650,19 +647,22 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 
 - Use a transparent scroller in the shared modal shell with an 8px inset.
   Subtle Cards own 8px of padding. Keep 24px between sections and use
-  `ConfigSection` for the 8px title-to-control gap. Keep the theme grid
-  centered with equal 8px gaps, never
-  stretched; theme edits draft until save (selection never pre-applies);
-  async actions disable controls, close/commit only on success, inline
-  `role="alert"` on failure; no generic copy between title and first field
-  when labels suffice.
-- Unified Board dialog for create/edit: same name/theme/order/layer fields;
-  deletion edit-only; title + primary action reflect mode
-  (`Create board` / `Save changes`, upper-right header). Deletion needs ≥1
-  remaining board. `Delete board and contents` removes all owned content;
-  `Transfer contents and delete board` requires a target board and merges both
-  layers into it. Default layer = compact
-  `Now`/`Next` segmented control, decides opening view.
+  `ConfigSection` for the 8px title-to-control gap. Disable controls while
+  submitting, show failures inline with `role="alert"` and close on success.
+  Omit introductory copy when labels suffice.
+- Create and edit share one Board dialog with a left-aligned title. Group
+  name and color above the settings with a 16px gap. Use a swatch radio
+  group with a ring and check on the selected color. Switch from twelve
+  columns to six below `xs`. Preview changes inside the dialog until saved.
+  Preserve the draft and the chosen transfer destination across Board list
+  refreshes. Disable transfer if that destination disappears.
+- Put the opening layer (`Now`/`Next`) and automatic collection in two rows
+  of a subtle Card. Show the interval in minutes beside the enabled switch.
+  Keep Cancel and Create or Save at the bottom right.
+- Edit mode puts deletion at the bottom left. Keep at least one Board.
+  A separate step shows the saved Board and its content counts. Default to
+  moving both layers to another Board when there is content. Deleting all
+  contents requires explicit selection. Cancel or Escape restores the draft.
 
 ### LiveCard Board ownership
 

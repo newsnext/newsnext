@@ -1,8 +1,8 @@
 import type { BoardDragLayout } from "./board-nav-drag"
 import type { BoardPlacement } from "./board-placement"
-import type { BoardDeleteAction, BoardDialogTarget } from "@/components/board-dialog"
+import type { BoardDialogTarget } from "@/components/board-dialog"
 import type { HeaderNotification } from "@/components/header/notification"
-import type { Board, BoardCreateInput, BoardLayer } from "@/lib/board"
+import type { Board, BoardLayer } from "@/lib/board"
 import { buttonClassName } from "@newsnext/ui/components/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@newsnext/ui/components/dropdown-menu"
 import { useScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
@@ -14,8 +14,9 @@ import { useBoardRoute, useSwitchBoardLayer } from "@/hooks/use-board-route"
 import { resetBoardScrollPosition } from "@/hooks/use-board-scroll-restoration"
 import { useHotkeys } from "@/hooks/use-hotkeys"
 import { useI18n } from "@/hooks/use-i18n"
+import { actions } from "@/lib/actions"
 import { getAdjacentBoardId } from "@/lib/board"
-import { boards as storeBoards, createBoard as storeCreateBoard, createBoardFromOpml as storeCreateBoardFromOpml, deleteBoard as storeDeleteBoard, updateBoard as storeUpdateBoard } from "@/store/board"
+import { boards as storeBoards } from "@/store/board"
 import { AddCardDialog } from "./add-card-dialog"
 import { centeredBoardRow, createBoardNavDrag } from "./board-nav-drag"
 import { BoardPull } from "./board-pull"
@@ -57,10 +58,6 @@ export function BoardNav(props: BoardNavProps) {
   })
   const previousBoard = adjacentBoard(-1)
   const nextBoard = adjacentBoard(1)
-  const addBoard = storeCreateBoard
-  const addBoardFromOpml = storeCreateBoardFromOpml
-  const updateBoard = storeUpdateBoard
-  const deleteBoard = storeDeleteBoard
   const currentBoard = createMemo(() => boards().find(board => board.id === currentBoardId()))
   const [creator, setCreator] = createSignal<{ boardId: string, layer: BoardLayer }>()
   const creatorBoard = createMemo(() => creator()?.boardId === currentBoardId() ? currentBoard() : undefined)
@@ -210,12 +207,6 @@ export function BoardNav(props: BoardNavProps) {
     requireReset: true,
     stopPropagation: false,
   })
-  async function handleCreate(input: BoardCreateInput): Promise<void> {
-    const result = await addBoard(input)
-    if (result?.boardId) {
-      openBoard(result.boardId)
-    }
-  }
   async function openCreator(layer: BoardLayer) {
     const board = currentBoard()
     if (!board) return
@@ -234,15 +225,6 @@ export function BoardNav(props: BoardNavProps) {
       if (!active) void switchLayer(boardId, layer).catch(console.error)
     })
   }
-  async function handleDelete(boardId: string, action: BoardDeleteAction): Promise<void> {
-    const destinationBoardId = action.mode === "transfer"
-      ? action.targetBoardId
-      : boards().find(board => board.id !== boardId)?.id
-    if (!destinationBoardId)
-      return
-    await deleteBoard({ boardId, ...action })
-    await openBoard(destinationBoardId, true)
-  }
   async function handleOpmlImport(event: (Event & {
     currentTarget: HTMLInputElement
     target: HTMLInputElement
@@ -253,9 +235,8 @@ export function BoardNav(props: BoardNavProps) {
       return
     setIsImporting(true)
     try {
-      const result = await addBoardFromOpml(await file.text())
-      if (result.boardId)
-        openBoard(result.boardId)
+      const { boardId } = await actions.board.importOpml({ xml: await file.text() })
+      openBoard(boardId)
     } catch (error) {
       props.onNotify({
         title: i18n.t("importOpmlFailed"),
@@ -299,7 +280,7 @@ export function BoardNav(props: BoardNavProps) {
           onLostPointerCapture={drag.cancel}
           onClick={(event) => {
             if (drag.shouldEdit(event) && currentIndex() >= 0)
-              setDialogTarget({ mode: "edit", boardId: currentBoardId() })
+              setDialogTarget({ mode: "edit", sourceBoardId: currentBoardId() })
           }}
         >
           <div
@@ -361,7 +342,7 @@ export function BoardNav(props: BoardNavProps) {
               <PhPlus />
               {i18n.t("createLiveWidget")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setDialogTarget({ mode: "create" })}>
+            <DropdownMenuItem onSelect={() => setDialogTarget({ mode: "create", sourceBoardId: currentBoardId() })}>
               <PhPlusCircle />
               {i18n.t("createBoard")}
             </DropdownMenuItem>
@@ -384,7 +365,17 @@ export function BoardNav(props: BoardNavProps) {
       {previousBoard() && nextBoard() && !dialogTarget() && !creatorBoard() && <BoardPull previous={previousBoard()!} next={nextBoard()!} onOpen={openBoard} />}
       {creatorBoard() && creator()?.layer === "now" && <AddCardDialog board={creatorBoard()!} onClose={closeCreator} onCreated={handleCreated} />}
       {creatorBoard() && creator()?.layer === "next" && <Loading fallback={null}><AddWidgetDialog board={creatorBoard()!} onClose={closeCreator} onCreated={handleCreated} /></Loading>}
-      {dialogTarget() && <Loading fallback={null}><BoardDialog boards={boards()} currentBoardId={currentBoardId()} target={dialogTarget()!} onClose={() => setDialogTarget(null)} onCreate={handleCreate} onDelete={handleDelete} onUpdate={updateBoard} /></Loading>}
+      {dialogTarget() && (
+        <Loading fallback={null}>
+          <BoardDialog
+            boards={boards()}
+            target={dialogTarget()!}
+            onClose={() => setDialogTarget(null)}
+            onCreated={openBoard}
+            onDeleted={id => openBoard(id, true)}
+          />
+        </Loading>
+      )}
     </>
   )
 }

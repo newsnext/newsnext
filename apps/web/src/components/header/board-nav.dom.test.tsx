@@ -1,5 +1,4 @@
 /** @jest-environment happy-dom */
-import type { BoardDeleteAction } from "@/components/board-dialog"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { flush } from "solid-js"
@@ -16,17 +15,13 @@ vi.mock("@tanstack/solid-router", () => ({
 vi.mock("@/hooks/use-hotkeys", () => ({ useHotkeys: () => {} }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/components/board-dialog", () => ({
-  BoardDialog: (props: { currentBoardId: string, onDelete: (boardId: string, action: BoardDeleteAction) => void }) => (
-    <button type="button" data-transfer onClick={() => props.onDelete(props.currentBoardId, { mode: "transfer", targetBoardId: "c" })} />
+  BoardDialog: (props: { onDeleted: (destinationId: string) => void }) => (
+    <button type="button" data-transfer onClick={() => props.onDeleted("c")} />
   ),
 }))
 vi.mock("@/store/board", () => ({
   applicationData: () => ({ boards: { b: { layer: "now" } } }),
   boards: () => ["a", "b", "c"].map((id, index) => ({ id, name: id, color: ["pink", "blue", "green"][index] })),
-  createBoard: vi.fn(),
-  createBoardFromOpml: vi.fn(),
-  deleteBoard: vi.fn(),
-  updateBoard: vi.fn(),
 }))
 const { BoardNav } = await import("./board-nav")
 let dispose: (() => void) | undefined

@@ -1,4 +1,3 @@
-import type { Board, BoardCreateInput } from "../lib/board"
 import type { LiveCard, LiveCardPatch } from "../lib/feed"
 import { getApplicationBoards } from "@newsnext/application/application/index"
 import { actions } from "../lib/actions"
@@ -13,30 +12,3 @@ export const createLiveCard = (input: {
   patch: LiveCardPatch
   feedId: string
 }) => actions.liveCard.create(input)
-export const createBoard = (input: BoardCreateInput) => (actions.board.create({
-  autoCollection: input.autoCollection,
-  color: input.color,
-  layer: input.layer,
-  name: input.name,
-}))
-export const createBoardFromOpml = (xml: string) => (actions.board.importOpml({ xml }))
-export const updateBoard = async (board: Board) => {
-  await actions.board.update({
-    boardId: board.id,
-    autoCollection: board.autoCollection,
-    color: board.color,
-    layer: board.layer,
-    name: board.name,
-  })
-}
-type DeleteBoardInput = {
-  boardId: string
-  mode: "delete"
-} | {
-  boardId: string
-  mode: "transfer"
-  targetBoardId: string
-}
-export const deleteBoard = (input: DeleteBoardInput) => (input.mode === "delete"
-  ? actions.board.delete({ boardId: input.boardId, deleteLiveCards: true })
-  : actions.board.delete({ boardId: input.boardId, targetBoardId: input.targetBoardId }))

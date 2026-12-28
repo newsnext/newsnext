@@ -51,10 +51,6 @@ vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer:
 vi.mock("@/store/board", () => ({
   applicationData: () => ({ boards: { main: { layer: "now" } }, liveCards: { remote: { feedId: "example:news" } } }),
   boards: () => [{ id: "main", name: "Main", layer: "now", nowLayer: { liveCards: [{ cardId: "local", source: { title: "Test" } }] } }],
-  createBoard: vi.fn(),
-  createBoardFromOpml: vi.fn(),
-  deleteBoard: vi.fn(),
-  updateBoard: vi.fn(),
 }))
 const { BoardNav } = await import("./board-nav")
 const { ItemPreviewProvider } = await import("@/components/preview/item-preview-provider")
