@@ -251,8 +251,14 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
       }
     `])
     expect(result).toEqual({
-      before: null, afterEdit: null, afterMove: null, matches: true,
-      first: 2, trigger: "manual", edited: 4, visible: "visible",
+      before: null,
+      afterEdit: null,
+      afterMove: null,
+      matches: true,
+      first: 2,
+      trigger: "manual",
+      edited: 4,
+      visible: "visible",
       moved: { count: 4, cards: [], trigger: "manual" },
     })
   })

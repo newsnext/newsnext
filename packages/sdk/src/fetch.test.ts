@@ -232,8 +232,14 @@ describe("fetch defaults and request boundaries", () => {
     const send = vi.fn(async () => new Response())
     const fetch = createFetch({ fetch: send })
     for (const options of [
-      { retry: 64 }, { retry: -1 }, { retry: 1.5 }, { timeout: 0 }, { timeout: Number.NaN },
-      { body: "bad", json: {} }, { json: Symbol("invalid") }, { headers: { "bad header": "bad" } },
+      { retry: 64 },
+      { retry: -1 },
+      { retry: 1.5 },
+      { timeout: 0 },
+      { timeout: Number.NaN },
+      { body: "bad", json: {} },
+      { json: Symbol("invalid") },
+      { headers: { "bad header": "bad" } },
     ]) {
       await expect(fetch("https://example.test", { method: "POST", ...options }).json()).rejects.toBeInstanceOf(Error)
     }

@@ -40,6 +40,7 @@ const feedParam = Type.Union([
 ])
 export const paramsDefinition = Type.Record(identifier(), feedParam, { additionalProperties: false })
 export const widgetParamsDefinition = Type.Record(identifier(), Type.Union([feedParam, strictObject({
-  title: nonBlank(), type: Type.Literal("liveCards"),
+  title: nonBlank(),
+  type: Type.Literal("liveCards"),
   default: Type.Union([strictObject({ type: Type.Literal("board") }), strictObject({ type: Type.Literal("cards"), cardIds: Type.Array(identifier(), { uniqueItems: true }) })]),
 })]), { additionalProperties: false })

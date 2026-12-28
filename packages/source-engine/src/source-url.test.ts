@@ -7,7 +7,10 @@ import { resolveSourceUrl } from "./source-url"
 describe("source base URL", () => {
   it("accepts absolute HTTP(S) URLs and rejects unsafe bases", () => {
     const compile = (baseUrl: string) => resolveSource("example", {
-      title: "Example", color: "blue", baseUrl, feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "/rss" } }],
+      title: "Example",
+      color: "blue",
+      baseUrl,
+      feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "/rss" } }],
     })
     expect(compile("https://example.com/news/").feeds.feed!.source.baseUrl).toBe("https://example.com/news/")
     for (const base of ["/news", "file:///news", "https://user:secret@example.com"]) {

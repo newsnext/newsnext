@@ -9,8 +9,11 @@ import { createRadarLiveCard, createRadarLiveCardInput } from "./radar-live-card
 describe("createRadarLiveCard", () => {
   it("keeps personal titles separate from automatic titles", () => {
     const feed: FeedDescriptor = {
-      id: "test:feed", version: 1, network: [],
-      source: { title: "Test", color: "blue" }, metadata: { title: ["Static title"] },
+      id: "test:feed",
+      version: 1,
+      network: [],
+      source: { title: "Test", color: "blue" },
+      metadata: { title: ["Static title"] },
     }
     const suggestion: ResolvedRadarSuggestion = { id: "test", ruleId: "test", feedId: feed.id, feed, patch: {} }
     const loaded = { title: ["Loader title"] }

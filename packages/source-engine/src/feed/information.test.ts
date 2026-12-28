@@ -6,7 +6,8 @@ import { resolveSource, unexpectedExec } from "../../test/runtime"
 function feed(type: "json" | "html") {
   const json = type === "json"
   return resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-    id: "feed", network: [],
+    id: "feed",
+    network: [],
 
     loader: {
       type,
@@ -33,9 +34,12 @@ function feed(type: "json" | "html") {
 describe("source information contract", () => {
   it("filters JSON rows and projects paths relative to each selected item", async () => {
     const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: {
-        type: "json", url: "/feed", items: "data.posts.#(ad==~false && published==~true)#",
+        type: "json",
+        url: "/feed",
+        items: "data.posts.#(ad==~false && published==~true)#",
         fields: {
           title: "headline || title",
           url: "url",
@@ -48,15 +52,21 @@ describe("source information contract", () => {
       { ad: true, published: true, title: "Ad", url: "/ad" },
       { published: false, title: "Draft", url: "/draft" },
       {
-        published: true, headline: "", title: "Post", url: "/post",
-        authors: [{ name: "Alice" }], count: 0, total: 10,
+        published: true,
+        headline: "",
+        title: "Post",
+        url: "/post",
+        authors: [{ name: "Alice" }],
+        count: 0,
+        total: 10,
         media: [{ type: "video", url: "/video" }, { type: "image", url: "/photo" }],
       },
     ] } }) })
     const result = await source.feeds.feed!.loader({}, { fetch, exec: unexpectedExec, secrets: {}, signal: new AbortController().signal })
     expect(result.items).toHaveLength(1)
     expect(result.items[0]).toMatchObject({
-      title: ["Post"], url: "https://example.com/post",
+      title: ["Post"],
+      url: "https://example.com/post",
       info: { author: "Alice", count: 0 },
       content: { pictures: ["https://example.com/photo"] },
     })
@@ -64,7 +74,8 @@ describe("source information contract", () => {
 
   it("keeps JSON item inputs original and switches only item in nested collections", async () => {
     const config = { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       params: { owner: { type: "text", title: "Owner", default: "Owner" } },
       loader: {
         type: "json",
@@ -95,7 +106,8 @@ describe("source information contract", () => {
 
   it("uses HTML selection fallbacks before rendering the current field", async () => {
     const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: { type: "html", url: "https://example.com/feed", items: "article", fields: {
         title: { select: [".body", ".author"], transform: "normalize_whitespace", template: "{{ field.value || 'Comment' }}" },
         url: { select: "a", attr: "href" },
@@ -108,7 +120,8 @@ describe("source information contract", () => {
 
   it("rejects JSON metadata access to an item outside a collection", () => {
     expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: { type: "json", url: "https://example.com/feed", metadata: { title: { template: "{{ item.title }}" } }, fields: { title: "title", url: "url" } },
     }] })).toThrow("Template path \"item.title\" is not available")
   })
@@ -116,7 +129,8 @@ describe("source information contract", () => {
   it.each(["json", "html"] as const)("treats field and fields as ordinary info keys in %s", async (type) => {
     const json = type === "json"
     const config = { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: {
         type,
         url: "https://example.com/feed",
@@ -139,7 +153,8 @@ describe("source information contract", () => {
   })
   it("validates JSON selectors under an info key named field before loading", () => {
     expect(() => resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: {
         type: "json",
         url: "https://example.com/feed",
@@ -156,7 +171,8 @@ describe("source information contract", () => {
     [{ fields: { title: "title", url: "url", info: { artists: { items: "artists", fields: { name: { select: "[" } } } } } }, "fields.info.artists.fields.name.select"],
   ])("rejects invalid JSON extraction before loading (%#)", (configuration, location) => {
     expect(() => resolveSource("example", { title: "Example", color: "blue", feeds: [{
-      id: "feed", network: [],
+      id: "feed",
+      network: [],
       loader: { type: "json", url: "https://example.com/feed", fields: { title: "title", url: "url" }, ...configuration },
     }] })).toThrow(`Invalid JSON selector at loader.${location}`)
   })
@@ -178,7 +194,8 @@ describe("source information contract", () => {
 it.each(["json", "html"] as const)("preserves entity arrays and relative links through the %s loader", async (type) => {
   const json = type === "json"
   const config = { baseUrl: "https://music.example/", title: "Music", color: "blue", feeds: [{
-    id: "playlist", network: [],
+    id: "playlist",
+    network: [],
 
     loader: {
       type,
@@ -208,7 +225,8 @@ it.each(["json", "html"] as const)("preserves entity arrays and relative links t
 it.each(["json", "html"] as const)("preserves ordered title entities through the %s pipeline", async (type) => {
   const json = type === "json"
   const source = resolveSource("example", { baseUrl: "https://example.com/", title: "Example", color: "blue", feeds: [{
-    id: "feed", network: [],
+    id: "feed",
+    network: [],
 
     loader: {
       type,

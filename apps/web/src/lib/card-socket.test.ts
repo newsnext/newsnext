@@ -152,7 +152,11 @@ it("preserves daemon error details across transports and keeps item reuse out of
     message: "Login required",
     loginUrl: "https://example.com/login",
     diagnostics: [{
-      transport: "direct", stage: "error", durationMs: 17, bytes: 0, complete: false,
+      transport: "direct",
+      stage: "error",
+      durationMs: 17,
+      bytes: 0,
+      complete: false,
       request: { method: "GET", url: "https://example.com/feed" },
     }],
   }

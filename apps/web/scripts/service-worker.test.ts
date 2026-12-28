@@ -22,7 +22,13 @@ function runtime() {
     }),
   }
   runInNewContext(worker, {
-    URL, Response, fetch, caches, skipWaiting, location: { origin }, navigator: { language: "en" },
+    URL,
+    Response,
+    fetch,
+    caches,
+    skipWaiting,
+    location: { origin },
+    navigator: { language: "en" },
     precache: { paths, version: "new" },
     Request: class extends Request {
       constructor(path: string, options: RequestInit) {
@@ -57,7 +63,9 @@ it("activates automatically only after a complete installation and then notifies
   caches.delete.mockClear()
   await dispatch("install")
   expect(addAll.mock.calls[1]![0].map(request => [new URL(request.url).pathname, request.cache])).toEqual([
-    [paths[0], "default"], [paths[1], "reload"], [paths[2], "reload"],
+    [paths[0], "default"],
+    [paths[1], "reload"],
+    [paths[2], "reload"],
   ])
   expect(postMessage).not.toHaveBeenCalled()
   expect(skipWaiting).toHaveBeenCalledOnce()

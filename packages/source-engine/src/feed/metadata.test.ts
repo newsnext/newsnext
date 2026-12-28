@@ -62,7 +62,9 @@ describe("shared Feed metadata", () => {
 
 it("normalizes author title shorthand before exposing descriptors or collected metadata", async () => {
   const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
-    id: "feed", name: "User posts", network: [],
+    id: "feed",
+    name: "User posts",
+    network: [],
     metadata: { title: "{{ feed.params.owner }}" },
     params: { owner: { type: "text", title: "Owner", default: "Alice" } },
     loader: { type: "custom", load: async () => ({
@@ -80,7 +82,9 @@ it("normalizes author title shorthand before exposing descriptors or collected m
 
 it("uses the catalog name as the default title without repeating metadata", () => {
   const feed = resolveSource("example", { title: "Example", color: "blue", feeds: [{
-    id: "feed", name: "Latest", network: [],
+    id: "feed",
+    name: "Latest",
+    network: [],
     metadata: { url: "/latest" },
     loader: { type: "custom", load: async () => ({ items: [] }) },
   }], baseUrl: "https://example.com/" }).feeds.feed!

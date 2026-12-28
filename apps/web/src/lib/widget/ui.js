@@ -44,8 +44,12 @@ class Segmented extends Control {
 
 class Stepper extends Control {
   static properties = {
-    min: { type: Number }, max: { type: Number }, value: { type: Number },
-    prefix: {}, decrease: {}, increase: {},
+    min: { type: Number },
+    max: { type: Number },
+    value: { type: Number },
+    prefix: {},
+    decrease: {},
+    increase: {},
   }
 
   constructor() {

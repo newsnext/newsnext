@@ -11,7 +11,8 @@ function createLoaderContext(): FeedExecutionContext {
   const signal = new AbortController().signal
   return {
     fetch: createFetch({ signal }),
-    exec: unexpectedExec, secrets: {},
+    exec: unexpectedExec,
+    secrets: {},
     signal,
   }
 }
@@ -123,7 +124,8 @@ describe("source templates", () => {
       icon,
       color: "blue",
       feeds: [{
-        id: "test", network: [],
+        id: "test",
+        network: [],
         loader: {
           type: "custom",
           load: async () => ({ items: [] }),
@@ -202,7 +204,8 @@ describe("source templates", () => {
       icon: "https://icons.folo.is/example.com",
       color: "blue",
       feeds: [{
-        id: "test", network: [],
+        id: "test",
+        network: [],
         metadata: {
           title: [{ name: "Feed", url: "https://example.com/source" }],
           url: "https://example.com/source",
@@ -684,7 +687,8 @@ describe("source Source validation", () => {
       category: "social",
       color: "blue",
       feeds: [{
-        id: "invalid:id", network: [],
+        id: "invalid:id",
+        network: [],
         loader: {
           type: "rss",
           url: "https://example.com/feed.xml",
@@ -702,7 +706,8 @@ describe("source Source validation", () => {
       icon: "source-icon",
       color: "blue",
       feeds: [{
-        id: "latest", network: [],
+        id: "latest",
+        network: [],
         metadata: {
           badge: "source-icon",
         },
@@ -723,7 +728,8 @@ describe("source Source validation", () => {
       title: "Test Source",
       color: "blue",
       feeds: [{
-        id: "latest", network: [],
+        id: "latest",
+        network: [],
         version,
         loader: {
           type: "rss",
@@ -739,7 +745,8 @@ describe("source Source validation", () => {
     expect(() => resolveSource("test", {
       ...createSource(undefined),
       feeds: [{
-        id: "latest", network: [],
+        id: "latest",
+        network: [],
         unknown: true,
         loader: {
           type: "rss",

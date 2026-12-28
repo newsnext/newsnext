@@ -7,8 +7,15 @@ import { expect, it, onTestFinished, vi } from "bun:test"
 import { routeTree } from "@/entrypoints/app/routes"
 
 const definition = {
-  id: "sample", title: "Sample", color: "teal", width: 2, height: 1, hasData: true,
-  viewRevision: "v1", dataRevision: "d1", url: "about:blank",
+  id: "sample",
+  title: "Sample",
+  color: "teal",
+  width: 2,
+  height: 1,
+  hasData: true,
+  viewRevision: "v1",
+  dataRevision: "d1",
+  url: "about:blank",
 }
 const refetch = vi.fn(async () => {})
 vi.mock("@/components/header", () => ({ Header: () => <header>Board navigation</header> }))

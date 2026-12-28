@@ -27,7 +27,8 @@ function response(loadedAt: number): FeedLoadResponse {
         params: { user: { type: "text", title: "User", default: "alice" } },
       },
       metadata: { title: [`Loaded ${loadedAt}`] },
-      kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }],
+      kind: "list",
+      items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }],
     },
   }
 }

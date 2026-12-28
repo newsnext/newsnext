@@ -168,7 +168,11 @@ it("lets other Feeds and later mounts finish while a large Feed is waiting", asy
   slow.resolve([])
   await vi.waitFor(() => expect(last).toHaveBeenLastCalledWith(true))
   expect(read.mock.calls.map(([feedId, ids]) => [feedId, ids.length])).toEqual([
-    ["slow", 200], ["broken", 1], ["fast", 1], ["later", 1], ["slow", 1],
+    ["slow", 200],
+    ["broken", 1],
+    ["fast", 1],
+    ["later", 1],
+    ["slow", 1],
   ])
   off.forEach(dispose => dispose())
 })

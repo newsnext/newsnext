@@ -57,9 +57,21 @@ vi.mock("@/lib/actions", () => ({ actions: {
 // The Solid test loader stubs CSS imports. Exercise the Board rules without loading external styles.
 const styles = (await Bun.file(new URL("../../styles/index.css", import.meta.url)).text()).replace(/^@import .+$/gm, "")
 const manifest = {
-  id: "notes", title: "Notes", color: "blue", width: 2, height: 2, minWidth: 2, minHeight: 1,
-  hasData: true, hasView: true, usesBoard: true, dataFiles: ["data.js"], dataRevision: "1", viewRevision: "1",
-  on: {}, view: { preset: "live-card" },
+  id: "notes",
+  title: "Notes",
+  color: "blue",
+  width: 2,
+  height: 2,
+  minWidth: 2,
+  minHeight: 1,
+  hasData: true,
+  hasView: true,
+  usesBoard: true,
+  dataFiles: ["data.js"],
+  dataRevision: "1",
+  viewRevision: "1",
+  on: {},
+  view: { preset: "live-card" },
   params: {
     owner: { type: "text", title: "Owner", default: "alice" },
     tags: { type: "multiselect", title: "Tags", default: [], values: [{ label: "Travel", value: "travel" }] },
@@ -74,8 +86,11 @@ afterEach(() => {
   localStorage.clear()
 })
 const storedCard = {
-  feedId: "test:feed", source: { title: "Feed", color: "blue" as const },
-  historyScopeId: "history", patch: { params: { owner: "bob" } }, createdAt: 1,
+  feedId: "test:feed",
+  source: { title: "Feed", color: "blue" as const },
+  historyScopeId: "history",
+  patch: { params: { owner: "bob" } },
+  createdAt: 1,
 }
 const feed = { id: storedCard.feedId, version: 1, source: storedCard.source, metadata: {}, network: [], params: { owner: manifest.params.owner } }
 function DragIsland() {
@@ -317,7 +332,9 @@ it("uses the same Widget display overrides in the header and a news item's detai
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(460)
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(460)
   probe.readWidget.mockResolvedValueOnce({
-    data: { items: [{ position: 1, value: { title: ["Story"], url: "https://example.com/1" } }] }, errors: [], refreshedAt: 1000,
+    data: { items: [{ position: 1, value: { title: ["Story"], url: "https://example.com/1" } }] },
+    errors: [],
+    refreshedAt: 1000,
   })
   const { slot, setData } = await enterBoard("next")
   await vi.waitFor(() => expect(slot().querySelector("[data-news-item]")).not.toBeNull())
@@ -366,8 +383,12 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
     const items = [{ position: 1, value: { title: [title], url: "https://example.com/1" } }]
     if (layer === "next") return { data: { items }, errors: [], refreshedAt: fetchedAt }
     return {
-      cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision,
-      definitionStatus: "available", feed, metadata: { title: ["Saved"] },
+      cardId: "shared",
+      inputKey: getLiveCardInputKey(storedCard),
+      revision,
+      definitionStatus: "available",
+      feed,
+      metadata: { title: ["Saved"] },
       content: { params: storedCard.patch.params, feedVersion: 1, kind: "list", items, fetchedAt },
     }
   }
@@ -443,8 +464,11 @@ it("omits refresh and data details for a view-only Widget", async () => {
 
 it.each([null, 1700000000000])("keeps the saved time (%s) without offering refresh for a missing Feed", async (fetchedAt) => {
   probe.readCard.mockResolvedValueOnce({
-    cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,
-    definitionStatus: "missing", feed: null,
+    cardId: "shared",
+    inputKey: getLiveCardInputKey(storedCard),
+    revision: 1,
+    definitionStatus: "missing",
+    feed: null,
     content: fetchedAt === null ? null : { fetchedAt, feedVersion: 1, params: storedCard.patch.params, kind: "list", items: [] },
   })
   const { slot, button } = await openBack("now")
@@ -457,7 +481,9 @@ it.each([null, 1700000000000])("keeps the saved time (%s) without offering refre
 
 function rssCard(host: string, ...title: string[]) {
   return {
-    ...storedCard, feedId: "rss:feed", source: { title: "RSS", color: "orange" as const },
+    ...storedCard,
+    feedId: "rss:feed",
+    source: { title: "RSS", color: "orange" as const },
     patch: { params: { url: `https://${host}/rss?token=secret` }, metadata: title.length ? { title } : undefined },
   }
 }
@@ -766,8 +792,13 @@ it("retains a Widget parameter edit across flips, selection changes and failed s
 it("keeps a saved LiveCard's parameter and metadata actions separate from the same-ID Widget", async () => {
   probe.definition.mockResolvedValue(feed)
   probe.readCard.mockResolvedValueOnce({
-    cardId: "shared", inputKey: getLiveCardInputKey(storedCard), revision: 1,
-    definitionStatus: "available", feed, metadata: { title: ["Saved"] }, content: null,
+    cardId: "shared",
+    inputKey: getLiveCardInputKey(storedCard),
+    revision: 1,
+    definitionStatus: "available",
+    feed,
+    metadata: { title: ["Saved"] },
+    content: null,
   })
   const { slot, button, action } = await openBack("now")
   await vi.waitFor(() => expect(button("editParameters")).not.toBeNull())

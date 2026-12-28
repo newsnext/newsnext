@@ -329,7 +329,9 @@ describe("solid presentation contracts", () => {
     const root = mount(() => (
       <Context>
         <CardPermissions feed={{
-          id: "test:latest", version: 1, metadata: {},
+          id: "test:latest",
+          version: 1,
+          metadata: {},
           source: { title: "Test", category: "social", color: "blue" },
           network: [
             { host: "example.com", transport: "extension.fetch", context: "https://example.com/", credentials: "include", path: "/page" },
@@ -362,9 +364,14 @@ describe("solid presentation contracts", () => {
           target={{ kind: "card", id: "saved", boardId: "board" }}
           definitionReady
           feed={{
-            id: "saved", boardId: "board", feedId: "test:latest", version: 1,
+            id: "saved",
+            boardId: "board",
+            feedId: "test:latest",
+            version: 1,
             source: { title: "Test", category: "social", color: "blue" },
-            metadata: { title: ["Latest"] }, feedMetadata: {}, network: [],
+            metadata: { title: ["Latest"] },
+            feedMetadata: {},
+            network: [],
             params: { limit: { type: "number", title: "Limit", default: 5 } },
           }}
         />

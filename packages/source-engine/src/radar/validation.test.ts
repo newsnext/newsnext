@@ -50,8 +50,13 @@ describe("radar parameter validation", () => {
     const manifest = source({})
     manifest.feeds[0]!.radar![0]!.match.paths = {
       include: [
-        "/users/:id?", "/files/*parts", "/timeline/*/:feedId(\\d+)/**", "/**/list-:listId/**",
-        "/:section-:page(\\d{1,3})", "/:section-:page(\\d+)?", "/:section-postdate-:page(\\d+)?",
+        "/users/:id?",
+        "/files/*parts",
+        "/timeline/*/:feedId(\\d+)/**",
+        "/**/list-:listId/**",
+        "/:section-:page(\\d{1,3})",
+        "/:section-:page(\\d+)?",
+        "/:section-postdate-:page(\\d+)?",
       ],
       exclude: ["/users/private", "/:tid.html"],
     }

@@ -53,9 +53,14 @@ function measureStrip(anchor: DOMRect, edges: number[], current: number, axis: "
     const center = columnAnchor.left + columnAnchor.width / 2
     return {
       vertical: { first, rowHeight, width, left: center - width / 2 - anchor.left },
-      before, after: high - anchor.bottom, low, high,
-      crossStart: center - width / 2 - 8, crossEnd: center + width / 2 + 8,
-      min: 0, max: count * rowHeight - (high - low),
+      before,
+      after: high - anchor.bottom,
+      low,
+      high,
+      crossStart: center - width / 2 - 8,
+      crossEnd: center + width / 2 + 8,
+      min: 0,
+      max: count * rowHeight - (high - low),
       indexAt: (position: number) => (first + Math.floor(position / rowHeight)) % count,
     }
   }
@@ -65,9 +70,14 @@ function measureStrip(anchor: DOMRect, edges: number[], current: number, axis: "
   const before = Math.min(start, Math.max(0, anchor.left - 12))
   const after = Math.min(remaining, Math.max(0, window.innerWidth - anchor.right - 12))
   return {
-    before, after, low: anchor.left - before, high: anchor.right + after,
-    crossStart: anchor.top - 8, crossEnd: anchor.bottom + 8,
-    min: before - start, max: remaining - after,
+    before,
+    after,
+    low: anchor.left - before,
+    high: anchor.right + after,
+    crossStart: anchor.top - 8,
+    crossEnd: anchor.bottom + 8,
+    min: before - start,
+    max: remaining - after,
     indexAt: (position: number) => edges.findIndex(edge => edge > position) - 1,
   }
 }

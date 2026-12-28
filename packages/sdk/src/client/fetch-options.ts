@@ -101,8 +101,13 @@ export function mergeOptions(defaults: FetchDefaults, options: FetchOptions, inp
 export function prepareFetch(input: RequestInfo | URL, defaults: FetchDefaults, options: FetchOptions) {
   const original = input instanceof Request ? input : undefined
   const {
-    searchParams, json, timeout = 10000, retry, throwHttpErrors = true,
-    fetch: send = globalThis.fetch, ...init
+    searchParams,
+    json,
+    timeout = 10000,
+    retry,
+    throwHttpErrors = true,
+    fetch: send = globalThis.fetch,
+    ...init
   } = mergeOptions(defaults, options, original)
   init.signal?.throwIfAborted()
   if (timeout !== false && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)) throw new RangeError("Invalid fetch timeout")

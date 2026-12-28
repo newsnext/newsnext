@@ -55,7 +55,9 @@ it("uses the instance channel for storage and forwards host action errors", asyn
   })
   expect(await widget.storage.get("count")).toBe(42)
   expect(post).toHaveBeenCalledWith({
-    type: "newsnext.widget.sdk", version: 1, request: { method: "instance.get", key: "count" },
+    type: "newsnext.widget.sdk",
+    version: 1,
+    request: { method: "instance.get", key: "count" },
   }, "*", expect.any(Array))
   await expect(widget.actions.execute("save", 42)).rejects.toMatchObject({ code: "FAILED", message: "Action failed" })
 })
@@ -187,7 +189,9 @@ it("binds host events to one connected instance and checks sender, version and l
   for (const layout of [undefined, { width: 1, height: 2 }, { width: 2.5, height: 2 }, { width: 2, height: 0 }]) send({ layout })
   send({ version: 2 })
   window.dispatchEvent(new MessageEvent("message", { source: null, data: {
-    type: "newsnext.widget.data", version: 1, layout: { width: 2, height: 1 },
+    type: "newsnext.widget.data",
+    version: 1,
+    layout: { width: 2, height: 1 },
   } }))
   expect(view.frame).toBeUndefined()
   send({ widgetId: "clock", liveWidgetId: "here", data: null })

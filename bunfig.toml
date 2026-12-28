@@ -150,7 +150,6 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "n/no-top-level-await" = "error"
 
 # Preserve the project's established JS and TS layout.
-"@stylistic/array-bracket-spacing" = ["error", "never"]
 "@stylistic/arrow-parens" = ["error", "as-needed", { "requireForBlockBody" = true }]
 "@stylistic/arrow-spacing" = ["error", { "before" = true, "after" = true }]
 "@stylistic/block-spacing" = ["error", "always"]
@@ -175,6 +174,7 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
   "always",
   { "exceptAfterOverload" = true, "exceptAfterSingleLine" = true },
 ]
+"@stylistic/list-style" = ["error", { "overrides" = { "()" = "off", "<>" = "off" } }]
 "@stylistic/max-statements-per-line" = ["error", { "max" = 1 }]
 "@stylistic/member-delimiter-style" = [
   "error",
@@ -197,7 +197,6 @@ ignorePatterns = ["**/*.gen.ts", "/apps/web/src/lib/locales.ts"]
 "@stylistic/no-tabs" = ["error", { "allowIndentationTabs" = false }]
 "@stylistic/no-trailing-spaces" = ["error", { "skipBlankLines" = false, "ignoreComments" = false }]
 "@stylistic/no-whitespace-before-property" = "error"
-"@stylistic/object-curly-spacing" = ["error", "always"]
 "@stylistic/operator-linebreak" = ["error", "before"]
 "@stylistic/padded-blocks" = [
   "error",

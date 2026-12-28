@@ -89,7 +89,8 @@ describe("loader snippet expansion and complete validation", () => {
     expect(feed.network).toEqual([])
     const result = await feed.loader({}, {
       fetch: createFetch().extend({ fetch: async () => new Response("<article><h2>Old</h2><h3>New</h3><a href=\"/item\">Link</a></article>") }),
-      exec: unexpectedExec, secrets: {},
+      exec: unexpectedExec,
+      secrets: {},
       signal: new AbortController().signal,
     })
     expect(result.items[0]).toMatchObject({ title: ["New"], url: "https://example.com/item" })
@@ -108,7 +109,8 @@ describe("loader snippet expansion and complete validation", () => {
     ])
     const result = await feed.loader({}, {
       fetch: createFetch({ fetch: async () => new Response(body) }),
-      exec: unexpectedExec, secrets: {},
+      exec: unexpectedExec,
+      secrets: {},
       signal: new AbortController().signal,
     })
     expect(result.items[0]).toMatchObject({ title: ["中文"], url: "https://example.com/item" })

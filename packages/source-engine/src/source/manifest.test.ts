@@ -20,7 +20,8 @@ describe("source manifests", () => {
         unused: { loader: { type: "unknown" } },
       },
       feeds: [{
-        id: "latest", network: [],
+        id: "latest",
+        network: [],
         params: { limit: { title: "Limit", default: 10 } },
         loader: { type: "rss", url: "https://example.com/feed" },
         omit: ["temporary"],
@@ -92,7 +93,9 @@ describe("source manifests", () => {
   it("supports inherited declarative extraction with a request reference", async () => {
     const request = vi.fn(async () => Response.json([{ title: "Post", url: "/post" }]))
     const source = resolveSourceManifest("example", {
-      baseUrl: "https://example.com/", title: "Example", color: "blue",
+      baseUrl: "https://example.com/",
+      title: "Example",
+      color: "blue",
       snippets: { common: { loader: { type: "json", request: "./loaders.ts#requestItems", fields: { title: "title", url: "url" } } } },
       feeds: [{ use: ["common"], id: "latest", network: [], params: { owner: { type: "text", title: "Owner", default: "alice" } } }],
     }, runtime, { importModule: async () => ({ requestItems: request }) })
@@ -105,7 +108,9 @@ describe("source manifests", () => {
   it("rejects HTTP options on an independent request after snippet expansion", () => {
     for (const options of [{ url: "/items" }, { query: {} }, { fetchOptions: {} }]) {
       expect(() => resolveSourceManifest("example", {
-        title: "Example", color: "blue", snippets: { _: { loader: { request: "./loader.js#request" } } },
+        title: "Example",
+        color: "blue",
+        snippets: { _: { loader: { request: "./loader.js#request" } } },
         feeds: [{ id: "latest", network: [], loader: { type: "rss", ...options } }],
       }, runtime)).toThrow("Invalid Feed")
     }
@@ -255,7 +260,9 @@ describe("command input", () => {
   const loader = { type: "json", exec: [rule.command, ...rule.args], items: "rows", allowEmpty: true, fields: { title: "name", url: "link" } }
   function resolve(input = {}, rules: unknown[] = [rule], commandResponse = runtime.commandResponse) {
     return resolveSourceManifest("local", {
-      title: "Local", color: "blue", baseUrl: "https://example.com/",
+      title: "Local",
+      color: "blue",
+      baseUrl: "https://example.com/",
       feeds: [{ id: "items", network: [], exec: rules, loader: { ...loader, ...input } }],
     }, { ...runtime, commandResponse }).feeds.items!
   }
@@ -272,9 +279,12 @@ describe("command input", () => {
   it("renders each argument independently", async () => {
     const commandResponse = vi.fn(async () => Response.json({ rows: [] }))
     const feed = resolveSourceManifest("local", {
-      title: "Local", color: "blue",
+      title: "Local",
+      color: "blue",
       feeds: [{
-        id: "items", network: [], exec: [{ command: "tool" }],
+        id: "items",
+        network: [],
+        exec: [{ command: "tool" }],
         params: { name: { type: "text", title: "Name", default: "alice" } },
         loader: { ...loader, exec: ["tool", "--name", "{{ feed.params.name }}"] },
       }],
@@ -305,7 +315,9 @@ describe("command input", () => {
     ] as const) {
       const response = async () => new Response(body)
       const source = resolveSourceManifest("local", {
-        title: "Local", color: "blue", baseUrl: "https://example.com/",
+        title: "Local",
+        color: "blue",
+        baseUrl: "https://example.com/",
         feeds: [
           { id: "local", network: [], exec: [rule], loader: { ...definition, exec: loader.exec } },
           { id: "http", network: [native], loader: { ...definition, url: "/data" } },
