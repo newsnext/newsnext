@@ -62,8 +62,16 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			current := clone(data)
 			edit(current)
-			if validateData(current) == nil || validateDataChanges(data, current, nil) == nil {
-				t.Fatalf("accepted %s during load or mutation", name)
+			if validateData(current) == nil {
+				t.Fatalf("accepted %s during load", name)
+			}
+			app := workspaceTestServer(t)
+			before := app.workspace.Read()
+			if _, err := app.Action(t.Context(), "application.replace", jsonValue(current)); err == nil {
+				t.Fatalf("accepted %s during replacement", name)
+			}
+			if canonical(app.workspace.Read()) != canonical(before) {
+				t.Fatal("invalid replacement changed the workspace")
 			}
 		})
 	}
@@ -77,6 +85,18 @@ func BenchmarkValidateWorkspace(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		if err := validateData(data); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkWorkspaceEditValidation(b *testing.B) {
+	previous := validationWorkspace(250, 25)
+	next := clone(previous)
+	next.LiveCards["card-0"].Patch["params"] = Object{"topic": "news"}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := validatePlacements(previous, next, &browserSelection{}); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -103,7 +123,7 @@ func TestWorkspaceActionProjections(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := validate(query.name+".output", jsonValueForSchema(result)); err != nil {
+			if err := validateOutput(query.name, jsonValueForSchema(result)); err != nil {
 				t.Fatal(err)
 			}
 			// Consumers may change their result after the workspace lock is released.

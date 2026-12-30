@@ -55,9 +55,6 @@ func (s *Server) outputFeed(load Load, err error) (*feedLoadResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := validateFeedFields(load); err != nil {
-		return nil, err
-	}
 	collection, err := load.collection(true)
 	if err != nil {
 		return nil, err
@@ -135,7 +132,7 @@ func (s *Server) loadSharedFeed(ctx context.Context, execution *feedExecution, r
 			decode = json.Unmarshal
 		}
 		if decode(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && dependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
-			if err := validateStoredItems(ctx, cached.Load.Result.Items); err != nil {
+			if err := validateCachedFeed(ctx, cached.Load.Result); err != nil {
 				return Load{}, err
 			}
 			if lease != nil {
@@ -488,16 +485,7 @@ func (s *Server) readCard(ctx context.Context, cardID string) (*liveCardReadResu
 	if err != nil {
 		return nil, err
 	}
-	var snapshot *Load
-	if saved != nil {
-		if saved.stored {
-			if err := validateStoredItems(ctx, saved.Result.Items); err != nil {
-				return nil, err
-			}
-		}
-		snapshot = &saved.Load
-	}
-	state, err := cardReadState(ctx, cardID, card, definition, pending, snapshot, view.revision)
+	state, err := cardReadState(ctx, cardID, card, definition, pending, saved, view.revision)
 	if err != nil {
 		return nil, err
 	}
@@ -595,11 +583,6 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	var snapshot cardSnapshot
 	if superseded {
 		// A stale completion must never replace or partially serve a newer snapshot.
-		if previous.stored {
-			if err := validateStoredItems(ctx, previous.Result.Items); err != nil {
-				return Load{}, nil, err
-			}
-		}
 		load = previous.Load
 		snapshot = *previous
 	} else {
@@ -610,7 +593,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 		}
 		snapshot.BrowserConnectionID = connectionID
 	}
-	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &snapshot.Load, 0)
+	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &snapshot, 0)
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -777,13 +760,6 @@ func (s *Server) developerRun(ctx context.Context, input Object) (*developerFeed
 	// Developer runs inspect normalized Source output before the host wraps it.
 	if f := s.newsRules().forFeed(load.Result); f != nil {
 		items, _ = filterItems(items, func(value json.RawMessage) bool { return f.blocks(object(value)) })
-	}
-	// The loader already checked the items. Only the resolved metadata also
-	// contains values supplied by the Feed template.
-	if len(load.Result.Metadata) > 0 {
-		if err := schemas["developer.runFeed.output"].Properties["metadata"].Validate(load.Result.Metadata); err != nil {
-			return nil, invalid("Invalid Feed metadata: " + err.Error())
-		}
 	}
 	result := &developerFeedResult{
 		Data: items, Metadata: load.Result.Metadata,

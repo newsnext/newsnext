@@ -2,9 +2,7 @@ package server
 
 import "slices"
 
-// The workspace validates each Board and all its nested entities on load
-// and before commit. Project only the requested records, detaching their
-// nested values before releasing the read lock.
+// Detach the requested records before releasing the read lock.
 func (w *Workspace) queryAction(name string, input Object) (any, error) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()

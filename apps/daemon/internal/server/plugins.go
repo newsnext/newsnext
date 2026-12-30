@@ -220,12 +220,6 @@ func (s *Server) runPluginAction(ctx context.Context, action *pluginAction, inpu
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
 	defer cancel()
-	// Native callers may pass typed Go slices or maps. Script calls already
-	// supply a normalized JSON object.
-	input, ok := jsonValueForSchema(input).(Object)
-	if !ok {
-		return nil, invalid("Expected a Plugin Action input object")
-	}
 	call, err := s.beginPluginAction(ctx, action, input)
 	if err != nil {
 		return nil, scriptError(err)

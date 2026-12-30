@@ -71,7 +71,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) ([]liveCardSum
 	defer view.tx.Rollback()
 	cards := s.workspace.readSummaryCards(ids)
 	result := make([]liveCardSummary, 0, len(cards))
-	appendSummary := func(id string, snapshot *Load) error {
+	appendSummary := func(id string, snapshot *cardSnapshot) error {
 		card, ok := cards[id]
 		if !ok {
 			return nil
@@ -82,7 +82,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) ([]liveCardSum
 			return err
 		}
 		if retained != nil && (snapshot == nil || retained.LoadedAt >= snapshot.LoadedAt) {
-			snapshot = &retained.Load
+			snapshot = retained
 		}
 		summary, err := summarizeCard(ctx, id, card, definition, snapshot, view.revision)
 		if err == nil {
@@ -100,11 +100,11 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) ([]liveCardSum
 			return nil, err
 		}
 		for _, id := range batch {
-			var load *Load
+			var snapshot *cardSnapshot
 			if saved, ok := snapshots[id]; ok {
-				load = &saved.Load
+				snapshot = &saved
 			}
-			if err := appendSummary(id, load); err != nil {
+			if err := appendSummary(id, snapshot); err != nil {
 				return nil, err
 			}
 		}
@@ -219,50 +219,56 @@ func cardInputKey(card Card) string {
 	return canonical([]any{input})
 }
 
-func cardPresentation(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *FeedResult, revision int64) (liveCardSummary, error) {
-	if err := initializeContracts(); err != nil {
-		return liveCardSummary{}, err
-	}
+func cardPresentation(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *cardSnapshot, revision int64) (liveCardSummary, error) {
 	status := "available"
 	if pending {
 		status = "pending"
 	} else if definition == nil {
 		status = "missing"
 	}
+	var result *FeedResult
 	feed := definition
-	if feed == nil && snapshot != nil {
-		feed = snapshot.Feed
+	if snapshot != nil {
+		result = &snapshot.Result
+		if feed == nil {
+			feed = result.Feed
+		}
 	}
 	state := liveCardSummary{CardID: cardID, InputKey: cardInputKey(card), Revision: revision, DefinitionStatus: status}
 	if feed != nil {
 		state.Feed = Object{"id": feed["id"], "version": feed["version"], "source": feed["source"]}
 	}
-	metadata, err := resolveCardMetadata(ctx, card, definition, snapshot)
+	metadata, err := resolveCardMetadata(ctx, card, definition, result)
 	if err != nil {
 		return liveCardSummary{}, err
 	}
 	state.Metadata = metadata
-	// Source identities and versions are validated on catalog load. An
-	// offline Feed comes from storage, and metadata can include saved overrides.
-	fields := schemas["liveCard.readSnapshot.output"].Ref.Properties
-	if definition == nil && state.Feed != nil && fields["feed"].AnyOf[0].Validate(state.Feed) != nil ||
-		len(metadata) > 0 && fields["metadata"].Validate(metadata) != nil {
-		return state, validate("liveCard.readSummaries.output", []any{jsonValue(state)})
+	// Only the selected disk snapshot can supply unchecked fields.
+	if snapshot != nil && snapshot.stored {
+		if definition == nil {
+			if err := validate("card.feed", state.Feed); err != nil {
+				return state, err
+			}
+		}
+		if len(metadata) > 0 {
+			return state, validate("feed.metadata", metadata)
+		}
 	}
 	return state, nil
 }
 
-func cardReadState(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *Load, revision int64) (*liveCardReadResult, error) {
-	var result *FeedResult
-	if snapshot != nil {
-		result = &snapshot.Result
-	}
-	state, err := cardPresentation(ctx, cardID, card, definition, pending, result, revision)
+func cardReadState(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *cardSnapshot, revision int64) (*liveCardReadResult, error) {
+	state, err := cardPresentation(ctx, cardID, card, definition, pending, snapshot, revision)
 	if err != nil {
 		return nil, err
 	}
 	view := &liveCardReadResult{liveCardSummary: state}
 	if snapshot != nil {
+		if snapshot.stored {
+			if err := validateStoredItems(ctx, snapshot.Result.Items); err != nil {
+				return nil, err
+			}
+		}
 		collection, err := snapshot.collection(false)
 		if err != nil {
 			return nil, err
@@ -276,7 +282,7 @@ func cardReadState(ctx context.Context, cardID string, card Card, definition Obj
 	return view, nil
 }
 
-func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *Load, revision int64) (liveCardSummary, error) {
+func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *cardSnapshot, revision int64) (liveCardSummary, error) {
 	if err := ctx.Err(); err != nil {
 		return liveCardSummary{}, err
 	}
@@ -289,11 +295,7 @@ func summarizeCard(ctx context.Context, id string, card Card, definition Object,
 			snapshot = nil
 		}
 	}
-	var snapshotResult *FeedResult
-	if snapshot != nil {
-		snapshotResult = &snapshot.Result
-	}
-	return cardPresentation(ctx, id, card, definition, false, snapshotResult, revision)
+	return cardPresentation(ctx, id, card, definition, false, snapshot, revision)
 }
 
 func (s *Server) ranking(ctx context.Context, input Object) (any, error) {

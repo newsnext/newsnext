@@ -122,7 +122,7 @@ func TestLoaderListOverridePreservesFeedOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := Card{FeedID: "test:list", Patch: Object{}}
-	state, err := cardReadState(t.Context(), "card", card, feed, false, &load, 1)
+	state, err := cardReadState(t.Context(), "card", card, feed, false, &cardSnapshot{Load: load}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

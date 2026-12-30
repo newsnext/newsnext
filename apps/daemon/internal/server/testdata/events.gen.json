@@ -1,0 +1,297 @@
+{
+  "state": {
+    "type": "object",
+    "required": [
+      "revision",
+      "settings",
+      "data"
+    ],
+    "properties": {
+      "revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "settings": {
+        "type": "object",
+        "patternProperties": {
+          "^.*$": {}
+        }
+      },
+      "data": {
+        "type": "object",
+        "required": [
+          "boardOrder",
+          "boards",
+          "liveCards",
+          "liveWidgets",
+          "version"
+        ],
+        "properties": {
+          "boardOrder": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "boards": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "liveCards": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "liveWidgets": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "settings.changed": {
+    "type": "object",
+    "required": [
+      "revision",
+      "settings"
+    ],
+    "properties": {
+      "revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "settings": {
+        "type": "object",
+        "patternProperties": {
+          "^.*$": {}
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "liveCard.changed": {
+    "type": "object",
+    "required": [
+      "cardId",
+      "state"
+    ],
+    "properties": {
+      "cardId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
+      }
+    },
+    "additionalProperties": false
+  },
+  "liveCard.summary": {
+    "$ref": "urn:newsnext:shared#/$defs/liveCardSummary"
+  },
+  "itemsRead": {
+    "type": "object",
+    "required": [
+      "feedId",
+      "itemIds"
+    ],
+    "properties": {
+      "feedId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "itemIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxItems": 200
+      }
+    },
+    "additionalProperties": false
+  },
+  "itemsRead.cleared": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "collection.changed": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "collection.failed": {
+    "type": "object",
+    "required": [
+      "cardId",
+      "feedId"
+    ],
+    "properties": {
+      "cardId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "feedId": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "daemon.webServerChanged": {
+    "type": "object",
+    "required": [
+      "port"
+    ],
+    "properties": {
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      }
+    },
+    "additionalProperties": false
+  },
+  "logsChanged": {
+    "type": "object",
+    "required": [
+      "entries"
+    ],
+    "properties": {
+      "entries": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "timestamp",
+            "level",
+            "target",
+            "message"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "timestamp": {
+              "type": "string"
+            },
+            "level": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "error"
+                },
+                {
+                  "type": "string",
+                  "const": "warn"
+                },
+                {
+                  "type": "string",
+                  "const": "info"
+                }
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "browser.selectionChanged": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "browser.changed": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "browser.offline": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "daemon.statusChanged": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "source.catalogChanged": {
+    "type": "object",
+    "required": [
+      "feedIds"
+    ],
+    "properties": {
+      "feedIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "uniqueItems": true
+      }
+    },
+    "additionalProperties": false
+  },
+  "widget.changed": {
+    "type": "object",
+    "required": [
+      "widgetId",
+      "inputKey"
+    ],
+    "properties": {
+      "widgetId": {
+        "type": "string"
+      },
+      "inputKey": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{16}$"
+      }
+    },
+    "additionalProperties": false
+  },
+  "widget.storageChanged": {
+    "type": "object",
+    "required": [
+      "liveWidgetId",
+      "keys"
+    ],
+    "properties": {
+      "liveWidgetId": {
+        "type": "string"
+      },
+      "keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "additionalProperties": false
+  }
+}

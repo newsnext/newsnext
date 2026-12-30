@@ -7,38 +7,23 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-// These parts of a Feed result still contain runtime-defined values. Check
-// them against their original SDK subschemas without decoding the item array.
-func validateFeedFields(load Load) error {
-	if err := initializeContracts(); err != nil {
+// Only cached results cross back from storage. Fresh loads already have
+// validated definitions, normalized parameters and checked loader output.
+func validateCachedFeed(ctx context.Context, result FeedResult) error {
+	if err := validate("feed.cached", result.Feed); err != nil {
 		return err
 	}
-	if !plainJSON(load.Params, 0) {
-		return invalid("Invalid Feed parameters")
-	}
-	fields := schemas["feed.load.output"].Properties["result"].Properties
-	check := func(key string, value any) error {
-		if err := fields[key].Validate(schemaInput(value)); err != nil {
-			return invalid("Invalid Feed " + key + ": " + err.Error())
-		}
-		return nil
-	}
-	if err := check("feed", load.Result.Feed); err != nil {
-		return err
-	}
-	if len(load.Result.Metadata) > 0 {
-		if err := check("metadata", load.Result.Metadata); err != nil {
+	if len(result.Metadata) > 0 {
+		if err := validate("feed.metadata", result.Metadata); err != nil {
 			return err
 		}
 	}
-	if len(load.Result.DefaultedFields) > 0 {
-		values := make([]any, len(load.Result.DefaultedFields))
-		for i, key := range load.Result.DefaultedFields {
-			values[i] = key
+	if len(result.DefaultedFields) > 0 {
+		if err := validate("feed.defaultedFields", schemaInput(result.DefaultedFields)); err != nil {
+			return err
 		}
-		return check("defaultedFields", values)
 	}
-	return nil
+	return validateStoredItems(ctx, result.Items)
 }
 
 // Stored items must already be normalized. Do not repair damaged records.

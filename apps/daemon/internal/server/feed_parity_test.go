@@ -60,7 +60,7 @@ func TestFeedParity(t *testing.T) {
 				if err := json.Unmarshal(raw(input["card"]), &card); err != nil {
 					t.Fatal(err)
 				}
-				var snapshot *Load
+				var snapshot *cardSnapshot
 				if err := json.Unmarshal(raw(input["snapshot"]), &snapshot); err != nil {
 					t.Fatal(err)
 				}
@@ -90,7 +90,7 @@ func TestFeedParity(t *testing.T) {
 					if output.Metadata != nil {
 						state["metadata"] = output.Metadata
 					}
-					if err := validate("liveCard.readSnapshot.output", jsonValueForSchema(state)); err != nil {
+					if err := validateOutput("liveCard.readSnapshot", jsonValueForSchema(state)); err != nil {
 						t.Fatalf("Normalized Feed output violates the shared contract: %v", err)
 					}
 				}

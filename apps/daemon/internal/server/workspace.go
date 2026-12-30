@@ -215,7 +215,7 @@ func (w *Workspace) Mutate(ctx context.Context, operation func(*State) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if err := validateDataChanges(w.state.Data, next.Data, &next.Browser); err != nil {
+	if err := validatePlacements(w.state.Data, next.Data, &next.Browser); err != nil {
 		return nil, err
 	}
 	next.Revision++
@@ -320,12 +320,24 @@ func newApplicationData(name string) ApplicationData {
 }
 
 func validateData(data ApplicationData) error {
-	return validateDataChanges(ApplicationData{}, data, nil)
+	if err := validatePlacements(ApplicationData{}, data, nil); err != nil {
+		return err
+	}
+	return validateBoards(data)
 }
 
-// previous has already passed validation. Relationships still need a full
-// pass, but an identical Board projection has already passed its schema.
-func validateDataChanges(previous, data ApplicationData, connections *browserSelection) error {
+// Only storage and application.replace supply complete Boards. Ordinary
+// mutations already validate their fields at the Action boundary.
+func validateBoards(data ApplicationData) error {
+	for id := range data.Boards {
+		if err := validate("workspace.board", boardValue(data, id)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validatePlacements(previous, data ApplicationData, connections *browserSelection) error {
 	// Reject stale picker submissions racing with removal or a profile relink.
 	unavailable := func(connectionID, previousID string) bool {
 		return connections != nil && connectionID != "" && connectionID != previousID && connections.index(connectionID) < 0
@@ -340,7 +352,6 @@ func validateDataChanges(previous, data ApplicationData, connections *browserSel
 			return fail("WORKSPACE_INVALID_DATA", "Invalid Board order or contents")
 		}
 		boards[boardID] = true
-		changed := len(data.Boards) == 1 || !reflect.DeepEqual(previous.Boards[boardID], board)
 		for _, cardID := range board.Now.LiveCards {
 			card, ok := data.LiveCards[cardID]
 			if !ok || cards[cardID] || card.Patch == nil || card.Source == nil || card.HistoryScopeID == "" {
@@ -350,7 +361,6 @@ func validateDataChanges(previous, data ApplicationData, connections *browserSel
 				return invalid("Unknown browser connection")
 			}
 			cards[cardID] = true
-			changed = changed || !reflect.DeepEqual(previous.LiveCards[cardID], card)
 		}
 		for _, widgetID := range board.Next.LiveWidgets {
 			widget, ok := data.LiveWidgets[widgetID]
@@ -361,13 +371,6 @@ func validateDataChanges(previous, data ApplicationData, connections *browserSel
 				return invalid("Unknown browser connection")
 			}
 			widgets[widgetID] = true
-			changed = changed || !reflect.DeepEqual(previous.LiveWidgets[widgetID], widget)
-		}
-		// The Board contract validates the board ID and the full ordered Card and Widget payloads.
-		if changed {
-			if err := validate("board.get.output", boardValue(data, boardID)); err != nil {
-				return err
-			}
 		}
 	}
 	if len(boards) != len(data.Boards) || len(cards) != len(data.LiveCards) || len(widgets) != len(data.LiveWidgets) {

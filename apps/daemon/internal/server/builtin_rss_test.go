@@ -178,7 +178,7 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
 	}
-	if err := validate("developer.runFeed.output", jsonValue(result)); err != nil {
+	if err := validateOutput("developer.runFeed", jsonValue(result)); err != nil {
 		t.Fatal(err)
 	}
 	fetches := result.(*developerFeedResult).Fetches

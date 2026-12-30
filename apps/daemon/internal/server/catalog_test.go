@@ -105,15 +105,18 @@ func TestCatalogListContractsAndReload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := validateOutput(name, jsonValueForSchema(result)); err != nil {
+			t.Fatal(err)
+		}
 		return result.(json.RawMessage)
 	}
 	for _, name := range []string{"feed.list", "source.list"} {
-		if err := validate(name+".output", []any{42}); err == nil {
+		if err := validateOutput(name, []any{42}); err == nil {
 			t.Fatalf("%s accepted a scalar descriptor", name)
 		}
 	}
 	for _, name := range []string{"feed.get", "source.get"} {
-		if err := validate(name+".output", Object{}); err == nil {
+		if err := validateOutput(name, Object{}); err == nil {
 			t.Fatalf("%s accepted an empty descriptor", name)
 		}
 	}
@@ -133,6 +136,11 @@ func TestCatalogListContractsAndReload(t *testing.T) {
 		sources := read("source.list")
 		feed := object(array(feeds)[0])
 		source := object(array(sources)[0])
+		for name, descriptor := range map[string]Object{"source.get": source, "feed.get": feed} {
+			if err := validateOutput(name, descriptor); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if source["title"] != title || object(feed["source"])["title"] != title || canonical(source["feeds"]) != canonical(array(feeds)) {
 			t.Fatalf("Mismatched catalog after %s: %s, %s", title, feeds, sources)
 		}

@@ -44,8 +44,8 @@ func (c *catalog) list(ctx context.Context, name string) (json.RawMessage, error
 	return slices.Clone(value), nil
 }
 
-// Capture the immutable sources under the catalog lock, then sort, validate
-// and encode outside it. Reloading a Source detaches both pending and ready lists.
+// Capture the immutable sources under the catalog lock, then sort and encode
+// outside it. Reloading a Source detaches both pending and ready lists.
 func (c *catalog) listing(name string) func() (json.RawMessage, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -71,9 +71,6 @@ func (c *catalog) listing(name string) func() (json.RawMessage, error) {
 			} else {
 				result = append(result, source.feedDescriptors()...)
 			}
-		}
-		if err := validate(name+".output", result); err != nil {
-			return nil, err
 		}
 		return marshal(result)
 	})

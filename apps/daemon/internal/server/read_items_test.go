@@ -54,7 +54,7 @@ func TestReadItemsShareCacheAndStayFeedScoped(t *testing.T) {
 			if event.Name != "itemsRead" || text(payload["feedId"]) == "" || !slices.Equal(payload["itemIds"].([]string), []string{"shared-id"}) {
 				t.Fatal("invalid read event", event)
 			}
-			if err := validate("event.itemsRead", jsonValueForSchema(event.Payload)); err != nil {
+			if err := validateOutput("event.itemsRead", jsonValueForSchema(event.Payload)); err != nil {
 				t.Fatal(err)
 			}
 		default:

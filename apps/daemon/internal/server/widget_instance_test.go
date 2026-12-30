@@ -276,7 +276,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := validate("liveWidget.readSnapshot.output", jsonValueForSchema(value)); err != nil {
+		if err := validateOutput("liveWidget.readSnapshot", jsonValueForSchema(value)); err != nil {
 			t.Fatal(err)
 		}
 		return value
@@ -290,7 +290,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	if err != nil || loaded == nil || canonical(read("two")) != canonical(loaded) {
 		t.Fatalf("Equivalent placements should share a snapshot: %v %v", loaded, err)
 	}
-	if err := validate("liveWidget.load.output", jsonValue(loaded)); err != nil {
+	if err := validateOutput("liveWidget.load", jsonValue(loaded)); err != nil {
 		t.Fatal(err)
 	}
 	key := widgetInputKey([]string{"a", "b"}, Object{"cards": []string{"a", "b"}, "limit": float64(3)}, "")

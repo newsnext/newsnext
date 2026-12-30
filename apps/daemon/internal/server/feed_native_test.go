@@ -58,7 +58,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	}
 	defer database.Close()
 	feed := Object{
-		"id": "example:feed", "version": 2, "source": Object{"title": "Example", "color": "blue"},
+		"id": "example:feed", "version": 2, "network": []any{}, "source": Object{"title": "Example", "color": "blue"},
 		"params":   Object{"owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}

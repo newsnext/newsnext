@@ -41,6 +41,9 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := validateOutput("developer.inspectFeed", jsonValueForSchema(value)); err != nil {
+			t.Fatal(err)
+		}
 		result := object(value)
 		if text(result["feedId"]) != "example:feed" || text(object(result["origins"])["/metadata/title"]) != "feed" || text(object(result["origins"])["/loader/load"]) != "snippets.custom" {
 			t.Fatalf("Missing expansion provenance: %s", raw(value))

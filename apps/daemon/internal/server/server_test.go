@@ -44,17 +44,12 @@ func TestSharedActionContracts(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	snapshot := schemas["liveCard.readSnapshot.output"].Ref
-	if item := schemas["feed.loaderItem"]; item == nil || schemas["developer.runFeed.output"].Properties["data"].Items2020.Ref != item {
-		t.Fatal("Feed loaders and Action outputs must reuse the same compiled item")
+	if _, err := outputSchemas(); err != nil {
+		t.Fatal(err)
 	}
-	if snapshot == nil || schemas["liveCard.load.output"].Ref != snapshot || schemas["event.liveCard.changed"].Properties["state"].Ref != snapshot {
-		t.Fatal("LiveCard Actions and events must reuse the same compiled snapshot")
-	}
-	for _, name := range []string{"feed.get", "source.list", "liveCard.readSnapshot"} {
-		action := builtinAction(name)
-		if _, err := compileContract(name+".standalone", action.Output); err != nil {
-			t.Fatalf("discovered %s schema needs the daemon registry: %v", name, err)
+	for name := range schemas {
+		if strings.HasSuffix(name, ".output") || strings.HasPrefix(name, "event.") || name == "params" {
+			t.Fatalf("unexpected runtime validator %s", name)
 		}
 	}
 	if _, err := compileContract("plugin.output", Object{"$ref": sharedSchemaURN + "#/$defs/newsItem"}); err == nil {
@@ -259,7 +254,7 @@ func TestNativeServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := validate(name+".output", jsonValue(value)); err != nil {
+		if err := validateOutput(name, jsonValue(value)); err != nil {
 			t.Fatalf("%s returned an invalid snapshot: %v", name, err)
 		}
 		return value.(*liveCardReadResult)

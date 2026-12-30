@@ -311,17 +311,12 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 	if err := validate(name+".input", input); err != nil {
 		return nil, err
 	}
-	// Typed results and previously validated projections can be returned
-	// directly. Validate dynamic descriptors at the Action boundary.
-	var result any
-	var err error
 	switch name {
 	case "feed.load":
 		return s.runFeedLoad(ctx, input)
 	case "developer.runFeed":
 		return s.developerRun(ctx, input)
 	case "feed.list", "source.list":
-		// The catalog validates each immutable listing once before publication.
 		return s.catalog.list(ctx, name)
 	case "daemon.getWidgets":
 		// Discovery validates each Widget before adding its public descriptor.
@@ -363,7 +358,7 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 				feed["network"] = []any{rule}
 			}
 		}
-		result = feed
+		return feed, nil
 	case "source.get":
 		source, err := s.catalog.Resolve(ctx, text(input["sourceId"]))
 		if err != nil {
@@ -372,9 +367,9 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		if source == nil {
 			return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
 		}
-		result = clone(source.descriptor())
+		return clone(source.descriptor()), nil
 	case "developer.inspectFeed":
-		result, err = s.developerInspect(ctx, input)
+		return s.developerInspect(ctx, input)
 	case "board.importOpml":
 		return s.importOPML(ctx, text(input["xml"]))
 	default:
@@ -387,13 +382,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		}
 		return nil, fail("ACTION_NOT_AVAILABLE", "Action is unavailable")
 	}
-	if err != nil {
-		return nil, err
-	}
-	if err := validate(name+".output", schemaInput(result)); err != nil {
-		return nil, err
-	}
-	return result, nil
 }
 
 // Both callers have already validated their input. The socket contract

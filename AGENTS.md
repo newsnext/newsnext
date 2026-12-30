@@ -336,8 +336,9 @@ of specific Bun releases and canary revisions.
   modifiers. Retain the existing JSON editing implementation. Preserve HTTP body
   limits and trailing-data checks, IPC framing, and strict storage validation.
 - Workspace mutations serialize, validate and persist before publishing in revision
-  order. Validate placement and references across the Workspace, and reuse schema
-  validation only for unchanged Board projections. Board changes publish a full
+  order. Validate complete Boards when opening storage or replacing application
+  data. For ordinary edits, validate Action inputs and check placement and
+  references across the Workspace before committing. Board changes publish a full
   `state` and wake collection. Mutation responses and events share the encoded
   committed snapshot. Settings-only changes publish `settings.changed` with
   `{ revision, settings }`. Clients use

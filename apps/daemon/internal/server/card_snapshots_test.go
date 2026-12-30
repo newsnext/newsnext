@@ -92,29 +92,30 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 	expect("story-2", 2)
 }
 
-func TestLiveCardRejectsInvalidPresentationBeforePublishing(t *testing.T) {
+func TestLiveCardRejectsInvalidDefaultsBeforePublishing(t *testing.T) {
 	app := builtinRSSTestServer(t)
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "<rss><channel><item><title>Story</title><link>https://example.test/article</link></item></channel></rss>")
-	}))
-	defer upstream.Close()
 	board := app.workspace.Read().Data.BoardOrder[0]
 	created, err := app.Action(t.Context(), "liveCard.create", Object{
-		"boardId": board, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}},
+		"boardId": board, "feedId": rssFeedID, "patch": Object{},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := text(object(created)["cardId"])
-	// Simulate corrupt saved defaults. The loader itself returns a valid story.
-	card := app.workspace.state.Data.LiveCards[id]
+	// Reject corrupt defaults at the replacement boundary, before an
+	// invalid card can reach a refresh or a state subscriber.
+	before := app.workspace.Read()
+	data := clone(before.Data)
+	card := data.LiveCards[id]
 	card.Metadata = Object{"info": false}
-	app.workspace.state.Data.LiveCards[id] = card
+	data.LiveCards[id] = card
 	events, cancel := app.Subscribe()
 	defer cancel()
-	_, err = app.Action(t.Context(), "liveCard.load", Object{"cardId": id})
-	if err == nil || !strings.Contains(err.Error(), "/metadata/info") {
+	if _, err := app.Action(t.Context(), "application.replace", jsonValue(data)); err == nil || !strings.Contains(err.Error(), "/metadata/info") {
 		t.Fatalf("missing contract failure: %v", err)
+	}
+	if canonical(app.workspace.Read()) != canonical(before) {
+		t.Fatal("invalid metadata changed the workspace")
 	}
 	var count int
 	if err := app.database.history.QueryRow("SELECT count(*) FROM card_snapshots").Scan(&count); err != nil || count != 0 {
@@ -149,7 +150,7 @@ func TestLiveCardStoredItemBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validate("liveCard.readSummaries.output", jsonValueForSchema(summaries)); err != nil {
+	if err := validateOutput("liveCard.readSummaries", jsonValueForSchema(summaries)); err != nil {
 		t.Fatal(err)
 	}
 	state, err := app.readCard(ctx, "card")
@@ -157,7 +158,7 @@ func TestLiveCardStoredItemBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"liveCard.readSnapshot", "liveCard.load"} {
-		if err := validate(name+".output", jsonValue(state)); err != nil {
+		if err := validateOutput(name, jsonValue(state)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -179,6 +180,12 @@ func TestLiveCardStoredItemBoundary(t *testing.T) {
 	}
 	if state, err := app.readCard(ctx, "card"); err != nil || state.Content.FetchedAt != 3 || len(state.Content.Items) != 1 || feedText(object(state.Content.Items[0].Value)["title"]) != "3" {
 		t.Fatalf("timeline failed to recover: %v, %s", err, raw(state))
+	}
+	if _, err := app.database.history.ExecContext(ctx, `UPDATE card_snapshots SET snapshot_json=json_set(snapshot_json,'$.result.metadata.title',42)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.cardSummaries(ctx, []string{"card"}); err == nil {
+		t.Fatal("accepted invalid metadata from a stored snapshot")
 	}
 	// A newer list replaces all previous data and can recover the card.
 	if err := commit(4, "list"); err != nil {

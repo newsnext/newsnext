@@ -24,10 +24,12 @@ const appearancePatchSchema = {
 // Only the daemon bundle shares schema resources. Match TypeBox objects by
 // identity so independent schemas with similar shapes keep their own scope.
 const feed = actionContracts["feed.list"].result.items
+const loaded = actionContracts["feed.load"].result.properties.result.properties
 const shared = {
   ...actionContracts["feed.get"].result.$defs,
   feed,
   feedMetadata: feed.properties.metadata,
+  loadedFeed: loaded.feed,
   feedParams: feed.properties.params,
   networkRules,
   sourceIdentity: feed.properties.source,
@@ -52,7 +54,14 @@ const contracts = {
   $defs: shared,
   actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
   schemas: {
-    ...portableJsonSchemas,
+    "source": portableJsonSchemas.source,
+    "feed": portableJsonSchemas.feed,
+    "widget": portableJsonSchemas.widget,
+    "workspace.board": shared.board,
+    "feed.metadata": shared.feedMetadata,
+    "feed.cached": loaded.feed,
+    "feed.defaultedFields": loaded.defaultedFields,
+    "card.feed": shared.liveCardSnapshot.properties.feed,
     "feed.loaderMetadata": loaderMetadataSchema,
     "rss": rssConfigDefinition,
     "plugin.network": networkRules,
@@ -62,7 +71,6 @@ const contracts = {
     "browserOperation": browserOperationSchema,
     "cardSocket.input": cardSocketInputSchema,
     ...Object.fromEntries(Object.entries(rpcInputSchemas).map(([name, schema]) => [`rpc.${name}`, schema])),
-    ...Object.fromEntries(Object.entries(eventPayloadSchemas).map(([name, schema]) => [`event.${name}`, schema])),
   },
 }
 async function generated(path: string, contents: string): Promise<void> {
@@ -104,11 +112,14 @@ async function generatedGo(path: string, source: string): Promise<void> {
   await generated(path, output)
 }
 
-const contractJSON = JSON.stringify(contracts, function (_key, value: unknown) {
-  const ref = this === shared ? undefined : references.get(value)
-  return ref ? { $ref: ref } : value
-}, 2)
-await generated("internal/server/contracts.gen.json", `${contractJSON}\n`)
+function contractJSON(data: object) {
+  return `${JSON.stringify(data, function (_key, value: unknown) {
+    const ref = this === shared ? undefined : references.get(value)
+    return ref ? { $ref: ref } : value
+  }, 2)}\n`
+}
+await generated("internal/server/contracts.gen.json", contractJSON(contracts))
+await generated("internal/server/testdata/events.gen.json", contractJSON(eventPayloadSchemas))
 await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)
 await generatedGo("internal/server/web_limits.gen.go", limitsGo)
 await generatedGo("../desktop/internal/app/console_sdk.gen.go", consoleCompletionsGo())

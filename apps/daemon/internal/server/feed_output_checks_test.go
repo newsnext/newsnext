@@ -25,11 +25,11 @@ func liveCardOutputFixture() Object {
 
 func assertOutputParity(t *testing.T, name string, result any, valid bool) {
 	t.Helper()
-	expected := validate(name+".output", jsonValueForSchema(result))
+	expected := validateOutput(name, jsonValueForSchema(result))
 	if (expected == nil) != valid {
 		t.Fatalf("%s: expected valid=%t, schema error=%v", name, valid, expected)
 	}
-	if got := validate(name+".output", schemaInput(result)); (got == nil) != valid {
+	if got := validateOutput(name, schemaInput(result)); (got == nil) != valid {
 		t.Fatalf("%s: got %v, expected %v", name, got, expected)
 	}
 }
@@ -184,7 +184,7 @@ func TestFeedLoadDynamicFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validate("feed.load.output", jsonValue(response)); err != nil || response.Result.Items == nil {
+	if err := validateOutput("feed.load", jsonValue(response)); err != nil || response.Result.Items == nil {
 		t.Fatalf("empty result must retain an array: %s, %v", raw(response), err)
 	}
 	for _, change := range []func(*Load){
@@ -196,8 +196,9 @@ func TestFeedLoadDynamicFields(t *testing.T) {
 	} {
 		bad := load
 		change(&bad)
-		if _, err := s.outputFeed(bad, nil); err == nil {
-			t.Fatalf("accepted invalid dynamic fields: %+v", bad)
+		response, err := s.outputFeed(bad, nil)
+		if err == nil && validateOutput("feed.load", jsonValueForSchema(response)) == nil {
+			t.Fatalf("invalid dynamic fields satisfied the public contract: %+v", bad)
 		}
 	}
 }
@@ -219,7 +220,21 @@ func TestFeedLoadCacheBoundary(t *testing.T) {
 		if !ok || response.FetchProtected != cached || len(response.Result.Items) != 1 {
 			t.Fatalf("unexpected Feed response: %s", raw(result))
 		}
-		if err := validate("feed.load.output", jsonValue(result)); err != nil {
+		if err := validateOutput("feed.load", jsonValue(result)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, value := range map[string]string{"feed.source.color": "42", "metadata.title": "42", "defaultedFields": `["unknown"]`} {
+		if _, err := s.database.cache.ExecContext(ctx, "UPDATE cache_entries SET value_json=json_set(value_json,?,json(?)) WHERE namespace='app-feed'", "$.load.result."+path, value); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Action(ctx, "feed.load", input); err == nil {
+			t.Fatalf("accepted corrupt cached %s", path)
+		}
+		if _, err := s.database.cache.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace='app-feed'"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Action(ctx, "feed.load", input); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -278,7 +293,7 @@ func BenchmarkActionOutput(b *testing.B) {
 			server := &Server{}
 			card := Card{FeedID: "example:feed"}
 			for b.Loop() {
-				view, err := cardReadState(b.Context(), "card", card, load.Result.Feed, false, &load, 1)
+				view, err := cardReadState(b.Context(), "card", card, load.Result.Feed, false, &cardSnapshot{Load: load}, 1)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -301,7 +316,7 @@ func BenchmarkActionOutput(b *testing.B) {
 								b.Fatal(err)
 							}
 							current = stored.Load
-							if err := validateStoredItems(b.Context(), current.Result.Items); err != nil {
+							if err := validateCachedFeed(b.Context(), current.Result); err != nil {
 								b.Fatal(err)
 							}
 							current.FetchProtected = true

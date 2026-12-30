@@ -25,7 +25,7 @@ func TestWidgetCatalogValidatesParametersBeforePublication(t *testing.T) {
 	if err != nil || !ok || len(catalog) != 1 {
 		t.Fatal(entries, err)
 	}
-	if err := validate("daemon.getWidgets.output", jsonValueForSchema(entries)); err != nil {
+	if err := validateOutput("daemon.getWidgets", jsonValueForSchema(entries)); err != nil {
 		t.Fatal(err)
 	}
 	entry := catalog[0]

@@ -85,12 +85,8 @@ func loadContracts() error {
 		if err := registerContract(compiler, action.Name+".input", action.Input); err != nil {
 			return err
 		}
-		if err := registerContract(compiler, action.Name+".output", action.Output); err != nil {
-			return err
-		}
 	}
-	// Expand public descriptors only after every contract has compiled with
-	// its original references to the shared definitions.
+	// Expose standalone schemas for discovery. Only inputs need runtime validators.
 	inlineShared(contracts.Shared, contracts.Shared)
 	checkLoaderItem = buildItemCheck("", object(contracts.Shared["newsItem"]))
 	for i := range contracts.Actions {
@@ -170,8 +166,7 @@ func validate(name string, value any) error {
 	return nil
 }
 
-// RPC and dynamic Action inputs are usually decoded JSON already. Project
-// typed Go values to the wire representation only when necessary.
+// Only typed Go inputs need conversion to their JSON representation.
 func schemaInput(value any) any {
 	if plainJSON(value, 0) {
 		return value
