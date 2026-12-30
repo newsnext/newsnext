@@ -4,6 +4,7 @@ import { daemonActionContracts } from "./daemon.js"
 import { createActionCatalog } from "./definition.js"
 
 export type { ActionDescriptor } from "./definition.js"
+export { BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput } from "./schema.js"
 
 export const actionContracts = createActionCatalog([...applicationActionContracts, ...daemonActionContracts])
 

@@ -36,8 +36,7 @@ type contractSet struct {
 }
 
 var contracts contractSet
-var schemaOnce sync.Once
-var schemaFailure error
+var initializeContracts = sync.OnceValue(loadContracts)
 var schemas = map[string]*jsonschema.Schema{}
 
 const sharedSchemaURN = "urn:newsnext:shared"
@@ -49,11 +48,6 @@ type nonBlankPattern struct{}
 func (nonBlankPattern) String() string { return `\S` }
 func (nonBlankPattern) MatchString(s string) bool {
 	return strings.TrimLeftFunc(s, feedvalue.Whitespace) != ""
-}
-
-func initializeContracts() error {
-	schemaOnce.Do(func() { schemaFailure = loadContracts() })
-	return schemaFailure
 }
 
 func loadContracts() error {
@@ -70,21 +64,22 @@ func loadContracts() error {
 	if err := compiler.AddResource(sharedSchemaURN, Object{"$defs": contracts.Shared}); err != nil {
 		return err
 	}
-	item, err := compiler.Compile(sharedSchemaURN + "#/$defs/newsItem")
-	if err != nil {
-		return err
+	for _, action := range contracts.Actions {
+		contracts.Schemas[action.Name+".input"] = action.Input
 	}
-	schemas["feed.loaderItem"] = item
 	for key, value := range contracts.Schemas {
-		if err := registerContract(compiler, key, value); err != nil {
-			return err
+		var schema *jsonschema.Schema
+		var err error
+		// Compile a shared definition directly so all its callers reuse one validator.
+		if ref, ok := value["$ref"].(string); ok && len(value) == 1 {
+			schema, err = compiler.Compile(ref)
+		} else {
+			schema, err = compileSchema(compiler, key, value)
 		}
-	}
-	for i := range contracts.Actions {
-		action := &contracts.Actions[i]
-		if err := registerContract(compiler, action.Name+".input", action.Input); err != nil {
-			return err
+		if err != nil {
+			return fmt.Errorf("%s: %w", key, err)
 		}
+		schemas[key] = schema
 	}
 	// Expose standalone schemas for discovery. Only inputs need runtime validators.
 	inlineShared(contracts.Shared, contracts.Shared)
@@ -128,15 +123,6 @@ func newContractCompiler() *jsonschema.Compiler {
 	// Never fetch external references. Each Plugin schema gets its own compiler.
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	return compiler
-}
-
-func registerContract(compiler *jsonschema.Compiler, key string, value Object) error {
-	schema, err := compileSchema(compiler, key, value)
-	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
-	}
-	schemas[key] = schema
-	return nil
 }
 
 // Installed Plugin schemas never share the built-in resource registry.

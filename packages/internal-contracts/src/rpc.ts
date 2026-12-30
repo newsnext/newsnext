@@ -1,5 +1,6 @@
 import type { Static, TProperties } from "typebox"
 import type { FeedFetchResult, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
+import { CardIdInput, EmptyObject as empty } from "@newsnext/sdk/actions"
 import * as Type from "typebox"
 import { MAX_CARD_ID_LENGTH, MAX_CARD_IDS, MAX_READ_ITEM_BATCH } from "./web-limits"
 
@@ -13,7 +14,7 @@ const port = Type.Integer({ minimum: 1, maximum: 65535 })
 const record = Type.Record(text, Type.Unknown())
 const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
-const empty = object({})
+const browserConnection = object({ browserConnectionId: id })
 const action = object({ name: text, input: record })
 export const widgetCreatePresets = ["live-card", "data-only", "custom", "view-only"] as const
 const widgetInput = { widgetId: id, liveWidgetId: Type.Optional(id), cardIds: Type.Optional(strings), params: Type.Optional(record) }
@@ -25,7 +26,7 @@ const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_R
 const callId = Type.String({ pattern: "^[A-Za-z0-9]{16}$" })
 const call = { type: Type.Literal("call"), id: callId }
 const cardAction = { ...call, method: Type.Literal("app.action") }
-const cardId = Type.String({ minLength: 1, maxLength: MAX_CARD_ID_LENGTH })
+const cardId = { ...CardIdInput.properties.cardId, maxLength: MAX_CARD_ID_LENGTH }
 const cardIds = Type.Array(cardId, { maxItems: MAX_CARD_IDS, uniqueItems: true })
 export const cardSocketInputSchema = Type.Union([
   object({ type: Type.Literal("watch"), cardIds }),
@@ -85,9 +86,9 @@ export const rpcInputSchemas = {
   "app.invalidateFeedRequests": empty,
   "app.action": action,
   "app.patchSettings": object({ patch: record }),
-  "app.selectBrowser": object({ browserConnectionId: id }),
+  "app.selectBrowser": browserConnection,
   "app.renameBrowserConnection": object({ browserConnectionId: id, name: text }),
-  "app.removeBrowserConnection": object({ browserConnectionId: id }),
+  "app.removeBrowserConnection": browserConnection,
   "app.relinkBrowserConnection": object({ browserConnectionId: id, replacementId: id }),
   "app.checkWebPort": object({ port }),
   "app.updateWebAccess": object({ lanAccess: Type.Boolean(), enabled: Type.Optional(Type.Boolean()), port: Type.Optional(port) }),

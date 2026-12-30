@@ -1,7 +1,8 @@
 import type { TUnsafe } from "typebox"
 import * as Type from "typebox"
+import { strictObject } from "../schemas/common.js"
 
-export const EmptyObject = Type.Object({}, { additionalProperties: false })
+export const EmptyObject = strictObject({})
 export const Identifier = Type.String({ minLength: 1 })
 export const RecordValue = Type.Record(Type.String(), Type.Unknown())
 
@@ -19,6 +20,10 @@ export const LiveWidgetIdParam = describedId("LiveWidget instance identifier, no
 export const WidgetIdParam = describedId("Widget definition ID (the folder name under widgets/). Use liveWidgetId for an instance.")
 export const SourceIdParam = describedId("Source platform ID (e.g. \"x\"); use source.list to discover its Feeds.")
 export const FeedIdParam = describedId("Qualified Feed ID (e.g. \"x:list\").")
+
+export const BoardIdInput = strictObject({ boardId: BoardIdParam })
+export const CardIdInput = strictObject({ cardId: CardIdParam })
+export const LiveWidgetIdInput = strictObject({ liveWidgetId: LiveWidgetIdParam })
 
 export function stringEnum<const Values extends readonly string[]>(values: Values): TUnsafe<Values[number]> {
   return Type.Unsafe<Values[number]>({ type: "string", enum: values })

@@ -5,7 +5,7 @@ import { feedDescriptorSchema, feedListSchema, sourceDescriptorSchema, sourceLis
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
-import { BoardIdParam, CardIdParam, EmptyObject, FeedIdParam, Identifier, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam, WidgetIdParam } from "./schema.js"
+import { BoardIdInput, BoardIdParam, CardIdInput, CardIdParam, EmptyObject, FeedIdParam, Identifier, LiveWidgetIdInput, LiveWidgetIdParam, RecordValue, SourceIdParam, stringEnum, TargetBoardIdParam, WidgetIdParam } from "./schema.js"
 
 const IdentifierArray = Type.Array(Identifier, { uniqueItems: true })
 
@@ -252,7 +252,7 @@ const boardListLiveWidgetsAction = defineActionContract({
   name: "board.listLiveWidgets",
   kind: "query",
   description: "List the Widget placements in a Board's Next Layer in display order.",
-  params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
+  params: BoardIdInput,
   result: Type.Array(LiveWidgetResult),
 })
 
@@ -276,9 +276,7 @@ const liveWidgetDeleteAction = defineActionContract({
   name: "liveWidget.delete",
   kind: "mutation",
   description: "Remove a local Widget from a Board's Next Layer.",
-  params: Type.Object({
-    liveWidgetId: LiveWidgetIdParam,
-  }, { additionalProperties: false }),
+  params: LiveWidgetIdInput,
   result: EmptyObject,
 })
 
@@ -329,7 +327,7 @@ const liveWidgetGetAction = defineActionContract({
   name: "liveWidget.get",
   kind: "query",
   description: "Get one configured LiveWidget. The entry carries only patch overrides; includes its Board ID.",
-  params: Type.Object({ liveWidgetId: LiveWidgetIdParam }, { additionalProperties: false }),
+  params: LiveWidgetIdInput,
   result: BoardLiveWidgetResult,
 })
 
@@ -337,7 +335,7 @@ const liveWidgetResetMetadataAction = defineActionContract({
   name: "liveWidget.resetMetadata",
   kind: "mutation",
   description: "Reset a LiveWidget's presentation overrides while preserving its parameters. Returns the updated LiveWidget.",
-  params: Type.Object({ liveWidgetId: LiveWidgetIdParam }, { additionalProperties: false }),
+  params: LiveWidgetIdInput,
   result: BoardLiveWidgetResult,
 })
 
@@ -345,7 +343,7 @@ const liveWidgetResetParamsAction = defineActionContract({
   name: "liveWidget.resetParams",
   kind: "mutation",
   description: "Reset a LiveWidget's parameters while preserving presentation overrides. Returns the updated LiveWidget.",
-  params: Type.Object({ liveWidgetId: LiveWidgetIdParam }, { additionalProperties: false }),
+  params: LiveWidgetIdInput,
   result: BoardLiveWidgetResult,
 })
 
@@ -387,7 +385,7 @@ const liveCardResetMetadataAction = defineActionContract({
   name: "liveCard.resetMetadata",
   kind: "mutation",
   description: "Reset a LiveCard's presentation overrides while preserving its parameters. Returns the updated LiveCard.",
-  params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
+  params: CardIdInput,
   result: LiveCardResult,
 })
 
@@ -395,7 +393,7 @@ const liveCardResetParamsAction = defineActionContract({
   name: "liveCard.resetParams",
   kind: "mutation",
   description: "Reset a LiveCard's parameters while preserving presentation overrides. Returns the updated LiveCard.",
-  params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
+  params: CardIdInput,
   result: LiveCardResult,
 })
 
@@ -403,7 +401,7 @@ const liveCardDeleteAction = defineActionContract({
   name: "liveCard.delete",
   kind: "mutation",
   description: "Delete a LiveCard from its Board.",
-  params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
+  params: CardIdInput,
   result: EmptyObject,
 })
 
@@ -451,7 +449,7 @@ const boardGetAction = defineActionContract({
   name: "board.get",
   kind: "query",
   description: "Get a Board with ordered entries and resolved LiveCards.",
-  params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
+  params: BoardIdInput,
   result: BoardResult,
 })
 
@@ -459,7 +457,7 @@ const boardListLiveCardsAction = defineActionContract({
   name: "board.listLiveCards",
   kind: "query",
   description: "List the LiveCards in a Board's Now Layer in display order. Entries carry card metadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
-  params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
+  params: BoardIdInput,
   result: Type.Array(LiveCardResult),
 })
 
@@ -475,7 +473,7 @@ const liveCardGetAction = defineActionContract({
   name: "liveCard.get",
   kind: "query",
   description: "Get one configured LiveCard with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
-  params: Type.Object({ cardId: CardIdParam }, { additionalProperties: false }),
+  params: CardIdInput,
   result: LiveCardResult,
 })
 
@@ -483,7 +481,7 @@ const nowLayerGetLiveCardsAction = defineActionContract({
   name: "nowLayer.getLiveCards",
   kind: "query",
   description: "List the LiveCards in one Board's Now Layer.",
-  params: Type.Object({ boardId: BoardIdParam }, { additionalProperties: false }),
+  params: BoardIdInput,
   result: Type.Array(NowLayerLiveCardResult),
 })
 

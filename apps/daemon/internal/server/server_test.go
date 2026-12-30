@@ -52,6 +52,17 @@ func TestSharedActionContracts(t *testing.T) {
 			t.Fatalf("unexpected runtime validator %s", name)
 		}
 	}
+	for _, pair := range [][2]string{
+		{"rpc.app.state", "board.list.input"},
+		{"board.get.input", "board.listLiveCards.input"},
+		{"liveCard.get.input", "liveCard.load.input"},
+		{"liveWidget.get.input", "liveWidget.readSnapshot.input"},
+		{"rpc.app.selectBrowser", "rpc.app.removeBrowserConnection"},
+	} {
+		if schemas[pair[0]] == nil || schemas[pair[0]] != schemas[pair[1]] {
+			t.Fatalf("%s and %s should share a validator", pair[0], pair[1])
+		}
+	}
 	if _, err := compileContract("plugin.output", Object{"$ref": sharedSchemaURN + "#/$defs/newsItem"}); err == nil {
 		t.Fatal("Plugin resolved a private built-in schema")
 	}

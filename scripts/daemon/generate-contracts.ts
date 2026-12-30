@@ -8,7 +8,7 @@ import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
-import { actionContracts, widgetQueryActions } from "@newsnext/sdk/actions"
+import { actionContracts, BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput, widgetQueryActions } from "@newsnext/sdk/actions"
 import { loaderMetadataSchema, networkRules, newsItemSchema, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { consoleCompletionsGo } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
@@ -27,6 +27,11 @@ const feed = actionContracts["feed.list"].result.items
 const loaded = actionContracts["feed.load"].result.properties.result.properties
 const shared = {
   ...actionContracts["feed.get"].result.$defs,
+  empty: EmptyObject,
+  boardIdInput: BoardIdInput,
+  cardIdInput: CardIdInput,
+  liveWidgetIdInput: LiveWidgetIdInput,
+  browserConnectionInput: rpcInputSchemas["app.selectBrowser"],
   feed,
   feedMetadata: feed.properties.metadata,
   loadedFeed: loaded.feed,
@@ -62,6 +67,7 @@ const contracts = {
     "feed.cached": loaded.feed,
     "feed.defaultedFields": loaded.defaultedFields,
     "card.feed": shared.liveCardSnapshot.properties.feed,
+    "feed.loaderItem": newsItemSchema,
     "feed.loaderMetadata": loaderMetadataSchema,
     "rss": rssConfigDefinition,
     "plugin.network": networkRules,

@@ -891,6 +891,66 @@
       },
       "additionalProperties": false
     },
+    "empty": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "boardIdInput": {
+      "type": "object",
+      "required": [
+        "boardId"
+      ],
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Board identifier. Board names are not unique: resolve with board.list first."
+        }
+      },
+      "additionalProperties": false
+    },
+    "cardIdInput": {
+      "type": "object",
+      "required": [
+        "cardId"
+      ],
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "LiveCard identifier."
+        }
+      },
+      "additionalProperties": false
+    },
+    "liveWidgetIdInput": {
+      "type": "object",
+      "required": [
+        "liveWidgetId"
+      ],
+      "properties": {
+        "liveWidgetId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "LiveWidget instance identifier, not the Widget definition ID."
+        }
+      },
+      "additionalProperties": false
+    },
+    "browserConnectionInput": {
+      "type": "object",
+      "required": [
+        "browserConnectionId"
+      ],
+      "properties": {
+        "browserConnectionId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
     "feed": {
       "type": "object",
       "required": [
@@ -3952,9 +4012,7 @@
         ]
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -4085,9 +4143,7 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -4128,9 +4184,7 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -4240,18 +4294,7 @@
       "kind": "query",
       "description": "List the Widget placements in a Board's Next Layer in display order.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "boardId"
-        ],
-        "properties": {
-          "boardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
       },
       "outputSchema": {
         "type": "array",
@@ -4360,23 +4403,10 @@
       "kind": "mutation",
       "description": "Remove a local Widget from a Board's Next Layer.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -4567,18 +4597,7 @@
       "kind": "query",
       "description": "Get one configured LiveWidget. The entry carries only patch overrides; includes its Board ID.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
@@ -4589,18 +4608,7 @@
       "kind": "mutation",
       "description": "Reset a LiveWidget's presentation overrides while preserving its parameters. Returns the updated LiveWidget.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
@@ -4611,18 +4619,7 @@
       "kind": "mutation",
       "description": "Reset a LiveWidget's parameters while preserving presentation overrides. Returns the updated LiveWidget.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
@@ -5003,18 +5000,7 @@
       "kind": "mutation",
       "description": "Reset a LiveCard's parameters while preserving presentation overrides. Returns the updated LiveCard.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveCard identifier."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
@@ -5025,18 +5011,7 @@
       "kind": "mutation",
       "description": "Reset a LiveCard's presentation overrides while preserving its parameters. Returns the updated LiveCard.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveCard identifier."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
@@ -5047,23 +5022,10 @@
       "kind": "mutation",
       "description": "Delete a LiveCard from its Board.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveCard identifier."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -5071,9 +5033,7 @@
       "kind": "query",
       "description": "List Sources with their available Feeds.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -5243,9 +5203,7 @@
       "kind": "query",
       "description": "List Feeds available for creating or resolving LiveCards.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -5806,9 +5764,7 @@
       "kind": "query",
       "description": "List Boards.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -5822,18 +5778,7 @@
       "kind": "query",
       "description": "Get a Board with ordered entries and resolved LiveCards.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "boardId"
-        ],
-        "properties": {
-          "boardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
@@ -5844,18 +5789,7 @@
       "kind": "query",
       "description": "List the LiveCards in a Board's Now Layer in display order. Entries carry card metadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "boardId"
-        ],
-        "properties": {
-          "boardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
       },
       "outputSchema": {
         "type": "array",
@@ -5869,9 +5803,7 @@
       "kind": "query",
       "description": "List configured LiveCards with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults. Use feed.get for the Feed definition.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -5885,18 +5817,7 @@
       "kind": "query",
       "description": "Get one configured LiveCard with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveCard identifier."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
@@ -5907,9 +5828,7 @@
       "kind": "query",
       "description": "List configured LiveWidgets across all Boards in Board order. Mirrors liveCard.list.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -5923,18 +5842,7 @@
       "kind": "query",
       "description": "List the LiveCards in one Board's Now Layer.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "boardId"
-        ],
-        "properties": {
-          "boardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
       },
       "outputSchema": {
         "type": "array",
@@ -6723,9 +6631,7 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -6733,9 +6639,7 @@
       "kind": "query",
       "description": "List Widget definitions, including data-only definitions and root-relative view entry paths.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -7392,9 +7296,7 @@
       "kind": "query",
       "description": "Get recent NewsNext daemon logs.",
       "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
@@ -7477,9 +7379,7 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "properties": {},
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/empty"
       }
     },
     {
@@ -7487,17 +7387,7 @@
       "kind": "query",
       "description": "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
@@ -7508,17 +7398,7 @@
       "kind": "query",
       "description": "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "cardId"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
@@ -7538,7 +7418,8 @@
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "description": "LiveCard identifier."
             },
             "uniqueItems": true
           }
@@ -7557,18 +7438,7 @@
       "kind": "query",
       "description": "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
       "inputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          }
-        },
-        "additionalProperties": false
+        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "anyOf": [
@@ -11430,6 +11300,9 @@
         }
       ]
     },
+    "feed.loaderItem": {
+      "$ref": "urn:newsnext:shared#/$defs/newsItem"
+    },
     "feed.loaderMetadata": {
       "type": "object",
       "properties": {
@@ -11794,6 +11667,7 @@
               "items": {
                 "type": "string",
                 "minLength": 1,
+                "description": "LiveCard identifier.",
                 "maxLength": 256
               },
               "maxItems": 1024,
@@ -11891,6 +11765,7 @@
                       "items": {
                         "type": "string",
                         "minLength": 1,
+                        "description": "LiveCard identifier.",
                         "maxLength": 256
                       },
                       "maxItems": 1024,
@@ -11954,6 +11829,7 @@
                     "cardId": {
                       "type": "string",
                       "minLength": 1,
+                      "description": "LiveCard identifier.",
                       "maxLength": 256
                     }
                   },
@@ -11990,14 +11866,10 @@
       ]
     },
     "rpc.app.info": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.state": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.markItemRead": {
       "type": "object",
@@ -12040,14 +11912,10 @@
       "additionalProperties": false
     },
     "rpc.app.feedCatalog": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.storageUsage": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.storagePreview": {
       "type": "object",
@@ -12245,14 +12113,10 @@
       "additionalProperties": false
     },
     "rpc.app.connection": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.webAccess": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.updateProxy": {
       "anyOf": [
@@ -12299,9 +12163,7 @@
       ]
     },
     "rpc.app.invalidateFeedRequests": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.app.action": {
       "type": "object",
@@ -12338,17 +12200,7 @@
       "additionalProperties": false
     },
     "rpc.app.selectBrowser": {
-      "type": "object",
-      "required": [
-        "browserConnectionId"
-      ],
-      "properties": {
-        "browserConnectionId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/browserConnectionInput"
     },
     "rpc.app.renameBrowserConnection": {
       "type": "object",
@@ -12368,17 +12220,7 @@
       "additionalProperties": false
     },
     "rpc.app.removeBrowserConnection": {
-      "type": "object",
-      "required": [
-        "browserConnectionId"
-      ],
-      "properties": {
-        "browserConnectionId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/browserConnectionInput"
     },
     "rpc.app.relinkBrowserConnection": {
       "type": "object",
@@ -12466,24 +12308,16 @@
       "additionalProperties": false
     },
     "rpc.status": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.doctor.commands": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.stop": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.catalog.reload": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.actions.list": {
       "type": "object",
@@ -12543,9 +12377,7 @@
       "additionalProperties": false
     },
     "rpc.widgets.list": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     },
     "rpc.widgets.data": {
       "type": "object",
@@ -12913,9 +12745,7 @@
       "additionalProperties": false
     },
     "rpc.collection.status": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
+      "$ref": "urn:newsnext:shared#/$defs/empty"
     }
   }
 }

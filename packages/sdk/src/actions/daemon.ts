@@ -6,7 +6,7 @@ import { feedLoadResponseSchema, liveCardReadResultSchema, liveCardSummarySchema
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
-import { EmptyObject, Identifier, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
+import { CardIdInput, CardIdParam, EmptyObject, Identifier, LiveWidgetIdInput, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
 
 const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
   Type.Object({
@@ -112,7 +112,7 @@ const liveCardLoadAction = defineActionContract({
   name: "liveCard.load",
   kind: "query",
   description: "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
-  params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
+  params: CardIdInput,
   result: liveCardReadResultSchema,
 })
 
@@ -120,7 +120,7 @@ const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
   description: "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
-  params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
+  params: CardIdInput,
   result: liveCardReadResultSchema,
 })
 
@@ -128,7 +128,7 @@ const liveCardReadSummariesAction = defineActionContract({
   name: "liveCard.readSummaries",
   kind: "query",
   description: "Read presentation summaries for configured LiveCards without loading their Feeds or returning items.",
-  params: Type.Object({ cardIds: Type.Array(Identifier, { uniqueItems: true }) }, { additionalProperties: false }),
+  params: strictObject({ cardIds: Type.Array(CardIdParam, { uniqueItems: true }) }),
   result: Type.Array(liveCardSummarySchema),
 })
 
@@ -144,7 +144,7 @@ const liveWidgetReadSnapshotAction = defineActionContract({
   name: "liveWidget.readSnapshot",
   kind: "query",
   description: "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
-  params: Type.Object({ liveWidgetId: LiveWidgetIdParam }, { additionalProperties: false }),
+  params: LiveWidgetIdInput,
   result: Type.Union([WidgetDataResultSchema, Type.Null()]),
 })
 
