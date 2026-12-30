@@ -25,6 +25,43 @@ func TestContracts(t *testing.T) {
 		t.Fatal("Unknown input field accepted")
 	}
 }
+
+func TestContractTupleDialect(t *testing.T) {
+	items := []any{Object{"type": "string"}}
+	if _, err := compileContract("tuple", Object{"type": "array", "items": items}); err == nil {
+		t.Fatal("accepted an array-valued items keyword under Draft 2020-12")
+	}
+	schema, err := compileContract("tuple", Object{"type": "array", "prefixItems": items, "items": false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if schema.Validate([]any{"ok"}) != nil || schema.Validate([]any{"ok", "extra"}) == nil {
+		t.Fatal("expected prefixItems and items to constrain the tuple")
+	}
+}
+
+func TestSharedActionContracts(t *testing.T) {
+	if err := initializeContracts(); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := schemas["liveCard.readSnapshot.output"].Ref
+	if item := schemas["feed.loaderItem"]; item == nil || schemas["developer.runFeed.output"].Properties["data"].Items2020.Ref != item {
+		t.Fatal("Feed loaders and Action outputs must reuse the same compiled item")
+	}
+	if snapshot == nil || schemas["liveCard.load.output"].Ref != snapshot || schemas["event.liveCard.changed"].Properties["state"].Ref != snapshot {
+		t.Fatal("LiveCard Actions and events must reuse the same compiled snapshot")
+	}
+	for _, name := range []string{"feed.get", "source.list", "liveCard.readSnapshot"} {
+		action := builtinAction(name)
+		if _, err := compileContract(name+".standalone", action.Output); err != nil {
+			t.Fatalf("discovered %s schema needs the daemon registry: %v", name, err)
+		}
+	}
+	if _, err := compileContract("plugin.output", Object{"$ref": sharedSchemaURN + "#/$defs/newsItem"}); err == nil {
+		t.Fatal("Plugin resolved a private built-in schema")
+	}
+}
+
 func TestHistoryRetentionAndLease(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
@@ -216,30 +253,37 @@ func TestNativeServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	cardID := text(object(created)["cardId"])
-	read, err := service.Action(ctx, "liveCard.readSnapshot", Object{"cardId": cardID})
-	if err != nil || object(read)["content"] != nil || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
-		t.Fatalf("Read resolved metadata without loading the Feed: %s, %v", raw(read), err)
+	read := func(name string) *liveCardReadResult {
+		t.Helper()
+		value, err := service.Action(ctx, name, Object{"cardId": cardID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validate(name+".output", jsonValue(value)); err != nil {
+			t.Fatalf("%s returned an invalid snapshot: %v", name, err)
+		}
+		return value.(*liveCardReadResult)
 	}
-	state, err := service.Action(ctx, "liveCard.load", Object{"cardId": cardID})
-	if err != nil {
-		t.Fatal(err)
+	empty := read("liveCard.readSnapshot")
+	if empty.Content != nil || feedText(empty.Metadata["title"]) != "Page 2" {
+		t.Fatalf("Read resolved metadata without loading the Feed: %s", raw(empty))
 	}
-	if object(state)["content"] == nil {
-		t.Fatalf("Missing snapshot: %s", raw(state))
+	loaded := read("liveCard.load")
+	if loaded.Content == nil {
+		t.Fatalf("Missing snapshot: %s", raw(loaded))
 	}
-	if text(object(state)["inputKey"]) != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "02"}}}) {
-		t.Fatalf("Load result did not identify the stored request: %s", raw(state))
+	if loaded.InputKey != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "02"}}}) {
+		t.Fatalf("Load result did not identify the stored request: %s", raw(loaded))
 	}
 	if _, err := service.Action(ctx, "liveCard.configure", Object{"cardId": cardID, "patch": Object{"params": Object{"page": "2"}}}); err != nil {
 		t.Fatal(err)
 	}
-	read, err = service.Action(ctx, "liveCard.readSnapshot", Object{"cardId": cardID})
-	if err != nil || text(object(read)["inputKey"]) != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "2"}}}) {
-		t.Fatalf("Snapshot read did not identify the current request: %s, %v", raw(read), err)
+	saved := read("liveCard.readSnapshot")
+	if saved.InputKey != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "2"}}}) {
+		t.Fatalf("Snapshot read did not identify the current request: %s", raw(saved))
 	}
-	var saved Load
-	if err := json.Unmarshal(raw(object(read)["content"]), &saved); err != nil || number(saved.Params["page"]) != 2 || feedText(object(object(read)["metadata"])["title"]) != "Page 2" {
-		t.Fatalf("Equivalent raw params did not retain the normalized snapshot: %s, %v", raw(read), err)
+	if saved.Content == nil || number(saved.Content.Params["page"]) != 2 || feedText(saved.Metadata["title"]) != "Page 2" {
+		t.Fatalf("Equivalent raw params did not retain the normalized snapshot: %s", raw(saved))
 	}
 	output, err := service.Call(ctx, "javascript.eval", Object{"script": "return (await client.actions.board.list()).length"})
 	if err != nil {

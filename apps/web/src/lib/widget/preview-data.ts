@@ -1,23 +1,32 @@
-import type { createPreviewEntryResolver } from "@/lib/preview/preview-entry"
+import type { PreviewRecord } from "@/lib/preview/preview-entry"
+import { validateNewsItem } from "@newsnext/source-engine/loaders/result"
 
-/** Directly address the displayed snapshot; never search or enumerate History. */
-export function resolveWidgetPreview(queries: Record<string, unknown>, target: { query: string, index: number, url: string }, resolveEntry: ReturnType<typeof createPreviewEntryResolver>) {
-  if (!Object.hasOwn(queries, target.query)) return
-  const query = queries[target.query]
-  if (!isRecord(query) || !Array.isArray(query.items)) return
-  const entry: unknown = query.items[target.index]
-  if (!isRecord(entry)) return
-  const item = "value" in entry ? entry.value : entry
-  if (!isRecord(item) || typeof item.url !== "string") return
-  try {
-    const url = new URL(item.url)
-    if (!["http:", "https:"].includes(url.protocol) || url.href !== target.url) return
-  } catch {
-    return
+const records = new WeakMap<object, PreviewRecord>()
+
+/** The frame sends only a reference. Read and validate that exact snapshot entry. */
+export function resolveWidgetPreview(data: unknown, target: { path: string[], url: string }) {
+  let entry = data
+  for (const key of target.path) {
+    if (!entry || typeof entry !== "object" || !Object.hasOwn(entry, key)) return
+    entry = (entry as Record<string, unknown>)[key]
   }
-  return resolveEntry(entry)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return
+  const row = entry as Record<string, unknown>
+  const item = "value" in row ? row.value : row
+  if (!item || typeof item !== "object" || !("url" in item) || typeof item.url !== "string") return
+  if (item.url !== target.url && URL.parse(item.url)?.href !== target.url) return
+  const cached = records.get(entry)
+  if (cached) return cached
+  try {
+    const record: PreviewRecord = {
+      value: validateNewsItem(item),
+      feedId: typeof row.feedId === "string" ? row.feedId : undefined,
+      browserConnectionId: typeof row.browserConnectionId === "string" ? row.browserConnectionId : undefined,
+      metadata: row.metadata,
+    }
+    records.set(entry, record)
+    return record
+  } catch {
+    return undefined
+  }
 }

@@ -1,4 +1,4 @@
-import type { Static } from "typebox"
+import type { ActionParamsOf, ActionResultOf } from "./definition.js"
 import { applicationActionContracts } from "./application.js"
 import { daemonActionContracts } from "./daemon.js"
 import { createActionCatalog } from "./definition.js"
@@ -18,5 +18,5 @@ export const widgetQueryActions = [
 
 export type ActionName = keyof typeof actionContracts
 export type AllActionContract = typeof actionContracts[ActionName]
-export type ActionInput<Name extends ActionName> = Static<typeof actionContracts[Name]["params"]>
-export type ActionResult<Name extends ActionName> = Static<typeof actionContracts[Name]["result"]>
+export type ActionInput<Name extends ActionName> = ActionParamsOf<typeof actionContracts[Name]>
+export type ActionResult<Name extends ActionName> = ActionResultOf<typeof actionContracts[Name]>

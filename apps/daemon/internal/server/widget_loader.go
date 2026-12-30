@@ -43,9 +43,6 @@ func widgetSource(ctx context.Context, directory string, manifest Object, ref st
 	if err := validateSourceTree(feed, 0); err != nil {
 		return nil, err
 	}
-	if err := validateFeedConfig(ctx, feed); err != nil {
-		return nil, err
-	}
 	plan, err := compileSourceLoader(feed, base)
 	if err != nil {
 		return nil, err

@@ -124,7 +124,7 @@ func TestNewsBlockCardSnapshotLoadPushAndFeed(t *testing.T) {
 	defer upstream.Close()
 	ctx := t.Context()
 	params := Object{"url": upstream.URL}
-	created, err := s.action(ctx, ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+	created, err := s.Action(ctx, "liveCard.create", Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,13 +381,37 @@ func TestNewsBlockWidgetProjections(t *testing.T) {
 	}
 }
 
+func TestNewsBlockWidgetNestedItems(t *testing.T) {
+	s := builtinRSSTestServer(t)
+	rules := testNewsRules(t, Object{"scope": "feed", "target": "rss:news", "text": "sale", "field": "title"})
+	out, err := s.newsOutput(t.Context(), rules, validationWorkspace(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked := Object{"feedId": "rss:news", "value": Object{"url": "https://example.org/a", "title": []any{"Sale"}}}
+	kept := Object{"value": Object{"url": "https://example.org/b", "title": []any{"Public"}}}
+	rows := []any{blocked, kept, blocked}
+	data := Object{"news": Object{"items": rows}, "citations": []any{Object{"id": 1, "preview": blocked}, Object{"id": 2, "preview": kept}}}
+	result := out.widget(Object{"entry": "view.js"}, data, nil, 1)
+	value := object(result["data"])
+	if canonical(object(value["news"])["items"]) != canonical([]any{kept}) ||
+		canonical(value["citations"]) != canonical([]any{Object{"id": 1, "preview": nil}, Object{"id": 2, "preview": kept}}) ||
+		result["blockedCount"] != nil || object(array(data["citations"])[0])["preview"] == nil {
+		t.Fatalf("Incorrect preview projection: %s", raw(result))
+	}
+	live := out.widget(Object{"preset": "live-card", "query": "news"}, data, nil, 1)
+	if number(live["blockedCount"]) != 2 || canonical(object(object(live["data"])["news"])["items"]) != canonical([]any{kept}) {
+		t.Fatalf("Incorrect LiveCard projection: %s", raw(live))
+	}
+}
+
 func TestNewsBlockWidgetCache(t *testing.T) {
 	manifest := dataWidget(Object{"visible": Object{}})
 	manifest["view"] = Object{"preset": "live-card", "query": "feed", "type": "ranking"}
 	s, dir := widgetTestServer(t, manifest)
 	s.workspace = workspaceTestServer(t).workspace
 	if err := writePrivate(filepath.Join(dir, "data.json"), Object{"items": []any{
-		Object{"title": "Sale"},
+		Object{"title": "Sale", "url": "https://example.test/1"},
 		Object{"url": "https://example.test/2", "title": []any{"Public"}},
 	}}); err != nil {
 		t.Fatal(err)

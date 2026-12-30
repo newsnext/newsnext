@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"maps"
 	"net/http"
 	"sync"
 	"time"
@@ -100,11 +99,9 @@ func (w *webServer) cardSocket(response http.ResponseWriter, request *http.Reque
 				continue
 			}
 			if event.Name == "liveCard.changed" {
-				payload := object(event.Payload)
-				if !watched[text(payload["cardId"])] {
-					summary := maps.Clone(object(payload["state"]))
-					delete(summary, "content")
-					event = Event{Name: "liveCard.summary", Payload: summary}
+				state, ok := object(event.Payload)["state"].(*liveCardReadResult)
+				if ok && !watched[state.CardID] {
+					event = Event{Name: "liveCard.summary", Payload: state.liveCardSummary}
 				}
 			}
 			if !write(event) {
@@ -173,35 +170,50 @@ type cardSocketReply struct {
 
 func (s *Server) callCardSocket(ctx context.Context, input Object, streamID string) cardSocketReply {
 	reply := cardSocketReply{ID: text(input["id"])}
-	// The generated cardSocket.input schema restricts methods and actions before dispatch.
-	result, err := s.webCall(ctx, text(input["method"]), object(input["params"]), streamID)
+	// The reader validates the entire frame against cardSocket.input. Reuse
+	// the handlers without validating the same RPC and Action fields again.
+	result, err := s.withRequest(ctx, func(ctx context.Context) (any, error) {
+		params := object(input["params"])
+		switch input["method"] {
+		case "app.readItems":
+			return s.applicationCall(ctx, "app.readItems", params)
+		case "app.action":
+			name := text(params["name"])
+			if name == "liveCard.load" {
+				ctx = context.WithValue(ctx, cardLoadStreamKey{}, streamID)
+			}
+			return s.runCardAction(ctx, name, object(params["input"]))
+		}
+		return nil, fail("FORBIDDEN", "Method unavailable on the card socket")
+	})
 	if err != nil {
 		reply.Error = errorValue(err)
 		return reply
 	}
-	state, _ := result.(Object)
-	content, ok := state["content"].(Object)
-	if !ok {
+	state, ok := result.(*liveCardReadResult)
+	if !ok || state.Content == nil {
 		reply.Result = result
 		return reply
 	}
 	// The same state may already be queued for other subscribers. Project only
 	// this reply and reuse the encoded items when the caller needs their bytes.
-	items, err := json.Marshal(content["items"])
+	items, err := json.Marshal(state.Content.Items)
 	if err != nil {
 		reply.Error = errorValue(err)
 		return reply
 	}
 	sum := sha256.Sum256(items)
 	reply.ItemsHash = hex.EncodeToString(sum[:])
-	content = maps.Clone(content)
 	if input["knownItems"] == reply.ItemsHash {
-		delete(content, "items")
-	} else {
-		content["items"] = json.RawMessage(items)
+		items = nil
 	}
-	state = maps.Clone(state)
-	state["content"] = content
-	reply.Result = state
+	type socketContent struct {
+		*liveCardContent
+		Items json.RawMessage `json:"items,omitempty"`
+	}
+	reply.Result = struct {
+		liveCardSummary
+		Content socketContent `json:"content"`
+	}{state.liveCardSummary, socketContent{state.Content, items}}
 	return reply
 }

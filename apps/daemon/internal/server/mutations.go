@@ -29,9 +29,7 @@ func mutateData(data *ApplicationData, name string, input Object, feeds map[stri
 	if err := json.Unmarshal(b, &next); err != nil {
 		return nil, err
 	}
-	if err := validateData(next); err != nil {
-		return nil, err
-	}
+	// Workspace.Mutate validates the complete replacement before commit.
 	*data = next
 	return next, nil
 }

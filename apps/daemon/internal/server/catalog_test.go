@@ -6,14 +6,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moego/json"
+
 	"newsnext/server/internal/script"
 )
 
-func testCatalog(t *testing.T) *catalog {
+func testCatalog(t testing.TB) *catalog {
 	t.Helper()
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
@@ -51,6 +54,103 @@ func testSourceEngine(t *testing.T, cat *catalog) *script.Engine {
 }
 
 const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`
+
+func TestSourceGetMatchesListAndKeepsDescriptorsPrivate(t *testing.T) {
+	cat := testCatalog(t)
+	ctx := t.Context()
+	app := &Server{catalog: cat}
+	const target = `{"title":"Target","color":"slate","feeds":[
+		{"id":"z","network":[],"loader":{"type":"rss","url":"https://example.test/z"}},
+		{"id":"a","network":[],"loader":{"type":"rss","url":"https://example.test/a"}}
+	]}`
+	for id, definition := range map[string]string{"example": target, "other": catalogDefinition} {
+		if err := writePrivateBytes(filepath.Join(cat.config.Sources, id+".json"), []byte(definition)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cat.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	get := func() Object {
+		t.Helper()
+		result, err := app.Action(ctx, "source.get", Object{"sourceId": "example"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return object(result)
+	}
+	source := get()
+	feeds := array(source["feeds"])
+	if cat.Source("other").Feeds != nil || len(feeds) != 2 || object(feeds[0])["id"] != "example:a" || object(feeds[1])["id"] != "example:z" {
+		t.Fatalf("Unexpected resolution or ordering: %s", raw(source))
+	}
+	list, err := app.Action(ctx, "source.list", Object{})
+	if err != nil || len(array(list)) != 2 || canonical(source) != canonical(array(list)[0]) {
+		t.Fatalf("Source differs from catalog: %s, %v", raw(list), err)
+	}
+	object(object(feeds[0])["source"])["title"] = "Changed"
+	if canonical(get()) != canonical(array(list)[0]) {
+		t.Fatal("Source query exposed the cached descriptor")
+	}
+}
+
+func TestCatalogListContractsAndReload(t *testing.T) {
+	ctx := t.Context()
+	cat := testCatalog(t)
+	app := &Server{catalog: cat}
+	path := filepath.Join(cat.config.Sources, "example.json")
+	read := func(name string) json.RawMessage {
+		t.Helper()
+		result, err := app.Action(ctx, name, Object{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.(json.RawMessage)
+	}
+	for _, name := range []string{"feed.list", "source.list"} {
+		if err := validate(name+".output", []any{42}); err == nil {
+			t.Fatalf("%s accepted a scalar descriptor", name)
+		}
+	}
+	for _, name := range []string{"feed.get", "source.get"} {
+		if err := validate(name+".output", Object{}); err == nil {
+			t.Fatalf("%s accepted an empty descriptor", name)
+		}
+	}
+	if err := writePrivateBytes(path, []byte(catalogDefinition)); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, title := range []string{"Ready", "Edited"} {
+		if title == "Edited" {
+			if err := writePrivateBytes(path, []byte(strings.Replace(catalogDefinition, "Ready", title, 1))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		feeds := read("feed.list")
+		sources := read("source.list")
+		feed := object(array(feeds)[0])
+		source := object(array(sources)[0])
+		if source["title"] != title || object(feed["source"])["title"] != title || canonical(source["feeds"]) != canonical(array(feeds)) {
+			t.Fatalf("Mismatched catalog after %s: %s, %s", title, feeds, sources)
+		}
+		feeds[0], sources[0] = '!', '!'
+		if !json.Valid(read("feed.list")) || !json.Valid(read("source.list")) {
+			t.Fatal("A caller modified a shared catalog result")
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := cat.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if string(read("feed.list")) != "[]" || string(read("source.list")) != "[]" {
+		t.Fatal("Removed Source remained in discovery")
+	}
+}
 
 func TestCatalogDuplicateSourceDoesNotShadowOrRemoveHistory(t *testing.T) {
 	cat := testCatalog(t)
@@ -251,7 +351,7 @@ func TestWorkspaceMutationsOnlyReadReferencedFeedDefinitions(t *testing.T) {
 	// Changing an existing Board must work independently of catalog discovery.
 	app := workspaceTestServer(t)
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	if _, err := app.action(t.Context(), ActionDescriptor{Name: "board.update", Kind: "mutation"}, Object{"boardId": boardID, "name": "Renamed"}); err != nil {
+	if _, err := app.Action(t.Context(), "board.update", Object{"boardId": boardID, "name": "Renamed"}); err != nil {
 		t.Fatal(err)
 	}
 	app.catalog = &catalog{feeds: map[string]Object{
@@ -266,4 +366,27 @@ func TestWorkspaceMutationsOnlyReadReferencedFeedDefinitions(t *testing.T) {
 	if object(app.catalog.feeds["example:first"]["source"])["title"] != "First" {
 		t.Fatal("Workspace Feed definitions alias the live catalog")
 	}
+}
+
+func BenchmarkCatalogList(b *testing.B) {
+	cat := testCatalog(b)
+	for n := range 100 {
+		path := filepath.Join(cat.config.Sources, fmt.Sprintf("sample-%d.json", n))
+		if err := writePrivateBytes(path, []byte(catalogDefinition)); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if err := cat.Refresh(b.Context()); err != nil {
+		b.Fatal(err)
+	}
+	if _, err := cat.list(b.Context(), "feed.list"); err != nil {
+		b.Fatal(err)
+	}
+	b.Run("100", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := cat.list(b.Context(), "feed.list"); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }

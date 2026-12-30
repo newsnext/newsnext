@@ -19,7 +19,7 @@ class SampleWidget extends WidgetElement {
   render() {
     return html`
       <button @click=${this.toggle}>${this.params.label} ${this.frame.layout.width} ${this.expanded}</button>
-      ${this.data?.feed ? this.previewLink("feed", 0) : null}
+      ${this.data?.story ? this.previewLink(this.data.story) : null}
     `
   }
 }
@@ -33,7 +33,7 @@ function send(props = {}) {
     active: true,
     layout: { width: 2, height: 1 },
     params: { label: "Sample" },
-    data: { feed: { items: [{ value: { url: "https://example.com/", title: ["One"] } }] } },
+    data: { story: { value: { url: "https://example.com/", title: ["One"] } } },
     ...props,
   } }))
 }
@@ -76,7 +76,7 @@ it("commits Light DOM before sizing, reuses the preview anchor and retains react
   expect(view.hasAttribute("data-newsnext-pending")).toBe(false)
   expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "newsnext.widget.size", height: 64 }), "*")
   const anchor = view.querySelector("a")
-  expect(anchor.dataset.newsnextPreview).toBe("feed:0")
+  expect(anchor.newsnextPreview.path).toEqual(["story"])
   expect(anchor.textContent).toBe("One")
   view.querySelector("button").click()
   await view.updateComplete
@@ -289,11 +289,11 @@ it("previews only the current snapshot and dismisses the link on disconnect", as
   await view.updateComplete
   const anchor = view.querySelector("a")
   const url = "https://example.com/updated"
-  send({ refreshedAt: 1000, data: { feed: { items: [{ value: { url, title: ["Updated"] } }] } } })
+  send({ refreshedAt: 1000, data: { story: { url, title: ["Updated"] } } })
   await view.updateComplete
   expect(anchor.href).toBe(url)
   anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
-  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "enter", query: "feed", index: 0, revision: 1000, url }), "*")
+  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "enter", path: ["story"], revision: 1000, url }), "*")
   view.remove()
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "dismiss" }), "*")
 })

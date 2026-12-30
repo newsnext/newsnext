@@ -176,7 +176,7 @@ func (i *widgets) pendingDataChanges(ctx context.Context) (map[string]bool, erro
 			continue
 		}
 		i.mu.RLock()
-		manifest := i.definitions[target.id]
+		manifest := i.definitions[target.id].manifest
 		i.mu.RUnlock()
 		key, _, err := widgetCacheKey(data, target.id, target.connectionID, manifest, target.cards, target.params)
 		if err != nil {
@@ -216,7 +216,7 @@ func (i *widgets) targets() []widgetTarget {
 		i.mu.RUnlock()
 		return i.targetsCache
 	}
-	definitions := clone(i.definitions)
+	definitions := i.definitions
 	i.mu.RUnlock()
 	data, stateRevision := i.app.workspace.readDataRevision()
 	targets := map[string]widgetTarget{}
@@ -239,7 +239,7 @@ func (i *widgets) targets() []widgetTarget {
 		for _, instanceID := range board.Next.LiveWidgets {
 			instance := data.LiveWidgets[instanceID]
 			placed[instance.WidgetID] = true
-			manifest := definitions[instance.WidgetID]
+			manifest := definitions[instance.WidgetID].manifest
 			if manifest == nil {
 				continue
 			}
@@ -247,8 +247,9 @@ func (i *widgets) targets() []widgetTarget {
 			add(instance.WidgetID, instance.BrowserConnectionID, manifest, cards, object(instance.Patch["params"]), data.LiveCards)
 		}
 	}
-	for id, manifest := range definitions {
+	for id, def := range definitions {
 		if !placed[id] {
+			manifest := def.manifest
 			add(id, "", manifest, stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{}, nil)
 		}
 	}

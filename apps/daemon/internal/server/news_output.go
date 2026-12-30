@@ -97,8 +97,7 @@ func (o newsOutput) project(value any) any {
 	return projected
 }
 
-// A live-card preset displays either the root page or one named query.
-// Count removals only on that page while filtering the entire output once.
+// Only a selected LiveCard page reports the number of blocked rows.
 type widgetPage struct {
 	query   string
 	blocked int
@@ -143,7 +142,7 @@ func (o newsOutput) walk(value any, parent *itemFilter, page *widgetPage) (any, 
 				})
 				changed = page.blocked > 0
 			case page != nil && page.query != "" && key == page.query:
-				var selected widgetPage
+				selected := widgetPage{}
 				projected, changed = o.walk(entry, f, &selected)
 				page.blocked = selected.blocked
 			default:
@@ -165,12 +164,13 @@ func (o newsOutput) walk(value any, parent *itemFilter, page *widgetPage) (any, 
 
 func (o newsOutput) widget(view Object, data any, errors []any, at int64) Object {
 	result := Object{"data": data, "errors": errors, "refreshedAt": at}
-	if len(o.rules.entries) == 0 {
-		return result
-	}
 	var page *widgetPage
 	if view["preset"] == "live-card" {
 		page = &widgetPage{query: text(view["query"])}
+		result["liveCardQuery"] = page.query
+	}
+	if len(o.rules.entries) == 0 {
+		return result
 	}
 	result["data"], _ = o.walk(data, nil, page)
 	if page != nil && page.blocked > 0 {

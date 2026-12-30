@@ -151,19 +151,10 @@
           }
         },
         "type": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "list"
-            },
-            {
-              "type": "string",
-              "const": "ranking"
-            },
-            {
-              "type": "string",
-              "const": "timeline"
-            }
+          "enum": [
+            "list",
+            "ranking",
+            "timeline"
           ]
         }
       },

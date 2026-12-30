@@ -143,6 +143,34 @@ func (w *Workspace) readCard(id string) (Card, bool) {
 	card, ok := w.state.Data.LiveCards[id]
 	return clone(card), ok
 }
+
+// Summaries use the Source from the Feed or snapshot. Only copy the card's
+// identity, binding and overrides that contribute to its data or input key.
+func (w *Workspace) readSummaryCards(ids []string) map[string]Card {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	all := w.state.Data.LiveCards
+	cards := make(map[string]Card, min(len(ids), len(all)))
+	for _, id := range ids {
+		card, ok := all[id]
+		if !ok {
+			continue
+		}
+		view := Card{
+			FeedID: card.FeedID, HistoryScopeID: card.HistoryScopeID,
+			CreatedAt: card.CreatedAt, BrowserConnectionID: card.BrowserConnectionID,
+		}
+		if len(card.Metadata) > 0 {
+			view.Metadata = clone(card.Metadata)
+		}
+		if params := object(card.Patch["params"]); len(params) > 0 {
+			view.Patch = Object{"params": clone(params)}
+		}
+		cards[id] = view
+	}
+	return cards
+}
+
 func (w *Workspace) readData() ApplicationData {
 	data, _ := w.readDataRevision()
 	return data
@@ -356,20 +384,28 @@ func widgetValue(boardID, id string, widget Widget) Object {
 	}
 	return out
 }
-func boardValue(data ApplicationData, id string) Object {
-	board := data.Boards[id]
-	out := jsonValue(board)
-	out["id"] = id
+func boardCards(data ApplicationData, board Board) []any {
 	cards := make([]any, len(board.Now.LiveCards))
 	for i, cardID := range board.Now.LiveCards {
 		cards[i] = cardValue(cardID, data.LiveCards[cardID])
 	}
-	widgets := make([]any, len(board.Next.LiveWidgets))
-	for i, widgetID := range board.Next.LiveWidgets {
-		widgets[i] = widgetValue("", widgetID, data.LiveWidgets[widgetID])
+	return cards
+}
+
+func boardWidgets(data ApplicationData, ids []string, owner string) []any {
+	widgets := make([]any, len(ids))
+	for i, widgetID := range ids {
+		widgets[i] = widgetValue(owner, widgetID, data.LiveWidgets[widgetID])
 	}
-	out["nowLayer"] = Object{"liveCards": cards}
-	out["nextLayer"] = Object{"liveWidgets": widgets}
+	return widgets
+}
+
+func boardValue(data ApplicationData, id string) Object {
+	board := data.Boards[id]
+	out := jsonValue(board)
+	out["id"] = id
+	out["nowLayer"] = Object{"liveCards": boardCards(data, board)}
+	out["nextLayer"] = Object{"liveWidgets": boardWidgets(data, board.Next.LiveWidgets, "")}
 	return out
 }
 func requireBoard(data ApplicationData, id string) (Board, error) {

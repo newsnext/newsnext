@@ -13,15 +13,32 @@ import (
 
 const maxFeedItems = 50
 
-// FeedEntry belongs to one ordered collection. Value is also used independently
-// for hashing, search, read status and storage.
+// Position is assigned before filtering. Keep the normalized item bytes
+// for delivery, storage and read tracking.
 type FeedEntry struct {
 	Position int             `json:"position"`
 	Value    json.RawMessage `json:"value"`
 }
 
-func validFeedType(kind any) bool {
-	return kind == "list" || kind == "ranking" || kind == "timeline"
+type feedCollection struct {
+	Kind         string      `json:"kind"`
+	Items        []FeedEntry `json:"items"`
+	BlockedCount int         `json:"blockedCount,omitempty"`
+}
+
+type feedLoadResult struct {
+	feedCollection
+	Feed            Object   `json:"feed"`
+	Metadata        Object   `json:"metadata,omitempty"`
+	DefaultedFields []string `json:"defaultedFields,omitempty"`
+}
+
+type feedLoadResponse struct {
+	FetchProtected bool           `json:"fetchProtected"`
+	FetchedAt      int64          `json:"fetchedAt"`
+	LoadedAt       int64          `json:"loadedAt"`
+	Params         Object         `json:"params"`
+	Result         feedLoadResult `json:"result"`
 }
 
 func (load Load) feedType() any {
@@ -36,16 +53,18 @@ func (load Load) collectionKind() (string, error) {
 	if kind == nil {
 		return "list", nil
 	}
-	if !validFeedType(kind) {
+	switch value := text(kind); value {
+	case "list", "ranking", "timeline":
+		return value, nil
+	default:
 		return "", invalid("Feed type must be list, ranking or timeline")
 	}
-	return text(kind), nil
 }
 
 // Full collections are dense. Their array order encodes the original positions
 // in the request cache and offline card snapshots, just as it does at load time.
 // Raw timeline previews need sorting. Card snapshots are already in display order.
-func (load Load) collection(sortTimeline bool) (Object, error) {
+func (load Load) collection(sortTimeline bool) (*feedCollection, error) {
 	kind, err := load.collectionKind()
 	if err != nil {
 		return nil, err
@@ -63,7 +82,7 @@ func (load Load) collection(sortTimeline bool) (Object, error) {
 		}
 		entries[i] = FeedEntry{Position: index + 1, Value: items[index]}
 	}
-	return Object{"kind": kind, "items": entries}, nil
+	return &feedCollection{Kind: kind, Items: entries}, nil
 }
 
 func finalizeFeedCollection(ctx context.Context, feed, params, result Object) (Load, error) {
@@ -72,7 +91,7 @@ func finalizeFeedCollection(ctx context.Context, feed, params, result Object) (L
 	if err != nil {
 		return Load{}, err
 	}
-	collection, err := resolveFeedResult(ctx, feed, params, FeedResult{Metadata: object(output["metadata"])})
+	collection, err := resolveFeedResult(ctx, feed, params, FeedResult{Metadata: output.Metadata})
 	if err != nil {
 		return Load{}, err
 	}
@@ -84,13 +103,17 @@ func finalizeFeedCollection(ctx context.Context, feed, params, result Object) (L
 	// The built-in RSS cache shares the full response across subscription
 	// types. Select its entries only after resolving the type for the caller.
 	sharedRSS := feed["id"] == rssFeedID
-	items := array(output["items"])
+	items := output.Items
 	if !sharedRSS && kind != "timeline" {
 		items = items[:min(len(items), maxFeedItems)]
 	}
 	load.Result.Items = make([]json.RawMessage, len(items))
 	for i, value := range items {
-		load.Result.Items[i] = raw(value)
+		data, err := marshal(value)
+		if err != nil {
+			return Load{}, err
+		}
+		load.Result.Items[i] = data
 	}
 	if !sharedRSS && kind == "timeline" {
 		load.Result.Items = selectFeedItems(load.Result.Items, kind)

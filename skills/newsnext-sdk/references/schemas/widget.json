@@ -84,55 +84,19 @@
       "maxProperties": 64
     },
     "color": {
-      "anyOf": [
-        {
-          "type": "string",
-          "const": "red"
-        },
-        {
-          "type": "string",
-          "const": "pink"
-        },
-        {
-          "type": "string",
-          "const": "fuchsia"
-        },
-        {
-          "type": "string",
-          "const": "purple"
-        },
-        {
-          "type": "string",
-          "const": "indigo"
-        },
-        {
-          "type": "string",
-          "const": "blue"
-        },
-        {
-          "type": "string",
-          "const": "cyan"
-        },
-        {
-          "type": "string",
-          "const": "teal"
-        },
-        {
-          "type": "string",
-          "const": "green"
-        },
-        {
-          "type": "string",
-          "const": "amber"
-        },
-        {
-          "type": "string",
-          "const": "orange"
-        },
-        {
-          "type": "string",
-          "const": "slate"
-        }
+      "enum": [
+        "red",
+        "pink",
+        "fuchsia",
+        "purple",
+        "indigo",
+        "blue",
+        "cyan",
+        "teal",
+        "green",
+        "amber",
+        "orange",
+        "slate"
       ]
     },
     "params": {
@@ -695,35 +659,14 @@
               "methods": {
                 "type": "array",
                 "items": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "GET"
-                    },
-                    {
-                      "type": "string",
-                      "const": "HEAD"
-                    },
-                    {
-                      "type": "string",
-                      "const": "POST"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PUT"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PATCH"
-                    },
-                    {
-                      "type": "string",
-                      "const": "DELETE"
-                    },
-                    {
-                      "type": "string",
-                      "const": "OPTIONS"
-                    }
+                  "enum": [
+                    "GET",
+                    "HEAD",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "OPTIONS"
                   ]
                 },
                 "minItems": 1,
@@ -789,35 +732,14 @@
               "methods": {
                 "type": "array",
                 "items": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "GET"
-                    },
-                    {
-                      "type": "string",
-                      "const": "HEAD"
-                    },
-                    {
-                      "type": "string",
-                      "const": "POST"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PUT"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PATCH"
-                    },
-                    {
-                      "type": "string",
-                      "const": "DELETE"
-                    },
-                    {
-                      "type": "string",
-                      "const": "OPTIONS"
-                    }
+                  "enum": [
+                    "GET",
+                    "HEAD",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "OPTIONS"
                   ]
                 },
                 "minItems": 1,
@@ -997,10 +919,6 @@
                           "minimum": 1,
                           "maximum": 500
                         },
-                        "orderBy": {
-                          "type": "string",
-                          "const": "publishedAt"
-                        },
                         "window": {
                           "type": "string"
                         }
@@ -1168,10 +1086,6 @@
                           "minimum": 1,
                           "maximum": 500
                         },
-                        "orderBy": {
-                          "type": "string",
-                          "const": "publishedAt"
-                        },
                         "window": {
                           "type": "string"
                         }
@@ -1315,19 +1229,10 @@
               "pattern": "^[A-Za-z0-9_-]+$"
             },
             "type": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "list"
-                },
-                {
-                  "type": "string",
-                  "const": "ranking"
-                },
-                {
-                  "type": "string",
-                  "const": "timeline"
-                }
+              "enum": [
+                "list",
+                "ranking",
+                "timeline"
               ]
             }
           },

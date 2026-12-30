@@ -24,7 +24,7 @@ func TestTimelineCardAccumulation(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { database.Close() })
-			feed := Object{"id": "example:feed", "version": 1, "metadata": Object{"type": "timeline"}}
+			feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}, "metadata": Object{"type": "timeline"}}
 			card := Card{FeedID: "example:feed", HistoryScopeID: "daemon", Patch: Object{}}
 			service := &Server{Config: Config{Readonly: readonly}, database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
 			execution := &feedExecution{feed: feed}
@@ -142,7 +142,7 @@ func TestDeclaredFeedTypes(t *testing.T) {
 			t.Fatal(err)
 		}
 		page, err := load.collection(true)
-		if err != nil || page["kind"] != tc.want {
+		if err != nil || page.Kind != tc.want {
 			t.Fatalf("%+v: %v %s", tc, err, raw(page))
 		}
 	}
@@ -155,8 +155,8 @@ func TestTimelineSelectionAndSourceOrder(t *testing.T) {
 		items[i] = Object{"title": fmt.Sprint(i), "url": fmt.Sprintf("/%d", i), "publishedAt": i}
 	}
 	for _, kind := range []string{"ranking", "list", "timeline"} {
-		feed := Object{"id": "test:items", "metadata": Object{"type": kind}}
-		load, err := finalizeFeedCollection(ctx, feed, nil, Object{"items": items})
+		feed := Object{"id": "test:items", "version": 1, "network": []any{}, "source": Object{"title": "Example", "color": "slate"}, "metadata": Object{"type": kind}}
+		load, err := finalizeFeedCollection(ctx, feed, Object{}, Object{"items": items})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +175,7 @@ func TestTimelineSelectionAndSourceOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		entries := object(page["result"])["items"].([]FeedEntry)
+		entries := page.Result.Items
 		if object(entries[0].Value)["url"] != first || object(entries[49].Value)["url"] != last || (kind == "timeline" && entries[0].Position != 50) {
 			t.Fatalf("%s: incorrect preview order or position", kind)
 		}
@@ -231,5 +231,23 @@ func TestTimelineOverflowPrioritizesDistinctPosts(t *testing.T) {
 	selected = selectFeedItems(repeated, "timeline")
 	if len(selected) != 50 || len(display(selected)) != 30 {
 		t.Fatal("did not retain repeated observations within the limit")
+	}
+}
+
+func TestTimelineSkipsMalformedRetainedItems(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	ctx := t.Context()
+	feed := Object{"id": "example:feed", "version": 1, "metadata": Object{"type": "timeline"}}
+	old := Load{FetchedAt: 1, LoadedAt: 1, Params: Object{}, Result: FeedResult{Feed: feed, Items: []json.RawMessage{raw(Object{"title": "Shorthand", "url": "https://example.com/old"})}}}
+	old.Result.Items = append(old.Result.Items, timelineItems(1, 1)...)
+	if _, _, err := app.database.retainContext(ctx, "scope", old, nil); err != nil {
+		t.Fatal(err)
+	}
+	current := Load{FetchedAt: 2, LoadedAt: 2, Params: Object{}, Result: FeedResult{Feed: feed, Items: timelineItems(2, 2)}}
+	for _, previous := range []*cardSnapshot{nil, {Load: old, stored: true}} {
+		got, err := app.database.displaySnapshot(ctx, "scope", current, previous)
+		if err != nil || canonical(got.Result.Items) != canonical(timelineItems(2, 1)) {
+			t.Fatalf("expected fresh and valid retained articles: %s, %v", raw(got.Result.Items), err)
+		}
 	}
 }

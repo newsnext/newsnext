@@ -37,6 +37,46 @@ func (s *Server) invalidateFeedRequests() {
 	s.loadMu.Unlock()
 }
 
+func (s *Server) runFeedLoad(ctx context.Context, input Object) (*feedLoadResponse, error) {
+	feedID, params := text(input["feedId"]), object(input["params"])
+	if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
+		return s.outputFeed(s.loadWidgetFeed(ctx, scope, feedID, params))
+	}
+	var lease *BrowserLease
+	if id := text(input["browserConnectionId"]); id != "" {
+		lease = s.browsers.Capture(id)
+	}
+	return s.outputFeed(s.loadFeed(ctx, feedID, params, text(input["requestId"]), lease))
+}
+
+// Loaders and cache readers validate item values before selection. Sorting
+// and filtering only change the order and membership of the response.
+func (s *Server) outputFeed(load Load, err error) (*feedLoadResponse, error) {
+	if err != nil {
+		return nil, err
+	}
+	if err := validateFeedFields(load); err != nil {
+		return nil, err
+	}
+	collection, err := load.collection(true)
+	if err != nil {
+		return nil, err
+	}
+	s.newsRules().forFeed(load.Result).project(collection)
+	return &feedLoadResponse{
+		FetchProtected: load.FetchProtected,
+		FetchedAt:      load.FetchedAt,
+		LoadedAt:       load.LoadedAt,
+		Params:         load.Params,
+		Result: feedLoadResult{
+			feedCollection:  *collection,
+			Feed:            load.Result.Feed,
+			Metadata:        load.Result.Metadata,
+			DefaultedFields: load.Result.DefaultedFields,
+		},
+	}, nil
+}
+
 func (s *Server) loadFeed(ctx context.Context, feedID string, requested Object, requestID string, lease *BrowserLease) (Load, error) {
 	execution, err := s.resolveLoadExecution(ctx, feedID, requested)
 	if err != nil {
@@ -88,7 +128,16 @@ func (s *Server) loadSharedFeed(ctx context.Context, execution *feedExecution, r
 	}
 	if entry, ok := cache[cacheKey]; ok {
 		var cached sharedLoad
-		if json.Unmarshal(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && dependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
+		// Widget dependency graphs and read-only timelines retain parts of
+		// a load beyond this call. Keep those independent of the cache buffer.
+		decode := json.UnmarshalNoCopy
+		if s.Config.Readonly || ctx.Value(widgetFeedsKey{}) != nil {
+			decode = json.Unmarshal
+		}
+		if decode(entry.Value, &cached) == nil && now()-cached.Load.FetchedAt < maxAge && (!cached.BrowserUsed || lease != nil) && (execution.source == nil || len(cached.Dependencies) > 0 && dependenciesMatch(cached.Dependencies, execution.source.Dependencies)) {
+			if err := validateStoredItems(ctx, cached.Load.Result.Items); err != nil {
+				return Load{}, err
+			}
 			if lease != nil {
 				lease.Used.Store(cached.BrowserUsed)
 			}
@@ -175,6 +224,9 @@ func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, para
 	}
 	source, key := execution.source, execution.key
 	return runSourceLoader(s, ctx, execution, params, lease, traces, nil, func(output script.Result) (Load, error) {
+		if err := checkLoaderDependencies(output.Dependencies); err != nil {
+			return Load{}, err
+		}
 		if execution.privateDependencies != nil {
 			maps.Copy(execution.privateDependencies, output.Dependencies)
 		} else if len(output.Dependencies) > 0 {
@@ -198,7 +250,14 @@ func (s *Server) executeFeed(ctx context.Context, execution *feedExecution, para
 	})
 }
 
-// runSourceLoader shares network enforcement, credentials and retries across output formats.
+func checkLoaderDependencies(dependencies map[string]string) error {
+	if !unchanged(dependencies) {
+		return fail("ABORTED", "Source dependencies changed while loading")
+	}
+	return nil
+}
+
+// Each caller checks the loaded dependencies before publishing its result.
 func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecution, params Object, lease *BrowserLease, traces *fetchDiagnostics, widget Object, finish func(script.Result) (T, error)) (result T, resultErr error) {
 	source, plan := execution.source, execution.plan
 	feedID := source.ID + ":" + execution.key
@@ -213,9 +272,6 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 		}
 		if err != nil {
 			return result, scriptError(err)
-		}
-		if !unchanged(output.Dependencies) {
-			return result, fail("ABORTED", "Source dependencies changed while loading")
 		}
 		return finish(output)
 	}
@@ -412,7 +468,7 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 	return complete(output, err)
 }
 
-func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
+func (s *Server) readCard(ctx context.Context, cardID string) (*liveCardReadResult, error) {
 	ids := []string{cardID}
 	view, err := s.beginCardRead(ctx, ids)
 	if err != nil {
@@ -428,27 +484,32 @@ func (s *Server) readCard(ctx context.Context, cardID string) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	saved, err := latestCardSnapshot(ctx, cardID, card, definition, entries, view.retained)
+	saved, err := latestCardSnapshot(ctx, cardID, card, definition, nil, entries, view.retained)
 	if err != nil {
 		return nil, err
 	}
 	var snapshot *Load
 	if saved != nil {
+		if saved.stored {
+			if err := validateStoredItems(ctx, saved.Result.Items); err != nil {
+				return nil, err
+			}
+		}
 		snapshot = &saved.Load
 	}
 	state, err := cardReadState(ctx, cardID, card, definition, pending, snapshot, view.revision)
-	if err == nil && snapshot != nil {
-		s.projectCard(state, card)
+	if err != nil {
+		return nil, err
 	}
-	return state, err
+	return s.projectCard(state, card), nil
 }
-func (s *Server) loadCard(ctx context.Context, cardID string) (Object, error) {
+func (s *Server) loadCard(ctx context.Context, cardID string) (*liveCardReadResult, error) {
 	_, state, err := s.refreshCard(ctx, cardID)
 	return state, err
 }
 
 // Collection consumes the execution result directly; HTTP/SSE use its presentation.
-func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, error) {
+func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, *liveCardReadResult, error) {
 	card, ok := s.workspace.readCard(cardID)
 	if !ok {
 		return Load{}, nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
@@ -464,7 +525,7 @@ func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, Object, 
 	return s.refreshResolvedCard(ctx, cardID, card, execution, feedCacheTTL)
 }
 
-func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution, maxAge int64) (Load, Object, error) {
+func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Card, execution *feedExecution, maxAge int64) (Load, *liveCardReadResult, error) {
 	var lease *BrowserLease
 	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture(card.BrowserConnectionID)
@@ -476,11 +537,11 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 	if lease != nil && !execution.requiresBrowser() && !lease.Used.Load() {
 		lease = nil
 	}
-	load, state, err := s.commitCardLoad(ctx, cardID, card, execution, lease, load)
+	load, view, err := s.commitCardLoad(ctx, cardID, card, execution, lease, load)
 	if err != nil {
 		return Load{}, nil, err
 	}
-	s.projectCard(state, card)
+	state := s.projectCard(view, card)
 	event := Event{Name: "liveCard.changed", Payload: Object{"cardId": cardID, "state": state}}
 	event.skipStream, _ = ctx.Value(cardLoadStreamKey{}).(string)
 	if lease == nil {
@@ -490,7 +551,7 @@ func (s *Server) refreshResolvedCard(ctx context.Context, cardID string, card Ca
 	}
 	return load, state, nil
 }
-func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, Object, error) {
+func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, execution *feedExecution, lease *BrowserLease, load Load) (Load, *liveCardReadResult, error) {
 	// The history writer serializes competing projections while WAL readers keep
 	// using the last committed one. Read-only refreshes publish only to memory.
 	s.database.writeMu.Lock()
@@ -514,7 +575,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
-	previous, err := latestCardSnapshot(ctx, cardID, current, execution.feed, entries, s.readonlyCardLoads)
+	previous, err := latestCardSnapshot(ctx, cardID, current, execution.feed, load.Params, entries, s.readonlyCardLoads)
 	if err != nil {
 		return Load{}, nil, err
 	}
@@ -531,15 +592,24 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	}
 	// A newer snapshot from another browser cannot supersede this account's cache hit.
 	superseded := previous != nil && previous.BrowserConnectionID == connectionID && previous.FetchedAt > load.FetchedAt
+	var snapshot cardSnapshot
 	if superseded {
+		// A stale completion must never replace or partially serve a newer snapshot.
+		if previous.stored {
+			if err := validateStoredItems(ctx, previous.Result.Items); err != nil {
+				return Load{}, nil, err
+			}
+		}
 		load = previous.Load
+		snapshot = *previous
+	} else {
+		// Accumulate display items separately so history retains the actual collection.
+		snapshot, err = s.database.displaySnapshot(ctx, current.HistoryScopeID, load, previous)
+		if err != nil {
+			return Load{}, nil, err
+		}
+		snapshot.BrowserConnectionID = connectionID
 	}
-	// Accumulate display items separately so history retains the actual collection.
-	snapshot, err := s.database.displaySnapshot(ctx, current.HistoryScopeID, load, previous)
-	if err != nil {
-		return Load{}, nil, err
-	}
-	snapshot.BrowserConnectionID = connectionID
 	state, err := cardReadState(ctx, cardID, current, clone(execution.feed), false, &snapshot.Load, 0)
 	if err != nil {
 		return Load{}, nil, err
@@ -563,7 +633,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			s.readonlyCardLoads = map[string]cardSnapshot{}
 		}
 		s.readonlyCardLoads[cardID] = snapshot
-		state["revision"] = s.nextCardRevision()
+		state.Revision = s.nextCardRevision()
 	} else {
 		if lease != nil && lease.Used.Load() {
 			loadCtx, cancel := context.WithCancel(ctx)
@@ -603,7 +673,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 			// COMMIT may checkpoint the WAL. Readers can pin either side of
 			// this write while it runs. Every old view precedes this revision.
 			s.cardMu.Lock()
-			state["revision"] = s.nextCardRevision()
+			state.Revision = s.nextCardRevision()
 			s.cardMu.Unlock()
 			return nil
 		})
@@ -621,7 +691,24 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	}
 	return load, state, nil
 }
-func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
+
+type developerFeedExecution struct {
+	DurationMs  int64   `json:"durationMs"`
+	LoadedAt    int64   `json:"loadedAt"`
+	Params      Object  `json:"params"`
+	SourceID    string  `json:"sourceId"`
+	FeedID      string  `json:"feedId"`
+	FeedVersion float64 `json:"feedVersion"`
+}
+
+type developerFeedResult struct {
+	Data      []json.RawMessage      `json:"data"`
+	Metadata  Object                 `json:"metadata,omitzero"`
+	Execution developerFeedExecution `json:"execution"`
+	Fetches   []Object               `json:"fetches,omitzero"`
+}
+
+func (s *Server) developerRun(ctx context.Context, input Object) (*developerFeedResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	started := time.Now()
@@ -691,12 +778,23 @@ func (s *Server) developerRun(ctx context.Context, input Object) (any, error) {
 	if f := s.newsRules().forFeed(load.Result); f != nil {
 		items, _ = filterItems(items, func(value json.RawMessage) bool { return f.blocks(object(value)) })
 	}
-	result := Object{"data": items, "execution": Object{"durationMs": time.Since(started).Milliseconds(), "loadedAt": load.LoadedAt, "params": load.Params, "sourceId": sourceID, "feedId": feedID, "feedVersion": load.Result.Feed["version"]}}
-	if load.Result.Metadata != nil {
-		result["metadata"] = load.Result.Metadata
+	// The loader already checked the items. Only the resolved metadata also
+	// contains values supplied by the Feed template.
+	if len(load.Result.Metadata) > 0 {
+		if err := schemas["developer.runFeed.output"].Properties["metadata"].Validate(load.Result.Metadata); err != nil {
+			return nil, invalid("Invalid Feed metadata: " + err.Error())
+		}
+	}
+	result := &developerFeedResult{
+		Data: items, Metadata: load.Result.Metadata,
+		Execution: developerFeedExecution{
+			DurationMs: time.Since(started).Milliseconds(), LoadedAt: load.LoadedAt,
+			Params: load.Params, SourceID: sourceID, FeedID: feedID,
+			FeedVersion: number(load.Result.Feed["version"]),
+		},
 	}
 	if traces != nil {
-		result["fetches"] = traces.snapshot()
+		result.Fetches = traces.snapshot()
 	}
 	return result, nil
 }

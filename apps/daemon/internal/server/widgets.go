@@ -15,8 +15,21 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/regexp"
+	"newsnext/server/internal/script"
 	"newsnext/server/protocol"
 )
+
+// Published definitions are immutable. A catalog refresh swaps the whole map.
+type widgetDefinition struct {
+	digest    string
+	manifest  Object
+	files     []string
+	dataFiles []string
+}
+
+func (d widgetDefinition) equal(other widgetDefinition) bool {
+	return d.digest == other.digest || canonical(d.manifest) == canonical(other.manifest)
+}
 
 type widgets struct {
 	app             *Server
@@ -28,7 +41,7 @@ type widgets struct {
 	inputOrder      map[string][]string
 	inputGeneration map[string]string
 	running         sharedWork[*widgetExecution]
-	definitions     map[string]Object
+	definitions     map[string]widgetDefinition
 	sources         map[string]*Source
 	scheduler       *widgetScheduler
 	revision        uint64
@@ -64,19 +77,82 @@ func (i *widgets) directory(id string) string {
 }
 
 func (i *widgets) manifest(directory string) (Object, error) {
+	def, err := i.readDefinition(directory)
+	return def.manifest, err
+}
+
+// Regular children are already confined to the installed Widget directory.
+// Keep full path resolution for subdirectories and symlinks.
+func widgetFile(directory, name string) (string, error) {
+	if filepath.IsLocal(name) && !strings.ContainsAny(name, "/\\") && !script.InNodeModules(name) {
+		path := filepath.Join(directory, name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return "", err
+		}
+		if info.Mode().IsRegular() {
+			return path, nil
+		}
+	}
+	return safeFile(directory, name)
+}
+
+func (i *widgets) readDefinition(directory string) (widgetDefinition, error) {
 	if directory == "" {
-		return nil, invalid("Unknown Widget")
+		return widgetDefinition{}, invalid("Unknown Widget")
 	}
-	path, err := safeFile(directory, "widget.json")
+	path, err := widgetFile(directory, "widget.json")
 	if err != nil {
-		return nil, err
+		return widgetDefinition{}, err
 	}
-	manifest, err := readJSON(path)
+	// A call can precede the debounced catalog refresh. Compare exact content
+	// even when a save preserves the file size and modification time.
+	body, err := readBounded(path, 16<<20)
+	if err != nil {
+		return widgetDefinition{}, err
+	}
+	digest := script.ContentDigest(body)
+	i.mu.RLock()
+	def := i.definitions[filepath.Base(directory)]
+	i.mu.RUnlock()
+	if def.digest != digest {
+		manifest, err := parseWidgetManifest(i.app.ctx, path, body)
+		if err != nil {
+			return widgetDefinition{}, err
+		}
+		files, err := widgetManifestFiles(manifest)
+		if err != nil {
+			return widgetDefinition{}, err
+		}
+		def = widgetDefinition{digest: digest, manifest: manifest, files: files, dataFiles: widgetDataFiles(manifest)}
+	}
+	// Referenced files can disappear or become symlinks independently.
+	for _, name := range def.files {
+		if _, err := widgetFile(directory, name); err != nil {
+			return widgetDefinition{}, err
+		}
+	}
+	return def, nil
+}
+
+func parseWidgetManifest(ctx context.Context, path string, body []byte) (Object, error) {
+	manifest, err := decodeJSONObject(path, body)
 	if err != nil {
 		return nil, err
 	}
 	if err := validate("widget", manifest); err != nil {
 		return nil, err
+	}
+	for key, raw := range object(manifest["params"]) {
+		param := object(raw)
+		if param["type"] == "liveCards" {
+			continue
+		}
+		value, err := validateParamDefinition(ctx, key, param)
+		if err != nil {
+			return nil, err
+		}
+		param["default"] = value
 	}
 	if err := validateWidgetTriggers(object(manifest["on"])); err != nil {
 		return nil, err
@@ -86,32 +162,6 @@ func (i *widgets) manifest(directory string) (Object, error) {
 	}
 	data := object(manifest["loader"])
 	queries := object(data["queries"])
-	normalized := Object{}
-	for name, value := range queries {
-		if !identifier.MatchString(name) {
-			return nil, invalid("Invalid Widget query name")
-		}
-		query := clone(object(value))
-		if query["type"] != "file" {
-			for key, value := range (Object{"keyword": nil, "deduplicateBy": nil, "direction": "desc", "limit": 80, "window": nil}) {
-				if query[key] == nil {
-					query[key] = value
-				}
-			}
-			if query["type"] == "latest" {
-				if query["orderBy"] == nil {
-					query["orderBy"] = "publishedAt"
-				}
-			} else {
-				for key, value := range (Object{"boardIds": []string{}, "cardIds": []string{}, "from": nil, "to": nil, "searchIn": "title"}) {
-					if query[key] == nil {
-						query[key] = value
-					}
-				}
-			}
-		}
-		normalized[name] = query
-	}
 	view := object(manifest["view"])
 	for _, key := range []string{"width", "height"} {
 		manifest[key] = view[key]
@@ -119,18 +169,14 @@ func (i *widgets) manifest(directory string) (Object, error) {
 	}
 	custom := view["entry"] == "view.js"
 	if icon := text(manifest["icon"]); icon != "" {
-		icon = strings.TrimPrefix(icon, "./")
-		if _, err := safeFile(directory, icon); err != nil {
-			return nil, err
-		}
-		manifest["icon"] = icon
+		manifest["icon"] = strings.TrimPrefix(icon, "./")
 	}
-	if view["preset"] != nil && view["query"] == nil && data["type"] == "history" && len(normalized) == 1 {
-		for name := range normalized {
+	if view["preset"] != nil && view["query"] == nil && data["type"] == "history" && len(queries) == 1 {
+		for name := range queries {
 			view["query"] = name
 		}
 	}
-	if len(view) > 0 && !custom && (manifest["loader"] == nil || data["type"] == "history" && normalized[text(view["query"])] == nil) {
+	if len(view) > 0 && !custom && (manifest["loader"] == nil || data["type"] == "history" && queries[text(view["query"])] == nil) {
 		return nil, invalid("Invalid Widget view query")
 	}
 	for key, value := range (Object{"params": Object{}, "color": "slate", "width": 2, "height": 2}) {
@@ -138,36 +184,30 @@ func (i *widgets) manifest(directory string) (Object, error) {
 			manifest[key] = value
 		}
 	}
-	if len(normalized) > 0 {
-		data["queries"] = normalized
-	}
-	return manifest, checkWidgetFiles(directory, manifest)
+	return manifest, nil
 }
-func checkWidgetFiles(directory string, manifest Object) error {
-	entry := text(object(manifest["view"])["entry"])
-	if entry != "" {
-		if _, err := safeFile(directory, entry); err != nil {
-			return err
-		}
-	}
-	checkBackend := func(ref any) error {
-		file := widgetModule(ref)
-		if file == "" {
-			return nil
-		}
-		if entry != "" && (file == entry || strings.HasPrefix(file, "assets/")) {
-			return invalid("Widget backend modules cannot be public view files")
-		}
-		_, err := safeFile(directory, file)
-		return err
-	}
+
+// The loader and several Actions can use different exports of the same module.
+func widgetManifestFiles(manifest Object) ([]string, error) {
+	files := map[string]bool{widgetModule(object(manifest["loader"])["load"]): true}
 	for _, ref := range object(manifest["actions"]) {
-		if err := checkBackend(ref); err != nil {
-			return err
-		}
+		files[widgetModule(ref)] = true
 	}
-	return checkBackend(object(manifest["loader"])["load"])
+	delete(files, "")
+	if entry := text(object(manifest["view"])["entry"]); entry != "" {
+		for file := range files {
+			if file == entry || strings.HasPrefix(file, "assets/") {
+				return nil, invalid("Widget backend modules cannot be public view files")
+			}
+		}
+		files[entry] = true
+	}
+	if icon := text(manifest["icon"]); icon != "" {
+		files[icon] = true
+	}
+	return slices.Sorted(maps.Keys(files)), nil
 }
+
 func widgetDataFiles(manifest Object) []string {
 	loader := object(manifest["loader"])
 	files := []string{}
@@ -183,7 +223,7 @@ func widgetDataFiles(manifest Object) []string {
 	return slices.Compact(files)
 }
 
-func (i *widgets) inputs(ctx context.Context, directory string, files []string, previous map[string]string) (map[string]string, error) {
+func (i *widgets) inputs(ctx context.Context, directory string, files []string) (map[string]string, error) {
 	source, err := i.privateSource(ctx, directory)
 	if err != nil {
 		return nil, err
@@ -192,19 +232,43 @@ func (i *widgets) inputs(ctx context.Context, directory string, files []string, 
 	if source != nil {
 		maps.Copy(result, source.Dependencies)
 	}
+	if len(files) == 0 {
+		return result, nil
+	}
+	// Match the script loader's canonical keys, even under a linked config root.
+	root, err := filepath.EvalSymlinks(directory)
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range files {
-		path, err := safeFile(directory, name)
+		path, err := widgetFile(root, name)
 		if err != nil {
 			return nil, err
 		}
-		result[path] = fileHash(path)
-	}
-	for path := range previous {
 		if _, ok := result[path]; !ok {
 			result[path] = fileHash(path)
 		}
 	}
 	return result, nil
+}
+
+// Include earlier dynamic imports in the work key without making them part of
+// the Widget's code generation. A changed module can drop those imports.
+func widgetDependencies(direct, previous map[string]string) map[string]string {
+	var result map[string]string
+	for path := range previous {
+		if _, ok := direct[path]; ok {
+			continue
+		}
+		if result == nil {
+			result = maps.Clone(direct)
+		}
+		result[path] = fileHash(path)
+	}
+	if result == nil {
+		return direct
+	}
+	return result
 }
 
 // Public helpers and styles can change independently of the entry module.
@@ -227,13 +291,13 @@ func (i *widgets) Refresh(ctx context.Context) error {
 	i.refreshMu.Lock()
 	defer i.refreshMu.Unlock()
 	entries := []Object{}
-	definitions := map[string]Object{}
+	definitions := map[string]widgetDefinition{}
 	for _, id := range directories(i.app.Config.Widgets) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		directory := filepath.Join(i.app.Config.Widgets, id)
-		manifest, err := i.manifest(directory)
+		def, err := i.readDefinition(directory)
 		if err != nil {
 			i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Skipping Widget %s: %v", id, err))
 			continue
@@ -242,14 +306,20 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		// Published dependency maps are replaced as a unit.
 		previous := i.dependencies[directory]
 		i.mu.RUnlock()
-		files := widgetDataFiles(manifest)
-		inputs, err := i.inputs(ctx, directory, files, previous)
+		manifest := def.manifest
+		direct, err := i.inputs(ctx, directory, def.dataFiles)
 		if err != nil {
 			i.app.logs.write("warn", "newsnext::widgets", fmt.Sprintf("Skipping Widget %s: %v", id, err))
 			continue
 		}
-		definitions[id] = clone(manifest)
-		entry := Object{"hasView": len(object(manifest["view"])) > 0, "id": id, "title": manifest["title"], "color": manifest["color"], "width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1, "params": manifest["params"], "dataRevision": fingerprint("widget-data", []any{widgetDataIdentity(manifest), inputs}), "dataFiles": files, "hasData": manifest["loader"] != nil}
+		inputs := widgetDependencies(direct, previous)
+		definitions[id] = def
+		entry := Object{
+			"id": id, "title": manifest["title"], "color": manifest["color"],
+			"width": manifest["width"], "height": manifest["height"], "minWidth": 2, "minHeight": 1,
+			"params": manifest["params"], "hasData": manifest["loader"] != nil,
+			"dataRevision": fingerprint("widget-data", []any{widgetDataIdentity(manifest), inputs}),
+		}
 		if manifest["on"] != nil {
 			entry["on"] = manifest["on"]
 		}
@@ -275,7 +345,9 @@ func (i *widgets) Refresh(ctx context.Context) error {
 			entry["url"] = "/widgets/" + id + "/index.html"
 		} else {
 			entry["viewRevision"] = fingerprint("widget-view", manifest["view"])
-			entry["view"] = manifest["view"]
+			if view := manifest["view"]; view != nil {
+				entry["view"] = view
+			}
 		}
 		entries = append(entries, entry)
 	}
@@ -294,15 +366,15 @@ func (i *widgets) Refresh(ctx context.Context) error {
 		}
 	}
 	changed := canonical(i.entries) != canonical(entries)
-	if changed || canonical(i.definitions) != canonical(definitions) {
+	if changed || !maps.EqualFunc(i.definitions, definitions, widgetDefinition.equal) {
 		i.revision++
 	}
 	maps.DeleteFunc(i.sources, func(id string, _ *Source) bool {
-		return definitions[id] == nil
+		return definitions[id].manifest == nil
 	})
 	i.entries, i.definitions = entries, definitions
 	for directory := range i.dependencies {
-		if definitions[filepath.Base(directory)] == nil {
+		if definitions[filepath.Base(directory)].manifest == nil {
 			delete(i.dependencies, directory)
 			delete(i.inputGraphs, directory)
 			delete(i.inputOrder, directory)
@@ -333,7 +405,7 @@ func (i *widgets) noteBrowserUse(id string) {
 func (i *widgets) Entries() []Object { i.mu.RLock(); defer i.mu.RUnlock(); return clone(i.entries) }
 func (i *widgets) ViewFile(id, name string) (string, error) {
 	i.mu.RLock()
-	definition := i.definitions[id]
+	definition := i.definitions[id].manifest
 	entry := text(object(definition["view"])["entry"])
 	icon := text(definition["icon"])
 	i.mu.RUnlock()
@@ -364,18 +436,26 @@ func (i *widgets) ViewFile(id, name string) (string, error) {
 	return path, nil
 }
 func (i *widgets) inspect(id, directory string) Object {
-	manifest, err := i.manifest(directory)
+	def, err := i.readDefinition(directory)
 	if err == nil {
 		_, err = i.privateSource(i.app.ctx, directory)
 	}
 	if err == nil {
-		err = i.validateLoader(directory, manifest)
+		// Inspection checks paths without reading and hashing whole query files.
+		for _, name := range def.dataFiles {
+			if _, err = widgetFile(directory, name); err != nil {
+				break
+			}
+		}
+	}
+	if err == nil {
+		err = i.validateLoader(directory, def.manifest)
 	}
 	entry := Object{"id": id, "directory": directory, "valid": err == nil}
 	if err != nil {
 		entry["error"] = err.Error()
 	} else {
-		entry["title"] = manifest["title"]
+		entry["title"] = def.manifest["title"]
 	}
 	return entry
 }
@@ -422,31 +502,58 @@ func windowMilliseconds(value string) (int64, error) {
 	return n * multiplier, nil
 }
 
-// File queries and LiveCard pages accept both bare news and single envelopes.
-// Only a displayed collection has an order to preserve or assign.
-func prepareWidgetItems(page Object, liveCard bool) error {
+type widgetItemKind int
+
+const (
+	widgetFileItems widgetItemKind = iota
+	widgetLiveCardItems
+	widgetPageLimit = 500
+)
+
+// File inputs only need an envelope. News shown by the host also needs a
+// normalized NewsItem, and only a LiveCard collection needs positions.
+func prepareWidgetItems(ctx context.Context, page Object, kind widgetItemKind) error {
 	items, ok := page["items"].([]any)
-	if !ok || len(items) > 500 {
-		return invalid("Widget data must contain at most 500 items")
+	if !ok || len(items) > widgetPageLimit {
+		return invalid(fmt.Sprintf("Widget items must be an array with at most %d entries", widgetPageLimit))
+	}
+	if kind != widgetFileItems {
+		if err := initializeContracts(); err != nil {
+			return err
+		}
 	}
 	ordered := true
 	var previous float64
 	var feed, card string
 	for index, raw := range items {
-		row := object(raw)
-		item := newsValue(row)
-		if _, nested := item["value"]; nested || len(item) == 0 {
-			return invalid("Widget item envelope must contain one item value")
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		if _, wrapped := row["value"]; !wrapped {
+		row := object(raw)
+		value, wrapped := row["value"]
+		item := row
+		if wrapped {
+			item = object(value)
+		}
+		if _, nested := item["value"]; nested || len(item) == 0 {
+			return invalid(fmt.Sprintf("Widget items[%d] must contain one item value", index))
+		}
+		if !wrapped {
 			row = Object{"value": item}
 			items[index] = row
 		}
-		if !liveCard {
+		if kind == widgetFileItems {
 			continue
 		}
-		if strings.TrimSpace(feedText(item["title"])) == "" || item["position"] != nil {
-			return invalid("Invalid LiveCard item")
+		item, err := prepareNewsItem(item)
+		if err != nil {
+			return invalid(feedOutputError(fmt.Sprintf("items[%d].value", index), item, err).Error())
+		}
+		row["value"] = item
+		for _, key := range []string{"feedId", "cardId"} {
+			if _, ok := row[key].(string); !ok {
+				delete(row, key)
+			}
 		}
 		// A single forwarded slice keeps its gaps. New or reordered rows
 		// and mixed collections establish a new order for the whole page.
@@ -475,7 +582,8 @@ type widgetCacheScope struct {
 }
 
 type widgetExecution struct {
-	value           any
+	value           Object
+	snapshot        CacheEntry
 	observedThrough int64
 }
 
@@ -565,10 +673,11 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 	}
 	directory := i.directory(id)
-	manifest, err := i.manifest(directory)
+	def, err := i.readDefinition(directory)
 	if err != nil {
 		return nil, err
 	}
+	manifest := def.manifest
 	trigger := request.trigger
 	if trigger == "" {
 		trigger = "manual"
@@ -606,18 +715,21 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	var previousScope widgetCacheScope
 	json.Unmarshal(cache[key+":scope"].Value, &previousScope)
 	view := object(manifest["view"])
+	project := func(snapshot CacheEntry, errors []any) (any, error) {
+		var data any
+		if err := json.Unmarshal(snapshot.Value, &data); err != nil {
+			return nil, err
+		}
+		if err := prepareWidgetOutput(ctx, view, data); err != nil {
+			return nil, err
+		}
+		return out.widget(view, data, errors, snapshot.CreatedAt), nil
+	}
 	readSnapshot := func(errors []any) (any, error) {
 		if previousScope.BrowserRevision != "" {
 			i.noteBrowserUse(id)
 		}
-		var data any
-		if err := json.Unmarshal(cached.Value, &data); err != nil {
-			return nil, err
-		}
-		if err := prepareWidgetOutput(view, data); err != nil {
-			return nil, err
-		}
-		return out.widget(view, data, errors, cached.CreatedAt), nil
+		return project(cached, errors)
 	}
 	failed := string(cache[key+":failure"].Value) == "true"
 	if request.snapshot {
@@ -634,18 +746,19 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 		return readSnapshot(errors)
 	}
+	loader := object(manifest["loader"])
 	var lease *BrowserLease
-	if object(manifest["loader"])["type"] == "custom" {
+	if loader["type"] == "custom" {
 		lease = i.app.browsers.Capture(connectionID)
 	}
 	currentSession := previousScope.BrowserRevision == "" || (lease != nil && previousScope.BrowserRevision == lease.Revision && i.app.browsers.Assert(lease) == nil)
 	previous := map[string]string{}
 	json.Unmarshal(cache[key+":inputs"].Value, &previous)
-	files := widgetDataFiles(manifest)
-	inputs, err := i.inputs(ctx, directory, files, previous)
+	direct, err := i.inputs(ctx, directory, def.dataFiles)
 	if err != nil {
 		return nil, err
 	}
+	current := widgetDependencies(direct, previous)
 	if trigger == "visible" && object(manifest["on"])["visible"] == nil {
 		return nil, invalid("Widget does not enable visible refresh")
 	}
@@ -654,7 +767,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		duration, _ := widgetInterval(value)
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
-	if trigger == "visible" && hasCache && previousScope.BlockKey == rules.key && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(inputs, previous) {
+	if trigger == "visible" && hasCache && previousScope.BlockKey == rules.key && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(current, previous) {
 		return readSnapshot([]any{})
 	}
 	// Different rule sets run independently but share the offline cache. An
@@ -671,20 +784,17 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	notify := func() {
 		i.app.events.publish(Event{Name: "widget.changed", Payload: Object{"widgetId": id, "inputKey": widgetInputKey(cardIDs, params, connectionID)}})
 	}
-	evaluate := func(ctx context.Context, observedThrough int64) (any, error) {
+	evaluate := func(ctx context.Context, shared *widgetExecution) (Object, error) {
 		// A code change starts a fresh graph; unchanged code may select another
 		// dynamic branch through params, secrets, network data or time.
-		inputs, err := i.inputs(ctx, directory, files, nil)
-		if err != nil {
-			return nil, err
-		}
-		generation := fingerprint("widget-input-generation", []any{widgetDataIdentity(manifest), inputs})
-		keepBranches := unchanged(previous)
+		generation := fingerprint("widget-input-generation", []any{widgetDataIdentity(manifest), direct})
+		keepBranches := dependenciesMatch(previous, current)
+		inputs := direct
 		if keepBranches {
-			maps.Copy(inputs, previous)
+			inputs = current
 		}
 		queries := Object{}
-		for name, value := range object(object(manifest["loader"])["queries"]) {
+		for name, value := range object(loader["queries"]) {
 			q := object(value)
 			if q["type"] == "file" {
 				path, err := safeFile(directory, text(q["path"]))
@@ -695,12 +805,16 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 				if err != nil {
 					return nil, err
 				}
-				if err := prepareWidgetItems(value, false); err != nil {
+				// File envelopes belong to the query, independent of the selected view.
+				if err := prepareWidgetItems(ctx, value, widgetFileItems); err != nil {
 					return nil, err
 				}
 				queries[name] = value
 			} else {
-				search := clone(q)
+				search := maps.Clone(q)
+				if search["limit"] == nil {
+					search["limit"] = 80
+				}
 				search["descending"] = q["direction"] != "asc"
 				search["fullText"] = q["searchIn"] == "fullText"
 				if q["type"] == "search" && search["deduplicateBy"] == nil {
@@ -713,15 +827,16 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 					}
 					search["from"] = max(int64(0), now()-duration)
 				}
-				queries[name], err = i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
+				page, err := i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
 				if err != nil {
 					return nil, err
 				}
+				queries[name] = page
 			}
 		}
 		var data any = queries
 		var encoded json.RawMessage
-		loader := object(manifest["loader"])
+		var loaded map[string]string
 		if loader["type"] == "custom" {
 			queries = object(out.project(queries))
 			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
@@ -730,19 +845,31 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			if err != nil {
 				return nil, err
 			}
-			maps.Copy(inputs, result.Dependencies)
+			loaded = result.Dependencies
 			encoded = result.Value
 			data = nil
 			if err := json.Unmarshal(encoded, &data); err != nil {
 				return nil, err
 			}
+		} else {
+			encoded = raw(data)
 		}
 		refreshedAt := now()
-		if err := prepareWidgetOutput(view, data); err != nil {
+		if err := prepareWidgetOutput(ctx, view, data); err != nil {
 			return nil, err
 		}
+		shared.snapshot = CacheEntry{Value: encoded, CreatedAt: refreshedAt}
 		payload := out.widget(view, data, []any{}, refreshedAt)
-		if unchanged(inputs) {
+		// Check loaded modules at publication and reuse those hashes for
+		// inputs that also contributed to the shared work key.
+		if err := checkLoaderDependencies(loaded); err != nil {
+			return nil, err
+		}
+		if dependenciesMatch(inputs, loaded) {
+			if loaded != nil {
+				maps.Copy(loaded, inputs)
+				inputs = loaded
+			}
 			i.mu.Lock()
 			if i.inputGeneration[directory] != generation {
 				i.inputGraphs[directory] = nil
@@ -751,7 +878,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			}
 			graphs := i.inputGraphs[directory]
 			if !keepBranches {
-				graphs = clone(graphs)
+				graphs = maps.Clone(graphs)
 				delete(graphs, key)
 			}
 			i.inputGraphs[directory], i.inputOrder[directory], _ = recordDependencyGraph(graphs, i.inputOrder[directory], key, inputs)
@@ -759,10 +886,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			i.mu.Unlock()
 			i.app.noteDependencies()
 			if !i.app.Config.Readonly {
-				if encoded == nil {
-					encoded = raw(data)
-				}
-				scope := widgetCacheScope{BlockKey: rules.key, CardIDs: cardIDs, Params: params, ObservedThrough: observedThrough, BrowserConnectionID: connectionID}
+				scope := widgetCacheScope{BlockKey: rules.key, CardIDs: cardIDs, Params: params, ObservedThrough: shared.observedThrough, BrowserConnectionID: connectionID}
 				if lease != nil && lease.Used.Load() {
 					if err := i.app.browsers.Assert(lease); err != nil {
 						return nil, err
@@ -786,16 +910,17 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	}
 	tracksChanges := object(manifest["on"])["data_changed"] != nil && !i.app.Config.Readonly
 	run := func(ctx context.Context) (*widgetExecution, error) {
-		var observedThrough int64
+		shared := &widgetExecution{}
 		if tracksChanges {
 			revision, err := i.cardChangeRevision(ctx)
 			if err != nil {
 				return nil, err
 			}
-			observedThrough = revision
+			shared.observedThrough = revision
 		}
-		value, err := evaluate(ctx, observedThrough)
-		return &widgetExecution{value, observedThrough}, err
+		var err error
+		shared.value, err = evaluate(ctx, shared)
+		return shared, err
 	}
 	var requiredThrough int64
 	if tracksChanges && trigger == "data_changed" {
@@ -804,7 +929,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			return nil, err
 		}
 	}
-	workKey := key + ":" + fingerprint("widget-inputs", inputs) + ":" + rules.key
+	workKey := key + ":" + fingerprint("widget-inputs", current) + ":" + rules.key
 	if lease != nil {
 		workKey += ":" + lease.Revision
 	}
@@ -832,21 +957,27 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			return nil, err
 		}
 	}
+	// Views share a loader and its raw snapshot. A concurrent edit can select
+	// another page, which needs its own normalization, positions and filtering.
+	query, live := result.value["liveCardQuery"].(string)
+	if live != (view["preset"] == "live-card") || query != text(view["query"]) {
+		return project(result.snapshot, []any{})
+	}
 	return result.value, nil
 }
 
-func prepareWidgetOutput(view Object, data any) error {
+func prepareWidgetOutput(ctx context.Context, view Object, data any) error {
 	if view["preset"] != "live-card" {
 		return nil
 	}
-	result := object(data)
+	result, _ := data.(Object)
 	if name := text(view["query"]); name != "" {
 		result = object(result[name])
 	}
 	if len(result) == 0 {
 		return invalid("Widget view result must be an object")
 	}
-	return prepareWidgetItems(result, true)
+	return prepareWidgetItems(ctx, result, widgetLiveCardItems)
 }
 
 func (i *widgets) Create(id, preset string, force bool) (any, error) {

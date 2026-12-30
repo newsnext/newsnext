@@ -1,66 +1,29 @@
 import type { FeedTitle } from "./text.js"
-import type { MaybeArray } from "./util.js"
-import type { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
+import type { newsItemSchema } from "../schemas/collection.js"
+import type { SchemaValue } from "../schemas/common.js"
+import type { feedEntityDefinition } from "../schemas/source-metadata.js"
 
 export { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
 
-export interface SemanticPicture {
-  src: string
-  /** Human-readable meaning of the picture. */
-  label?: string
-}
+/** A normalized item. Its id is stable within a Feed and falls back to url. */
+export type NewsItem = SchemaValue<typeof newsItemSchema>
+export type SemanticPicture = NonNullable<NewsItem["mark"]>
 
-export type NewsItemStatKey = (typeof NEWS_ITEM_STAT_KEYS)[number]
-export type NewsItemStats = Partial<Record<NewsItemStatKey, number>>
-
-export type FeedInfoValue = boolean | number | string
+export type NewsItemStats = NonNullable<NewsItem["stats"]>
 
 /** An entity keeps its identity and all of its representations together. */
-export interface FeedEntity {
-  id?: string
-  name: string
-  icon?: string
-  url?: string
-}
-
-export interface FeedFormattedValue {
-  value: FeedInfoValue
-  text?: string
-  hidden?: boolean
-}
-
-export type FeedInfoEntry = FeedInfoValue | FeedEntity | FeedEntity[] | FeedFormattedValue
-export type FeedInfo = Record<string, FeedInfoEntry>
+export type FeedEntity = SchemaValue<typeof feedEntityDefinition>
+export type FeedInfo = NonNullable<NewsItem["info"]>
+export type FeedInfoEntry = FeedInfo[string]
+export type FeedFormattedValue = Extract<FeedInfoEntry, { value: unknown }>
+export type FeedInfoValue = FeedFormattedValue["value"]
 
 export type FeedEntityFields<T> = { [K in keyof FeedEntity]?: T } & { name: T }
 export type FeedInfoField<T> = T | FeedEntityFields<T> | { value: T, text?: T, hidden?: boolean }
 export type FeedInfoFields<T> = Record<string, FeedInfoField<T> | { items: string, fields: FeedEntityFields<T> }>
 
-export interface NewsItemContent {
-  text?: string
-  /** Canonical body format; raw HTML is never rendered. */
-  markdown?: string
-  pictures?: MaybeArray<string>
-  /** A compact cover independent of author or source identity. */
-  thumbnail?: string
-}
-
-export interface NewsItem {
-  /** Stable opaque identity within this Feed stream; falls back to URL when omitted. */
-  id?: string
-  info?: FeedInfo
-  /** Title of the news item. */
-  title: FeedTitle
-  /** URL used to open the news item. */
-  url: string
-  /** Original publication time in milliseconds. */
-  publishedAt?: number
-  stats?: NewsItemStats
-  /** A visual distinction present only on exceptional items. */
-  mark?: SemanticPicture
-  /** Content beyond the item title, independent of how the UI presents it. */
-  content?: NewsItemContent
-}
+/** Raw HTML has already been converted to Markdown at this boundary. */
+export type NewsItemContent = NonNullable<NewsItem["content"]>
 
 /** Stable key for items within one Feed stream. */
 export function getNewsItemKey(item: Pick<NewsItem, "id" | "url">): string {

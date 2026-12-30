@@ -1,9 +1,25 @@
+import { actionContracts } from "@newsnext/sdk/actions"
 import { createClientWithTransport } from "@newsnext/sdk/runtime"
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
-import { rpcInputSchemas } from "./rpc"
+import { cardSocketInputSchema, rpcInputSchemas } from "./rpc"
+import { MAX_CARD_ID_LENGTH, MAX_CARD_IDS } from "./web-limits"
 
 describe("sdk wire inputs", () => {
+  it("enforces the complete Action inputs at the card socket boundary", () => {
+    const [, read, summaries, single] = cardSocketInputSchema.anyOf
+    expect(read.properties.params).toBe(rpcInputSchemas["app.readItems"])
+    for (const name of ["liveCard.readSnapshot", "liveCard.load"] as const) {
+      const params = actionContracts[name].params
+      const cardId = { ...params.properties.cardId, maxLength: MAX_CARD_ID_LENGTH }
+      expect(single.properties.params.properties.input).toEqual({ ...params, properties: { cardId } })
+    }
+    const params = actionContracts["liveCard.readSummaries"].params
+    const ids = params.properties.cardIds
+    const cardIds = { ...ids, maxItems: MAX_CARD_IDS, items: { ...ids.items, maxLength: MAX_CARD_ID_LENGTH } }
+    expect(summaries.properties.params.properties.input).toEqual({ ...params, properties: { cardIds } })
+  })
+
   it("accepts requests produced by the public client without coercion", async () => {
     const methods: string[] = []
     const client = createClientWithTransport(async function* (request) {

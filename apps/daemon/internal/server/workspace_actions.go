@@ -2,6 +2,78 @@ package server
 
 import "slices"
 
+// The workspace validates each Board and all its nested entities on load
+// and before commit. Project only the requested records, detaching their
+// nested values before releasing the read lock.
+func (w *Workspace) queryAction(name string, input Object) (any, error) {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	data := w.state.Data
+	switch name {
+	case "board.list":
+		result := make([]any, len(data.BoardOrder))
+		for i, id := range data.BoardOrder {
+			result[i] = boardValue(data, id)
+		}
+		return result, nil
+	case "liveCard.list":
+		result := make([]any, 0, len(data.LiveCards))
+		for _, boardID := range data.BoardOrder {
+			for _, id := range data.Boards[boardID].Now.LiveCards {
+				result = append(result, cardValue(id, data.LiveCards[id]))
+			}
+		}
+		return result, nil
+	case "liveCard.get":
+		id := text(input["cardId"])
+		card, ok := data.LiveCards[id]
+		if !ok {
+			return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
+		}
+		return cardValue(id, card), nil
+	case "liveWidget.list":
+		result := make([]any, 0, len(data.LiveWidgets))
+		for _, boardID := range data.BoardOrder {
+			for _, id := range data.Boards[boardID].Next.LiveWidgets {
+				result = append(result, widgetValue(boardID, id, data.LiveWidgets[id]))
+			}
+		}
+		return result, nil
+	case "liveWidget.get":
+		id := text(input["liveWidgetId"])
+		boardID, _ := nextLayer.locate(data, id)
+		if boardID == "" {
+			return nil, invalid("Widget is unavailable")
+		}
+		return widgetValue(boardID, id, data.LiveWidgets[id]), nil
+	}
+	boardID := text(input["boardId"])
+	board, err := requireBoard(data, boardID)
+	if err != nil {
+		return nil, err
+	}
+	switch name {
+	case "board.get":
+		return boardValue(data, boardID), nil
+	case "board.listLiveCards":
+		return boardCards(data, board), nil
+	case "board.listLiveWidgets":
+		return boardWidgets(data, board.Next.LiveWidgets, ""), nil
+	case "nowLayer.getLiveCards":
+		return nowCards(data, boardID), nil
+	}
+	return nil, fail("ACTION_NOT_AVAILABLE", "Unknown workspace query")
+}
+
+func nowCards(data ApplicationData, boardID string) []any {
+	ids := data.Boards[boardID].Now.LiveCards
+	result := make([]any, len(ids))
+	for i, id := range ids {
+		result[i] = Object{"boardId": boardID, "cardId": id, "feedId": data.LiveCards[id].FeedID}
+	}
+	return result
+}
+
 func applyWorkspaceAction(state *State, name string, input Object, feeds map[string]Object) (any, error) {
 	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
 	result, err := mutateData(&state.Data, name, input, feeds)
@@ -24,7 +96,7 @@ func applyWorkspaceAction(state *State, name string, input Object, feeds map[str
 		general["defaultBoardId"] = target
 	}
 	if name == "application.replace" {
-		if id := text(general["defaultBoardId"]); id != "" {
+		if id := text(general["defaultBoardId"]); id != "" && len(state.Data.BoardOrder) > 0 {
 			if _, ok := state.Data.Boards[id]; !ok {
 				general["defaultBoardId"] = state.Data.BoardOrder[0]
 			}
@@ -44,17 +116,9 @@ func applyWorkspaceAction(state *State, name string, input Object, feeds map[str
 		id := text(object(result)["liveWidgetId"])
 		return Object{"liveWidgetId": id, "liveWidget": widgetValue(boardID, id, state.Data.LiveWidgets[id])}, nil
 	case "nowLayer.setManualOrder":
-		result := []any{}
-		for _, id := range state.Data.Boards[boardID].Now.LiveCards {
-			result = append(result, Object{"boardId": boardID, "cardId": id, "feedId": state.Data.LiveCards[id].FeedID})
-		}
-		return result, nil
+		return nowCards(state.Data, boardID), nil
 	case "nextLayer.setManualOrder", "liveWidget.setLayouts":
-		result := []any{}
-		for _, id := range state.Data.Boards[boardID].Next.LiveWidgets {
-			result = append(result, widgetValue(boardID, id, state.Data.LiveWidgets[id]))
-		}
-		return result, nil
+		return boardWidgets(state.Data, state.Data.Boards[boardID].Next.LiveWidgets, boardID), nil
 	case "liveCard.move", "liveCard.configure", "liveCard.resetMetadata", "liveCard.resetParams":
 		return cardValue(cardID, state.Data.LiveCards[cardID]), nil
 	case "liveWidget.move", "liveWidget.resize":

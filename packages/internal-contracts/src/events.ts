@@ -1,4 +1,3 @@
-import type { LiveCardSummary } from "@newsnext/sdk/models"
 import type { Static } from "typebox"
 import { actionContracts } from "@newsnext/sdk/actions"
 import { logEntrySchema } from "@newsnext/sdk/models"
@@ -19,7 +18,7 @@ export const eventPayloadSchemas = {
   "settings.changed": Type.Object(SettingsFields, { additionalProperties: false }),
   "liveCard.changed": Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
   // Inactive LiveCards receive only their presentation summary.
-  "liveCard.summary": Type.Unsafe<LiveCardSummary>(Type.Index(actionContracts["liveCard.readSummaries"].result, Type.Number())),
+  "liveCard.summary": actionContracts["liveCard.readSummaries"].result.items,
   "itemsRead": rpcInputSchemas["app.readItems"],
   "itemsRead.cleared": EmptyObject,
   "collection.changed": EmptyObject,

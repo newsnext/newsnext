@@ -228,7 +228,7 @@ func TestLoaderExecSourceAndWidget(t *testing.T) {
 func TestExplicitEmptyFeed(t *testing.T) {
 	for _, flag := range []any{true, false, "yes"} {
 		output, err := normalizeFeedOutput(t.Context(), Object{"allowEmpty": flag, "items": []any{}})
-		if (err == nil) != (flag == true) || output["allowEmpty"] != nil {
+		if (err == nil) != (flag == true) || err == nil && canonical(output) != `{"items":[]}` {
 			t.Fatal(flag, output, err)
 		}
 	}

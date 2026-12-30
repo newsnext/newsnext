@@ -1,4 +1,5 @@
 /** @jest-environment happy-dom */
+import type { WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { JSX } from "@solidjs/web"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
@@ -11,7 +12,7 @@ import { daemonEvents, setDaemonBackend } from "@/lib/daemon"
 import { widgetInputKey } from "./data/use-live-widget-data"
 import { NextLayer } from "./index"
 
-const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), params: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: {
   daemon: { getWidgets: mocks.catalog },
   liveWidget: { load: mocks.data, readSnapshot: mocks.snapshot },
@@ -24,7 +25,7 @@ vi.mock("@/store/board", () => ({
       mocks.cards()
       return []
     } }, nextLayer: { liveWidgets: ["placed"] } } },
-    liveWidgets: { placed: { widgetId: "clock", patch: { metadata: mocks.metadata() }, layout: { width: 2, height: 2 } } },
+    liveWidgets: { placed: { widgetId: "clock", patch: { metadata: mocks.metadata(), params: mocks.params() }, layout: { width: 2, height: 2 } } },
   }),
 }))
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: (props: { icon?: string }) => <header data-icon={props.icon} />, CardHeaderActionButton: () => null }))
@@ -37,7 +38,20 @@ vi.mock("@/components/live-card/card-items", () => ({
 }))
 vi.mock("./widget-sdk", () => ({ bindWidgetSdk: mocks.bind }))
 
-const manifest = { id: "clock", title: "Clock", color: "slate", width: 2, height: 2, minWidth: 2, minHeight: 1, hasData: true, hasView: true, dataRevision: "1", viewRevision: "1", view: { preset: "live-card", query: "items" } }
+const manifest = {
+  id: "clock",
+  title: "Clock",
+  color: "slate",
+  width: 2,
+  height: 2,
+  minWidth: 2,
+  minHeight: 1,
+  hasData: true,
+  dataRevision: "1",
+  viewRevision: "1",
+  params: {},
+  view: { preset: "live-card", query: "items" },
+} satisfies WidgetCatalogEntry
 const saved = { data: { items: { items: [{ position: 1, value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
@@ -131,7 +145,7 @@ for (const type of [undefined, "list", "ranking", "timeline"]) {
       { position: 3, value: { title: ["New"], url: "https://example.com/new", publishedAt: 2 } },
       { position: 4, value: { title: ["Tie"], url: "https://example.com/tie", publishedAt: 2 } },
     ]
-    const snapshot = { ...saved, data: { items: { items } } }
+    const snapshot = { ...saved, liveCardQuery: "items", data: { items: { items } } }
     mocks.snapshot.mockResolvedValueOnce(snapshot)
     mocks.data.mockResolvedValueOnce(snapshot)
     const { root } = mountGrid({ ...manifest, view: { ...manifest.view, type } })
@@ -140,8 +154,27 @@ for (const type of [undefined, "list", "ranking", "timeline"]) {
     expect(output.dataset.mode).toBe(type ?? "list")
     const positions = JSON.parse(output.textContent!).map((row: { position: number }) => row.position)
     expect(positions).toEqual(type === "timeline" ? [3, 4, 2, 1] : [1, 2, 3, 4])
+    expect(items.map(row => row.position)).toEqual([1, 2, 3, 4])
   })
 }
+
+it("reports invalid rows only for the changed view and reuses the prepared page on return", async () => {
+  const other = { items: [{ position: 1, value: { title: "Missing URL" } }] }
+  const snapshot = { ...saved, liveCardQuery: "items", data: { ...saved.data, other } }
+  mocks.snapshot.mockResolvedValueOnce(snapshot)
+  mocks.data.mockResolvedValueOnce(snapshot)
+  const { client, root } = mountGrid()
+  await vi.waitFor(() => expect(root.textContent).toContain("Saved content"))
+  const list = root.querySelector("output")!
+  mocks.catalog.mockResolvedValueOnce([{ ...manifest, view: { ...manifest.view, query: "other" }, viewRevision: "2" }])
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
+  await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toContain("items[0].url"))
+  expect(list.textContent).toBe("[]")
+  await client.invalidateQueries({ queryKey: ["widget-catalog"] })
+  await vi.waitFor(() => expect(list.textContent).toContain("Saved content"))
+  expect(root.querySelector("[role=alert]")).toBeNull()
+  expect(mocks.snapshot).toHaveBeenCalledOnce()
+})
 
 it("updates placement metadata without changing the view type or reloading data", async () => {
   const [metadata, setMetadata] = createSignal<{ title?: string, color?: string, icon?: string }>({})
@@ -191,7 +224,7 @@ it("retains mounted Widget views while reconnecting and revalidating the catalog
   await vi.waitFor(() => expect(root.textContent).toContain("serviceNotRunning"))
   expect(root.querySelector("output")).toBe(content)
   expect(root.textContent).toContain("Saved content")
-  mocks.catalog.mockResolvedValueOnce([{ ...manifest, minWidth: 1 }])
+  mocks.catalog.mockResolvedValueOnce([{ ...manifest, icon: "/widgets/other/icon.svg" }])
   daemonEvents.dispatchEvent(new Event("daemon.statusChanged"))
   await vi.waitFor(() => expect(root.textContent).toContain("loadWidgetsFailed"))
   expect(root.querySelector("output")).toBe(content)
@@ -267,6 +300,37 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   mocks.snapshot.mockResolvedValue(updated)
   daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: manifest.id, inputKey: widgetInputKey({ cardIds: [], params: {} }) } }))
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ ...updated, on }))
+})
+
+it("uses the same converted overrides for the iframe and refresh notifications", async () => {
+  isolateFrame()
+  mocks.bind.mockReturnValue(vi.fn())
+  const overrides = { page: " 2 ", latest: "0", topics: "a, b", keyword: " news ", removed: true }
+  mocks.params.mockReturnValue(overrides)
+  const params = {
+    page: { type: "number", default: 1, title: "Page" },
+    latest: { type: "switch", default: true, title: "Latest" },
+    topics: { type: "multiselect", default: [], title: "Topics", values: [{ label: "A", value: "a" }, { label: "B", value: "b" }] },
+    keyword: { type: "text", default: "", title: "Keyword" },
+    limit: { type: "number", default: 10, title: "Limit" },
+  }
+  const { root } = mountGrid({ ...manifest, view: undefined, url: frameUrl, params })
+  await vi.waitFor(() => expect(mocks.snapshot).toHaveBeenCalledOnce())
+  const frame = root.querySelector("iframe")!
+  const post = vi.spyOn(frame.contentWindow!, "postMessage")
+  signalWidgetReady(frame)
+  const resolved = { page: 2, latest: false, topics: ["a", "b"], keyword: "news", limit: 10 }
+  await vi.waitFor(() => expect(post.mock.calls.at(-1)?.[0].status).toBe("ready"))
+  expect(post.mock.calls.at(-1)?.[0].params).toEqual(resolved)
+  const notify = (params: Record<string, unknown>) => daemonEvents.dispatchEvent(new CustomEvent("widget.changed", {
+    detail: { widgetId: manifest.id, inputKey: widgetInputKey({ cardIds: [], params }) },
+  }))
+  notify(overrides)
+  await Promise.resolve()
+  flush()
+  expect(mocks.snapshot).toHaveBeenCalledOnce()
+  notify(resolved)
+  await vi.waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2))
 })
 
 it("defers custom frames until visible and skips the data pipeline for data-free Widgets", async () => {

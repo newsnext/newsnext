@@ -34,7 +34,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 		t.Fatal("built-in RSS appeared as an authored Source or Feed")
 	}
 	for _, name := range []string{"source.list", "feed.list"} {
-		result, err := app.action(ctx, ActionDescriptor{Name: name}, Object{})
+		result, err := app.Action(ctx, name, Object{})
 		if err != nil || len(array(result)) != 0 {
 			t.Fatalf("RSS appeared in %s: %s, %v", name, raw(result), err)
 		}
@@ -48,7 +48,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	if err != nil || defaults["url"] != rssDefaultURL || defaults["type"] != "auto" {
 		t.Fatalf("unexpected RSS picker defaults: %v, %v", defaults, err)
 	}
-	if _, err := app.action(ctx, ActionDescriptor{Name: "source.get"}, Object{"sourceId": "rss"}); err == nil {
+	if _, err := app.Action(ctx, "source.get", Object{"sourceId": "rss"}); err == nil {
 		t.Fatal("built-in RSS must not resolve as a Source")
 	}
 	if cat.Source("rss") != nil {
@@ -154,31 +154,34 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 	if err != nil || !second.FetchProtected || requests.Load() != 1 {
 		t.Fatalf("RSS cache reuse failed: %v, requests=%d", err, requests.Load())
 	}
-	created, err := service.action(ctx, ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+	created, err := service.Action(ctx, "liveCard.create", Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cardID := text(object(created)["cardId"])
 	before, err := service.readCard(ctx, cardID)
-	if err != nil || object(before["feed"])["id"] != rssFeedID {
+	if err != nil || before.Feed["id"] != rssFeedID {
 		t.Fatalf("RSS snapshot read tried lazy Source resolution: %v, %s", err, raw(before))
 	}
 	if _, err := service.loadCard(ctx, cardID); err != nil {
 		t.Fatalf("RSS card load failed without a Source or VM: %v", err)
 	}
 	after, err := service.readCard(ctx, cardID)
-	if err != nil || after["content"] == nil || requests.Load() != 1 {
+	if err != nil || after.Content == nil || requests.Load() != 1 {
 		t.Fatalf("RSS snapshot persistence or cache reuse failed: %v, %s", err, raw(after))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{cardID})
-	if err != nil || len(array(summaries)) != 1 || object(array(summaries)[0])["definitionStatus"] != "available" {
+	if err != nil || len(summaries) != 1 || summaries[0].DefinitionStatus != "available" {
 		t.Fatalf("RSS summary requires a Source or VM: %v, %s", err, raw(summaries))
 	}
-	result, err := service.developerRun(ctx, Object{"feedId": rssFeedID, "params": params, "debug": true})
+	result, err := service.Action(ctx, "developer.runFeed", Object{"feedId": rssFeedID, "params": params, "debug": true})
 	if err != nil {
 		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
 	}
-	fetches := object(result)["fetches"].([]Object)
+	if err := validate("developer.runFeed.output", jsonValue(result)); err != nil {
+		t.Fatal(err)
+	}
+	fetches := result.(*developerFeedResult).Fetches
 	if len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["complete"] != true || object(fetches[0])["browserConnectionId"] != nil {
 		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
 	}
@@ -423,9 +426,9 @@ func TestRSSModeUsesOneResponseAndKeepsAutomaticChoice(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		content := object(state["content"])
-		entries := content["items"].([]FeedEntry)
-		if content["kind"] != kind || len(entries) != 11 || feedText(object(entries[0].Value)["title"]) != first {
+		content := state.Content
+		entries := content.Items
+		if content.Kind != kind || len(entries) != 11 || feedText(object(entries[0].Value)["title"]) != first {
 			t.Fatalf("wanted %s with %s first, got %s", kind, first, raw(content))
 		}
 		if kind == "timeline" {

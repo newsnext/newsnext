@@ -59,20 +59,21 @@ func TestExpiredCardSnapshotsRemainReadable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (read["content"] != nil) != test.want {
+			if (read.Content != nil) != test.want {
 				t.Fatalf("Unexpected retained snapshot: %s", raw(read))
 			}
 			summaries, err := service.cardSummaries(ctx, []string{"card"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			summary := object(array(summaries)[0])
+			summary := jsonValue(summaries[0])
+			full := jsonValue(read)
 			for _, field := range []string{"inputKey", "definitionStatus", "feed", "metadata"} {
-				if canonical(read[field]) != canonical(summary[field]) {
+				if canonical(full[field]) != canonical(summary[field]) {
 					t.Fatalf("Summary and full view disagree on %s: %s / %s", field, raw(read), raw(summary))
 				}
 			}
-			if number(summary["revision"]) <= number(read["revision"]) {
+			if summaries[0].Revision <= read.Revision {
 				t.Fatal("Card view revisions must increase")
 			}
 			if _, hasItems := summary["content"]; hasItems {
@@ -101,12 +102,13 @@ func testCardCommits(t *testing.T, readonly bool) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
-	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}, "metadata": Object{}}
-	card := Card{FeedID: "example:feed", HistoryScopeID: "test", Patch: Object{}}
+	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}, "metadata": Object{},
+		"params": Object{"topic": Object{"type": "text", "title": "Topic", "default": "all"}}}
+	card := Card{FeedID: "example:feed", HistoryScopeID: "test", Patch: Object{"params": Object{"topic": " news "}}}
 	service := &Server{database: database, catalog: &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{}}, workspace: &Workspace{state: workspaceFile{State: State{Data: ApplicationData{LiveCards: map[string]Card{"card": card}}}}}}
 	service.Config.Readonly = readonly
 	execution := &feedExecution{feed: feed}
-	newer := Load{Params: Object{}, LoadedAt: 300, FetchedAt: 300, Result: FeedResult{Feed: feed, Metadata: Object{"title": []any{"Newest"}}, Items: []json.RawMessage{}}}
+	newer := Load{Params: Object{"topic": "news"}, LoadedAt: 300, FetchedAt: 300, Result: FeedResult{Feed: feed, Metadata: Object{"title": []any{"Newest"}}, Items: []json.RawMessage{}}}
 	_, first, err := service.commitCardLoad(ctx, "card", card, execution, nil, newer)
 	if err != nil {
 		t.Fatal(err)
@@ -118,15 +120,15 @@ func testCardCommits(t *testing.T, readonly bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if number(late["revision"]) <= number(first["revision"]) || feedText(object(late["metadata"])["title"]) != "Newest" || number(object(late["content"])["fetchedAt"]) != 300 {
+	if late.Revision <= first.Revision || feedText(late.Metadata["title"]) != "Newest" || late.Content.FetchedAt != 300 {
 		t.Fatalf("Late commit regressed the card view: %s", raw(late))
 	}
 	read, err := service.readCard(ctx, "card")
-	if err != nil || feedText(object(read["metadata"])["title"]) != "Newest" || number(object(read["content"])["fetchedAt"]) != 300 {
+	if err != nil || feedText(read.Metadata["title"]) != "Newest" || read.Content.FetchedAt != 300 {
 		t.Fatalf("Late commit regressed persisted content: %v, %s", err, raw(read))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{"card"})
-	if err != nil || feedText(object(object(array(summaries)[0])["metadata"])["title"]) != "Newest" {
+	if err != nil || feedText(summaries[0].Metadata["title"]) != "Newest" {
 		t.Fatalf("Summary regressed after a successful card load: %v, %s", err, raw(summaries))
 	}
 	changed := card
@@ -134,6 +136,16 @@ func testCardCommits(t *testing.T, readonly bool) {
 	service.workspace.state.Data.LiveCards["card"] = changed
 	if _, _, err := service.commitCardLoad(ctx, "card", card, execution, nil, newer); err == nil {
 		t.Fatal("A result for old creation metadata was accepted")
+	}
+	changed.Patch = Object{"params": Object{"topic": " sports "}}
+	service.workspace.state.Data.LiveCards["card"] = changed
+	if read, err := service.readCard(ctx, "card"); err != nil || read == nil || read.Content != nil {
+		t.Fatalf("A read reused a snapshot from different parameters: %v %v", read, err)
+	}
+	older.Params = Object{"topic": "sports"}
+	_, updated, err := service.commitCardLoad(ctx, "card", changed, execution, nil, older)
+	if err != nil || updated == nil || updated.Content == nil || updated.Content.Params["topic"] != "sports" || updated.Content.FetchedAt != 100 {
+		t.Fatalf("A newer incompatible snapshot superseded this refresh: %v %v", updated, err)
 	}
 }
 

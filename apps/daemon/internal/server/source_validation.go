@@ -13,28 +13,36 @@ func validateFeedConfig(ctx context.Context, config Object) error {
 	}
 	params := object(config["params"])
 	for key, value := range params {
-		param := object(value)
-		if param["min"] != nil && param["max"] != nil && number(param["min"]) > number(param["max"]) {
-			return invalid("params." + key + ".min must not exceed max")
-		}
-		seen := map[string]bool{}
-		for _, item := range array(param["values"]) {
-			option := text(object(item)["value"])
-			if seen[option] {
-				return invalid("params." + key + ".values must contain unique values")
-			}
-			seen[option] = true
-		}
-		if _, err := parseFeedParam(ctx, param, feedUndefined); err != nil {
-			if pattern, ok := object(param["validate"])["regex"].(string); ok {
-				if _, err := feedvalue.CompileRegex(pattern); err != nil {
-					return fmt.Errorf("params.%s.validate.regex is invalid: %w", key, err)
-				}
-			}
-			return fmt.Errorf("params.%s.default is invalid: %w", key, err)
+		if _, err := validateParamDefinition(ctx, key, object(value)); err != nil {
+			return err
 		}
 	}
 	return validateMetadataTemplates(config["metadata"], params, "metadata")
+}
+
+// Return the same normalized default that an omitted input would resolve to.
+func validateParamDefinition(ctx context.Context, key string, param Object) (any, error) {
+	if param["min"] != nil && param["max"] != nil && number(param["min"]) > number(param["max"]) {
+		return nil, invalid("params." + key + ".min must not exceed max")
+	}
+	seen := map[string]bool{}
+	for _, item := range array(param["values"]) {
+		option := text(object(item)["value"])
+		if seen[option] {
+			return nil, invalid("params." + key + ".values must contain unique values")
+		}
+		seen[option] = true
+	}
+	value, err := parseFeedParam(ctx, param, feedUndefined)
+	if err != nil {
+		if pattern, ok := object(param["validate"])["regex"].(string); ok {
+			if _, err := feedvalue.CompileRegex(pattern); err != nil {
+				return nil, fmt.Errorf("params.%s.validate.regex is invalid: %w", key, err)
+			}
+		}
+		return nil, fmt.Errorf("params.%s.default is invalid: %w", key, err)
+	}
+	return value, nil
 }
 
 func validateMetadataTemplates(value any, params Object, location string) error {

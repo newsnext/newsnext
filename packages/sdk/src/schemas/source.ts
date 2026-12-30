@@ -8,13 +8,16 @@ const snippet = Type.Object({}, {
   additionalProperties: true,
   not: { anyOf: ["id", "use", "omit"].map(key => ({ required: [key] })) },
 })
-export const sourceManifestDefinition = strictObject({
+export const sourceIdentityDefinition = strictObject({
   title: nonBlank(),
-  color: Type.Union(COLORS.map(color => Type.Literal(color))),
-  category: Type.Optional(Type.Union(CATEGORY_IDS.map(category => Type.Literal(category)))),
+  color: Type.Enum(COLORS),
+  category: Type.Optional(Type.Enum(CATEGORY_IDS)),
   icon: Type.Optional(Type.String()),
   baseUrl: Type.Optional(Type.String()),
+})
 
+export const sourceManifestDefinition = strictObject({
+  ...sourceIdentityDefinition.properties,
   snippets: Type.Optional(Type.Record(nonBlank(), snippet)),
   feeds: Type.Array(Type.Object({
     id: Type.String({ pattern: "^[^:\\s]+$", not: { enum: ["__proto__", "constructor", "prototype"] } }),

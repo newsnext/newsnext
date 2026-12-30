@@ -29,7 +29,7 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 	defer upstream.Close()
 	ctx := t.Context()
 	board := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.action(ctx, ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.Action(ctx, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 	expect := func(story string, count int) {
 		t.Helper()
 		state, err := app.readCard(ctx, id)
-		if err != nil || !strings.Contains(string(raw(state["content"])), story) {
+		if err != nil || !strings.Contains(string(raw(state.Content)), story) {
 			t.Fatalf("card = %s, %v", raw(state), err)
 		}
 		var observed int
@@ -90,6 +90,103 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("story-2", 2)
+}
+
+func TestLiveCardRejectsInvalidPresentationBeforePublishing(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "<rss><channel><item><title>Story</title><link>https://example.test/article</link></item></channel></rss>")
+	}))
+	defer upstream.Close()
+	board := app.workspace.Read().Data.BoardOrder[0]
+	created, err := app.Action(t.Context(), "liveCard.create", Object{
+		"boardId": board, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := text(object(created)["cardId"])
+	// Simulate corrupt saved defaults. The loader itself returns a valid story.
+	card := app.workspace.state.Data.LiveCards[id]
+	card.Metadata = Object{"info": false}
+	app.workspace.state.Data.LiveCards[id] = card
+	events, cancel := app.Subscribe()
+	defer cancel()
+	_, err = app.Action(t.Context(), "liveCard.load", Object{"cardId": id})
+	if err == nil || !strings.Contains(err.Error(), "/metadata/info") {
+		t.Fatalf("missing contract failure: %v", err)
+	}
+	var count int
+	if err := app.database.history.QueryRow("SELECT count(*) FROM card_snapshots").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("invalid card was committed: %d, %v", count, err)
+	}
+	select {
+	case event := <-events:
+		t.Fatalf("invalid card was published as %s", event.Name)
+	default:
+	}
+}
+
+func TestLiveCardStoredItemBoundary(t *testing.T) {
+	app := builtinRSSTestServer(t)
+	ctx := t.Context()
+	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
+	feed := Object{"id": card.FeedID, "version": 1, "source": Object{"title": "News", "color": "blue"}}
+	app.catalog.feeds = map[string]Object{card.FeedID: feed}
+	app.workspace.state.Data.LiveCards["card"] = card
+	commit := func(at int64, kind string) error {
+		load := Load{FetchedAt: at, LoadedAt: at, Params: Object{}, Result: FeedResult{
+			Feed: feed, Metadata: Object{"type": kind}, Items: timelineItems(int(at), int(at)),
+		}}
+		_, _, err := app.commitCardLoad(ctx, "card", card, &feedExecution{feed: feed}, nil, load)
+		return err
+	}
+	if err := commit(2, "timeline"); err != nil {
+		t.Fatal(err)
+	}
+	// A summary must never decode the item array, even on a cold read.
+	summaries, err := app.Action(ctx, "liveCard.readSummaries", Object{"cardIds": []any{"card"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validate("liveCard.readSummaries.output", jsonValueForSchema(summaries)); err != nil {
+		t.Fatal(err)
+	}
+	state, err := app.readCard(ctx, "card")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"liveCard.readSnapshot", "liveCard.load"} {
+		if err := validate(name+".output", jsonValue(state)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setNewsRules(t, app, Object{"scope": "all", "field": "title", "text": "Post"})
+	if _, err := app.database.history.ExecContext(ctx, `UPDATE card_snapshots SET snapshot_json=json_set(snapshot_json,'$.result.items[0].title','Post')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Action(ctx, "liveCard.readSnapshot", Object{"cardId": "card"}); err == nil || !strings.Contains(err.Error(), "items[0]") {
+		t.Fatalf("corrupted article reached the output filter: %v", err)
+	}
+	if _, err := app.cardSummaries(ctx, []string{"card"}); err != nil {
+		t.Fatalf("corrupt body made the summary unavailable: %v", err)
+	}
+	if err := commit(1, "list"); err == nil || !strings.Contains(err.Error(), "items[0]") {
+		t.Fatalf("reused corrupt snapshot: %v", err)
+	}
+	if err := commit(3, "timeline"); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := app.readCard(ctx, "card"); err != nil || state.Content.FetchedAt != 3 || len(state.Content.Items) != 1 || feedText(object(state.Content.Items[0].Value)["title"]) != "3" {
+		t.Fatalf("timeline failed to recover: %v, %s", err, raw(state))
+	}
+	// A newer list replaces all previous data and can recover the card.
+	if err := commit(4, "list"); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := app.readCard(ctx, "card"); err != nil || state.Content.FetchedAt != 4 || len(state.Content.Items) != 1 {
+		t.Fatalf("replacement failed: %v, %s", err, raw(state))
+	}
 }
 
 func TestStandaloneCardSnapshots(t *testing.T) {
@@ -207,10 +304,10 @@ func TestCardReadDuringSlowSummaries(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
 	app.workspace.state.Data.LiveCards["card"] = card
-	feed := Object{"id": card.FeedID, "version": 1}
+	feed := Object{"id": card.FeedID, "version": 1, "source": Object{"title": "Example", "color": "blue"}}
 	app.catalog.feeds = map[string]Object{card.FeedID: feed}
-	commit := func(at int64) (Object, error) {
-		load := Load{FetchedAt: at, LoadedAt: at, Params: Object{}, Result: FeedResult{Feed: feed, Metadata: Object{"title": []any{fmt.Sprint(at)}}}}
+	commit := func(at int64) (*liveCardReadResult, error) {
+		load := Load{FetchedAt: at, LoadedAt: at, Params: Object{}, Result: FeedResult{Feed: feed, Items: []json.RawMessage{}, Metadata: Object{"title": []any{fmt.Sprint(at)}}}}
 		_, view, err := app.commitCardLoad(t.Context(), "card", card, &feedExecution{feed: feed}, nil, load)
 		return view, err
 	}
@@ -249,14 +346,14 @@ func TestCardReadDuringSlowSummaries(t *testing.T) {
 		ids := make([]string, 101)
 		ids[0], ids[100] = "card", "card"
 		value, err := app.cardSummaries(t.Context(), ids)
-		if err == nil && len(array(value)) != 2 {
+		if err == nil && len(value) != 2 {
 			err = fmt.Errorf("unexpected summaries: %s", raw(value))
 		}
 		if err != nil {
 			summaries <- result{nil, err}
 			return
 		}
-		summaries <- result{object(array(value)[1]), nil}
+		summaries <- result{jsonValue(value[1]), nil}
 	})
 	select {
 	case <-entered:
@@ -268,11 +365,11 @@ func TestCardReadDuringSlowSummaries(t *testing.T) {
 	visible := make(chan result, 3)
 	workers.Go(func() {
 		state, err := app.readCard(t.Context(), "card")
-		visible <- result{state, err}
+		visible <- result{jsonValue(state), err}
 		state, err = commit(2)
-		visible <- result{state, err}
+		visible <- result{jsonValue(state), err}
 		state, err = app.readCard(t.Context(), "card")
-		visible <- result{state, err}
+		visible <- result{jsonValue(state), err}
 	})
 	var revision float64
 	for i, want := range []float64{1, 2, 2} {
@@ -346,7 +443,7 @@ func TestCardReadsDuringHistoryWrite(t *testing.T) {
 
 func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 	app := builtinRSSTestServer(t)
-	feed := Object{"id": "example:feed", "version": 1}
+	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}}
 	app.catalog.feeds = map[string]Object{"example:feed": feed}
 	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
 	execution := &feedExecution{feed: feed}
@@ -399,7 +496,7 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 	defer cancel()
 	workers.Go(func() {
 		_, state, err := app.commitCardLoad(ctx, "collecting", card, execution, nil, load(2))
-		committed <- result{state, err}
+		committed <- result{jsonValue(state), err}
 	})
 	select {
 	case <-entered:
@@ -417,21 +514,21 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 		}
 		for _, id := range []string{"other", "collecting"} {
 			state, err := app.readCard(t.Context(), id)
-			if err != nil || number(object(state["content"])["fetchedAt"]) != float64(want[id]) || number(state["revision"]) <= revision {
+			if err != nil || state.Content.FetchedAt != int64(want[id]) || float64(state.Revision) <= revision {
 				views <- result{nil, fmt.Errorf("reading committed card %s: %v, %s", id, err, raw(state))}
 				return
 			}
-			revision = number(state["revision"])
+			revision = float64(state.Revision)
 		}
 		values, err := app.cardSummaries(t.Context(), []string{"collecting", "other"})
-		summaries := array(values)
-		if err != nil || len(summaries) != 2 || number(object(summaries[0])["revision"]) <= revision ||
-			feedText(object(object(summaries[0])["metadata"])["title"]) != fmt.Sprint(want["collecting"]) ||
-			feedText(object(object(summaries[1])["metadata"])["title"]) != "1" {
+		summaries := values
+		if err != nil || len(summaries) != 2 || float64(summaries[0].Revision) <= revision ||
+			feedText(summaries[0].Metadata["title"]) != fmt.Sprint(want["collecting"]) ||
+			feedText(summaries[1].Metadata["title"]) != "1" {
 			views <- result{nil, fmt.Errorf("reading committed summaries: %v, %s", err, raw(values))}
 			return
 		}
-		views <- result{object(summaries[0]), nil}
+		views <- result{jsonValue(summaries[0]), nil}
 	})
 	var before Object
 	select {
@@ -470,7 +567,7 @@ func testCardReadsDuringHistoryWrite(t *testing.T, outcome string) {
 		return
 	}
 	after, err := app.readCard(t.Context(), "collecting")
-	if commit.err != nil || err != nil || number(object(after["content"])["fetchedAt"]) != 2 || number(commit.view["revision"]) <= number(before["revision"]) || number(after["revision"]) <= number(commit.view["revision"]) {
+	if commit.err != nil || err != nil || after.Content.FetchedAt != 2 || number(commit.view["revision"]) <= number(before["revision"]) || float64(after.Revision) <= number(commit.view["revision"]) {
 		t.Fatalf("out of order: before=%s commit=%s (%v) after=%s (%v)", raw(before), raw(commit.view), commit.err, raw(after), err)
 	}
 }
@@ -548,13 +645,13 @@ func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	db := app.database
 	ctx := t.Context()
-	feed := Object{"id": "example:feed", "version": 1}
+	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}}
 	app.catalog.feeds = map[string]Object{"example:feed": feed}
 	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
 	app.workspace.state.Data.LiveCards["card"] = card
 	execution := &feedExecution{feed: feed}
 	original := Load{Params: Object{}, FetchedAt: 42, LoadedAt: 42, Result: FeedResult{Feed: feed, Metadata: Object{"type": "ranking"},
-		Items: []json.RawMessage{json.RawMessage(`{"url":"https://example.test/a","title":"A","stats":{"score":1}}`), json.RawMessage(`{"url":"https://example.test/b","title":"B"}`)}}}
+		Items: []json.RawMessage{json.RawMessage(`{"url":"https://example.test/a","title":["A"],"stats":{"score":1}}`), json.RawMessage(`{"url":"https://example.test/b","title":["B"]}`)}}}
 	commit := func(load Load) error {
 		_, _, err := app.commitCardLoad(ctx, "card", card, execution, nil, load)
 		return err
@@ -567,12 +664,14 @@ func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 		t.Fatal(err)
 	}
 	changes := map[string]func(*Load){
-		"content": func(l *Load) { l.Result.Items[1] = raw(Object{"url": "https://example.test/new", "title": "New"}) },
+		"content": func(l *Load) {
+			l.Result.Items[1] = raw(Object{"url": "https://example.test/new", "title": []any{"New"}})
+		},
 		"metric": func(l *Load) {
-			l.Result.Items[0] = raw(Object{"url": "https://example.test/a", "title": "A", "stats": Object{"score": 2}})
+			l.Result.Items[0] = raw(Object{"url": "https://example.test/a", "title": []any{"A"}, "stats": Object{"score": 2}})
 		},
 		"order":    func(l *Load) { l.Result.Items[0], l.Result.Items[1] = l.Result.Items[1], l.Result.Items[0] },
-		"metadata": func(l *Load) { l.Result.Metadata["title"] = "changed" },
+		"metadata": func(l *Load) { l.Result.Metadata["title"] = []any{"changed"} },
 	}
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
@@ -600,7 +699,7 @@ func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 	verifyFastReuse(original)
 	// Object property order can differ while item order, metrics and presentation still match.
 	reencoded := clone(original)
-	reencoded.Result.Items[0] = json.RawMessage(`{"stats":{"score":1},"title":"A","url":"https://example.test/a"}`)
+	reencoded.Result.Items[0] = json.RawMessage(`{"stats":{"score":1},"title":["A"],"url":"https://example.test/a"}`)
 	if err := commit(reencoded); err != nil {
 		t.Fatal(err)
 	}
@@ -611,21 +710,21 @@ func TestSameTimestampRequiresMatchingCollection(t *testing.T) {
 		t.Fatalf("observations=%d contents=%d search=%d hash=%d revision=%d/%d err=%v", observations, contents, searchItems, hashSize, revision, originalRevision, err)
 	}
 	view, err := app.readCard(ctx, "card")
-	if err != nil || canonical(object(view["content"])["items"]) != canonical([]FeedEntry{{1, original.Result.Items[0]}, {2, original.Result.Items[1]}}) || object(view["metadata"])["type"] != "ranking" {
+	if err != nil || canonical(view.Content.Items) != canonical([]FeedEntry{{1, original.Result.Items[0]}, {2, original.Result.Items[1]}}) || view.Metadata["type"] != "ranking" {
 		t.Fatalf("conflict changed the card: %v %s", err, raw(view))
 	}
 }
 
 func TestSupersededCollectionKeepsProjectionAndRevision(t *testing.T) {
 	app := builtinRSSTestServer(t)
-	feed := Object{"id": "example:feed", "version": 1}
+	feed := Object{"id": "example:feed", "version": 1, "source": Object{"title": "Example", "color": "blue"}}
 	app.catalog.feeds = map[string]Object{"example:feed": feed}
 	card := Card{FeedID: "example:feed", HistoryScopeID: "scope", Patch: Object{}}
 	app.workspace.state.Data.LiveCards["card"] = card
 	for index, at := range []int64{1, 3, 2, 1, 3} {
 		// A stale result served from cache may have a later load timestamp.
 		load := Load{FetchedAt: at, LoadedAt: int64(index + 10), Params: Object{}, Result: FeedResult{
-			Feed: feed, Items: []json.RawMessage{raw(Object{"url": "https://example.test/item", "title": fmt.Sprint(at)})},
+			Feed: feed, Items: []json.RawMessage{raw(Object{"url": "https://example.test/item", "title": []any{fmt.Sprint(at)}})},
 		}}
 		_, _, err := app.commitCardLoad(t.Context(), "card", card, &feedExecution{feed: feed}, nil, load)
 		if err != nil {

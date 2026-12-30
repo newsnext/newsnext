@@ -71,7 +71,7 @@ func TestCollectorPersistsLongRetryAfterPerStream(t *testing.T) {
 				}
 				return response, nil
 			})}
-			created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": "retry:" + tc.id})
+			created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": "retry:" + tc.id, "patch": Object{}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -142,8 +142,7 @@ func TestCollectorResumesMixedFeedAfterReconnect(t *testing.T) {
 	events, cancel := app.Subscribe()
 	defer cancel()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	if _, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"},
-		Object{"boardId": boardID, "feedId": "mixed:news"}); err != nil {
+	if _, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": "mixed:news", "patch": Object{}}); err != nil {
 		t.Fatal(err)
 	}
 

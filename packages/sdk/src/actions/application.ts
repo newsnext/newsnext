@@ -1,6 +1,7 @@
-import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, FeedDescriptor, LiveCard, LiveCardDefaults, LiveCardPatch, LiveWidget, LiveWidgetInstallSize, SourceDescriptor } from "../models/index.js"
+import type { ApplicationData, ApplicationNextLayerLiveWidget, ApplicationNowLayerLiveCard, Board, BoardDeleteInput, LiveCard, LiveCardDefaults, LiveCardPatch, LiveWidget, LiveWidgetInstallSize } from "../models/index.js"
 import * as Type from "typebox"
 import { CATEGORY_IDS, COLORS, MIN_WIDGET_WIDTH } from "../models/index.js"
+import { feedDescriptorSchema, feedListSchema, sourceDescriptorSchema, sourceListSchema } from "../schemas/catalog.js"
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition, feedTitleDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
@@ -411,7 +412,7 @@ const sourceListAction = defineActionContract({
   kind: "query",
   description: "List Sources with their available Feeds.",
   params: EmptyObject,
-  result: typedArrayResult<SourceDescriptor[]>(),
+  result: sourceListSchema,
 })
 
 const sourceGetAction = defineActionContract({
@@ -419,7 +420,7 @@ const sourceGetAction = defineActionContract({
   kind: "query",
   description: "Get one Source with its available Feeds.",
   params: Type.Object({ sourceId: SourceIdParam }, { additionalProperties: false }),
-  result: typedObjectResult<SourceDescriptor>(),
+  result: sourceDescriptorSchema,
 })
 
 const feedListAction = defineActionContract({
@@ -427,7 +428,7 @@ const feedListAction = defineActionContract({
   kind: "query",
   description: "List Feeds available for creating or resolving LiveCards.",
   params: EmptyObject,
-  result: typedArrayResult<FeedDescriptor[]>(),
+  result: feedListSchema,
 })
 
 const feedGetAction = defineActionContract({
@@ -435,7 +436,7 @@ const feedGetAction = defineActionContract({
   kind: "query",
   description: "Get one available Feed descriptor. Supply params for RSS to include the subscription's matching extension rule.",
   params: Type.Object({ feedId: FeedIdParam, params: Type.Optional(RecordValue) }, { additionalProperties: false }),
-  result: typedObjectResult<FeedDescriptor>(),
+  result: feedDescriptorSchema,
 })
 
 const boardListAction = defineActionContract({
@@ -501,14 +502,6 @@ const applicationReplaceAction = defineActionContract({
   params: ApplicationDataSchema,
   result: ApplicationDataSchema,
 })
-
-function typedObjectResult<Result extends object>() {
-  return Type.Unsafe<Result>(Type.Object({}))
-}
-
-function typedArrayResult<Result extends unknown[]>() {
-  return Type.Unsafe<Result>(Type.Array(Type.Unknown()))
-}
 
 export const applicationActionContracts = [
   boardCreateAction,

@@ -15,8 +15,9 @@ import (
 	"newsnext/server/internal/script"
 )
 
-func (s *Server) dispatch(ctx context.Context, method string, input Object) (any, error) {
-	if err := validateRequest(method, input); err != nil {
+func (s *Server) dispatch(ctx context.Context, method string, params Object) (any, error) {
+	input, err := validateRequest(method, params)
+	if err != nil {
 		return nil, err
 	}
 	if strings.HasPrefix(method, "app.") {
@@ -24,9 +25,6 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 	}
 	switch method {
 	case "status":
-		if len(input) != 0 {
-			return nil, invalid("Status takes no parameters")
-		}
 		status := s.browsers.status()
 		status["capabilities"] = []string{"actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "widgetServer", "widgetData", "localSources"}
 		status["daemonVersion"] = contracts.Version
@@ -40,9 +38,6 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 	case "doctor.commands":
 		return s.commandDiagnostics(ctx)
 	case "stop":
-		if len(input) != 0 {
-			return nil, invalid("Stop takes no parameters")
-		}
 		return nil, nil
 	case "actions.list":
 		return s.listActions(ctx, input), nil
@@ -59,7 +54,7 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		if err != nil {
 			return nil, err
 		}
-		return s.runBuiltin(ctx, action, object(input["input"]))
+		return s.action(ctx, action, object(input["input"]))
 	case "collection.status":
 		return s.collection.Status(ctx)
 	case "history.query":
@@ -72,9 +67,6 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		limit := int(number(input["limit"]))
 		if input["limit"] == nil {
 			limit = 50
-		}
-		if limit < 1 || limit > 250 {
-			return nil, invalid("limit must be 1–250")
 		}
 		offset := 0
 		if input["cursor"] != nil {
@@ -126,9 +118,6 @@ func (s *Server) dispatch(ctx context.Context, method string, input Object) (any
 		duration := int64(number(input["timeoutMs"]))
 		if duration == 0 {
 			duration = 60000
-		}
-		if duration < 1 || duration > 600000 {
-			return nil, invalid("Invalid evaluation timeout")
 		}
 		ctx, cancel := context.WithTimeout(ctx, time.Duration(duration)*time.Millisecond)
 		defer cancel()
@@ -263,7 +252,7 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		}
 		return Object{}, err
 	case "app.readItems":
-		return s.database.queryReadItems(ctx, text(input["feedId"]), stringArray(input["itemIds"]))
+		return s.database.queryReadItems(ctx, text(input["feedId"]), array(input["itemIds"]))
 	case "app.action":
 		return s.Action(ctx, text(input["name"]), object(input["input"]))
 	case "app.feedCatalog":
@@ -314,38 +303,45 @@ func (s *Server) Action(ctx context.Context, name string, input Object) (any, er
 	if descriptor == nil {
 		return nil, fail("ACTION_NOT_AVAILABLE", "Unknown Action '"+name+"'")
 	}
-	return s.runBuiltin(ctx, *descriptor, input)
+	return s.action(ctx, *descriptor, input)
 }
 
-func (s *Server) runBuiltin(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
+func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
 	name := descriptor.Name
 	if err := validate(name+".input", input); err != nil {
 		return nil, err
 	}
-	if descriptor.Kind == "mutation" {
-		// Mutation handlers may retain nested input in the Workspace.
-		input = clone(input)
-	}
-	result, err := s.action(ctx, descriptor, input)
-	if err != nil {
-		return nil, err
-	}
-	if err := validate(name+".output", jsonValueForSchema(result)); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-func jsonValueForSchema(value any) any {
+	// Typed results and previously validated projections can be returned
+	// directly. Validate dynamic descriptors at the Action boundary.
 	var result any
-	json.Unmarshal(raw(value), &result)
-	return result
-}
-func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
-	name := descriptor.Name
-	boardID, cardID, widgetID := text(input["boardId"]), text(input["cardId"]), text(input["liveWidgetId"])
+	var err error
 	switch name {
+	case "feed.load":
+		return s.runFeedLoad(ctx, input)
+	case "developer.runFeed":
+		return s.developerRun(ctx, input)
+	case "feed.list", "source.list":
+		// The catalog validates each immutable listing once before publication.
+		return s.catalog.list(ctx, name)
 	case "daemon.getWidgets":
+		// Discovery validates each Widget before adding its public descriptor.
 		return s.widgets.Entries(), nil
+	case "liveCard.load", "liveCard.readSnapshot", "liveCard.readSummaries":
+		return s.runCardAction(ctx, name, input)
+	case "liveWidget.readSnapshot", "liveWidget.load":
+		// Widget data is opaque. execute checks the view on both fresh
+		// and cached reads and constructs the response envelope itself.
+		return s.widgets.execute(ctx, widgetDataRequest{
+			liveWidgetID: text(input["liveWidgetId"]), snapshot: name == "liveWidget.readSnapshot", trigger: text(input["trigger"]),
+		})
+	case "feed.cancel":
+		s.loadMu.Lock()
+		cancel := s.loadControllers[text(input["requestId"])]
+		s.loadMu.Unlock()
+		if cancel != nil {
+			cancel.cancel()
+		}
+		return Object{}, nil
 	case "daemon.getLogs":
 		return s.logs.list(500), nil
 	case "daemon.setLogLevel":
@@ -353,71 +349,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		s.logs.level = text(input["level"])
 		s.logs.mu.Unlock()
 		return Object{}, nil
-	case "board.list":
-		data := s.workspace.readData()
-		result := []any{}
-		for _, id := range data.BoardOrder {
-			result = append(result, boardValue(data, id))
-		}
-		return result, nil
-	case "board.get", "board.listLiveCards", "board.listLiveWidgets", "nowLayer.getLiveCards":
-		data := s.workspace.readData()
-		if _, err := requireBoard(data, boardID); err != nil {
-			return nil, err
-		}
-		board := boardValue(data, boardID)
-		if name == "board.get" {
-			return board, nil
-		}
-		if name == "board.listLiveCards" {
-			return object(board["nowLayer"])["liveCards"], nil
-		}
-		if name == "board.listLiveWidgets" {
-			return object(board["nextLayer"])["liveWidgets"], nil
-		}
-		result := []any{}
-		for _, id := range data.Boards[boardID].Now.LiveCards {
-			result = append(result, Object{"boardId": boardID, "cardId": id, "feedId": data.LiveCards[id].FeedID})
-		}
-		return result, nil
-	case "liveCard.list":
-		cards, _ := scopedCards(s.workspace.readData(), nil, nil)
-		result := []any{}
-		for _, card := range cards {
-			result = append(result, cardValue(card.ID, card.Card))
-		}
-		return result, nil
-	case "liveCard.get":
-		card, ok := s.workspace.readCard(cardID)
-		if !ok {
-			return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
-		}
-		return cardValue(cardID, card), nil
-	case "liveWidget.list":
-		data := s.workspace.readData()
-		result := []any{}
-		for _, boardID := range data.BoardOrder {
-			for _, id := range data.Boards[boardID].Next.LiveWidgets {
-				result = append(result, widgetValue(boardID, id, data.LiveWidgets[id]))
-			}
-		}
-		return result, nil
-	case "liveWidget.readSnapshot", "liveWidget.load":
-		return s.widgets.execute(ctx, widgetDataRequest{
-			liveWidgetID: widgetID, snapshot: name == "liveWidget.readSnapshot", trigger: text(input["trigger"]),
-		})
-	case "liveWidget.get":
-		data := s.workspace.readData()
-		boardID, _ := nextLayer.locate(data, widgetID)
-		if boardID == "" {
-			return nil, invalid("Widget is unavailable")
-		}
-		return widgetValue(boardID, widgetID, data.LiveWidgets[widgetID]), nil
-	case "feed.list":
-		if err := s.catalog.ResolveAll(ctx); err != nil {
-			return nil, err
-		}
-		return sortedFeeds(s.catalog.Feeds()), nil
 	case "feed.get":
 		feed, err := s.resolveFeed(ctx, text(input["feedId"]))
 		if err != nil {
@@ -432,74 +363,54 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 				feed["network"] = []any{rule}
 			}
 		}
-		return feed, nil
-	case "source.list", "source.get":
-		if name == "source.get" {
-			if _, err := s.catalog.Resolve(ctx, text(input["sourceId"])); err != nil {
-				return nil, err
-			}
-		} else if err := s.catalog.ResolveAll(ctx); err != nil {
+		result = feed
+	case "source.get":
+		source, err := s.catalog.Resolve(ctx, text(input["sourceId"]))
+		if err != nil {
 			return nil, err
 		}
-		sources := map[string]Object{}
-		order := []string{}
-		for _, feed := range sortedFeeds(s.catalog.Feeds()) {
-			id, _, _ := strings.Cut(text(feed["id"]), ":")
-			source := sources[id]
-			if source == nil {
-				source = clone(object(feed["source"]))
-				source["id"] = id
-				source["feeds"] = []any{}
-				sources[id] = source
-				order = append(order, id)
-			}
-			source["feeds"] = append(array(source["feeds"]), feed)
+		if source == nil {
+			return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
 		}
-		if name == "source.get" {
-			source := sources[text(input["sourceId"])]
-			if source == nil {
-				return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
-			}
-			return source, nil
-		}
-		result := []any{}
-		for _, id := range order {
-			result = append(result, sources[id])
-		}
-		return result, nil
-	case "feed.load":
-		if scope, ok := ctx.Value(widgetFeedsKey{}).(*widgetFeeds); ok {
-			return s.outputFeed(s.loadWidgetFeed(ctx, scope, text(input["feedId"]), object(input["params"])))
-		}
-		var lease *BrowserLease
-		if connectionID := text(input["browserConnectionId"]); connectionID != "" {
-			lease = s.browsers.Capture(connectionID)
-		}
-		return s.outputFeed(s.loadFeed(ctx, text(input["feedId"]), object(input["params"]), text(input["requestId"]), lease))
-	case "feed.cancel":
-		s.loadMu.Lock()
-		cancel := s.loadControllers[text(input["requestId"])]
-		s.loadMu.Unlock()
-		if cancel != nil {
-			cancel.cancel()
-		}
-		return Object{}, nil
-	case "liveCard.load":
-		return s.loadCard(ctx, cardID)
-	case "liveCard.readSnapshot":
-		return s.readCard(ctx, cardID)
-	case "liveCard.readSummaries":
-		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
+		result = clone(source.descriptor())
 	case "developer.inspectFeed":
-		return s.developerInspect(ctx, input)
-	case "developer.runFeed":
-		return s.developerRun(ctx, input)
+		result, err = s.developerInspect(ctx, input)
 	case "board.importOpml":
 		return s.importOPML(ctx, text(input["xml"]))
-	}
-	if descriptor.Kind != "mutation" {
+	default:
+		switch descriptor.Kind {
+		case "query":
+			return s.workspace.queryAction(name, input)
+		case "mutation":
+			// Workspace mutations can retain nested input.
+			return s.mutateWorkspace(ctx, name, clone(input))
+		}
 		return nil, fail("ACTION_NOT_AVAILABLE", "Action is unavailable")
 	}
+	if err != nil {
+		return nil, err
+	}
+	if err := validate(name+".output", schemaInput(result)); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// Both callers have already validated their input. The socket contract
+// further bounds ID lengths and batch sizes and permits only these Actions.
+func (s *Server) runCardAction(ctx context.Context, name string, input Object) (any, error) {
+	switch name {
+	case "liveCard.load":
+		return s.loadCard(ctx, text(input["cardId"]))
+	case "liveCard.readSnapshot":
+		return s.readCard(ctx, text(input["cardId"]))
+	case "liveCard.readSummaries":
+		return s.cardSummaries(ctx, stringArray(input["cardIds"]))
+	}
+	return nil, fail("ACTION_NOT_AVAILABLE", "Unknown card Action")
+}
+
+func (s *Server) mutateWorkspace(ctx context.Context, name string, input Object) (any, error) {
 	var feedIDs []string
 	switch name {
 	case "liveCard.create":

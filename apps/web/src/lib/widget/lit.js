@@ -52,7 +52,7 @@ export class WidgetElement extends LitElement {
     return this.frame?.params
   }
 
-  previewLink(query, index, label) {
-    return previewLink(query, index, this.data?.[query]?.items?.[index], label)
+  previewLink(item, label) {
+    return previewLink(this.frame, item, label)
   }
 }

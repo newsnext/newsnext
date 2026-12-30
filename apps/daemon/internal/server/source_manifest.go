@@ -307,6 +307,7 @@ func (source *Source) compileManifest(ctx context.Context, definition []byte, ch
 		config["metadata"] = metadata
 	}
 	source.Definition = definition
+	source.identity = identity
 	source.Modules = modules
 	source.Feeds = loaders
 	return nil

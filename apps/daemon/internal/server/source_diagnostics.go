@@ -63,7 +63,8 @@ func validateExpandedFeed(id string, index int, feed, snippets, config Object) e
 // JSON Schema reports every failing union branch. Prefer the declared loader,
 // parameter or transform and surface typos ahead of the resulting missing keys.
 func feedSchemaFailure(e *jsonschema.ValidationError) *jsonschema.ValidationError {
-	if _, oneOf := e.ErrorKind.(*kind.OneOf); oneOf {
+	switch e.ErrorKind.(type) {
+	case *kind.OneOf, *kind.PropertyNames:
 		return e
 	}
 	_, union := e.ErrorKind.(*kind.AnyOf)
@@ -76,8 +77,7 @@ func feedSchemaFailure(e *jsonschema.ValidationError) *jsonschema.ValidationErro
 			}
 		}
 		current := feedSchemaFailure(child)
-		if best == nil || len(current.InstanceLocation) > len(best.InstanceLocation) ||
-			len(current.InstanceLocation) == len(best.InstanceLocation) && feedIssuePriority(current) > feedIssuePriority(best) {
+		if best == nil || preferFeedIssue(current, best) {
 			best = current
 		}
 	}
@@ -88,6 +88,20 @@ func feedSchemaFailure(e *jsonschema.ValidationError) *jsonschema.ValidationErro
 		return best
 	}
 	return e
+}
+
+func preferFeedIssue(current, best *jsonschema.ValidationError) bool {
+	if len(current.InstanceLocation) != len(best.InstanceLocation) {
+		return len(current.InstanceLocation) > len(best.InstanceLocation)
+	}
+	// Multiple object alternatives can reject the same value. Prefer the
+	// branch recognizing more of its fields, e.g. a formatted value vs an entity.
+	a, left := current.ErrorKind.(*kind.AdditionalProperties)
+	b, right := best.ErrorKind.(*kind.AdditionalProperties)
+	if left && right {
+		return len(a.Properties) < len(b.Properties)
+	}
+	return feedIssuePriority(current) > feedIssuePriority(best)
 }
 
 func feedDiscriminatorFailure(e *jsonschema.ValidationError, depth int) *jsonschema.ValidationError {

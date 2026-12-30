@@ -1,6 +1,45 @@
+import type { ActionResult } from "./index.js"
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import { applicationActionContracts } from "./application.js"
+import { actionContracts } from "./index.js"
+
+describe("catalog results", () => {
+  const identity = { title: "Demo", color: "slate", baseUrl: "https://example.test/" } as const
+  const feed = {
+    id: "demo:latest",
+    version: 2,
+    source: identity,
+    metadata: { title: ["Latest"], type: "ranking" },
+    network: [{ host: "example.test", methods: ["GET"] }],
+    params: { q: { type: "text", title: "Search", default: "" } },
+    radar: [{
+      id: "page",
+      match: { hosts: ["example.test"] },
+      patch: { metadata: { title: { select: "h1", transform: "first_line" } } },
+    }],
+  } satisfies ActionResult<"feed.get">
+  const source = { ...identity, id: "demo", feeds: [feed] } satisfies ActionResult<"source.get">
+
+  it("describes the public models and resolves local references in every result", () => {
+    expect(Value.Check(actionContracts["feed.get"].result, feed)).toBe(true)
+    expect(Value.Check(actionContracts["source.get"].result, source)).toBe(true)
+    expect(Value.Check(actionContracts["feed.list"].result, [feed])).toBe(true)
+    expect(Value.Check(actionContracts["source.list"].result, [source])).toBe(true)
+  })
+
+  it("rejects missing fields, loader input and invalid nested descriptors", () => {
+    const badRule = { ...feed.radar[0], patch: { metadata: { title: { transform: "unknown" } } } }
+    for (const value of [42, null, {}, { ...feed, id: "latest" }, { ...feed, source: {} }, { ...feed, metadata: { title: "unnormalized" } }, { ...feed, network: [{}] }, { ...feed, params: { q: {} } }, { ...feed, loader: {} }, { ...feed, radar: [badRule] }]) {
+      expect(Value.Check(actionContracts["feed.get"].result, value)).toBe(false)
+      expect(Value.Check(actionContracts["feed.list"].result, [value])).toBe(false)
+      expect(Value.Check(actionContracts["source.get"].result, { ...source, feeds: [value] })).toBe(false)
+      expect(Value.Check(actionContracts["source.list"].result, [{ ...source, feeds: [value] }])).toBe(false)
+    }
+    expect(Value.Check(actionContracts["source.get"].result, {})).toBe(false)
+    expect(Value.Check(actionContracts["source.list"].result, [null])).toBe(false)
+  })
+})
 
 const getBoard = applicationActionContracts.find(contract => contract.name === "board.get")
 if (!getBoard) throw new Error("board.get contract is missing")

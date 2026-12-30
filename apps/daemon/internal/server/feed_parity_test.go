@@ -76,7 +76,24 @@ func TestFeedParity(t *testing.T) {
 				}
 				result, err = resolveFeedResult(ctx, object(input["feed"]), object(input["params"]), collected)
 			case "output":
-				result, err = normalizeFeedOutput(ctx, input["value"])
+				var output *normalizedFeedOutput
+				output, err = normalizeFeedOutput(ctx, input["value"])
+				result = output
+				if err == nil {
+					// Every normalized loader fixture must also satisfy the SDK wire contract.
+					state := liveCardOutputFixture()
+					entries := make([]FeedEntry, len(output.Items))
+					for i, item := range output.Items {
+						entries[i] = FeedEntry{Position: i + 1, Value: raw(item)}
+					}
+					object(state["content"])["items"] = entries
+					if output.Metadata != nil {
+						state["metadata"] = output.Metadata
+					}
+					if err := validate("liveCard.readSnapshot.output", jsonValueForSchema(state)); err != nil {
+						t.Fatalf("Normalized Feed output violates the shared contract: %v", err)
+					}
+				}
 			case "rss":
 				body := text(input["body"])
 				data := []byte(body)

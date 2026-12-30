@@ -1,47 +1,65 @@
-import type { TSchema } from "typebox"
 import { readFile } from "node:fs/promises"
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import {
-  checkParamsSchema,
+  checkNewsItem,
   feedConfigSchema,
   firstJsonSchemaIssue,
+  newsItemSchema,
   paramsSchema,
   sourceManifestSchema,
   widgetManifestSchema,
 } from "./index"
 
-describe("portable manifest schemas", () => {
-  it("keeps compiled validation consistent with schema diagnostics for callbacks and invalid values", () => {
-    const loader = { type: "custom", load: "./loaders.js#load" }
-    const source = { title: "Example", color: "slate", feeds: [{ id: "feed", loader }] }
-    const cases: [object, unknown][] = [
-      [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { type: "custom", load: "./loaders.js#load" } }] }],
-      [sourceManifestSchema, { ...source, color: "unknown" }],
-      [sourceManifestSchema, { ...source, feeds: [{ id: "feed", loader: { ...loader, load: "invalid" } }] }],
-      [sourceManifestSchema, source],
-      [feedConfigSchema, { loader, network: [] }],
-      [feedConfigSchema, { loader, network: [], name: "   " }],
-      [feedConfigSchema, { loader: { ...loader, load: "invalid" } }],
-      [feedConfigSchema, { loader: { type: "rss", url: "https://example.test", fields: {} } }],
-      [paramsSchema, { limit: { type: "number", title: "Limit", default: Number.NaN } }],
-      [{ type: "string", minLength: 2 }, "ok"],
-      [{ type: "string", minLength: 2 }, ""],
-    ]
-    for (const [schema, value] of cases) {
-      const error = Value.Errors(schema as TSchema, value)[0]
-      expect(firstJsonSchemaIssue(schema, value)).toEqual(error === undefined
-        ? undefined
-        : { instancePath: error.instancePath, message: error.message })
+it("accepts whitespace in article content but rejects empty strings", () => {
+  for (const key of ["text", "markdown", "thumbnail"]) {
+    for (const value of ["", "\n", "\u3000", "标题", "💡"]) {
+      const item = { title: ["Post"], url: "/post", content: { [key]: value } }
+      expect(checkNewsItem(item)).toBe(value.length > 0)
+      expect(Value.Check(newsItemSchema, item)).toBe(value.length > 0)
     }
+  }
+})
+
+it("keeps Web item checks and field diagnostics consistent with the SDK contract", () => {
+  for (const patch of [
+    { content: { text: "\n" } },
+    { content: { markdown: "Article", pictures: ["/image"] } },
+    { stats: { score: -3, views: 0 }, info: { authors: [{ name: "Alice" }], available: false } },
+    { content: { text: "Article", markdown: "Article" } },
+    { info: { ["__proto__"]: 1 } },
+    { info: { price: { value: Number.NaN } } },
+    { stats: { likes: -1 } },
+    { title: ["\uFEFF\u3000"] },
+    { publishedAt: Infinity },
+    { url: null },
+  ]) {
+    const item = { title: ["Post"], url: "/post", ...patch }
+    const valid = Value.Check(newsItemSchema, item)
+    expect(checkNewsItem(item)).toBe(valid)
+    expect(checkNewsItem.errors === null).toBe(valid)
+  }
+})
+
+describe("portable manifest schemas", () => {
+  it("reports the first issue with its path and message for caller-supplied schemas", () => {
+    const schema = { type: "array", items: { type: "string", minLength: 2 } }
+    expect(firstJsonSchemaIssue(schema, ["ok"])).toBeUndefined()
+    expect(firstJsonSchemaIssue(schema, ["ok", "", "a"])).toEqual({
+      instancePath: "/1",
+      message: expect.any(String),
+    })
   })
 
-  it("checks parameters consistently with the full registry", () => {
+  it("checks parameter keys and defaults against the published schema", () => {
     const limit = { type: "number", title: "Limit", default: 10 }
-    for (const value of [{ limit }, { "bad key": limit }, { limit: { ...limit, default: "10" } }, null]) {
-      const issue = firstJsonSchemaIssue(paramsSchema, value)
-      expect(checkParamsSchema(value)).toBe(issue === undefined)
-    }
+    expect(firstJsonSchemaIssue(paramsSchema, { limit })).toBeUndefined()
+    for (const value of [
+      { "bad key": limit },
+      { limit: { ...limit, default: "10" } },
+      { limit: { ...limit, default: Number.NaN } },
+      null,
+    ]) expect(firstJsonSchemaIssue(paramsSchema, value)).toBeDefined()
   })
 
   it("requires local .js or .ts files for Source, Widget and Action callbacks", () => {
@@ -80,14 +98,15 @@ describe("portable manifest schemas", () => {
       loader: { type: "history", queries: { feed: { type: "latest", limit: 0 } } },
     })).toBeDefined()
 
-    expect(firstJsonSchemaIssue(sourceManifestSchema, {
+    const source = {
       title: "Feed",
       color: "slate",
       feeds: [{ id: "latest", loader: { type: "rss", url: "https://example.com/feed" } }],
-    })).toBeUndefined()
+    }
+    expect(firstJsonSchemaIssue(sourceManifestSchema, source)).toBeUndefined()
+    expect(firstJsonSchemaIssue(sourceManifestSchema, { ...source, color: "unknown" })?.instancePath).toBe("/color")
     expect(firstJsonSchemaIssue(sourceManifestSchema, {
-      title: "Feed",
-      color: "slate",
+      ...source,
       feeds: [{ id: "latest", use: "common" }],
     })).toBeDefined()
 
@@ -103,6 +122,7 @@ describe("portable manifest schemas", () => {
     const feed = (extra: object) => ({ network: [], loader: { type: "rss", url: "https://example.com/feed" }, ...extra })
     expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover", info: { artists: [{ name: "Alice" }], available: false } } }))).toBeUndefined()
     expect(firstJsonSchemaIssue(feedConfigSchema, feed({ metadata: { title: "Hottest" } }))).toBeUndefined()
+    expect(firstJsonSchemaIssue(feedConfigSchema, feed({ name: "   " }))?.instancePath).toBe("/name")
     for (const extra of [
       { metadata: { name: "Legacy name" } },
       { metadata: { label: "Legacy label" } },
@@ -213,6 +233,7 @@ it("validates Widget event declarations and explicit capabilities", () => {
     { ...definition, use: [] },
     { ...definition, omit: [] },
     { ...definition, loader: { url: "/partial" } },
+    { ...definition, loader: { type: "history", queries: { feed: { type: "latest", orderBy: "publishedAt" } } } },
     { ...definition, data: { script: "data.js" } },
     { ...definition, loader: { type: "custom", load: "data.js" } },
     { ...definition, loader: { type: "custom", load: "../data.ts#load" } },

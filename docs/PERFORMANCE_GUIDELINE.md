@@ -190,8 +190,13 @@ playground root). LiveCard links and sandboxed Widget links submit an existing
 entry and anchor to that host. The host owns one hover surface, one expanded
 dialog, image activation, carousel/navigation state, read marking and ranking
 requests. It also owns one Widget message dispatcher and one set of document
-dismissal listeners. Entry normalization is shared and weakly cached; selecting a
-link does not enumerate queries or load article data. Open previews switch entries
+dismissal listeners. Native rows pass existing entries to the host. A custom
+Widget builds an object-to-path index once per displayed snapshot, on the
+first call to `previewLink`. Hover sends only the reference and link geometry.
+The Web host validates the selected item once and caches it by object identity.
+At display time, read the optional source title and icon independently.
+History rows can carry LiveCard overrides alongside the title.
+Selecting a link does not enumerate queries or load article data. Open previews switch entries
 and anchor geometry in place, retaining their DOM without replaying presence.
 Replacing a pending trigger while closed retains the exiting surface's content
 until the next hover actually opens.

@@ -10,6 +10,27 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
+type liveCardSummary struct {
+	CardID           string `json:"cardId"`
+	InputKey         string `json:"inputKey"`
+	Revision         int64  `json:"revision"`
+	DefinitionStatus string `json:"definitionStatus"`
+	Feed             Object `json:"feed"`
+	Metadata         Object `json:"metadata,omitzero"`
+}
+
+type liveCardContent struct {
+	feedCollection
+	Params      Object `json:"params"`
+	FeedVersion int    `json:"feedVersion"`
+	FetchedAt   int64  `json:"fetchedAt"`
+}
+
+type liveCardReadResult struct {
+	liveCardSummary
+	Content *liveCardContent `json:"content"`
+}
+
 type cardReadView struct {
 	tx       *sql.Tx
 	revision int64
@@ -42,21 +63,21 @@ func (s *Server) beginCardRead(ctx context.Context, ids []string) (*cardReadView
 	return view, nil
 }
 
-func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
+func (s *Server) cardSummaries(ctx context.Context, ids []string) ([]liveCardSummary, error) {
 	view, err := s.beginCardRead(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer view.tx.Rollback()
-	data := s.workspace.readData()
-	result := []any{}
+	cards := s.workspace.readSummaryCards(ids)
+	result := make([]liveCardSummary, 0, len(cards))
 	appendSummary := func(id string, snapshot *Load) error {
-		card, ok := data.LiveCards[id]
+		card, ok := cards[id]
 		if !ok {
 			return nil
 		}
 		definition, pending := s.readFeed(card.FeedID)
-		retained, err := latestCardSnapshot(ctx, id, card, definition, view.retained)
+		retained, err := latestCardSnapshot(ctx, id, card, definition, nil, view.retained)
 		if err != nil {
 			return err
 		}
@@ -66,7 +87,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 		summary, err := summarizeCard(ctx, id, card, definition, snapshot, view.revision)
 		if err == nil {
 			if pending {
-				summary["definitionStatus"] = "pending"
+				summary.DefinitionStatus = "pending"
 			}
 			result = append(result, summary)
 		}
@@ -74,7 +95,7 @@ func (s *Server) cardSummaries(ctx context.Context, ids []string) (any, error) {
 	}
 	for offset := 0; offset < len(ids); offset += 100 {
 		batch := ids[offset:min(offset+100, len(ids))]
-		snapshots, err := cardSnapshots(ctx, view.tx, batch, data.LiveCards, true)
+		snapshots, err := cardSnapshots(ctx, view.tx, batch, cards, true)
 		if err != nil {
 			return nil, err
 		}
@@ -106,16 +127,24 @@ func mergeFeedMetadata(defaults Object, incoming ...Object) Object {
 	return metadata
 }
 
-func matchesCardSnapshot(ctx context.Context, card Card, definition, snapshotFeed, snapshotParams Object) (bool, error) {
+// Refreshes already have normalized inputs. Independent reads resolve the
+// current patch, falling back to the saved definition for an offline Feed.
+func (saved *Load) matchesCard(ctx context.Context, card Card, definition, params Object) (bool, error) {
+	snapshotFeed := saved.Result.Feed
 	if text(snapshotFeed["id"]) != card.FeedID || definition != nil && number(definition["version"]) != number(snapshotFeed["version"]) {
 		return false, nil
 	}
-	feed := definition
-	if feed == nil {
-		feed = snapshotFeed
+	if params == nil {
+		if definition == nil {
+			definition = snapshotFeed
+		}
+		var err error
+		params, err = normalizeFeedParams(ctx, definition, object(card.Patch["params"]))
+		if err != nil {
+			return false, err
+		}
 	}
-	params, err := normalizeFeedParams(ctx, feed, object(card.Patch["params"]))
-	return err == nil && canonical(params) == canonical(snapshotParams), err
+	return canonical(params) == canonical(saved.Params), ctx.Err()
 }
 
 func resolveCardMetadata(ctx context.Context, card Card, definition Object, snapshot *FeedResult) (Object, error) {
@@ -161,14 +190,14 @@ func (s *Server) nextCardRevision() int64 {
 
 // Read-only hosts retain newer projections in memory. Select the whole
 // snapshot so its browser and timeline state always belong to the same load.
-func latestCardSnapshot(ctx context.Context, id string, card Card, definition Object, sources ...map[string]cardSnapshot) (*cardSnapshot, error) {
+func latestCardSnapshot(ctx context.Context, id string, card Card, definition, params Object, sources ...map[string]cardSnapshot) (*cardSnapshot, error) {
 	var latest *cardSnapshot
 	for _, source := range sources {
 		saved, ok := source[id]
 		if !ok {
 			continue
 		}
-		matches, err := matchesCardSnapshot(ctx, card, definition, saved.Result.Feed, saved.Params)
+		matches, err := saved.matchesCard(ctx, card, definition, params)
 		if err != nil {
 			return nil, err
 		}
@@ -190,7 +219,10 @@ func cardInputKey(card Card) string {
 	return canonical([]any{input})
 }
 
-func cardPresentation(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *FeedResult, revision int64) (Object, error) {
+func cardPresentation(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *FeedResult, revision int64) (liveCardSummary, error) {
+	if err := initializeContracts(); err != nil {
+		return liveCardSummary{}, err
+	}
 	status := "available"
 	if pending {
 		status = "pending"
@@ -201,22 +233,26 @@ func cardPresentation(ctx context.Context, cardID string, card Card, definition 
 	if feed == nil && snapshot != nil {
 		feed = snapshot.Feed
 	}
-	var presentation any
+	state := liveCardSummary{CardID: cardID, InputKey: cardInputKey(card), Revision: revision, DefinitionStatus: status}
 	if feed != nil {
-		presentation = Object{"id": feed["id"], "version": feed["version"], "source": feed["source"]}
+		state.Feed = Object{"id": feed["id"], "version": feed["version"], "source": feed["source"]}
 	}
-	state := Object{"cardId": cardID, "inputKey": cardInputKey(card), "revision": revision, "definitionStatus": status, "feed": presentation}
 	metadata, err := resolveCardMetadata(ctx, card, definition, snapshot)
 	if err != nil {
-		return nil, err
+		return liveCardSummary{}, err
 	}
-	if metadata != nil {
-		state["metadata"] = metadata
+	state.Metadata = metadata
+	// Source identities and versions are validated on catalog load. An
+	// offline Feed comes from storage, and metadata can include saved overrides.
+	fields := schemas["liveCard.readSnapshot.output"].Ref.Properties
+	if definition == nil && state.Feed != nil && fields["feed"].AnyOf[0].Validate(state.Feed) != nil ||
+		len(metadata) > 0 && fields["metadata"].Validate(metadata) != nil {
+		return state, validate("liveCard.readSummaries.output", []any{jsonValue(state)})
 	}
 	return state, nil
 }
 
-func cardReadState(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *Load, revision int64) (Object, error) {
+func cardReadState(ctx context.Context, cardID string, card Card, definition Object, pending bool, snapshot *Load, revision int64) (*liveCardReadResult, error) {
 	var result *FeedResult
 	if snapshot != nil {
 		result = &snapshot.Result
@@ -225,28 +261,29 @@ func cardReadState(ctx context.Context, cardID string, card Card, definition Obj
 	if err != nil {
 		return nil, err
 	}
-	state["content"] = nil
+	view := &liveCardReadResult{liveCardSummary: state}
 	if snapshot != nil {
-		content, err := snapshot.collection(false)
+		collection, err := snapshot.collection(false)
 		if err != nil {
 			return nil, err
 		}
-		content["params"] = snapshot.Params
-		content["feedVersion"] = snapshot.Result.Feed["version"]
-		content["fetchedAt"] = snapshot.FetchedAt
-		state["content"] = content
+		version := number(snapshot.Result.Feed["version"])
+		if version < 1 || float64(int(version)) != version || snapshot.Params == nil {
+			return nil, invalid("Invalid LiveCard snapshot Feed version or params")
+		}
+		view.Content = &liveCardContent{feedCollection: *collection, Params: snapshot.Params, FeedVersion: int(version), FetchedAt: snapshot.FetchedAt}
 	}
-	return state, nil
+	return view, nil
 }
 
-func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *Load, revision int64) (Object, error) {
+func summarizeCard(ctx context.Context, id string, card Card, definition Object, snapshot *Load, revision int64) (liveCardSummary, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return liveCardSummary{}, err
 	}
 	if snapshot != nil {
-		matches, _ := matchesCardSnapshot(ctx, card, definition, snapshot.Result.Feed, snapshot.Params)
+		matches, _ := snapshot.matchesCard(ctx, card, definition, nil)
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return liveCardSummary{}, ctx.Err()
 		}
 		if !matches {
 			snapshot = nil

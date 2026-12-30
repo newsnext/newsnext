@@ -115,9 +115,9 @@ func TestStableItemIdentityInTimelineAndHistory(t *testing.T) {
 }
 
 func TestLoaderListOverridePreservesFeedOrder(t *testing.T) {
-	feed := Object{"id": "test:list", "metadata": Object{"type": "ranking"}}
+	feed := Object{"id": "test:list", "version": 1, "source": Object{"title": "Test", "color": "blue"}, "metadata": Object{"type": "ranking"}}
 	items := []any{Object{"title": "One", "url": "/1"}, Object{"title": "Two", "url": "/2"}}
-	load, err := finalizeFeedCollection(t.Context(), feed, nil, Object{"metadata": Object{"type": "list"}, "items": items})
+	load, err := finalizeFeedCollection(t.Context(), feed, Object{}, Object{"metadata": Object{"type": "list"}, "items": items})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,9 +126,9 @@ func TestLoaderListOverridePreservesFeedOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	content := object(state["content"])
-	rows := content["items"].([]FeedEntry)
-	if content["kind"] != "list" || rows[1].Position != 2 || object(load.Result.Items[1])["position"] != nil {
+	content := state.Content
+	rows := content.Items
+	if content.Kind != "list" || rows[1].Position != 2 || object(load.Result.Items[1])["position"] != nil {
 		t.Fatalf("loader override lost its kind or order: %s %s", raw(state), raw(load))
 	}
 }
@@ -146,7 +146,7 @@ func TestRankingMovementDoesNotEditContent(t *testing.T) {
 			t.Fatal(err)
 		}
 		page, err := load.collection(true)
-		if err != nil || page["items"].([]FeedEntry)[1].Position != 2 || object(load.Result.Items[1])["position"] != nil || a["position"] != nil || b["position"] != nil {
+		if err != nil || page.Items[1].Position != 2 || object(load.Result.Items[1])["position"] != nil || a["position"] != nil || b["position"] != nil {
 			t.Fatalf("invalid ranking or input mutation: %s", raw(load))
 		}
 		load.FetchedAt = int64(i + 1)
@@ -284,8 +284,8 @@ func TestBlockingDoesNotReclassifyACollection(t *testing.T) {
 		t.Fatal(err)
 	}
 	testNewsRules(t, Object{"scope": "all", "text": "hidden", "field": "title"}).filter("example:feed", "", "").project(page)
-	items := page["items"].([]FeedEntry)
-	if page["kind"] != "list" || len(items) != 1 || items[0].Position != 2 {
+	items := page.Items
+	if page.Kind != "list" || len(items) != 1 || items[0].Position != 2 {
 		t.Fatalf("filtered collection changed kind or position: %s", raw(page))
 	}
 }

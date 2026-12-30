@@ -1,11 +1,25 @@
 /** @jest-environment happy-dom */
+import type { WidgetCatalogEntry } from "@newsnext/sdk/models"
 import { ScrollProgressContext } from "@newsnext/ui/components/scroll-progress-context"
 import { render } from "@solidjs/web"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { flush } from "solid-js"
 import { afterEach, expect, it, onTestFinished, vi } from "bun:test"
 
-const clock = { id: "world-time", title: "Clock", color: "slate", width: 3, height: 1, minWidth: 2, minHeight: 1, hasData: false, hasView: true, dataRevision: "1", viewRevision: "1", url: "/widgets/world-time/index.html" }
+const clock = {
+  id: "world-time",
+  title: "Clock",
+  color: "slate",
+  width: 3,
+  height: 1,
+  minWidth: 2,
+  minHeight: 1,
+  hasData: false,
+  dataRevision: "1",
+  viewRevision: "1",
+  params: {},
+  url: "/widgets/world-time/index.html",
+} satisfies WidgetCatalogEntry
 const list = {
   ...clock,
   id: "brief",
@@ -21,9 +35,9 @@ const list = {
     cards: { type: "liveCards", title: "Cards", default: { type: "board" } },
   },
   on: {},
-}
-const pipeline = { id: "hidden", hasView: false }
-const getWidgets = vi.fn(async (): Promise<unknown[]> => [pipeline, list, clock])
+} satisfies WidgetCatalogEntry
+const pipeline = { ...list, id: "hidden", view: undefined }
+const getWidgets = vi.fn(async (): Promise<WidgetCatalogEntry[]> => [pipeline, list, clock])
 const create = vi.fn(async () => ({ liveWidgetId: "added" }))
 const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, errors: [], data: { items: [{ position: 1, value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
 const data = vi.fn()

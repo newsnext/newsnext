@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { resolveFeedMetadata } from "@newsnext/source-engine/feed/metadata"
+import { validateNewsItems } from "@newsnext/source-engine/loaders/result"
 import { parseFeedParams } from "@newsnext/source-engine/params"
 import { expandFeedConfig } from "@newsnext/source-engine/source"
 import { compileFeedRequest } from "@newsnext/source-engine/templates/request"
@@ -11,6 +12,21 @@ const stable = (value: unknown): string => JSON.stringify(value, (_key, value) =
 const fixtures: { name: string, operation: string, input: Input, expected?: unknown, error?: string, typeError?: boolean }[] = JSON.parse(await readFile(new URL("../../apps/daemon/internal/server/testdata/feed.json", import.meta.url), "utf8"))
 for (const fixture of fixtures) {
   const { input, operation } = fixture
+  const itemFailure = fixture.error?.match(/^Invalid Feed loader result: (items\[\d+\]\S*) /)?.[1]
+  if (operation === "output" && (!fixture.error || itemFailure)) {
+    // Web imports only the items. The loader envelope and metadata are Go-owned.
+    let items
+    try {
+      items = validateNewsItems(input.value.items)
+    } catch (error) {
+      if (itemFailure && error instanceof TypeError && error.message.startsWith(`Invalid Feed loader result: ${itemFailure} `)) continue
+      throw error
+    }
+    if (fixture.error || stable(items) !== stable((fixture.expected as Input).items)) {
+      throw new Error(`Web news items differ from the fixture: ${fixture.name}`)
+    }
+    continue
+  }
   if (operation === "summary" && !fixture.error) {
     const card = input.card
     const inputKey = stable([{ feedId: card.feedId, params: card.patch?.params ?? {}, ...(card.metadata === undefined ? {} : { metadata: card.metadata }) }])

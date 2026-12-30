@@ -1,6 +1,30 @@
 import type { FeedLoaderResult } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import { validateFeedLoaderOutput } from "../../test/runtime"
+import { validateNewsItems } from "./result"
+
+describe("Web and Go item validation", () => {
+  const post = { title: "Post", url: "/post" }
+  it.each([
+    [{ title: "\uFEFF\u3000\v" }, "title[0]"],
+    [{ url: "\u2028\u00A0" }, "url"],
+    [{ publishedAt: Infinity }, "publishedAt"],
+    [{ stats: { score: -Infinity } }, "stats.score"],
+    [{ info: { constructor: 1 } }, "info contains an invalid key"],
+    [{ info: { 1: { value: Number.NaN } } }, "info.1.value"],
+    [{ info: { price: { value: 42, zzz: true } } }, "info.price.zzz"],
+    [{ content: { pictures: "\u3000" } }, "content.pictures[0]"],
+    [{ content: { text: "post", markdown: "post" } }, "content cannot contain both"],
+  ] as const)("rejects %o at the same path", (patch, path) => {
+    const items = [{ ...post, ...patch }]
+    expect(() => validateNewsItems(items)).toThrow(`items[0].${path}`)
+    expect(() => validateFeedLoaderOutput({ items } as unknown as FeedLoaderResult)).toThrow(`items[0].${path}`)
+  })
+  it("preserves normalized values across both consumers", () => {
+    const items = [{ ...post, stats: { score: -1, views: 0 }, content: { thumbnail: "/thumb" }, info: { price: { value: false, text: "" } } }]
+    expect(validateNewsItems(items)).toEqual(validateFeedLoaderOutput({ items }).items)
+  })
+})
 
 describe("feed loader result", () => {
   it("rejects color in loader metadata", () => {

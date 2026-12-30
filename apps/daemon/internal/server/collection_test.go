@@ -25,7 +25,7 @@ func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 		t.Fatalf("Protected collection fetched upstream %d times", requests.Load())
 	}
 	view, err := app.readCard(t.Context(), cardID)
-	if err != nil || view["content"] == nil || view["snapshot"] != nil {
+	if err != nil || view.Content == nil || jsonValue(view)["snapshot"] != nil {
 		t.Fatalf("Collection did not preserve the public presentation contract: %v, %s", err, raw(view))
 	}
 }
@@ -68,7 +68,7 @@ func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
 		t.Fatalf("RSS tick performed %d upstream requests", requests.Load())
 	}
 	view, err := app.readCard(t.Context(), text(object(created)["cardId"]))
-	if err != nil || view["content"] == nil {
+	if err != nil || view.Content == nil {
 		t.Fatalf("Scheduled RSS has no saved content: %v %s", err, raw(view))
 	}
 }
@@ -108,8 +108,7 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	events, cancel := app.Subscribe()
 	defer cancel()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"},
-		Object{"boardId": boardID, "feedId": "local:feed"})
+	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": "local:feed", "patch": Object{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +127,7 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	app.collection.tick()
 	expectPaused()
 	state, err := app.readCard(t.Context(), cardID)
-	if err != nil || state["content"] != nil {
+	if err != nil || state.Content != nil {
 		t.Fatalf("Offline collection populated the card: %s, %v", raw(state), err)
 	}
 
@@ -196,7 +195,7 @@ func TestCollectorResolvesNativeFeedAndCollectsWithoutBrowser(t *testing.T) {
 		case event := <-events:
 			if event.Name == "liveCard.changed" && text(object(event.Payload)["cardId"]) == "native-card" {
 				view, err := app.readCard(t.Context(), "native-card")
-				if err != nil || view["content"] == nil {
+				if err != nil || view.Content == nil {
 					t.Fatalf("Native collection did not save content: %v %s", err, raw(view))
 				}
 				return
@@ -261,7 +260,7 @@ func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.action(t.Context(), ActionDescriptor{Name: "liveCard.create", Kind: "mutation"}, Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +322,7 @@ func TestBoardCollectionSettings(t *testing.T) {
 	boardID := app.workspace.Read().Data.BoardOrder[0]
 	action := func(name string, input Object) Object {
 		t.Helper()
-		result, err := app.action(t.Context(), ActionDescriptor{Name: name, Kind: "mutation"}, input)
+		result, err := app.Action(t.Context(), name, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -450,7 +449,7 @@ func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
 	board := app.workspace.Read().Data.BoardOrder[0]
 	mutate := func(name string, input Object) Object {
 		t.Helper()
-		result, err := app.action(t.Context(), ActionDescriptor{Name: name, Kind: "mutation"}, input)
+		result, err := app.Action(t.Context(), name, input)
 		if err != nil {
 			t.Fatal(err)
 		}

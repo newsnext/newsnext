@@ -50,7 +50,13 @@ declare module "*/widgets/lit.js" {
     readonly theme: string
     readonly active: boolean
     reportStatus(message: string | null): void
-    previewLink(query: string, index: number, label?: string): TemplateResult
+    /** Pass a NewsItem or its original history entry from this.data. */
+    previewLink(item: PreviewItem | { value: PreviewItem }, label?: string | TemplateResult): TemplateResult
+  }
+
+  export interface PreviewItem {
+    url: string
+    title: string | readonly (string | { name: string })[]
   }
 
   export interface TemplateResult {

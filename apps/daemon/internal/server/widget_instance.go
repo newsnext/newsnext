@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -58,12 +59,16 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 		if err != nil {
 			return nil, err
 		}
+		manifest = maps.Clone(manifest)
 		manifest["loader"] = Object{"type": "custom", "load": ref}
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 		defer cancel()
 		scope := Object{"widgetId": definition, "liveWidgetId": instance, "values": values, "input": input["input"]}
 		output, err := s.widgets.loadWidget(ctx, directory, manifest, params, scope, s.browsers.Capture(widget.BrowserConnectionID))
 		if err != nil {
+			return nil, err
+		}
+		if err := checkLoaderDependencies(output.Dependencies); err != nil {
 			return nil, err
 		}
 		var result struct {

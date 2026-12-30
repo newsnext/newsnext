@@ -1,8 +1,8 @@
 import type { FeedParamSchemaMap } from "@newsnext/sdk/models"
 import { describe, expect, it } from "bun:test"
 import {
+  coerceFeedParamValue,
   parseFeedParamValue,
-  parseCatalogParams,
   validateFeedParamPatch,
   validateFeedParamValue,
 } from "./index"
@@ -25,6 +25,19 @@ const params = {
 } satisfies FeedParamSchemaMap
 
 describe("source parameter validation", () => {
+  it("converts saved overrides independently of form constraints", () => {
+    expect(coerceFeedParamValue("number", " 20 ")).toBe(20)
+    expect(validateFeedParamValue(params.page, " 20 ").valid).toBe(false)
+    expect(coerceFeedParamValue("text", " abc ")).toBe("abc")
+    expect(validateFeedParamValue(params.id, " abc ").valid).toBe(false)
+    expect(coerceFeedParamValue("switch", "no")).toBeUndefined()
+    for (const value of ["x", "Infinity", NaN]) {
+      expect(coerceFeedParamValue("number", value)).toBeUndefined()
+      expect(validateFeedParamValue(params.page, value)).toEqual({ valid: false, error: "Invalid value for 'Page': expected a number" })
+    }
+    expect(validateFeedParamValue({ ...params.page, min: 0, required: true }, "   ").valid).toBe(false)
+  })
+
   it("rejects empty multiselect entries before checking subsequent values", () => {
     const tags = { type: "multiselect", title: "Tags", default: [] as string[], values: [{ value: "a", label: "A" }] } satisfies FeedParamSchemaMap[string]
     expect(parseFeedParamValue(tags, [])).toEqual([])
@@ -130,20 +143,5 @@ describe("source parameter validation", () => {
     expect(validateFeedParamValue(url, "javascript:alert(1)").valid).toBe(false)
     expect(parseFeedParamValue(enabled, "0")).toBe(false)
     expect(validateFeedParamValue(enabled, "yes").valid).toBe(false)
-  })
-
-  it("validates parameter definitions before runtime", () => {
-    expect(() => parseCatalogParams({
-      id: {
-        ...params.id,
-        validate: { regex: "^(a+)+$" },
-      },
-    }, "source.params")).toThrow("source.params.id.validate.regex is invalid")
-    expect(() => parseCatalogParams({
-      id: {
-        ...params.id,
-        required: "yes",
-      },
-    }, "source.params")).toThrow("Invalid parameter definitions at source.params")
   })
 })

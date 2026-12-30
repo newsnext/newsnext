@@ -1,117 +1,38 @@
-import type { FeedParamSchemaMap, FeedType, LiveCardsSelection, WidgetTriggers } from "@newsnext/sdk/models"
-import type { Color } from "@newsnext/shared/theme"
-import { isFeedType, isThemeColor, MIN_WIDGET_WIDTH } from "@newsnext/sdk/models"
-import { parseCatalogParams } from "@newsnext/source-engine/params"
-/** The only built-in view. A custom view has an entry URL instead. */
-interface LiveCardView {
-  preset: "live-card"
-  query?: string
-  type?: FeedType
-}
-/** Validated Widget definition from the daemon catalog. Directory name is the Widget ID. */
-export interface LocalWidgetManifest {
-  /** Optional placement-scoped settings; same param schema as Feeds. */
+import type { FeedParamSchemaMap, LiveCardsSelection, WidgetCatalogEntry } from "@newsnext/sdk/models"
+
+export interface LocalWidgetManifest extends Omit<WidgetCatalogEntry, "params"> {
   params?: FeedParamSchemaMap
-  icon?: string
   cardParams?: Record<string, { title: string, default: LiveCardsSelection }>
-  color: Color
-  /** False when there is no loader; the shell hides refresh. */
-  hasData: boolean
-  usesBoard?: boolean
-  usesBrowser?: boolean
-  on?: WidgetTriggers
-  /** Manifest dimensions in half-LiveCard units. */
-  height: number
-  id: string
-  minHeight: number
-  minWidth: number
-  title: string
-  /** Entry document URL; only custom views declare one. */
-  url?: string
-  view?: LiveCardView
-  /** Data-pipeline fingerprint; view fingerprint remounts the placed frame. */
-  dataRevision: string
-  viewRevision: string
-  width: number
 }
-/** Validates the catalog returned by the daemon HTTP API. */
-export function parseWidgetCatalog(value: unknown, serverOrigin: string): LocalWidgetManifest[] {
-  if (!Array.isArray(value))
-    throw new TypeError("The daemon returned an invalid Widget catalog")
-  const expectedOrigin = new URL(serverOrigin).origin
-  const ids = new Set<string>()
-  return value.flatMap((candidate) => {
-    if (!isRecord(candidate) || typeof candidate.hasView !== "boolean")
-      throw new TypeError("Invalid Widget view flag")
-    if (!candidate.hasView)
-      return []
-    if (!isThemeColor(candidate.color)
-      || !isIdentifier(candidate.id)
-      || !isNonEmptyString(candidate.title)
-      || !isGridSize(candidate.width, MIN_WIDGET_WIDTH, 12)
-      || !isGridSize(candidate.minWidth, MIN_WIDGET_WIDTH, candidate.width)
-      || !isGridSize(candidate.height, 1, 100)
-      || !isGridSize(candidate.minHeight, 1, candidate.height)) {
-      throw new Error("The daemon returned an invalid Widget manifest")
-    }
-    if (ids.has(candidate.id))
-      throw new Error(`Duplicate widget ID '${candidate.id}'`)
-    ids.add(candidate.id)
+
+/** The daemon validates manifests. The browser owns the URL boundary and form model. */
+export function parseWidgetCatalog(entries: readonly WidgetCatalogEntry[], serverOrigin: string): LocalWidgetManifest[] {
+  const origin = new URL(serverOrigin).origin
+  return entries.filter(entry => entry.view !== undefined || entry.url !== undefined).map(({ id, icon, url, view, params, ...entry }) => {
+    if (!isIdentifier(id)) throw new Error("Invalid Widget ID")
+    const base = `/widgets/${id}/`
+    const image = icon ? new URL(icon, origin) : undefined
+    if (image && (image.origin !== origin || !image.pathname.startsWith(base))) throw new Error("Invalid Widget icon")
+    if (!view && url !== `${base}index.html`) throw new Error(`Widget '${id}' has an invalid entry path`)
+    if (view && url !== undefined) throw new Error("Built-in Widget UI must not declare an entry path")
+
+    const ordinary: FeedParamSchemaMap = Object.create(null)
     const cardParams: NonNullable<LocalWidgetManifest["cardParams"]> = Object.create(null)
-    const ordinary = isRecord(candidate.params)
-      ? Object.fromEntries(Object.entries(candidate.params).filter(([name, def]) => {
-          if (!isRecord(def) || def.type !== "liveCards") return true
-          const rule = def.default
-          if (!isNonEmptyString(def.title) || !isLiveCardsSelection(rule)) throw new Error("Invalid LiveCards parameter")
-          cardParams[name] = { title: def.title, default: rule }
-          return false
-        }))
-      : candidate.params
-    const params = parseCatalogParams(ordinary, `Widget ${candidate.id}.params`)
-    const icon = typeof candidate.icon === "string" ? new URL(candidate.icon, expectedOrigin) : undefined
-    if (icon && (icon.origin !== expectedOrigin || !icon.pathname.startsWith(`/widgets/${candidate.id}/`))) throw new Error("Invalid Widget icon")
-    const view = candidate.view
-    let url: string | undefined
-    if (view === undefined) {
-      if (candidate.url !== `/widgets/${candidate.id}/index.html`)
-        throw new Error(`Widget '${candidate.id}' has an invalid entry path`)
-      url = new URL(candidate.url, expectedOrigin).href
-    } else if (!isLiveCardView(view)) {
-      throw new Error("Invalid Widget UI")
-    } else if (candidate.url !== undefined) {
-      throw new Error("Built-in Widget UI must not declare an entry path")
+    for (const [name, param] of Object.entries(params)) {
+      if (param.type === "liveCards") cardParams[name] = { title: param.title, default: param.default }
+      else ordinary[name] = param
     }
-    const dataRevision = candidate.dataRevision
-    if (typeof dataRevision !== "string")
-      throw new TypeError("Invalid Widget data revision")
-    const viewRevision = candidate.viewRevision
-    if (typeof viewRevision !== "string")
-      throw new TypeError("Invalid Widget view revision")
-    const hasData = candidate.hasData
-    if (typeof hasData !== "boolean")
-      throw new TypeError("Invalid Widget data flag")
-    return [{
-      ...(icon ? { icon: icon.href } : {}),
-      ...(Object.keys(cardParams).length ? { cardParams } : {}),
-      ...(params ? { params } : {}),
-      dataRevision,
-      viewRevision,
-      hasData,
-      ...(candidate.usesBoard === true ? { usesBoard: true } : {}),
-      ...(candidate.usesBrowser === true ? { usesBrowser: true } : {}),
-      on: candidate.on as WidgetTriggers | undefined,
-      color: candidate.color,
-      height: candidate.height,
-      id: candidate.id,
-      minHeight: candidate.minHeight,
-      minWidth: candidate.minWidth,
-      title: candidate.title,
-      url,
-      view,
-      width: candidate.width,
-    }]
+    return {
+      ...entry,
+      id,
+      ...(image && { icon: image.href }),
+      ...(view ? { view } : { url: new URL(`${base}index.html`, origin).href }),
+      ...(Object.keys(cardParams).length && { cardParams }),
+      ...(Object.keys(ordinary).length && { params: ordinary }),
+    }
   })
 }
+
 export function isLiveCardsSelection(value: unknown): value is LiveCardsSelection {
   return isRecord(value) && (value.type === "board"
     || (value.type === "cards" && Array.isArray(value.cardIds) && value.cardIds.every(isIdentifier)))
@@ -121,16 +42,4 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 function isIdentifier(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]+$/.test(value)
-}
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0
-}
-function isGridSize(value: unknown, minimum: number, maximum: number): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum
-}
-function isLiveCardView(value: unknown): value is LiveCardView {
-  return isRecord(value) && value.preset === "live-card"
-    && (value.query === undefined || isIdentifier(value.query))
-    && (value.type === undefined || isFeedType(value.type))
-    && Object.keys(value).every(key => key === "preset" || key === "query" || key === "type")
 }

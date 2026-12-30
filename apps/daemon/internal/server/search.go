@@ -153,7 +153,7 @@ func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []hist
 		}
 		for id, saved := range snapshots {
 			card := unbound[id]
-			if matches, _ := matchesCardSnapshot(ctx, card, nil, saved.Result.Feed, saved.Params); matches {
+			if matches, _ := saved.matchesCard(ctx, card, nil, nil); matches {
 				keys[positions[id]] = requestKey(card.HistoryScopeID, card.FeedID, saved.Params)
 			}
 		}

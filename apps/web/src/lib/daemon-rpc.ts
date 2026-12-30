@@ -66,13 +66,15 @@ function isSummary(value: string | LiveCardSummary): value is LiveCardSummary {
 }
 
 export function socketResult(call: ReadCall, { result, itemsHash }: ReadReply, previousItems?: FeedEntry[]) {
+  // Go sends homogeneous batches. The first entry distinguishes IDs from
+  // summaries without walking the entire response before the caller uses it.
   if (call.method === "app.readItems") {
-    if (!Array.isArray(result) || !result.every(id => typeof id === "string"))
+    if (!Array.isArray(result) || (result.length > 0 && typeof result[0] !== "string"))
       throw new Error("Invalid read status response")
     return result
   }
   if (call.params.name === "liveCard.readSummaries") {
-    if (!Array.isArray(result) || !result.every(isSummary))
+    if (!Array.isArray(result) || (result.length > 0 && !isSummary(result[0]!)))
       throw new Error("Invalid LiveCard summaries")
     return result
   }

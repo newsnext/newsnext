@@ -68,7 +68,7 @@ export type WidgetPreviewMessage = {
   type: "newsnext.widget.preview"
   version: 1
 } & (
-  | { action: "enter", query: string, index: number, revision: number, url: string, rect: { x: number, y: number, width: number, height: number } }
+  | { action: "enter", path: string[], revision: number, url: string, rect: { x: number, y: number, width: number, height: number } }
   | { action: "leave" }
   | { action: "dismiss" }
 )
@@ -77,17 +77,19 @@ export function isWidgetPreviewMessage(value: unknown): value is WidgetPreviewMe
   if (!isRecord(value) || value.type !== "newsnext.widget.preview" || value.version !== 1) return false
   if (value.action === "leave" || value.action === "dismiss") return true
   if (value.action !== "enter" || typeof value.url !== "string" || value.url.length > 8192
-    || typeof value.query !== "string" || !value.query.trim() || value.query.length > 128
-    || typeof value.index !== "number" || !Number.isInteger(value.index) || value.index < 0 || value.index >= 10000
+    || !Array.isArray(value.path) || value.path.length > 64
     || typeof value.revision !== "number" || !Number.isSafeInteger(value.revision) || value.revision < 0
     || !isRecord(value.rect)) {
     return false
   }
-  try {
-    if (!["http:", "https:"].includes(new URL(value.url).protocol)) return false
-  } catch {
-    return false
+  let length = 0
+  for (const key of value.path) {
+    if (typeof key !== "string") return false
+    length += key.length
+    if (length > 8192) return false
   }
+  const url = URL.parse(value.url)
+  if (!url || url.href !== value.url || (url.protocol !== "https:" && url.protocol !== "http:")) return false
   const rect = value.rect
   return [rect.x, rect.y, rect.width, rect.height].every(part => typeof part === "number" && Number.isFinite(part) && Math.abs(part) <= 100000)
     && Number(rect.width) > 0 && Number(rect.height) > 0

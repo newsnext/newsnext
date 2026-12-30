@@ -11,6 +11,64 @@ import (
 	"newsnext/server/internal/script"
 )
 
+func TestWidgetCatalogValidatesParametersBeforePublication(t *testing.T) {
+	manifest := dataWidget(Object{})
+	manifest["view"] = Object{"preset": "live-card", "type": "ranking"}
+	manifest["params"] = Object{
+		"cards": Object{"title": "Cards", "type": "liveCards", "default": Object{"type": "board"}},
+		"limit": Object{"title": "Limit", "type": "number", "default": 5, "min": 1, "max": 10},
+		"topic": Object{"title": "Topic", "type": "text", "default": "  news  ", "validate": Object{"regex": "^[a-z]+$"}},
+	}
+	app, dir := widgetTestServer(t, manifest)
+	entries, err := app.Action(t.Context(), "daemon.getWidgets", Object{})
+	catalog, ok := entries.([]Object)
+	if err != nil || !ok || len(catalog) != 1 {
+		t.Fatal(entries, err)
+	}
+	if err := validate("daemon.getWidgets.output", jsonValueForSchema(entries)); err != nil {
+		t.Fatal(err)
+	}
+	entry := catalog[0]
+	if topic := object(object(entry["params"])["topic"]); topic["default"] != "news" {
+		t.Fatalf("Catalog exposed an unnormalized default: %s", raw(topic))
+	}
+	_, defaults, err := resolveWidgetInputs(t.Context(), entry, nil, nil, nil)
+	if err != nil || defaults["topic"] != "news" {
+		t.Fatal(defaults, err)
+	}
+	_, explicit, err := resolveWidgetInputs(t.Context(), entry, Object{"topic": " news ", "limit": "05"}, nil, nil)
+	if err != nil || canonical(defaults) != canonical(explicit) {
+		t.Fatalf("Explicit inputs diverged from the defaults: %v %v %v", defaults, explicit, err)
+	}
+	if _, _, err := resolveWidgetInputs(t.Context(), entry, Object{"topic": "123"}, nil, nil); err == nil {
+		t.Fatal("An invalid override bypassed the definition's constraints")
+	}
+	for _, param := range []Object{
+		{"type": "number", "default": 12, "max": 10},
+		{"type": "number", "default": 5, "min": 10, "max": 1},
+		{"type": "text", "default": "a", "validate": Object{"regex": "^(a+)+$"}},
+		{"type": "text", "default": "a", "required": "yes"},
+		{"type": "select", "default": "a", "values": []any{
+			Object{"label": "First", "value": "a"}, Object{"label": "Second", "value": "a"},
+		}},
+	} {
+		param["title"] = "Invalid"
+		manifest["params"] = Object{"field": param}
+		if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.widgets.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if len(app.widgets.Entries()) != 0 {
+			t.Fatalf("Invalid Widget published: %s", raw(param))
+		}
+		if diagnostics, err := app.widgets.Validate("example"); err != nil || len(diagnostics) != 1 || diagnostics[0]["valid"] != false {
+			t.Fatalf("Missing Widget diagnostics: %s %v", raw(diagnostics), err)
+		}
+	}
+}
+
 func TestWidgetLookupUsesOnlyInstalledDirectories(t *testing.T) {
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
 	if app.widgets.directory("example") != dir {
@@ -110,6 +168,71 @@ func TestWidgetRejectsRefreshAcrossBlockRuleChange(t *testing.T) {
 	}
 }
 
+func TestWidgetModuleChangeDuringExecution(t *testing.T) {
+	ctx := t.Context()
+	app, dir := widgetTestServer(t, dataWidget(Object{}))
+	app.workspace = workspaceTestServer(t).workspace
+	resources, err := filepath.Abs("../../dist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.engine = script.New(resources)
+	t.Cleanup(app.engine.Close)
+	manifest := Object{"title": "Example", "network": []any{Object{"host": "example.org"}},
+		"view": Object{"entry": "view.js"}, "actions": Object{"save": "./load.js#save"},
+		"loader": Object{"type": "custom", "load": "./load.js#load"}}
+	if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
+		t.Fatal(err)
+	}
+	module := filepath.Join(dir, "load.js")
+	if err := writePrivateBytes(filepath.Join(dir, "view.js"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := writePrivateBytes(module, []byte(`export const load = () => "saved"`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.widgets.Refresh(ctx); err != nil || len(app.widgets.Entries()) != 1 {
+		t.Fatal("Missing Widget", err)
+	}
+	request := widgetDataRequest{widgetID: "example"}
+	if _, err := app.widgets.execute(ctx, request); err != nil {
+		t.Fatal(err)
+	}
+	created, err := app.workspace.Mutate(ctx, func(state *State) (any, error) {
+		return mutateData(&state.Data, "liveWidget.create", Object{"boardId": state.Data.BoardOrder[0], "widgetId": "example"}, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := text(object(created)["liveWidgetId"])
+	body := `export const load = (_,ctx) => ctx.fetch("https://example.org/data",{retry:0}).json()
+export async function save(_,ctx) { await ctx.storage.set("note","changed"); return load(null,ctx) }`
+	if err := writePrivateBytes(module, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	app.httpClient = &http.Client{Transport: requestRoundTripper(func(r *http.Request) (*http.Response, error) {
+		body += "\n"
+		if err := writePrivateBytes(module, []byte(body)); err != nil {
+			return nil, err
+		}
+		return testHTTPResponse(r.URL.String(), 200, []byte(`"changed"`)), nil
+	})}
+	if value, err := app.widgets.execute(ctx, request); err == nil || errorValue(err).Code != "ABORTED" || value != nil {
+		t.Fatalf("Returned a result from a replaced loader: %v %v", value, err)
+	}
+	request.snapshot = true
+	if saved, err := app.widgets.execute(ctx, request); err != nil || object(saved)["data"] != "saved" {
+		t.Fatalf("Replaced the last good snapshot: %v %v", saved, err)
+	}
+	call := Object{"widgetId": "example", "liveWidgetId": instance, "method": "instance.execute", "name": "save"}
+	if value, err := app.widgetInstanceCall(ctx, call); err == nil || errorValue(err).Code != "ABORTED" || value != nil {
+		t.Fatalf("Returned a result from a replaced Action: %v %v", value, err)
+	}
+	if _, values, _, err := app.workspace.widgetValues(instance, "example"); err != nil || len(values) != 0 {
+		t.Fatalf("Replaced Action wrote instance storage: %v %v", values, err)
+	}
+}
+
 func TestWidgetRawResultsAndPresets(t *testing.T) {
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
 	resources, err := filepath.Abs("../../dist")
@@ -126,13 +249,17 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 		want := value
 		if items := array(object(value)["items"]); len(items) > 0 {
 			manifest["view"] = Object{"preset": "live-card"}
-			want = Object{"items": []any{Object{"position": 1, "value": items[0]}}}
+			want = Object{"items": []any{Object{"position": 1, "value": Object{"title": []any{"Entry"}, "url": "https://example.org"}}}}
 		}
 		if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
 			t.Fatal(err)
 		}
 		for _, snapshot := range []bool{false, true} {
 			result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot})
+			query, prepared := object(result)["liveCardQuery"]
+			if prepared != (manifest["view"] != nil) || prepared && query != "" {
+				t.Fatalf("Wrong live-card page for %v: %v", value, result)
+			}
 			data, ok := object(result)["data"]
 			if err != nil || !ok || canonical(data) != canonical(want) {
 				t.Fatalf("raw result for %v (snapshot=%v): %v %v", value, snapshot, result, err)

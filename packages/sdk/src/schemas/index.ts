@@ -1,11 +1,13 @@
+import type { ValidateFunction } from "ajv"
+import type { NewsItem } from "../models/items"
 import type { TSchema } from "typebox"
 import * as Value from "typebox/value"
-import { compiledChecks } from "./compiled/index.gen"
+import validate from "./compiled/news-item.gen"
 import { portableJsonSchemas } from "./definitions"
 
 export { portableJsonSchemas } from "./definitions"
-// Re-export directly so Web catalogs do not load TypeBox diagnostics.
-export { Check as checkParamsSchema } from "./compiled/params.gen"
+// Used for local samples, pages retained across a view change and Feed parity tests.
+export const checkNewsItem = validate as ValidateFunction<NewsItem>
 
 export const {
   params: paramsSchema,
@@ -19,7 +21,6 @@ export function firstJsonSchemaIssue(
   schema: object,
   value: unknown,
 ): { instancePath: string, message: string } | undefined {
-  if (compiledChecks.get(schema)?.(value)) return undefined
   const issue = Value.Errors(schema as TSchema, value)[0]
   return issue === undefined
     ? undefined
@@ -27,4 +28,5 @@ export function firstJsonSchemaIssue(
 }
 
 export { networkRules, rssConfigDefinition } from "./feed"
+export { feedCollectionSchema, loaderMetadataSchema, newsItemSchema } from "./collection"
 export { compileFeedRegex, validateFeedRegexInput } from "./source-regex"

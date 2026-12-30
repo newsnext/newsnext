@@ -14,7 +14,9 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   selected by the host. Keep private Feed permissions, credentials and
   cache identity separate from the Widget and all other Sources.
 - Identify shared computations by inputs, including the extension binding
-  and dependencies of loaded Feeds. Use the same extension for scheduled runs,
+  and dependencies of loaded Feeds. Sample input files once for request sharing.
+  Recheck dependencies before publishing results or saving Action changes.
+  Use the same extension for scheduled runs,
   frame data requests, instance Actions and nested Feed calls. Instance
   metadata overrides such as title and icon have no effect on data identity
   or scheduled runs.
@@ -29,10 +31,19 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   the Board when that parameter is absent. Keep other selections independent
   and watch their resolved IDs for data changes. Standalone requests supply
   the available card IDs explicitly.
-- Read the catalog with `daemon.getWidgets`. Custom entries return the same
-  root-relative path over HTTP and the SDK. Validate the path against the
-  Widget ID and resolve it using the selected daemon origin. Retain the last
-  valid catalog on disconnect or a failed refresh.
+- Check manifests and file query paths during discovery and `widgets.validate`.
+  Skip invalid definitions. Reuse the published definition while the contents
+  of `widget.json` match. Recheck referenced modules and assets on each read.
+  A missing query input prevents refresh but leaves saved snapshots readable.
+  Apply edits immediately to requests, even before the next catalog refresh.
+- Publish normalized ordinary defaults in `daemon.getWidgets` so placements
+  can reuse them. Convert saved overrides for iframe values, cache keys and
+  notifications. Check constraints in the editor for feedback and in Go
+  when resolving loader inputs.
+  Catalog entries expose a preset in `view` or a root-relative custom entry
+  in `url`. Data-only Widgets omit both. Keep dependency paths in the daemon.
+  Validate the path against the Widget ID and resolve it using the selected
+  daemon origin. Retain the last valid catalog on disconnect or a failed refresh.
 - Gallery previews have no `liveWidgetId`. Use the normal visibility and
   snapshot rules, return empty instance reads and reject storage changes and
   instance Actions until the placement exists.
@@ -61,7 +72,13 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   resolved parameters and browser binding. Never use the hint for cache lookup
   or authorization.
   Views read snapshots on entry, matching updates and reconnect. The host selects
-  `view.query` or passes the complete result to the preset.
+  `view.query` or passes the complete result to the preset. Concurrent views
+  can select different pages from one loader result. Use Feed normalization
+  for the selected preset page on fresh results and snapshot reads. The response's
+  `liveCardQuery` identifies the prepared page, with an empty string for the
+  root. Web reuses prepared rows synchronously. Load the NewsItem validator
+  on demand for pasted samples and retained results from a different query.
+  Preserve the cached array order when sorting a timeline.
 - A failed scheduled or data-change run also publishes `widget.changed`. Retain
   `WIDGET_REFRESH_FAILED` until the next success. Show the failure alongside
   saved content and offer manual refresh. Without a saved result, return the
@@ -121,11 +138,15 @@ backups and delete it in the same transaction as the placement.
 
 ## Preview dispatch
 
-Register each frame's source window with the [shared preview host](PERFORMANCE_GUIDELINE.md#data-and-requests).
+Register a frame with the [shared preview host](PERFORMANCE_GUIDELINE.md#data-and-requests)
+when it is active and has saved data.
 For [item preview links](../skills/newsnext-sdk/references/widget-authoring.md#standard-item-preview-links),
-validate the sender, link bounds, displayed snapshot revision, reference and
-canonical HTTP(S) URL before resolving the entry. Reject stale or malformed
-messages without showing a placeholder.
+accept the original NewsItem or History entry from any part of the displayed
+snapshot. The frame resolves its path by object identity. Check the sender,
+link bounds, snapshot revision and canonical HTTP(S) URL. Follow only own
+properties in the host snapshot and validate the selected item. Block rules
+remove hidden rows from arrays and replace hidden object fields with null
+before the frame receives data. Ignore stale or malformed references.
 
 Cancel pending intent when the pointer leaves. Scroll, frame reload, visibility
 changes and unmount dismiss previews. Frame blur alone can mean focus moved to

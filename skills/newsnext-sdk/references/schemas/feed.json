@@ -81,35 +81,14 @@
               "methods": {
                 "type": "array",
                 "items": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "GET"
-                    },
-                    {
-                      "type": "string",
-                      "const": "HEAD"
-                    },
-                    {
-                      "type": "string",
-                      "const": "POST"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PUT"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PATCH"
-                    },
-                    {
-                      "type": "string",
-                      "const": "DELETE"
-                    },
-                    {
-                      "type": "string",
-                      "const": "OPTIONS"
-                    }
+                  "enum": [
+                    "GET",
+                    "HEAD",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "OPTIONS"
                   ]
                 },
                 "minItems": 1,
@@ -175,35 +154,14 @@
               "methods": {
                 "type": "array",
                 "items": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "GET"
-                    },
-                    {
-                      "type": "string",
-                      "const": "HEAD"
-                    },
-                    {
-                      "type": "string",
-                      "const": "POST"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PUT"
-                    },
-                    {
-                      "type": "string",
-                      "const": "PATCH"
-                    },
-                    {
-                      "type": "string",
-                      "const": "DELETE"
-                    },
-                    {
-                      "type": "string",
-                      "const": "OPTIONS"
-                    }
+                  "enum": [
+                    "GET",
+                    "HEAD",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "OPTIONS"
                   ]
                 },
                 "minItems": 1,

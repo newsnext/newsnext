@@ -1,53 +1,32 @@
-import type { FeedMetadata, NewsItem } from "@newsnext/sdk/models"
-import { validateNewsItems } from "@newsnext/source-engine/loaders/result"
+import type { FeedTitle } from "@newsnext/sdk/models"
+import type { CardRow } from "@/lib/feed/item-layout"
 
-export interface PreviewRecord {
-  item: NewsItem
-  metadata?: FeedMetadata
-  feedId?: string
-  browserConnectionId?: string
-}
+// Native rows already contain a normalized NewsItem. Widget metadata is
+// optional and only needed once a preview actually becomes visible.
+export type PreviewRecord = Pick<CardRow, "value" | "metadata" | "feedId" | "browserConnectionId">
 
-/** One normalization contract for every preview entry, owned by the global host. */
-export function createPreviewEntryResolver() {
-  const cache = new WeakMap<object, PreviewRecord | null>()
-  return (entry: unknown): PreviewRecord | undefined => {
-    if (!isRecord(entry)) return
-    if (cache.has(entry)) return cache.get(entry) ?? undefined
-    try {
-      const item = validateNewsItems(["value" in entry ? entry.value : entry])[0]!
-      // Metadata is optional; validate its presentation fields through the same
-      // item contract rather than trusting frame-supplied display objects.
-      const metadata = isRecord(entry.metadata) ? entry.metadata : undefined
-      const identity = metadata
-        ? validateNewsItems([{
-          title: metadata.title ?? item.title,
-          url: item.url,
-          info: metadata.info,
-        }])[0]!
-        : undefined
-      const record: PreviewRecord = {
-        item,
-        browserConnectionId: typeof entry.browserConnectionId === "string" ? entry.browserConnectionId : undefined,
-        feedId: typeof entry.feedId === "string" ? entry.feedId : undefined,
-        metadata: metadata && identity
-          ? {
-              title: identity.title,
-              info: identity.info,
-              id: typeof metadata.id === "string" ? metadata.id : undefined,
-              url: typeof metadata.url === "string" ? metadata.url : undefined,
-              icon: typeof metadata.icon === "string" ? metadata.icon : undefined,
-            }
-          : undefined,
-      }
-      cache.set(entry, record)
-      return record
-    } catch {
-      cache.set(entry, null)
+function previewTitle(value: unknown): FeedTitle | undefined {
+  if (typeof value === "string") return value.trim() ? [value] : undefined
+  if (!Array.isArray(value)) return
+  let hasText = false
+  for (const part of value) {
+    if (typeof part === "string") {
+      hasText ||= Boolean(part.trim())
+      continue
     }
+    if (typeof part?.name !== "string"
+      || (part.id !== undefined && typeof part.id !== "string")
+      || (part.url !== undefined && typeof part.url !== "string")
+      || (part.icon !== undefined && typeof part.icon !== "string")) return
+    hasText ||= Boolean(part.name.trim())
   }
+  return hasText ? value : undefined
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
+// History supplies LiveCard overrides. Custom Widgets can supply their own fields.
+export function previewMetadata(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return
+  const title = "title" in value ? previewTitle(value.title) : undefined
+  const icon = "icon" in value && typeof value.icon === "string" ? value.icon.trim() || undefined : undefined
+  return title || icon ? { title, icon } : undefined
 }

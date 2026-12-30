@@ -48,16 +48,16 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 	s.workspace.mu.RLock()
 	defer s.workspace.mu.RUnlock()
 	data := s.workspace.state.Data
-	var definitions map[string]Object
+	var definitions map[string]widgetDefinition
 	uncertain := map[string]bool{}
 	if s.widgets != nil {
 		s.widgets.mu.RLock()
-		definitions = clone(s.widgets.definitions)
+		definitions = s.widgets.definitions
 		s.widgets.mu.RUnlock()
 		for _, id := range directories(s.Config.Widgets) {
 			directory := filepath.Join(s.Config.Widgets, id)
-			manifest, err := s.widgets.manifest(directory)
-			if err != nil || canonical(manifest) != canonical(definitions[id]) {
+			def, err := s.widgets.readDefinition(directory)
+			if err != nil || !def.equal(definitions[id]) {
 				// Execution reads the filesystem directly and may publish a newer
 				// generation before the debounced catalog refresh observes it.
 				uncertain[id] = true
@@ -66,7 +66,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 	}
 	keep := map[string]bool{}
 	add := func(id, connectionID string, cards []string, overrides Object, available map[string]Card) {
-		manifest := definitions[id]
+		manifest := definitions[id].manifest
 		if manifest == nil || manifest["loader"] == nil {
 			return
 		}
@@ -79,15 +79,15 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 			keep[key] = true
 		}
 	}
-	for id, manifest := range definitions {
-		add(id, "", stringArray(object(object(manifest["on"])["data_changed"])["cards"]), Object{}, nil)
+	for id, def := range definitions {
+		add(id, "", stringArray(object(object(def.manifest["on"])["data_changed"])["cards"]), Object{}, nil)
 	}
 	bindings := map[[2]string]bool{}
 	for _, board := range data.Boards {
 		for _, id := range board.Next.LiveWidgets {
 			instance := data.LiveWidgets[id]
 			bindings[[2]string{instance.WidgetID, instance.BrowserConnectionID}] = true
-			cards := widgetCards(definitions[instance.WidgetID], board)
+			cards := widgetCards(definitions[instance.WidgetID].manifest, board)
 			add(instance.WidgetID, instance.BrowserConnectionID, cards, object(instance.Patch["params"]), data.LiveCards)
 		}
 	}
@@ -116,7 +116,7 @@ func (s *Server) maintainCacheEntries(ctx context.Context, startedAt int64) erro
 			continue
 		}
 		id, _, _ := strings.Cut(base, ":")
-		manifest := definitions[id]
+		manifest := definitions[id].manifest
 		var scope widgetCacheScope
 		if manifest == nil || json.Unmarshal([]byte(value), &scope) != nil {
 			continue

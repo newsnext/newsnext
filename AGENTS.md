@@ -132,10 +132,10 @@ of specific Bun releases and canary revisions.
   worker installation until the manual handshake succeeds. The first successful
   connection enters the app without reloading. Reload when changing the origin
   of already initialized stores.
-- Use the compiled SDK parameter check for Web catalogs and share constraint
-  validation with Source authoring. Keep detailed TypeBox diagnostics out of
-  browser imports. Compare compressed entry dependencies and total JS/CSS when
-  changing bundle boundaries.
+- Validate Widget parameter definitions in Go with the shared Feed constraints.
+  Web owns form feedback and checks preview inputs that have not passed through
+  the daemon. Keep detailed TypeBox diagnostics out of browser imports. Compare
+  compressed entry dependencies and total JS/CSS when changing bundle boundaries.
 - `bun run dev` uses `scripts/dev.ts` to watch source changes, compare file
   contents and coalesce saves. Keep input routing there. Independent resources
   build and publish in parallel. Queue edits made during a build for the next
@@ -298,10 +298,11 @@ of specific Bun releases and canary revisions.
   current defaults. Validate stored settings as a complete snapshot.
   Web subscriptions use the typed `lib/daemon-events` adapter; connection lifecycle
   signals remain local and are not daemon wire events.
-- SDK schema definitions and the validator registry live in `packages/sdk/src/schemas/definitions.ts`
-  and its domain modules. After changing them, run `bun run schemas:generate` to update
-  authoring JSON schemas, compiled validators and their lookup together. Keep generated
-  files checked in; SDK builds and `verify` check their freshness.
+- SDK schema definitions live in `packages/sdk/src/schemas/definitions.ts` and
+  its domain modules. In `packages/sdk/scripts/generate-schemas.ts`, precompile
+  only checks used at runtime. Run `bun run schemas:generate` to update authoring
+  JSON schemas and compiled validators. Keep generated files checked in.
+  SDK builds and `verify` check their freshness.
 - Brand originals live in `packages/ui/src/assets/brand`. After changing originals
   or the shared palette, regenerate and include Web/extension/native icon outputs.
 
@@ -397,8 +398,10 @@ of specific Bun releases and canary revisions.
   items by stable ID or URL. The latest collection wins and the newest 50 by
   publication time remain visible. Select by time before truncation. Preserve
   equal-time order and place undated items last. New parameters or Feed versions
-  start a new projection. Lists and rankings replace their items. Read card
-  projections by ID without scanning history.
+  start a new projection. Skip malformed retained items during a fresh timeline
+  merge. Reject malformed incoming batches and direct reads of damaged snapshots.
+  Lists and rankings replace their items. Read card projections by ID without
+  scanning history.
   Keep public dataset IDs stable and use integer keys for observations.
   Read content through history_json(payload). Each row stores plain JSON text
   or an independent Zstd frame with an optional database-local Source dictionary.

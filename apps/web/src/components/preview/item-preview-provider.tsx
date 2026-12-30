@@ -12,7 +12,7 @@ import { CardIdentityContext } from "@/components/card-shell/card-identity"
 import { ItemPreview, ItemPreviewDialog } from "@/components/preview/item-preview"
 import { RelativeTime } from "@/hooks/use-relative-time"
 import { fetchRankingHistory } from "@/lib/feed/ranking-history"
-import { createPreviewEntryResolver } from "@/lib/preview/preview-entry"
+import { previewMetadata } from "@/lib/preview/preview-entry"
 import { itemReadIdentity } from "@/lib/read-items"
 import { useMarkItemRead } from "@/store/read-items"
 
@@ -30,7 +30,6 @@ interface ItemPreviewRequest {
 }
 interface Selection { owner: object, request: ItemPreviewRequest }
 interface ItemPreviewController {
-  resolve: ReturnType<typeof createPreviewEntryResolver>
   hover: (owner: object, request: ItemPreviewRequest, rect: PreviewRect) => void
   open: (owner: object, request: ItemPreviewRequest) => void
   leave: (owner: object) => void
@@ -48,7 +47,6 @@ export function useItemPreview(): ItemPreviewController {
 }
 /** One hover surface, one dialog, and one set of document listeners per app root. */
 export function ItemPreviewProvider(props: ParentProps) {
-  const resolveEntry = createPreviewEntryResolver()
   const markRead = useMarkItemRead()
   // Pending intent is imperative: Solid 2 signal writes commit after the event.
   // Opening in the same event must use the exact selection just submitted.
@@ -83,28 +81,26 @@ export function ItemPreviewProvider(props: ParentProps) {
     clearTimeout(closeTimer)
     closeTimer = undefined
   }
-  const item = createMemo<NewsItem>(() => record()?.item ?? { title: [""], url: "" })
+  const metadata = createMemo(() => previewMetadata(record()?.metadata))
+  const item = createMemo<NewsItem>(() => record()?.value ?? { title: [""], url: "" })
   const identity: CardDisplayIdentity = {
     get title() {
-      return record()?.metadata?.title ?? displayedSelection()?.request.identity.title ?? []
+      return metadata()?.title ?? displayedSelection()?.request.identity.title ?? []
     },
     get color() {
       return displayedSelection()?.request.identity.color ?? "red" as const
     },
     get avatarSeed() {
-      return record()?.metadata ? undefined : displayedSelection()?.request.identity.avatarSeed
+      return metadata() ? undefined : displayedSelection()?.request.identity.avatarSeed
     },
     get icon() {
-      return record()?.metadata?.icon ?? displayedSelection()?.request.identity.icon
+      return metadata()?.icon ?? displayedSelection()?.request.identity.icon
     },
     get appOwnedIcon() {
-      return !record()?.metadata?.icon && displayedSelection()?.request.identity.appOwnedIcon
+      return !metadata()?.icon && displayedSelection()?.request.identity.appOwnedIcon
     },
     get badge() {
       return displayedSelection()?.request.identity.badge
-    },
-    get collection() {
-      return record()?.metadata ?? displayedSelection()?.request.identity.collection
     },
   }
   const closeHover = () => {
@@ -162,24 +158,21 @@ export function ItemPreviewProvider(props: ParentProps) {
     setHasExpanded(true)
     current.request.source.focus({ preventScroll: true })
     setExpanded(true)
-    markRead(itemReadIdentity(current.request.record.feedId, current.request.record.item))
+    markRead(itemReadIdentity(current.request.record.feedId, current.request.record.value))
   }
   const items = createMemo(() => displayedSelection()?.request.items?.())
   const navigate = (nextIndex: number) => {
     const current = displayedSelection()
     const next = items()?.[nextIndex]
     if (!current || !next) return
-    const resolved = resolveEntry(next)
-    if (!resolved) return
-    setRecord(resolved)
+    setRecord(next)
     setRow(next)
     setIndex(nextIndex)
     setPictureIndex(0)
     setHistory(undefined)
-    markRead(itemReadIdentity(resolved.feedId, resolved.item))
+    markRead(itemReadIdentity(next.feedId, next.value))
   }
   const controller: ItemPreviewController = {
-    resolve: resolveEntry,
     hover(owner, request, rect) {
       if (expanded()) return
       const changed = select(owner, request)

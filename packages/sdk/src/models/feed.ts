@@ -1,9 +1,11 @@
 import type { HtmlField } from "./html-field.js"
-import type { FeedEntityFields, FeedInfo, FeedInfoField, FeedInfoInput, NewsItem, NewsItemInput } from "./items.js"
+import type { FeedEntityFields, FeedInfoField, FeedInfoInput, NewsItem, NewsItemInput } from "./items.js"
 import type { FeedParamSchemaMap } from "./params.js"
-import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 import type { MaybeArray } from "./util.js"
+import type { feedDescriptorSchema } from "../schemas/catalog.js"
+import type { SchemaValue } from "../schemas/common.js"
+import type { feedMetadataDefinition } from "../schemas/source-metadata.js"
 import { FEED_TYPES } from "../values/feed.js"
 
 export { FEED_TYPES }
@@ -112,27 +114,13 @@ export interface FeedRadarRule {
   priority?: number
 }
 
-/** Identity and facts for the followed account, playlist or stream, independently of item order. */
-export interface FeedMetadata {
-  id?: string
-  icon?: string
-  url?: string
-  /** Automatic title, independent of the collection identity and personal overrides. */
-  title?: FeedTitle
-  description?: string
-  info?: FeedInfo
-  /** Defaults to list. Loaders may override the declared type for a parameter variant. */
-  type?: FeedType
-}
+/** Identity and presentation of the collection. The loader can override the declared type. */
+export type FeedMetadata = SchemaValue<typeof feedMetadataDefinition>
 
 /** Author input accepts a single plain-text title; resolved metadata always uses segments. */
 export type FeedMetadataInput = Omit<FeedMetadata, "title"> & { title?: string | FeedTitle }
 
 export type FeedType = typeof FEED_TYPES[number]
-
-export function isFeedType(value: unknown): value is FeedType {
-  return typeof value === "string" && FEED_TYPES.includes(value as FeedType)
-}
 
 export interface FeedLoaderResult {
   items: NewsItem[]
@@ -141,8 +129,7 @@ export interface FeedLoaderResult {
 
 /**
  * Loader output: items + optional metadata. Timelines select the newest 50.
- * Items need title + url; entries without both are dropped. Unparseable
- * dates leave the time unset so one bad entry never fails the whole load.
+ * Each item requires a title and URL. An invalid item rejects the batch.
  */
 export interface FeedLoaderOutput {
   /** An empty result represents a successful refresh, e.g. an empty inbox. */
@@ -194,20 +181,14 @@ export interface FeedImageProxyOptions extends FeedFetchTarget {
   headers?: Record<string, string>
 }
 
-export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap> {
-  /** Static catalog name and fallback title when metadata.title is omitted. */
-  name?: string
-  source: SourceIdentity
-  version: number
-  /** Collection defaults; string leaves may interpolate feed.params and feed.paramLabels. */
-  metadata: FeedMetadata
+type CatalogFeed = SchemaValue<typeof feedDescriptorSchema>
+
+/** Catalog fields with the SDK's readonly inputs and parameter inference. */
+export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSchemaMap>
+  extends Omit<CatalogFeed, "params" | "network" | "exec" | "radar"> {
   params?: TParams
   /** The first matching route authorizes the request and selects its transport. */
   network: readonly FeedNetworkRule[]
   exec?: readonly FeedExecRule[]
-  /** The first matching route supplies options for the image proxy. */
-  imageProxy?: FeedImageProxyOptions[]
-  secrets?: FeedSecretDefinition[]
   radar?: FeedRadarRule[]
-  id: string
 }

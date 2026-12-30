@@ -1,20 +1,89 @@
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
 import { daemonActionContracts } from "./daemon.js"
+import { actionContracts } from "./index.js"
+
+describe("collected Feed results", () => {
+  const feed = { id: "demo:feed", version: 1, source: { color: "slate", title: "Demo" } }
+  const summary = { cardId: "card", inputKey: "", revision: 1, definitionStatus: "available", feed }
+  const item = { title: ["A", { name: "Alice" }], url: "https://example.test" }
+
+  function checkItem(value: unknown, valid: boolean) {
+    const collection = { kind: "ranking", items: [{ position: 2, value }], blockedCount: 1 }
+    const snapshot = { ...summary, content: { ...collection, params: {}, feedVersion: 1, fetchedAt: 1 } }
+    const load = {
+      params: {},
+      fetchedAt: 1,
+      loadedAt: 1,
+      fetchProtected: false,
+      result: { ...collection, feed: { ...feed, network: [], metadata: {} }, defaultedFields: ["title"] },
+    }
+    expect(Value.Check(actionContracts["feed.load"].result, load)).toBe(valid)
+    expect(Value.Check(actionContracts["developer.runFeed"].result, {
+      data: [value],
+      execution: { durationMs: 1, loadedAt: 1, params: {}, sourceId: "demo", feedId: feed.id, feedVersion: 1 },
+    })).toBe(valid)
+    expect(Value.Check(actionContracts["liveCard.load"].result, snapshot)).toBe(valid)
+    expect(Value.Check(actionContracts["liveCard.readSnapshot"].result, snapshot)).toBe(valid)
+  }
+
+  it("accepts normalized items and preserves gaps in filtered rankings", () => {
+    checkItem(item, true)
+    checkItem({ ...item, content: { thumbnail: "cover" } }, true)
+    checkItem({
+      ...item,
+      stats: { score: -2, views: 0 },
+      content: { markdown: "Post", pictures: ["picture"] },
+      info: { authors: [{ name: "Alice" }], price: { value: 0, hidden: true } },
+      mark: { src: "icon" },
+    }, true)
+  })
+
+  it("rejects missing fields, unnormalized inputs and invalid nested item values", () => {
+    for (const value of [
+      {},
+      { title: ["Post"] },
+      { url: item.url },
+      { ...item, title: "Post" },
+      { ...item, url: " " },
+      { ...item, title: [] },
+      { ...item, title: [{ name: " " }] },
+      { ...item, stats: { likes: -1 } },
+      { ...item, stats: {} },
+      { ...item, stats: { invalid: 1 } },
+      { ...item, content: { html: "raw" } },
+      { ...item, content: { markdown: "a", text: "b" } },
+      { ...item, content: { pictures: [] } },
+      { ...item, info: { constructor: true } },
+      { ...item, info: { "bad.key": false } },
+      { ...item, mark: { label: "missing" } },
+    ]) checkItem(value, false)
+  })
+
+  it("checks the same presentation for summaries and snapshots without content", () => {
+    for (const [value, valid] of [
+      [summary, true],
+      [{ ...summary, feed: null, definitionStatus: "missing" }, true],
+      [{ ...summary, feed: { ...feed, source: {} } }, false],
+      [{ ...summary, metadata: { title: "raw" } }, false],
+    ] as const) {
+      expect(Value.Check(actionContracts["liveCard.readSummaries"].result, [value])).toBe(valid)
+      expect(Value.Check(actionContracts["liveCard.readSnapshot"].result, { ...value, content: null })).toBe(valid)
+    }
+  })
+})
 
 const getWidgets = daemonActionContracts.find(contract => contract.name === "daemon.getWidgets")
 if (!getWidgets) throw new Error("daemon.getWidgets contract is missing")
 
 const entry = {
   color: "slate",
-  dataFiles: [],
   dataRevision: "rev",
   hasData: true,
-  hasView: true,
   height: 2,
   id: "plain",
   minHeight: 1,
-  minWidth: 1,
+  minWidth: 2,
   params: {},
   title: "Plain",
   url: "/widgets/plain/index.html",
@@ -32,5 +101,20 @@ describe("daemon.getWidgets result", () => {
   it("rejects catalog entries without the data flag and view revision", () => {
     const { hasData: _hasData, viewRevision: _viewRevision, ...stripped } = entry
     expect(() => Value.Parse(getWidgets.result, [stripped])).toThrow()
+  })
+
+  it("uses the manifest constraints for resolved Widget catalog fields", () => {
+    for (const patch of [
+      { color: "invalid" },
+      { width: 1 },
+      { height: 101 },
+      { minWidth: 1 },
+      { view: null },
+      { view: { preset: "unknown" } },
+      { view: { preset: "live-card", type: "auto" } },
+      { params: { count: { type: "number", title: "Count", default: "10" } } },
+    ]) expect(Value.Check(getWidgets.result, [{ ...entry, ...patch }])).toBe(false)
+    const { url: _url, ...dataOnly } = entry
+    expect(Value.Check(getWidgets.result, [dataOnly])).toBe(true)
   })
 })

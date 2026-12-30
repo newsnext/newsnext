@@ -1,6 +1,7 @@
+import type { liveCardReadResultSchema, liveCardSummarySchema } from "../schemas/collection.js"
+import type { SchemaValue } from "../schemas/common.js"
 import type { CardMetadata } from "./card.js"
-import type { FeedDescriptor, FeedMetadata } from "./feed.js"
-import type { FeedCollection } from "./load-result.js"
+import type { FeedMetadata } from "./feed.js"
 import type { SourceIdentity } from "./source.js"
 import type { FeedTitle } from "./text.js"
 
@@ -33,23 +34,7 @@ export interface LiveCardPatch {
 }
 
 /** Read-only presentation shared by Board, search and full card reads. */
-export interface LiveCardSummary {
-  cardId: string
-  /** Canonical stored inputs, independent of normalized content parameters. */
-  inputKey: string
-  /** Daemon-issued order for an internally consistent card view. */
-  revision: number
-  definitionStatus: "pending" | "available" | "missing"
-  feed: Pick<FeedDescriptor, "id" | "version" | "source"> | null
-  /** Automatic presentation before personal overrides. */
-  metadata?: FeedMetadata
-}
+export type LiveCardSummary = SchemaValue<typeof liveCardSummarySchema>
 
 /** Content is loaded only for active cards; definitions live in the Feed catalog. */
-export interface LiveCardReadResult extends LiveCardSummary {
-  content: FeedCollection & {
-    params: Record<string, unknown>
-    feedVersion: number
-    fetchedAt: number
-  } | null
-}
+export type LiveCardReadResult = SchemaValue<typeof liveCardReadResultSchema>

@@ -3,9 +3,10 @@ import type { JSX } from "@solidjs/web"
 import type { BoardSlotRef } from "@/components/board-view/board-item"
 import type { Board, LiveWidgetLayout } from "@/lib/board"
 import type { BoardItemTarget } from "@/lib/board/board-item"
+import type { CardEntry } from "@/lib/feed/item-layout"
 import type { WidgetAppearanceSnapshot } from "./catalog/widget-appearance"
 import type { LocalWidgetManifest } from "./catalog/widget-manifest"
-import { validateFeedParamValue } from "@newsnext/source-engine/params"
+import { coerceFeedParamValue } from "@newsnext/source-engine/params"
 import { createMemo, createSignal, deep, onSettled, untrack } from "solid-js"
 import { CardBackFace } from "@/components/card-shell/card-back-face"
 import { CardFrontFace } from "@/components/card-shell/card-front-face"
@@ -20,7 +21,7 @@ import { useSortable } from "@/hooks/use-sortable"
 import { applicationData } from "@/store/board"
 import { isLiveCardsSelection } from "./catalog/widget-manifest"
 import { useWidgetData } from "./data/use-live-widget-data"
-import { parseWidgetItems } from "./data/widget-items"
+import { widgetItems } from "./data/widget-items"
 import { WidgetEditForm } from "./widget-edit-form"
 import { WidgetFrame } from "./widget-frame"
 
@@ -68,9 +69,10 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   }))
   const resolvedParams = createMemo(() => Object.fromEntries([
     ...Object.entries(frame.widget.params ?? {}).map(([key, param]) => {
-      const value = deep(frame.patch?.params?.[key] ?? param.default)
-      const normalized = validateFeedParamValue(param, value)
-      return [key, normalized.valid ? normalized.value : value]
+      const override = frame.patch?.params?.[key]
+      if (override == null) return [key, deep(param.default)]
+      const value = deep(override)
+      return [key, coerceFeedParamValue(param.type, value) ?? value]
     }),
     ...selections().map(({ key, ids }) => [key, ids]),
   ]))
@@ -101,21 +103,22 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   })
   const isContentLoading = createMemo(() => frame.widget.hasData && !errorMessage() && dataQuery().isLoading)
   const [viewStatus, setViewStatus] = createSignal<string>()
-  const liveCardData = createMemo(() => {
+  const liveCardData = createMemo<{ items: CardEntry[], error?: string } | undefined>(() => {
     const view = frame.widget.view
     const result = dataQuery().data
     if (!view || !result) return undefined
-    const raw = result.data
-    const data = view.query ? isRecord(raw) ? raw[view.query] : undefined : raw
-    try {
-      const items = parseWidgetItems(data)
-      if (view.type === "timeline")
-        items.sort((a, b) => (b.value.publishedAt ?? -Infinity) - (a.value.publishedAt ?? -Infinity))
-      return { items }
-    } catch (error) {
-      return { items: [], error: error instanceof Error ? error.message : "Invalid Widget data" }
-    }
-  })
+    const timeline = view.type === "timeline"
+    const list = (items: CardEntry[]) => ({ items: timeline
+      ? items.toSorted((a, b) => (b.value.publishedAt ?? -Infinity) - (a.value.publishedAt ?? -Infinity))
+      : items })
+    const rows = widgetItems(result, view.query)
+    return Array.isArray(rows)
+      ? list(rows)
+      : rows.then(list).catch((error: unknown) => ({
+          items: [],
+          error: error instanceof Error ? error.message : "Invalid Widget data",
+        }))
+  }, { loadingValue: undefined })
   const contentStatus = createMemo(() => {
     if (frame.widget.hasData && !dataQuery().data) return viewStatus() ?? i18n.t("widgetDataEmpty")
     const list = liveCardData()
@@ -212,9 +215,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
     </article>
   )
 }
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-}
+
 export function MissingWidgetCard(props: {
   target: BoardItemTarget<"widget">
   widgetId: string

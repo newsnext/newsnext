@@ -128,24 +128,30 @@ func TestRPCInputContractRejectsMalformedRequests(t *testing.T) {
 		method string
 		input  Object
 	}{
+		{"status", Object{"extra": true}},
+		{"stop", Object{"extra": true}},
+		{"javascript.eval", Object{"script": "1", "timeoutMs": 0}},
+		{"javascript.eval", Object{"script": "1", "timeoutMs": 600001}},
 		{"history.search", Object{"from": 20, "to": 10}},
 		{"history.search", Object{"from": -1}},
 		{"history.search", Object{"to": "2026-11-14"}},
 		{"history.search", Object{"limit": 1.5}},
+		{"history.search", Object{"limit": 0}},
+		{"history.search", Object{"limit": 251}},
 		{"history.search", Object{"cardIds": []any{"card", 1}}},
 		{"widgets.data", Object{"widgetId": "test", "trigger": "unknown"}},
 		{"app.state", Object{"extra": true}},
 	} {
 		t.Run(entry.method+string(raw(entry.input)), func(t *testing.T) {
-			if err := validateRequest(entry.method, entry.input); err == nil {
+			if _, err := validateRequest(entry.method, entry.input); err == nil {
 				t.Fatal("Malformed request passed generated contract validation")
 			}
 		})
 	}
-	if err := validateRequest("history.search", Object{"keyword": "", "from": 1, "to": 2}); err != nil {
+	if _, err := validateRequest("history.search", Object{"keyword": "", "from": 1, "to": 2}); err != nil {
 		t.Fatal(err)
 	}
-	if err := validateRequest("app.unknown", Object{}); err == nil || errorValue(err).Code != "METHOD_NOT_FOUND" {
+	if _, err := validateRequest("app.unknown", Object{}); err == nil || errorValue(err).Code != "METHOD_NOT_FOUND" {
 		t.Fatalf("An unregistered method bypassed contract validation: %v", err)
 	}
 }

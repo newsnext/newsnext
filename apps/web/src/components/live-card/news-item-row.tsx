@@ -35,11 +35,10 @@ export function NewsItemLink(props: NewsItemLinkProps): JSX.Element {
   const spacePreviewAvailable = createMemo(() => storeShortcutSettings().toggleNextLayer !== "Space")
   const itemLinkRef = { current: null as HTMLAnchorElement | null }
   const request = () => {
-    const record = preview.resolve(props.row)
     const source = itemLinkRef.current
-    if (!record || !source) return
+    if (!source) return
     return {
-      record,
+      record: props.row,
       row: props.row,
       identity,
       source,

@@ -10,22 +10,24 @@ func validReadIdentity(value string) bool {
 }
 
 // Read status shares cache storage, but never enters Workspace, history or Feed reads.
-func (d *Database) queryReadItems(ctx context.Context, feedID string, itemIDs []string) ([]string, error) {
+func (d *Database) queryReadItems(ctx context.Context, feedID string, itemIDs []any) ([]string, error) {
 	result := []string{}
 	if !validReadIdentity(feedID) || len(itemIDs) > maxReadItemBatch {
 		return result, invalid("Invalid Feed or read item batch")
 	}
-	for _, itemID := range itemIDs {
-		if !validReadIdentity(itemID) {
-			return result, invalid("Invalid read item ID")
-		}
-	}
-	if len(itemIDs) == 0 || d.cache == nil {
+	if len(itemIDs) == 0 {
 		return result, nil
 	}
-	args := []any{feedID}
-	for _, itemID := range itemIDs {
-		args = append(args, itemID)
+	args := make([]any, len(itemIDs)+1)
+	args[0] = feedID
+	for i, itemID := range itemIDs {
+		if !validReadIdentity(text(itemID)) {
+			return result, invalid("Invalid read item ID")
+		}
+		args[i+1] = itemID
+	}
+	if d.cache == nil {
+		return result, nil
 	}
 	rows, err := d.cache.QueryContext(ctx, "SELECT item_id FROM read_items WHERE feed_id=? AND item_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(itemIDs)), ",")+")", args...)
 	if err != nil {

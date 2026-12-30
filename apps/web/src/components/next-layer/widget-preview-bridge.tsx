@@ -22,7 +22,7 @@ export function widgetPreviewRect(iframe: HTMLIFrameElement, rect: LinkTarget["r
 interface PreviewProps {
   iframe?: HTMLIFrameElement
   active: boolean
-  queries: Record<string, unknown>
+  data?: unknown
   revision: number
 }
 
@@ -31,9 +31,9 @@ export function WidgetPreviewBridge(props: PreviewProps) {
   const preview = useItemPreview()
   const identity = useCardIdentity()
   const owner = {}
-  createEffect(() => [props.iframe, props.active, props.queries, props.revision] as const, ([iframe, active, queries, revision]) => {
+  createEffect(() => [props.iframe, props.active, props.data, props.revision] as const, ([iframe, active, data, revision]) => {
     preview.dismiss(owner)
-    if (!iframe || !active) return
+    if (!iframe || !active || !data) return
     const dismiss = () => preview.dismiss(owner)
     const unregister = preview.registerFrame(iframe, (event) => {
       if (event.source !== iframe.contentWindow || !isWidgetPreviewMessage(event.data)) return
@@ -51,8 +51,8 @@ export function WidgetPreviewBridge(props: PreviewProps) {
         preview.closeHover(owner)
         return
       }
-      const rect = widgetPreviewRect(iframe, message.rect)
-      const record = rect ? resolveWidgetPreview(queries, message, preview.resolve) : undefined
+      const record = resolveWidgetPreview(data, message)
+      const rect = record ? widgetPreviewRect(iframe, message.rect) : undefined
       if (!rect || !record) {
         preview.closeHover(owner)
         return

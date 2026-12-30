@@ -52,7 +52,7 @@ func bindingAction(t *testing.T, app *Server, name string, input Object) Object 
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
-	return object(result)
+	return jsonValue(result)
 }
 
 func TestRadarBrowserBindingAndCollection(t *testing.T) {

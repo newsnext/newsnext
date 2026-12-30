@@ -155,6 +155,8 @@ export interface ActionListOptions extends CallOptions {
 export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }
 /** Raw loader result and refresh status. */
 export interface WidgetDataResult {
+  /** Page normalized by the daemon for the live-card preset. Empty string selects the root. */
+  liveCardQuery?: string
   /** Number of items hidden by block rules, omitted when none were hidden. */
   blockedCount?: number
   data: JsonValue

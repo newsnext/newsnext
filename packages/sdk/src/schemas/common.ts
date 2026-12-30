@@ -6,4 +6,9 @@ export const strictObject = <T extends Parameters<typeof Type.Object>[0]>(proper
   Type.Object(properties, { additionalProperties: false })
 )
 
-export const schemaRef = (name: string) => Type.Unsafe({ $ref: `#/$defs/${name}` })
+export const schemaRef = <Name extends string>(name: Name) => Type.Ref(`#/$defs/${name}` as const)
+
+// Resolve the same local JSON pointers in TypeBox's static context as on the wire.
+export type SchemaValue<Schema extends Type.TSchema> = Schema extends { $defs: infer Defs extends Type.TProperties }
+  ? Type.Static<Schema, { [Key in keyof Defs & string as `#/$defs/${Key}`]: Defs[Key] }>
+  : Type.Static<Schema>

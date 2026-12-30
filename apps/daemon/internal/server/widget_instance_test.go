@@ -33,6 +33,9 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := app.widgets.Refresh(t.Context()); err != nil || len(app.widgets.Entries()) != 1 {
+		t.Fatal("Missing Widget", err)
+	}
 	mutate := func(name string, input Object) Object {
 		value, err := app.workspace.Mutate(t.Context(), func(state *State) (any, error) {
 			input["boardId"] = state.Data.BoardOrder[0]
@@ -62,6 +65,9 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 	result, err := call(a, "execute", "save")
 	if err != nil || canonical(result) != canonical([]any{"example", a, []string{}, "hello"}) {
 		t.Fatalf("save: %v %v", result, err)
+	}
+	if current, err := app.widgets.manifest(dir); err != nil || current["loader"] != nil {
+		t.Fatal("Instance Action replaced the Widget loader", current, err)
 	}
 	for _, action := range []string{"abort", "blocked", "./app.ts#save"} {
 		if _, err := call(a, "execute", action); err == nil {
@@ -270,6 +276,9 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := validate("liveWidget.readSnapshot.output", jsonValueForSchema(value)); err != nil {
+			t.Fatal(err)
+		}
 		return value
 	}
 	if value := read("one"); value != nil {
@@ -280,6 +289,9 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	loaded, err := app.Action(ctx, "liveWidget.load", Object{"liveWidgetId": "one"})
 	if err != nil || loaded == nil || canonical(read("two")) != canonical(loaded) {
 		t.Fatalf("Equivalent placements should share a snapshot: %v %v", loaded, err)
+	}
+	if err := validate("liveWidget.load.output", jsonValue(loaded)); err != nil {
+		t.Fatal(err)
 	}
 	key := widgetInputKey([]string{"a", "b"}, Object{"cards": []string{"a", "b"}, "limit": float64(3)}, "")
 	select {

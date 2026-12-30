@@ -426,7 +426,7 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 	directory := filepath.Join(root, "widgets/example")
 	os.MkdirAll(directory, 0700)
 	writePrivate(filepath.Join(directory, "widget.json"), Object{"title": "Example", "view": Object{"preset": "live-card", "query": "feed"}, "loader": Object{"type": "history", "queries": Object{"feed": Object{"type": "file", "path": "data.json"}}}})
-	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First"}}})
+	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First", "url": "/first"}}})
 	app, err := Start(Options{Root: root, Resources: resources, Create: true})
 	if err != nil {
 		t.Fatal(err)
@@ -449,7 +449,7 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 	if _, err := app.widgetCall(context.Background(), Object{"version": 1, "method": "widgets.create", "widgetId": "blocked"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatalf("Widget SDK permitted a Widget mutation: %v", err)
 	}
-	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}})
+	writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second", "url": "/second"}}})
 	saved, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example", snapshot: true})
 	if err != nil || !strings.Contains(string(raw(saved)), "First") {
 		t.Fatalf("Stale snapshot moved: %v", err)

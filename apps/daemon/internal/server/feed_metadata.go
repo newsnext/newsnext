@@ -120,6 +120,13 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 		}
 		values[key] = parsed
 	}
+	return renderFeedMetadata(ctx, feed, values)
+}
+
+// Loader inputs are already normalized. Only unresolved card and catalog
+// metadata needs the default fallback in resolveFeedMetadata.
+func renderFeedMetadata(ctx context.Context, feed, values Object) (Object, error) {
+	definitions := object(feed["params"])
 	scope := Object{"feed": feedTemplateParams(definitions, values)}
 	rendered, err := renderFeedMetadataValue(ctx, object(feed["metadata"]), scope, definitions, "feed.metadata")
 	if err != nil {
@@ -134,8 +141,8 @@ func resolveFeedMetadata(ctx context.Context, feed, params Object) (Object, erro
 	return metadata, nil
 }
 
-func resolveFeedResult(ctx context.Context, feed, params Object, result FeedResult) (FeedResult, error) {
-	metadata, err := resolveFeedMetadata(ctx, feed, params)
+func resolveFeedResult(ctx context.Context, feed, normalizedParams Object, result FeedResult) (FeedResult, error) {
+	metadata, err := renderFeedMetadata(ctx, feed, normalizedParams)
 	if err != nil {
 		return FeedResult{}, err
 	}

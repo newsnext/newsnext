@@ -81,9 +81,12 @@ func cardSnapshots(ctx context.Context, reader cardSnapshotReader, ids []string,
 			continue
 		}
 		var saved cardSnapshot
-		if err := json.Unmarshal([]byte(value), &saved); err != nil {
+		// The decoded snapshot owns this immutable buffer. Items can keep
+		// their raw slices through filtering and encoding without another copy.
+		if err := json.UnmarshalNoCopy([]byte(value), &saved); err != nil {
 			return nil, fmt.Errorf("invalid stored snapshot for card %s: %w", id, err)
 		}
+		saved.stored = true
 		result[id] = saved
 	}
 	return result, rows.Err()

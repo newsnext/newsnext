@@ -4,7 +4,7 @@ import { NEWS_ITEM_STAT_KEYS } from "../values/feed.js"
 import { identifier, nonBlank, schemaRef, strictObject } from "./common"
 
 const fieldTransformDefinition = Type.Union([
-  ...["strip_html", "normalize_whitespace", "first_line", "date_to_ms", "seconds_to_ms", "parse_compact_number", "css_url", "favicon_url", "absolute_url", "lowercase"].map(name => Type.Literal(name)),
+  Type.Enum(["strip_html", "normalize_whitespace", "first_line", "date_to_ms", "seconds_to_ms", "parse_compact_number", "css_url", "favicon_url", "absolute_url", "lowercase"] as const),
   strictObject({ op: Type.Literal("date_to_ms"), format: Type.Optional(Type.String()), timezone: Type.Optional(Type.String()) }),
   strictObject({ op: Type.Literal("timestamp_precision"), milliseconds: Type.Integer({ minimum: 1 }) }),
   strictObject({ op: Type.Literal("normalize_lines"), spacing: Type.Optional(Type.Integer({ minimum: 1, maximum: 4 })) }),
@@ -20,9 +20,12 @@ const fieldTransformsDefinition = Type.Union([
   fieldTransformDefinition,
   Type.Array(fieldTransformDefinition, { minItems: 1, maxItems: 16 }),
 ])
+const relative = <T extends string>(type: T) => strictObject({ type: Type.Literal(type), selector: Type.Optional(Type.String()) })
 const htmlTraversal = Type.Union([
   strictObject({ type: Type.Literal("closest"), selector: nonBlank() }),
-  ...["next", "previous", "siblings"].map(type => strictObject({ type: Type.Literal(type), selector: Type.Optional(Type.String()) })),
+  relative("next"),
+  relative("previous"),
+  relative("siblings"),
   strictObject({ type: Type.Literal("parent") }),
 ])
 const jsonField = Type.Union([
@@ -47,7 +50,7 @@ const htmlField = Type.Union([
     traverse: Type.Optional(Type.Union([htmlTraversal, Type.Array(htmlTraversal, { minItems: 1 })])),
   }),
 ])
-function extractionDefinitions(field: TSchema) {
+function extractionDefinitions<Field extends TSchema>(field: Field) {
   const entity = strictObject({ id: Type.Optional(field), name: field, icon: Type.Optional(field), url: Type.Optional(field) })
   const infoField = Type.Union([
     entity,
@@ -67,7 +70,11 @@ function extractionDefinitions(field: TSchema) {
   })
   const metadata = strictObject({
     title: Type.Optional(fields.properties.title),
-    ...Object.fromEntries(["id", "icon", "url", "description", "type"].map(key => [key, Type.Optional(field)])),
+    id: Type.Optional(field),
+    icon: Type.Optional(field),
+    url: Type.Optional(field),
+    description: Type.Optional(field),
+    type: Type.Optional(field),
     info: Type.Optional(info),
   })
   return { fields, metadata, infoField }

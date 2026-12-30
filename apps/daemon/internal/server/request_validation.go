@@ -22,18 +22,24 @@ func checkFields(input Object, fields requestFields) error {
 	}
 	return nil
 }
-func validateRequest(method string, input Object) error {
+
+// Pass the validated JSON representation through to the handler, including
+// when a Go caller supplied a typed slice instead of a decoded JSON array.
+func validateRequest(method string, params Object) (Object, error) {
 	if err := initializeContracts(); err != nil {
-		return err
+		return nil, err
 	}
-	if schemas["rpc."+method] == nil {
-		return &Error{Code: "METHOD_NOT_FOUND", Message: "Unknown method '" + method + "'", RPCCode: -32601}
+	schema := schemas["rpc."+method]
+	if schema == nil {
+		return nil, &Error{Code: "METHOD_NOT_FOUND", Message: "Unknown method '" + method + "'", RPCCode: -32601}
 	}
-	if err := validate("rpc."+method, jsonValueForSchema(input)); err != nil {
-		return err
+	value := schemaInput(params)
+	if err := schema.Validate(value); err != nil {
+		return nil, invalid(err.Error())
 	}
+	input := object(value)
 	if input["from"] != nil && input["to"] != nil && number(input["from"]) > number(input["to"]) {
-		return invalid("from must not exceed to")
+		return nil, invalid("from must not exceed to")
 	}
-	return nil
+	return input, nil
 }

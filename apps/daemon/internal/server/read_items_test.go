@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -91,7 +93,7 @@ func TestReadItemsShareCacheAndStayFeedScoped(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer readonly.Close()
-	read, err := readonly.queryReadItems(ctx, "source:first", []string{"shared-id"})
+	read, err := readonly.queryReadItems(ctx, "source:first", []any{"shared-id"})
 	if err != nil || !slices.Equal(read, []string{"shared-id"}) {
 		t.Fatal("read state did not persist", read, err)
 	}
@@ -111,8 +113,25 @@ func TestReadItemsValidationAndFailureIsolation(t *testing.T) {
 	if _, err := s.dispatch(ctx, "app.readItems", Object{"feedId": "feed", "itemIds": []any{1}}); err == nil {
 		t.Fatal("non-string item accepted")
 	}
-	if _, err := s.database.queryReadItems(ctx, "feed", make([]string, maxReadItemBatch+1)); err == nil {
+	ids := make([]any, maxReadItemBatch+1)
+	for i := range ids {
+		ids[i] = strconv.Itoa(i)
+	}
+	maxID := strings.Repeat("é", 4096) // Exactly 8192 UTF-8 bytes.
+	ids[0] = maxID
+	if _, err := s.dispatch(ctx, "app.readItems", Object{"feedId": "feed", "itemIds": ids[:maxReadItemBatch]}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateRequest("app.readItems", Object{"feedId": "feed", "itemIds": ids}); err == nil {
+		t.Fatal("unbounded request accepted")
+	}
+	if _, err := s.database.queryReadItems(ctx, "feed", ids); err == nil {
 		t.Fatal("unbounded query accepted")
+	}
+	for _, id := range []string{" ", maxID + "a"} {
+		if _, err := s.dispatch(ctx, "app.readItems", Object{"feedId": "feed", "itemIds": []any{"valid", id}}); err == nil {
+			t.Fatal("invalid read item ID accepted")
+		}
 	}
 	// Arbitrary item IDs are accepted, including URLs used as fallback IDs.
 	if err := s.database.markItemRead(ctx, "feed", "https://example.com/item"); err != nil {
@@ -155,7 +174,7 @@ func TestReadItemsCacheCanBeDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := readonly.queryReadItems(ctx, "feed", []string{"id"})
+	read, err := readonly.queryReadItems(ctx, "feed", []any{"id"})
 	readonly.Close()
 	if err != nil || len(read) != 0 {
 		t.Fatal("missing read-only cache not empty", read, err)
@@ -168,7 +187,7 @@ func TestReadItemsCacheCanBeDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	read, err = reopened.queryReadItems(ctx, "feed", []string{"id"})
+	read, err = reopened.queryReadItems(ctx, "feed", []any{"id"})
 	if err != nil || len(read) != 0 {
 		t.Fatal("cleared cache restored old state", read, err)
 	}

@@ -10,12 +10,12 @@ export default class extends WidgetElement {
 
   updated(changed) {
     if (!changed.has("frame")) return
-    const empty = this.frame.status === "ready" && !this.data?.news?.items?.length
+    const empty = this.frame.status === "ready" && !this.data?.news?.items.length
     this.reportStatus(empty ? "No matching items." : null)
   }
 
   render() {
     const items = this.data?.news?.items ?? []
-    return html`<ul>${items.map((_, index) => html`<li>${this.previewLink("news", index)}</li>`)}</ul>`
+    return html`<ul>${items.map(entry => html`<li>${this.previewLink(entry)}</li>`)}</ul>`
   }
 }

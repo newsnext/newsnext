@@ -70,17 +70,24 @@ func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards 
 	cards = append([]string{}, cards...)
 	slices.Sort(cards)
 	cards = slices.Compact(cards)
-	params, err := normalizeFeedParams(ctx, Object{"params": ordinaryWidgetParams(manifest)}, overrides)
-	if err != nil {
-		return nil, nil, err
-	}
+	params := Object{}
 	scope := cards
 	for name, raw := range object(manifest["params"]) {
 		def := object(raw)
+		value, ok := overrides[name]
 		if def["type"] != "liveCards" {
+			// The manifest already contains normalized ordinary defaults.
+			if value == nil {
+				params[name] = def["default"]
+				continue
+			}
+			parsed, err := parseFeedParam(ctx, def, value)
+			if err != nil {
+				return nil, nil, err
+			}
+			params[name] = parsed
 			continue
 		}
-		value, ok := overrides[name]
 		if !ok {
 			value = def["default"]
 		}
@@ -118,7 +125,7 @@ func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards 
 			scope = selected
 		}
 	}
-	return scope, params, nil
+	return scope, params, ctx.Err()
 }
 
 // The general History SDK treats an omitted scope as global. An explicitly

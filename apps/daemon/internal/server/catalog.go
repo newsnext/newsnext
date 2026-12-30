@@ -22,6 +22,7 @@ type Source struct {
 	ID, Revision, SecretID, Directory string
 	Modules                           sourceModulePaths
 	Definition                        json.RawMessage
+	identity                          Object
 	Feeds                             map[string]*sourceLoader
 	Dependencies                      map[string]string
 	baseDependencies                  map[string]string
@@ -37,6 +38,7 @@ type catalog struct {
 	logs                *logger
 	sources             map[string]*Source
 	feeds               map[string]Object
+	listings            map[string]func() (json.RawMessage, error)
 	radarRevision       uint64
 	radar               radarIndex
 	events              *eventBus
@@ -48,6 +50,10 @@ func readJSON(path string) (Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	return decodeJSONObject(path, b)
+}
+
+func decodeJSONObject(path string, b []byte) (Object, error) {
 	result := Object{}
 	if err := json.Unmarshal(b, &result); err != nil || result == nil {
 		if err != nil {
@@ -249,6 +255,7 @@ func (c *catalog) Refresh(ctx context.Context) error {
 	c.sources, c.feeds = sources, feeds
 	if indexed || len(changed) > 0 {
 		c.radarRevision++
+		c.listings = nil
 	}
 	c.mu.Unlock()
 	if indexed || len(changed) > 0 {

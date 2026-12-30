@@ -157,8 +157,9 @@ as entries with `position` and `value`, preserving card and Feed metadata.
 Forward a single collection unchanged to keep its original positions. For a
 new ranking assembled from multiple collections, omit `position` on the new
 entries. The host numbers the new order before applying block rules.
-Preserve envelopes when passing History results to preview links. Custom
-views receive the loader's JSON value, including arrays, scalars and null.
+Custom views receive the loader's JSON value, including arrays, scalars and null.
+Any NewsItem or History entry in that value can supply a
+[preview link](#standard-item-preview-links).
 Preserve original millisecond `publishedAt`; collection time is a separate fact.
 
 The injected `client` and `signal` inherit the current daemon environment.
@@ -484,7 +485,7 @@ export default class extends WidgetElement {
   `changed.has("active")`. Stop timers when inactive. Release resources on
   disconnect and call `super.disconnectedCallback()`.
 - Use `map` for simple rows. Import `repeat` from the same module for reordered
-  lists with unique, stable keys. Use `this.previewLink("news", index)` inside
+  lists with unique, stable keys. Use `this.previewLink(item)` inside
   templates for [item previews](#standard-item-preview-links).
 - Put the outer `<svg>` in an `html` template. Use `svg` for dynamic SVG fragments
   inside it. For expensive chart layouts use `guard` with every relevant input,
@@ -556,34 +557,28 @@ Use a saved placement to test persistence and instance Actions.
 
 ### Standard item preview links
 
-Use `this.previewLink(query, index, label?)` in a Lit template for a normal link
-with LiveCard hover preview, pictures, Markdown and the expanded dialog.
-The link addresses `this.data[query].items[index]`. Omit the label to use the
-article title. An entry is
-`{ value: NewsItem, metadata?: FeedMetadata, feedId?: string }`, matching History
-query output. Preserve the envelope when transforming results. For an aggregate
-or AI report, keep each original item once in a separate named query:
+Pass a NewsItem or History entry from `this.data` to `this.previewLink(item, label?)`.
+The link opens the article's HTTP(S) URL and supports LiveCard previews on
+hover or keyboard focus. The label defaults to the article title and accepts
+text or a Lit template. Use any query name or loader result shape.
 
 ```js
-export function load(_params, { queries }) {
-  return {
-    report: { /* aggregate output with references to original item indices */ },
-    originals: { items: queries.news.items },
-  }
+render() {
+  const entries = this.data?.news?.items ?? []
+  return html`${entries.map(entry => this.previewLink(entry))}`
 }
-// In the view, call this.previewLink("originals", referenceIndex, "Source ↗")
 ```
 
-Do not return only URLs/titles and expect the host to search History later. Keep
-original content and optional Feed metadata with the displayed snapshot, within
-the 16 MiB result limit. Many citations may reference the same entry without
-copying its body. Query names are nonblank, at most 128 characters; indices range
-from 0 to 9999. Use the original query index when sorting/filtering display rows.
+Keep History entries intact to preserve Feed identity and source metadata.
+For a digest, store the original entry on each source and render
+`this.previewLink(source.article, "Source ↗")` when `source.article` is present.
+Block rules remove hidden entries from arrays and set hidden object fields to
+`null`.
 
-Manual markup can use
-`<a href="https://example.com/article" data-newsnext-preview="news:0">Source</a>`.
-The final colon separates query and index. The element handles hover and focus,
-including links added during updates. The host rejects stale snapshots. See the
+Pass the original object from the displayed snapshot, even if several articles
+share a URL. Sort with `toSorted()` or filter the list without mutating it.
+A copy made with `{ ...entry }` renders an ordinary link without a preview.
+See the
 [complete example](examples/preview-links-widget/view.js) and its
 [manifest](examples/preview-links-widget/widget.json).
 

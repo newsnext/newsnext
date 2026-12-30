@@ -81,3 +81,114 @@ func BenchmarkValidateWorkspace(b *testing.B) {
 		}
 	}
 }
+
+func TestWorkspaceActionProjections(t *testing.T) {
+	data := validationWorkspace(2, 2)
+	if err := validateData(data); err != nil {
+		t.Fatal(err)
+	}
+	app := &Server{workspace: &Workspace{state: workspaceFile{State: State{Data: data}}}}
+	board := Object{"boardId": data.BoardOrder[0]}
+	before := canonical(data)
+	for _, query := range []struct {
+		name  string
+		input Object
+	}{
+		{"board.list", Object{}}, {"board.get", board}, {"board.listLiveCards", board}, {"board.listLiveWidgets", board},
+		{"nowLayer.getLiveCards", board}, {"liveCard.list", Object{}}, {"liveCard.get", Object{"cardId": "card-1"}},
+		{"liveWidget.list", Object{}}, {"liveWidget.get", Object{"liveWidgetId": "widget-1"}},
+	} {
+		t.Run(query.name, func(t *testing.T) {
+			result, err := app.Action(t.Context(), query.name, query.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := validate(query.name+".output", jsonValueForSchema(result)); err != nil {
+				t.Fatal(err)
+			}
+			// Consumers may change their result after the workspace lock is released.
+			var clearResult func(any)
+			clearResult = func(v any) {
+				switch value := v.(type) {
+				case []any:
+					for _, child := range value {
+						clearResult(child)
+					}
+				case Object:
+					for _, child := range value {
+						clearResult(child)
+					}
+					clear(value)
+				}
+			}
+			clearResult(result)
+			if canonical(data) != before {
+				t.Fatal("query result shares mutable values with the workspace")
+			}
+		})
+	}
+}
+
+func TestWorkspaceSummaryCards(t *testing.T) {
+	data := validationWorkspace(3, 0)
+	card := data.LiveCards["card-0"]
+	card.CreatedAt, card.BrowserConnectionID = 12, "browser"
+	card.Metadata = Object{"title": []any{"Saved"}}
+	card.Patch = Object{"params": Object{"topic": "news"}, "metadata": Object{"title": []any{"Local"}}}
+	data.LiveCards["card-0"] = card
+	w := &Workspace{state: workspaceFile{State: State{Data: data}}}
+	before := canonical(data)
+	cards := w.readSummaryCards([]string{"card-0", "card-1", "missing"})
+	if len(cards) != 2 {
+		t.Fatalf("expected two requested cards, got %d", len(cards))
+	}
+	for _, id := range []string{"card-0", "card-1"} {
+		got, want := cards[id], data.LiveCards[id]
+		if cardInputKey(got) != cardInputKey(want) || got.HistoryScopeID != want.HistoryScopeID || got.CreatedAt != want.CreatedAt {
+			t.Fatalf("summary changed snapshot matching or input key for %s", id)
+		}
+	}
+	object(cards["card-0"].Patch["params"])["topic"] = "changed"
+	array(cards["card-0"].Metadata["title"])[0] = "changed"
+	if canonical(data) != before {
+		t.Fatal("summary shares mutable overrides with the workspace")
+	}
+}
+
+func TestWorkspaceReplacementRejectsMissingBoardBeforeCommit(t *testing.T) {
+	app := workspaceTestServer(t)
+	w := app.workspace
+	before := w.Read()
+	broken := clone(before.Data)
+	broken.BoardOrder = []string{}
+	if _, err := app.Action(t.Context(), "application.replace", jsonValue(broken)); err == nil {
+		t.Fatal("accepted workspace with no Board")
+	}
+	if canonical(w.Read()) != canonical(before) {
+		t.Fatal("invalid replacement changed the workspace")
+	}
+}
+
+// Keep the Workspace size fixed while changing the visible subset.
+func BenchmarkCardSummaries(b *testing.B) {
+	app := sdkCacheServer(b)
+	data := validationWorkspace(500, 25)
+	app.workspace = &Workspace{state: workspaceFile{State: State{Data: data}}}
+	feed := Object{"id": "test:feed", "version": 1, "source": Object{"title": "Test", "color": "red"}, "metadata": Object{"title": []any{"News"}}}
+	app.catalog = &catalog{feeds: map[string]Object{"test:feed": feed}}
+	ids := data.Boards[data.BoardOrder[0]].Now.LiveCards
+	for _, n := range []int{1, 50, 500} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				summaries, err := app.cardSummaries(b.Context(), ids[:n])
+				if err != nil || len(summaries) != n {
+					b.Fatalf("got %d summaries: %v", len(summaries), err)
+				}
+				if _, err := marshal(summaries); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

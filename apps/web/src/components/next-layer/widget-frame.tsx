@@ -3,10 +3,11 @@ import type { WidgetDataResult } from "@newsnext/sdk/runtime"
 import type { LocalWidgetManifest } from "./catalog/widget-manifest"
 import type { LiveWidgetLayout } from "@/lib/board"
 import { isEqual } from "es-toolkit"
-import { createEffect, createMemo, createSignal, deep, For, onSettled, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, deep, For, lazy, Loading, onSettled, untrack } from "solid-js"
 import { isWidgetReady, isWidgetSize, isWidgetStatus } from "@/lib/widget/widget-host"
-import { WidgetPreviewBridge } from "./widget-preview-bridge"
 import { bindWidgetSdk } from "./widget-sdk"
+
+const WidgetPreviewBridge = lazy(() => import("./widget-preview-bridge"), { export: "WidgetPreviewBridge" })
 
 interface WidgetFrameProps {
   widget: LocalWidgetManifest
@@ -62,10 +63,6 @@ function WidgetDocument(props: WidgetFrameProps) {
       layout: deep(props.layout),
     }
   }, { equals: isEqual })
-  const queries = createMemo(() => {
-    const data = message().data
-    return data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {}
-  })
   const postTheme = () => iframe.contentWindow?.postMessage({
     type: "newsnext.widget.theme",
     version: 1,
@@ -120,7 +117,9 @@ function WidgetDocument(props: WidgetFrameProps) {
         src={props.widget.url}
         title={props.title}
       />
-      {props.liveWidgetId && <WidgetPreviewBridge iframe={iframe} active={props.active} queries={queries()} revision={message().refreshedAt ?? 0} />}
+      <Loading fallback={null}>
+        {props.liveWidgetId && props.widget.hasData && <WidgetPreviewBridge iframe={iframe} active={props.active} data={message().data} revision={message().refreshedAt ?? 0} />}
+      </Loading>
     </>
   )
 }

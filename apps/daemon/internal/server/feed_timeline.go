@@ -11,6 +11,7 @@ import (
 // execution cache and immutable collection observations.
 type cardSnapshot struct {
 	Load
+	stored              bool
 	BrowserConnectionID string `json:"browserConnectionId,omitempty"`
 }
 
@@ -22,6 +23,9 @@ func (d *Database) displaySnapshot(ctx context.Context, scope string, load Load,
 	snapshot := cardSnapshot{Load: load}
 	if kind != "timeline" {
 		return snapshot, nil
+	}
+	if err := initializeContracts(); err != nil {
+		return cardSnapshot{}, err
 	}
 	// Prefer the incoming copy of a post. Check the size after deduplication
 	// so a full batch with repeated posts can still be backfilled.
@@ -39,6 +43,13 @@ func (d *Database) displaySnapshot(ctx context.Context, scope string, load Load,
 	}
 	if previous != nil && previous.feedType() == "timeline" {
 		for _, item := range previous.Result.Items {
+			// A bad retained item must not prevent a fresh collection from committing.
+			if err := ctx.Err(); err != nil {
+				return cardSnapshot{}, err
+			}
+			if previous.stored && validateStoredItem(item) != nil {
+				continue
+			}
 			add(item)
 		}
 	} else if scope != "" && len(items) < maxFeedItems {
@@ -82,8 +93,8 @@ func (d *Database) backfillTimeline(ctx context.Context, scope string, load Load
 			return err
 		}
 		item, err := restoreRetainedItem(content, url, stats)
-		if err != nil {
-			return err
+		if err != nil || validateStoredItem(item) != nil {
+			continue
 		}
 		add(item)
 	}

@@ -249,15 +249,15 @@ func filterItems[T any](items []T, blocked func(T) bool) ([]T, int) {
 }
 
 // Entries are owned by this response. The shared raw collection is untouched.
-func (f *itemFilter) project(content Object) {
+func (f *itemFilter) project(content *feedCollection) {
 	if f == nil {
 		return
 	}
-	items := content["items"].([]FeedEntry)
+	items := content.Items
 	visible := slices.DeleteFunc(items, func(row FeedEntry) bool { return f.blocks(object(row.Value)) })
 	if blocked := len(items) - len(visible); blocked > 0 {
-		content["items"] = visible
-		content["blockedCount"] = blocked
+		content.Items = visible
+		content.BlockedCount = blocked
 	}
 }
 
@@ -282,41 +282,25 @@ func (rules newsRules) forFeed(result FeedResult) *itemFilter {
 	return rules.filter(text(result.Feed["id"]), "", blockCardTitle(card, result.Metadata))
 }
 
-func (s *Server) outputFeed(load Load, err error) (Object, error) {
-	if err != nil {
-		return nil, err
-	}
-	result, err := load.collection(true)
-	if err != nil {
-		return nil, err
-	}
-	s.newsRules().forFeed(load.Result).project(result)
-	result["feed"] = load.Result.Feed
-	if len(load.Result.Metadata) > 0 {
-		result["metadata"] = load.Result.Metadata
-	}
-	if len(load.Result.DefaultedFields) > 0 {
-		result["defaultedFields"] = load.Result.DefaultedFields
-	}
-	return Object{"result": result, "params": load.Params, "fetchedAt": load.FetchedAt,
-		"loadedAt": load.LoadedAt, "fetchProtected": load.FetchProtected}, nil
-}
-
 // Only the outgoing presentation is mutable here. Keep matching outside the
 // history writer lock and recheck any title override edited during collection.
-func (s *Server) projectCard(state Object, card Card) {
+func (s *Server) projectCard(view *liveCardReadResult, card Card) *liveCardReadResult {
+	if view.Content == nil {
+		return view
+	}
 	rules := s.newsRules()
 	if len(rules.entries) == 0 {
-		return
+		return view
 	}
-	id := text(state["cardId"])
+	id := view.CardID
 	if rules.scopes["cardTitle"] {
 		if current, ok := s.workspace.readCard(id); ok {
 			card = current
 		}
 	}
-	f := rules.filter(card.FeedID, id, blockCardTitle(card, object(state["metadata"])))
-	f.project(object(state["content"]))
+	f := rules.filter(card.FeedID, id, blockCardTitle(card, view.Metadata))
+	f.project(&view.Content.feedCollection)
+	return view
 }
 
 // Resolve automatic card titles from the same summaries used by the Board.
@@ -339,9 +323,8 @@ func (s *Server) cardFilters(ctx context.Context, cards []scopedCard, rules news
 		if err != nil {
 			return nil, err
 		}
-		for _, v := range array(summaries) {
-			summary := object(v)
-			metadata[text(summary["cardId"])] = object(summary["metadata"])
+		for _, summary := range summaries {
+			metadata[summary.CardID] = summary.Metadata
 		}
 	}
 	filters := map[string]*itemFilter{}

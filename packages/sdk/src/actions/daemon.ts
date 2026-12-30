@@ -1,45 +1,12 @@
 import type { WidgetDataResult } from "../client/types.js"
-import type { FeedInspection, FeedLoadResponse, InspectDeveloperFeedInput, LiveCardReadResult, LiveCardSummary, RunDeveloperFeedInput, RunDeveloperFeedOutput } from "../models/index.js"
+import type { FeedFetchResult, FeedInspection, InspectDeveloperFeedInput, RunDeveloperFeedInput } from "../models/index.js"
 import * as Type from "typebox"
 import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
-import { FEED_TYPES } from "../values/feed.js"
+import { feedLoadResponseSchema, liveCardReadResultSchema, liveCardSummarySchema, newsItemSchema } from "../schemas/collection.js"
+import { strictObject } from "../schemas/common.js"
+import { feedMetadataDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
 import { EmptyObject, Identifier, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
-
-const FeedCollectionFields = {
-  kind: stringEnum(FEED_TYPES),
-  items: Type.Array(Type.Object({
-    position: Type.Integer({ minimum: 1 }),
-    value: RecordValue,
-  }, { additionalProperties: false })),
-  blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
-}
-
-const FeedLoadResponseResult = Type.Unsafe<FeedLoadResponse>(Type.Object({
-  fetchProtected: Type.Boolean(),
-  fetchedAt: Type.Number(),
-  loadedAt: Type.Number(),
-  params: RecordValue,
-  result: Type.Object({ ...FeedCollectionFields, feed: RecordValue, metadata: Type.Optional(RecordValue), defaultedFields: Type.Optional(Type.Array(Type.String())) }, { additionalProperties: false }),
-}, { additionalProperties: false }))
-
-const LiveCardSummaryFields = {
-  cardId: Identifier,
-  inputKey: Type.String(),
-  revision: Type.Number(),
-  definitionStatus: stringEnum(["pending", "available", "missing"] as const),
-  feed: Type.Union([Type.Object({ id: Identifier, version: Type.Number(), source: RecordValue }, { additionalProperties: false }), Type.Null()]),
-  metadata: Type.Optional(RecordValue),
-}
-const LiveCardReadResultSchema = Type.Unsafe<LiveCardReadResult>(Type.Object({
-  ...LiveCardSummaryFields,
-  content: Type.Union([Type.Object({
-    params: RecordValue,
-    feedVersion: Type.Number(),
-    ...FeedCollectionFields,
-    fetchedAt: Type.Number(),
-  }, { additionalProperties: false }), Type.Null()]),
-}, { additionalProperties: false }))
 
 const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
   Type.Object({
@@ -57,17 +24,20 @@ const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
   }, { additionalProperties: false }),
 ]))
 
-const DeveloperRunFeedResult = Type.Unsafe<RunDeveloperFeedOutput>(Type.Object({
-  data: Type.Array(Type.Unknown()),
-  execution: Type.Object({
+// The developer sees normalized items before collection ordering and wrapping.
+const DeveloperRunFeedResult = strictObject({
+  data: Type.Array(newsItemSchema),
+  metadata: Type.Optional(feedMetadataDefinition),
+  execution: strictObject({
     durationMs: Type.Number(),
+    loadedAt: Type.Number(),
     params: RecordValue,
     sourceId: Type.String(),
     feedId: Type.String(),
     feedVersion: Type.Number(),
   }),
-  fetches: Type.Optional(Type.Array(Type.Unknown())),
-}, { additionalProperties: true }))
+  fetches: Type.Optional(Type.Array(Type.Unsafe<FeedFetchResult>(RecordValue))),
+})
 
 const developerRunFeedAction = defineActionContract({
   name: "developer.runFeed",
@@ -103,7 +73,7 @@ const feedLoadAction = defineActionContract({
     browserConnectionId: Type.Optional(Identifier),
     feedId: Identifier,
   }, { additionalProperties: false }),
-  result: FeedLoadResponseResult,
+  result: feedLoadResponseSchema,
 })
 
 const feedCancelAction = defineActionContract({
@@ -143,7 +113,7 @@ const liveCardLoadAction = defineActionContract({
   kind: "query",
   description: "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: LiveCardReadResultSchema,
+  result: liveCardReadResultSchema,
 })
 
 const liveCardReadSnapshotAction = defineActionContract({
@@ -151,7 +121,7 @@ const liveCardReadSnapshotAction = defineActionContract({
   kind: "query",
   description: "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
   params: Type.Object({ cardId: Identifier }, { additionalProperties: false }),
-  result: LiveCardReadResultSchema,
+  result: liveCardReadResultSchema,
 })
 
 const liveCardReadSummariesAction = defineActionContract({
@@ -159,11 +129,12 @@ const liveCardReadSummariesAction = defineActionContract({
   kind: "query",
   description: "Read presentation summaries for configured LiveCards without loading their Feeds or returning items.",
   params: Type.Object({ cardIds: Type.Array(Identifier, { uniqueItems: true }) }, { additionalProperties: false }),
-  result: Type.Unsafe<LiveCardSummary[]>(Type.Array(Type.Object(LiveCardSummaryFields, { additionalProperties: false }))),
+  result: Type.Array(liveCardSummarySchema),
 })
 
 const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(Type.Object({
   data: Type.Unknown(),
+  liveCardQuery: Type.Optional(Type.String()),
   blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
   refreshedAt: Type.Number(),
   errors: Type.Array(Type.Unknown()),

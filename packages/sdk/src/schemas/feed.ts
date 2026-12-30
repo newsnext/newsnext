@@ -34,7 +34,7 @@ const requestTarget = {
   context: Type.Optional(nonBlank()),
   credentials: Type.Optional(Type.Literal("include")),
 }
-const methods = Type.Optional(Type.Array(Type.Union(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].map(method => Type.Literal(method))), { minItems: 1, uniqueItems: true, default: ["GET"] }))
+const methods = Type.Optional(Type.Array(Type.Enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const), { minItems: 1, uniqueItems: true, default: ["GET"] }))
 const fetchRule = strictObject({ ...requestTarget, methods })
 const networkRule = Type.Union([
   strictObject({
@@ -56,18 +56,26 @@ const imageProxyOptions = strictObject({
   ...requestTarget,
   headers: Type.Optional(Type.Record(Type.String(), Type.String({ maxLength: 2048, pattern: "^[^\\r\\n]*$" }), { minProperties: 1, maxProperties: 5 })),
 })
+export const feedDescriptorFields = {
+  name: Type.Optional(nonBlank()),
+  network: networkRules,
+  exec: execRules,
+  imageProxy: Type.Optional(Type.Array(imageProxyOptions, { maxItems: 32 })),
+  secrets: Type.Optional(Type.Array(feedSecret)),
+}
+
 /** Complete Feed configuration after authoring fragments have been expanded. */
 export const feedDefinition = Type.Unsafe({
   ...strictObject({
-    name: Type.Optional(nonBlank()),
+    name: feedDescriptorFields.name,
     metadata: Type.Optional({ ...schemaRef("feedMetadata"), description: "Shared collection defaults. String leaves may interpolate feed.params and feed.paramLabels; use loader response fields for dynamic titles and Radar only for missing page facts." }),
     params: Type.Optional(schemaRef("params")),
     loader: feedLoader,
-    network: networkRules,
-    exec: execRules,
-    imageProxy: Type.Optional(Type.Array(imageProxyOptions, { maxItems: 32 })),
+    network: feedDescriptorFields.network,
+    exec: feedDescriptorFields.exec,
+    imageProxy: feedDescriptorFields.imageProxy,
     radar: Type.Optional(Type.Array(schemaRef("radarRule"))),
-    secrets: Type.Optional(Type.Array(feedSecret)),
+    secrets: feedDescriptorFields.secrets,
     version: Type.Optional(Type.Integer({ minimum: 1 })),
   }),
   $defs: {

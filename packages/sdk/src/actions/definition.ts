@@ -1,4 +1,5 @@
 import type { Static, TSchema } from "typebox"
+import type { SchemaValue } from "../schemas/common"
 
 type ActionKind = "mutation" | "query" | "command"
 
@@ -40,7 +41,7 @@ export interface ActionShape {
 }
 export type ActionName<Definition extends ActionShape> = Definition["name"]
 export type ActionParamsOf<Definition extends ActionShape> = Static<Definition["params"]>
-export type ActionResultOf<Definition extends ActionShape> = Static<Definition["result"]>
+export type ActionResultOf<Definition extends ActionShape> = SchemaValue<Definition["result"]>
 
 type ActionCatalog<Definitions extends readonly ActionShape[]> = {
   [Definition in Definitions[number] as Definition["name"]]: Definition

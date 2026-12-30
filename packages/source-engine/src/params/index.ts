@@ -1,7 +1,7 @@
 import type { FeedParamSchema, FeedParamSchemaMap, InferFeedParams, InferFeedParamValue } from "@newsnext/sdk/models"
 
 import { FeedParamValueError } from "@newsnext/sdk/models"
-import { checkParamsSchema, compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
+import { compileFeedRegex, validateFeedRegexInput } from "@newsnext/sdk/schemas"
 
 type FeedParamValidationResult<TValue> =
   | { valid: true, value: TValue }
@@ -18,12 +18,8 @@ type FeedParamsValidationResult<TParams extends FeedParamSchemaMap> =
     valid: false
   }
 
-function trimFeedParamInput(value: unknown): unknown {
-  if (typeof value === "string") return value.trim()
-  if (Array.isArray(value)) {
-    return value.map(item => typeof item === "string" ? item.trim() : item)
-  }
-  return value
+function trimInput(value: unknown): unknown {
+  return typeof value === "string" ? value.trim() : value
 }
 
 function assertFeedParamValue<TParam extends FeedParamSchema>(
@@ -32,9 +28,6 @@ function assertFeedParamValue<TParam extends FeedParamSchema>(
 ): InferFeedParamValue<TParam> {
   if (param.type === "number") {
     const numericValue = value as number
-    if (!Number.isFinite(numericValue)) {
-      throw new FeedParamValueError(`Invalid value for '${param.title}': expected a number`)
-    }
     if (param.min !== undefined && numericValue < param.min) {
       throw new FeedParamValueError(`Invalid value for '${param.title}': expected a number >= ${param.min}`)
     }
@@ -99,10 +92,26 @@ function assertFeedParamValue<TParam extends FeedParamSchema>(
   return value
 }
 
-function parseSwitchValue(param: FeedParamSchema, value: unknown): boolean {
-  if (value === true || value === "true" || value === "1" || value === 1) return true
-  if (value === false || value === "false" || value === "0" || value === 0) return false
-  throw new FeedParamValueError(`Invalid value for '${param.title}': expected a switch value`)
+/** Convert input for display and cache keys without running form constraints. */
+export function coerceFeedParamValue(type: FeedParamSchema["type"], value: unknown) {
+  if (type === "multiselect") {
+    return Array.isArray(value)
+      ? value.map(item => String(trimInput(item)))
+      : String(value).split(",").map(item => item.trim()).filter(Boolean)
+  }
+  const input = Array.isArray(value) ? value.map(trimInput) : trimInput(value)
+  switch (type) {
+    case "number": {
+      const number = Number(input)
+      return Number.isFinite(number) ? number : undefined
+    }
+    case "switch":
+      if (input === true || input === "true" || input === "1" || input === 1) return true
+      if (input === false || input === "false" || input === "0" || input === 0) return false
+      return undefined
+    default:
+      return String(input)
+  }
 }
 
 export function parseFeedParamValue<TParam extends FeedParamSchema>(
@@ -110,38 +119,19 @@ export function parseFeedParamValue<TParam extends FeedParamSchema>(
   value: unknown,
 ): InferFeedParamValue<TParam> {
   const input = value ?? param.default
-  const normalizedInput = trimFeedParamInput(input)
   if (
     param.required
-    && (normalizedInput === "" || (Array.isArray(normalizedInput) && normalizedInput.length === 0))
+    && ((typeof input === "string" && !input.trim()) || (Array.isArray(input) && input.length === 0))
   ) {
     throw new FeedParamValueError(`Invalid value for '${param.title}': expected a non-empty value`)
   }
 
-  switch (param.type) {
-    case "number":
-      return assertFeedParamValue(param, Number(normalizedInput) as InferFeedParamValue<TParam>)
-    case "switch":
-      return assertFeedParamValue(
-        param,
-        parseSwitchValue(param, normalizedInput) as InferFeedParamValue<TParam>,
-      )
-    case "multiselect":
-      return assertFeedParamValue(
-        param,
-        (
-          Array.isArray(normalizedInput)
-            ? normalizedInput.map(String)
-            : String(normalizedInput).split(",").map(item => item.trim()).filter(Boolean)
-        ) as InferFeedParamValue<TParam>,
-      )
-    case "text":
-    case "url":
-    case "select":
-      return assertFeedParamValue(param, String(normalizedInput) as InferFeedParamValue<TParam>)
-    default:
-      return assertFeedParamValue(param, normalizedInput as InferFeedParamValue<TParam>)
+  const normalized = coerceFeedParamValue(param.type, input)
+  if (normalized === undefined) {
+    const expected = param.type === "switch" ? "a switch value" : "a number"
+    throw new FeedParamValueError(`Invalid value for '${param.title}': expected ${expected}`)
   }
+  return assertFeedParamValue(param, normalized as InferFeedParamValue<TParam>)
 }
 
 export function validateFeedParamValue<TParam extends FeedParamSchema>(
@@ -180,39 +170,6 @@ export function validateFeedParamPatch<TParams extends FeedParamSchemaMap>(
   return Object.keys(errors).length === 0
     ? { errors, valid: true, values }
     : { errors, valid: false }
-}
-
-// Catalogs use the compiled schema without bundling the authoring diagnostics.
-export function parseCatalogParams(params: unknown, location: string): FeedParamSchemaMap | undefined {
-  if (params === undefined) return
-  if (!checkParamsSchema(params)) throw new TypeError(`Invalid parameter definitions at ${location}`)
-  const definitions = params as FeedParamSchemaMap
-  for (const [key, value] of Object.entries(definitions)) {
-    const paramLocation = `${location}.${key}`
-    if (value.type === "number" && value.min !== undefined && value.max !== undefined && value.min > value.max) {
-      throw new TypeError(`${paramLocation}.min must not exceed max`)
-    }
-    if (value.type === "select" || value.type === "multiselect") {
-      const optionValues = value.values.map(option => option.value)
-      if (new Set(optionValues).size !== optionValues.length) {
-        throw new TypeError(`${paramLocation}.values must contain unique values`)
-      }
-    }
-    if (value.validate && "regex" in value.validate) {
-      try {
-        compileFeedRegex(value.validate.regex)
-      } catch (error) {
-        throw new TypeError(`${paramLocation}.validate.regex is invalid`, { cause: error })
-      }
-    }
-
-    try {
-      parseFeedParamValue(value, undefined)
-    } catch (error) {
-      throw new TypeError(`${paramLocation}.default is invalid`, { cause: error })
-    }
-  }
-  return definitions
 }
 
 export function parseFeedParams<TParams extends FeedParamSchemaMap>(

@@ -1,6 +1,6 @@
 /** @jest-environment happy-dom */
 import { afterEach, expect, it, vi } from "bun:test"
-import { render } from "lit"
+import { html, render } from "lit"
 import { bindLinkPreviews, previewLink } from "./link-previews.js"
 
 afterEach(() => {
@@ -8,43 +8,50 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it("creates safe standard links from item envelopes without putting content in the DOM", () => {
-  const entry = { value: { url: "https://example.com/article", title: ["Original", { name: "article" }], content: { markdown: "Large body" } } }
+const article = { url: "https://example.com/article", title: ["Original", { name: "article" }], content: { markdown: "Large body" } }
+const frame = { data: { article }, refreshedAt: 1000 }
+
+it("binds original objects, including duplicate URLs, without putting article data in the DOM", () => {
+  const entry = { value: { ...article, content: { text: "Second" } }, feedId: "feed" }
+  const rows = [article, entry]
+  const current = { data: { digest: { rows } }, refreshedAt: 42 }
   const root = document.createElement("div")
-  render(previewLink("feed", 3, entry, "Source ↗"), root)
-  const anchor = root.querySelector("a")
-  expect(anchor.outerHTML).toContain("data-newsnext-preview=\"feed:3\"")
-  expect(anchor.textContent).toBe("Source ↗")
-  expect(anchor.href).toBe(entry.value.url)
-  expect(anchor.outerHTML).not.toContain("Large body")
-  render(previewLink("feed", 0, entry), root)
-  expect(root.textContent).toBe("Original article")
+  const sorted = rows.toReversed()
+  render(sorted.map(row => previewLink(current, row)), root)
+  const [first, second] = root.querySelectorAll("a")
+  expect(first.newsnextPreview).toEqual({ path: ["digest", "rows", "1"], revision: 42 })
+  expect(second.newsnextPreview.path).toEqual(["digest", "rows", "0"])
+  expect(first.textContent).toBe("Original article")
+  expect(root.innerHTML).not.toContain("Large body")
+  render(previewLink(current, entry, html`<span>Source ↗</span>`), root)
+  expect(root.querySelector("a span").textContent).toBe("Source ↗")
+  expect(root.querySelector("a").href).toBe(article.url)
+  render(previewLink(current, { ...article }), root)
+  expect(root.querySelector("a").newsnextPreview).toBeUndefined()
   for (const url of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,test"]) {
-    expect(() => previewLink("feed", 0, { value: { ...entry.value, url } })).toThrow()
+    expect(() => previewLink(frame, { ...article, url })).toThrow()
   }
-  expect(() => previewLink("feed", -1, entry)).toThrow()
-  expect(() => previewLink("feed", 10000, entry)).toThrow()
 })
 
-it("delegates preview intent for dynamically rendered opt-in links and leaves normal links unchanged", () => {
+it("delegates preview intent for dynamically rendered links and leaves normal links unchanged", () => {
   const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
   const root = document.createElement("div")
   document.body.append(root)
   const events = new AbortController()
-  const dismiss = bindLinkPreviews(root, () => 1000, events.signal)
-  const anchor = document.createElement("a")
-  anchor.href = "https://example.com/article"
-  anchor.dataset.newsnextPreview = "feed:0"
-  root.append(anchor)
+  const dismiss = bindLinkPreviews(root, events.signal)
+  render(html`<a href="/ordinary">Ordinary</a>${previewLink(frame, article)}`, root)
+  const [ordinary, anchor] = root.querySelectorAll("a")
+  ordinary.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
+  expect(post).not.toHaveBeenCalled()
   vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(new DOMRect(5, 10, 100, 20))
   anchor.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
-  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "enter", query: "feed", index: 0, rect: { x: 5, y: 10, width: 100, height: 20 } }), "*")
+  expect(post).toHaveBeenLastCalledWith({ type: "newsnext.widget.preview", version: 1, action: "enter", path: ["article"], revision: 1000, url: anchor.href, rect: { x: 5, y: 10, width: 100, height: 20 } }, "*")
   anchor.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" }))
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "leave" }), "*")
   post.mockClear()
   anchor.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "touch" }))
   expect(post).not.toHaveBeenCalled()
-  anchor.removeAttribute("data-newsnext-preview")
+  anchor.newsnextPreview = undefined
   anchor.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "leave" }), "*")
   dismiss()
@@ -56,18 +63,22 @@ it("delegates preview intent for dynamically rendered opt-in links and leaves no
 it("supports keyboard focus, Escape dismissal and listener cleanup without intercepting navigation", () => {
   const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
   const root = document.createElement("div")
-  root.innerHTML = "<a href=\"https://example.com/article\" data-newsnext-preview=\"feed:0\">Source</a>"
+  render(previewLink(frame, article), root)
   document.body.append(root)
   const events = new AbortController()
-  bindLinkPreviews(root, () => 1000, events.signal)
+  bindLinkPreviews(root, events.signal)
   const anchor = root.querySelector("a")
   anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "enter" }), "*")
   anchor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
   expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ action: "dismiss" }), "*")
-  const click = new MouseEvent("click", { bubbles: true, cancelable: true })
-  anchor.dispatchEvent(click)
-  expect(click.defaultPrevented).toBe(false)
+  let navigates = false
+  root.addEventListener("click", (event) => {
+    navigates = !event.defaultPrevented
+    event.preventDefault() // Stop happy-dom from requesting the article.
+  }, { once: true })
+  anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+  expect(navigates).toBe(true)
   events.abort()
   post.mockClear()
   anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
@@ -77,11 +88,11 @@ it("supports keyboard focus, Escape dismissal and listener cleanup without inter
 it("keeps the host preview available when clicking it blurs the iframe", () => {
   const post = vi.spyOn(window, "postMessage").mockImplementation(() => {})
   const root = document.createElement("div")
-  root.innerHTML = "<a href=\"https://example.com/article\" data-newsnext-preview=\"feed:0\">Article</a>"
+  render(previewLink(frame, article), root)
   const anchor = root.querySelector("a")
   document.body.append(root)
   const events = new AbortController()
-  bindLinkPreviews(root, () => 1000, events.signal)
+  bindLinkPreviews(root, events.signal)
   anchor.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
   anchor.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" }))
   post.mockClear()

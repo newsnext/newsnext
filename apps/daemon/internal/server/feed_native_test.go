@@ -58,7 +58,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 	}
 	defer database.Close()
 	feed := Object{
-		"id": "example:feed", "version": 2,
+		"id": "example:feed", "version": 2, "source": Object{"title": "Example", "color": "blue"},
 		"params":   Object{"owner": Object{"type": "text", "title": "Owner", "default": "default"}},
 		"metadata": Object{"title": []any{"{{ feed.params.owner }}"}},
 	}
@@ -78,20 +78,20 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		catalog:   &catalog{feeds: map[string]Object{card.FeedID: feed}, sources: map[string]*Source{"example": source}},
 	}
 	read, err := service.readCard(ctx, "card")
-	if err != nil || read["content"] == nil {
+	if err != nil || read.Content == nil {
 		t.Fatalf("Snapshot read waited for a script slot: %v, %s", err, raw(read))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{"card", "missing", "card"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(array(summaries)) != 2 || canonical(object(array(summaries)[0])["metadata"]) != canonical(Object{"title": []any{"Loaded"}, "description": "Initial"}) {
+	if len(summaries) != 2 || canonical(summaries[0].Metadata) != canonical(Object{"title": []any{"Loaded"}, "description": "Initial"}) {
 		t.Fatalf("Unexpected card summaries: %s", raw(summaries))
 	}
 	service.catalog.sources["example"] = &Source{ID: "example", manifestPath: "unresolved", loading: make(chan struct{}, 1)}
 	delete(service.catalog.feeds, card.FeedID)
 	read, err = service.readCard(ctx, "card")
-	if err != nil || read["definitionStatus"] != "pending" || read["content"] == nil {
+	if err != nil || read.DefinitionStatus != "pending" || read.Content == nil {
 		t.Fatalf("An unresolved Source must retain its snapshot without occupying a VM: %v, %s", err, raw(read))
 	}
 	if _, err := service.cardSummaries(ctx, []string{"card"}); err != nil {
@@ -111,7 +111,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	summaries, err = service.cardSummaries(ctx, []string{"card"})
-	if err != nil || canonical(object(array(summaries)[0])["metadata"]) != canonical(Object{"title": []any{"Alice"}, "description": "Initial"}) {
+	if err != nil || canonical(summaries[0].Metadata) != canonical(Object{"title": []any{"Alice"}, "description": "Initial"}) {
 		t.Fatalf("Uncached summary used the script engine: %v, %s", err, raw(summaries))
 	}
 }

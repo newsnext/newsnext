@@ -23,7 +23,7 @@ export class FrameController {
     if (host.constructor.fill) host.style.height = "100%"
     this.#events = new AbortController()
     const { signal } = this.#events
-    this.#dismissPreview = bindLinkPreviews(host, () => host.frame?.refreshedAt ?? 0, signal)
+    this.#dismissPreview = bindLinkPreviews(host, signal)
     window.addEventListener("message", this.#receive, { signal })
     this.#resize.observe(host)
     post("newsnext.widget.ready")

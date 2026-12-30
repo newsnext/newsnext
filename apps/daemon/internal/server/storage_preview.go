@@ -42,7 +42,7 @@ func (s *Server) storageCardTitles(ctx context.Context, tx *sql.Tx, datasets []h
 			definition, _ := s.readFeed(card.FeedID)
 			var result *FeedResult
 			if saved, ok := snapshots[c.ID]; ok {
-				if matches, _ := matchesCardSnapshot(ctx, card, definition, saved.Result.Feed, saved.Params); matches {
+				if matches, _ := saved.matchesCard(ctx, card, definition, nil); matches {
 					key = requestKey(card.HistoryScopeID, card.FeedID, saved.Params)
 					result = &saved.Result
 				}

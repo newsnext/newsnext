@@ -69,6 +69,7 @@ func (c *catalog) resolve(ctx context.Context, source *Source) (*Source, error) 
 	}
 	c.sources[source.ID] = next
 	c.radarRevision++
+	c.listings = nil
 	c.mu.Unlock()
 	// First-use resolution is not a configuration change. Readers already receive
 	// the resolved descriptors, and collection must not restart on every cache fill.

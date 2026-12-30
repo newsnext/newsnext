@@ -15,9 +15,9 @@ vi.mock("@/components/preview/item-preview", () => ({
   ItemPreview: (props: { item: NewsItem, onOpen: () => void }) => <button data-preview onClick={props.onOpen}>{props.item.content?.text ?? props.item.title.join(" ")}</button>,
   ItemPreviewDialog: (props: { open: boolean, item: NewsItem }) => <div data-expanded-preview hidden={!props.open}>{props.item.content?.text}</div>,
 }))
-const target = { type: "newsnext.widget.preview", version: 1, action: "enter", query: "feed", index: 0, revision: 1000, url: "https://example.com/a", rect: { x: 10, y: 15, width: 90, height: 20 } }
+const target = { type: "newsnext.widget.preview", version: 1, action: "enter", path: ["0"], revision: 1000, url: "https://example.com/a", rect: { x: 10, y: 15, width: 90, height: 20 } }
 const item = { url: target.url, title: ["Original title"], content: { text: "Retained article body" } }
-const saved = { feed: { items: [{ value: item, feedId: "rss:feed", metadata: { title: ["Feed"] } }] } }
+const saved = [{ value: item, feedId: "rss:feed", metadata: { title: ["Feed"] } }]
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -39,19 +39,19 @@ function send(iframe: HTMLIFrameElement, data: object = target, source: MessageE
 function mount() {
   const iframe = frame()
   const [active, setActive] = createSignal(true)
-  const [queries, setQueries] = createSignal<Record<string, unknown>>(saved)
+  const [items, setItems] = createSignal<unknown[]>(saved)
   const [revision, setRevision] = createSignal(1000)
   const root = document.createElement("div")
   document.body.append(root)
   disposers.push(render(() => (
     <ItemPreviewProvider>
       <CardIdentityContext value={{ title: ["Widget"], color: "purple" }}>
-        <WidgetPreviewBridge iframe={iframe} active={active()} queries={queries()} revision={revision()} />
+        <WidgetPreviewBridge iframe={iframe} active={active()} data={items()} revision={revision()} />
       </CardIdentityContext>
     </ItemPreviewProvider>
   ), root))
   flush()
-  return { iframe, setActive, setQueries, setRevision }
+  return { iframe, setActive, setItems, setRevision }
 }
 const visiblePreview = () => document.querySelector("[data-slot=hover-card-content][data-open] [data-preview]")
 const waitForPreview = () => vi.waitFor(() => expect(visiblePreview()?.textContent).toBe(item.content.text))
@@ -101,24 +101,24 @@ it("allows pointer travel into the preview and marks read only on expansion", as
   await vi.waitFor(() => expect(document.querySelector("[data-expanded-preview]:not([hidden])")).toBeNull())
 })
 it("switches links within one iframe immediately while retaining the open surface", async () => {
-  const { iframe, setQueries } = mount()
+  const { iframe, setItems } = mount()
   const nextItem = { ...item, url: "https://example.com/b", content: { text: "Next article body" } }
-  setQueries({ feed: { items: [{ value: item }, { value: nextItem }] } })
+  setItems([{ value: item }, { value: nextItem }])
   flush()
   send(iframe)
   await waitForPreview()
   const content = document.querySelector("[data-slot=hover-card-content]")
   send(iframe, { type: target.type, version: 1, action: "leave" })
-  send(iframe, { ...target, index: 1, url: nextItem.url, rect: { ...target.rect, y: 45 } })
+  send(iframe, { ...target, path: ["1"], url: nextItem.url, rect: { ...target.rect, y: 45 } })
   expect(visiblePreview()?.textContent).toBe(nextItem.content.text)
   expect(document.querySelector("[data-slot=hover-card-content]")).toBe(content)
   expect(mocks.mark).not.toHaveBeenCalled()
 })
 it.each(["leave", "blur", "refresh"])("cancels pending hover intent on %s", async (action) => {
-  const { iframe, setQueries } = mount()
+  const { iframe, setItems } = mount()
   send(iframe)
   if (action === "blur") window.dispatchEvent(new Event("blur"))
-  else if (action === "refresh") setQueries({})
+  else if (action === "refresh") setItems([])
   else send(iframe, { type: target.type, version: 1, action: "leave" })
   flush()
   await new Promise(resolve => setTimeout(resolve, 350))
@@ -156,16 +156,16 @@ it.each(["blur", "scroll", "dismiss"])("still dismisses a focused hover on %s", 
 })
 it("rejects stale URLs and missing references without falling back to a title", async () => {
   const { iframe } = mount()
-  for (const change of [{ url: "https://example.com/other" }, { index: 1 }, { query: "missing" }, { revision: 999 }]) send(iframe, { ...target, ...change })
+  for (const change of [{ url: "https://example.com/other" }, { path: ["1"] }, { revision: 999 }]) send(iframe, { ...target, ...change })
   await new Promise(resolve => setTimeout(resolve, 350))
   expect(document.querySelector("[data-preview]")).toBeNull()
   expect(mocks.request).not.toHaveBeenCalled()
 })
 it("dismisses a replaced snapshot and rejects old intent even for the same URL", async () => {
-  const { iframe, setQueries, setRevision } = mount()
+  const { iframe, setItems, setRevision } = mount()
   send(iframe)
   await waitForPreview()
-  setQueries({ feed: { items: [{ value: { ...item, content: { text: "Updated body" } } }] } })
+  setItems([{ value: { ...item, content: { text: "Updated body" } } }])
   setRevision(2000)
   flush()
   expect(visiblePreview()).toBeNull()

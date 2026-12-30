@@ -163,6 +163,8 @@ func TestCardSocketRejectsInvalidFrames(t *testing.T) {
 		socketCall("actions.execute", Object{"name": "liveCard.load", "input": Object{"cardId": id()}}),
 		socketCall("app.readItems", Object{"feedId": rssFeedID, "itemIds": cards[:maxReadItemBatch+1]}),
 		socketAction("liveCard.readSummaries", Object{"cardIds": cards}),
+		socketAction("liveCard.readSummaries", Object{"cardIds": []string{"same", "same"}}),
+		socketAction("liveCard.readSnapshot", Object{"cardId": ""}),
 		socketAction("liveCard.delete", Object{"cardId": id()}),
 		socketAction("liveCard.load", Object{"cardId": id(), "extra": true}),
 		badHash,
@@ -321,8 +323,8 @@ func TestCardSocketWatchSummaryAndEcho(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check(caller, background, false)
-	check(peer, background, true)
+	check(caller, jsonValue(background), false)
+	check(peer, jsonValue(background), true)
 }
 
 func TestCardSocketKnownItemsPreservesPresentation(t *testing.T) {

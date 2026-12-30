@@ -14,7 +14,6 @@ const widgetQuery = Type.Union([
     deduplicateBy: Type.Optional(nonBlank()),
     direction: Type.Optional(Type.Union([Type.Literal("asc"), Type.Literal("desc")])),
     limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
-    orderBy: Type.Optional(Type.Literal("publishedAt")),
     window: Type.Optional(Type.String()),
   }),
   strictObject({
@@ -32,19 +31,19 @@ const widgetQuery = Type.Union([
   }),
 ])
 
-const size = {
-  width: Type.Optional(Type.Integer({ minimum: 2, maximum: 12 })),
-  height: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
-}
+export const widgetWidth = Type.Integer({ minimum: 2, maximum: 12 })
+export const widgetHeight = Type.Integer({ minimum: 1, maximum: 100 })
+export const widgetColor = Type.Enum(COLORS)
+export const widgetLiveCardView = strictObject({
+  preset: Type.Literal("live-card"),
+  query: Type.Optional(identifier()),
+  type: Type.Optional(Type.Enum(FEED_TYPES)),
+})
 
+const size = { width: Type.Optional(widgetWidth), height: Type.Optional(widgetHeight) }
 const widgetView = Type.Union([
   strictObject({ ...size, entry: Type.Literal("view.js") }),
-  strictObject({
-    ...size,
-    preset: Type.Literal("live-card"),
-    query: Type.Optional(identifier()),
-    type: Type.Optional(Type.Union(FEED_TYPES.map(type => Type.Literal(type)))),
-  }),
+  strictObject({ ...size, ...widgetLiveCardView.properties }),
 ])
 
 const interval = Type.String({ pattern: "^[1-9][0-9]*(s|m|h|d)$" })
@@ -69,7 +68,7 @@ export const widgetManifestDefinition = Type.Object({
   icon: Type.Optional(Type.String({ pattern: "^([.]/)?[a-zA-Z0-9_/-]+[.](png|webp|jpg|jpeg|svg)$" })),
   on: Type.Optional(widgetTriggersDefinition),
   actions: Type.Optional(Type.Record(identifier(), loaderDefs.customLoader.properties.load, { additionalProperties: false, maxProperties: 64 })),
-  color: Type.Optional(Type.Union(COLORS.map(color => Type.Literal(color)))),
+  color: Type.Optional(widgetColor),
   params: Type.Optional(widgetParamsDefinition),
   baseUrl: Type.Optional(nonBlank()),
   exec: execRules,

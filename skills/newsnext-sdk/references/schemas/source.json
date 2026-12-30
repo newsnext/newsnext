@@ -13,83 +13,29 @@
       "pattern": "\\S"
     },
     "color": {
-      "anyOf": [
-        {
-          "type": "string",
-          "const": "red"
-        },
-        {
-          "type": "string",
-          "const": "pink"
-        },
-        {
-          "type": "string",
-          "const": "fuchsia"
-        },
-        {
-          "type": "string",
-          "const": "purple"
-        },
-        {
-          "type": "string",
-          "const": "indigo"
-        },
-        {
-          "type": "string",
-          "const": "blue"
-        },
-        {
-          "type": "string",
-          "const": "cyan"
-        },
-        {
-          "type": "string",
-          "const": "teal"
-        },
-        {
-          "type": "string",
-          "const": "green"
-        },
-        {
-          "type": "string",
-          "const": "amber"
-        },
-        {
-          "type": "string",
-          "const": "orange"
-        },
-        {
-          "type": "string",
-          "const": "slate"
-        }
+      "enum": [
+        "red",
+        "pink",
+        "fuchsia",
+        "purple",
+        "indigo",
+        "blue",
+        "cyan",
+        "teal",
+        "green",
+        "amber",
+        "orange",
+        "slate"
       ]
     },
     "category": {
-      "anyOf": [
-        {
-          "type": "string",
-          "const": "social"
-        },
-        {
-          "type": "string",
-          "const": "forum"
-        },
-        {
-          "type": "string",
-          "const": "news"
-        },
-        {
-          "type": "string",
-          "const": "finance"
-        },
-        {
-          "type": "string",
-          "const": "developer"
-        },
-        {
-          "type": "string",
-          "const": "entertainment"
-        }
+      "enum": [
+        "social",
+        "forum",
+        "news",
+        "finance",
+        "developer",
+        "entertainment"
       ]
     },
     "icon": {

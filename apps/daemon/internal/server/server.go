@@ -369,6 +369,12 @@ func (s *Server) tryBeginRequest() bool {
 }
 
 func (s *Server) Call(ctx context.Context, method string, input Object) (any, error) {
+	return s.withRequest(ctx, func(ctx context.Context) (any, error) {
+		return s.dispatch(ctx, method, input)
+	})
+}
+
+func (s *Server) withRequest(ctx context.Context, run func(context.Context) (any, error)) (any, error) {
 	select {
 	case <-s.ready:
 	case <-s.ctx.Done():
@@ -387,7 +393,7 @@ func (s *Server) Call(ctx context.Context, method string, input Object) (any, er
 	if err := merged.Err(); err != nil {
 		return nil, err
 	}
-	return s.dispatch(merged, method, input)
+	return run(merged)
 }
 
 func (s *Server) noteDependencies() {

@@ -38,7 +38,7 @@ vi.mock("@/components/preview/item-preview", () => ({
 const first: NewsItem = { id: "article-one", url: "https://example.com/one", title: ["First"], content: { text: "LiveCard body" } }
 const second: NewsItem = { id: "article-two", url: "https://example.com/two", title: ["Second"], content: { text: "Next item body" } }
 const widgetItem: NewsItem = { url: "https://example.com/widget", title: ["Widget article"], content: { text: "Widget body" } }
-const target = { type: "newsnext.widget.preview", version: 1, action: "enter", query: "originals", index: 0, revision: 1000, url: widgetItem.url, rect: { x: 5, y: 10, width: 100, height: 20 } }
+const target = { type: "newsnext.widget.preview", version: 1, action: "enter", path: ["story"], revision: 1000, url: widgetItem.url, rect: { x: 5, y: 10, width: 100, height: 20 } }
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -46,7 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
 })
-function mount() {
+function mount(rowMetadata?: unknown, widgetMetadata: unknown = { title: ["Original feed"] }) {
   const iframe = document.createElement("iframe")
   Object.defineProperty(iframe, "contentWindow", { value: { postMessage: vi.fn() } })
   Object.defineProperties(iframe, { clientWidth: { value: 600 }, clientHeight: { value: 300 } })
@@ -55,7 +55,7 @@ function mount() {
   Object.defineProperty(otherFrame, "contentWindow", { value: { postMessage: vi.fn() } })
   const [showRow, setShowRow] = createSignal(true)
   const [rowItem, setRowItem] = createSignal(first)
-  const rows = createMemo(() => getCardRows([{ value: rowItem(), position: 7 }, { value: second, position: 9 }], { feedId: "test:feed" }))
+  const rows = createMemo(() => getCardRows([{ value: rowItem(), position: 7, metadata: rowMetadata }, { value: second, position: 9 }], { feedId: "test:feed" }))
   const [widgetActive, setWidgetActive] = createSignal(true)
   const root = document.createElement("div")
   document.body.append(root)
@@ -69,10 +69,10 @@ function mount() {
         </CardIdentityContext>
       </ImageRequestContext>
       <CardIdentityContext value={{ title: ["Widget"], color: "purple", icon: "/widget.svg", appOwnedIcon: true, badge: "/badge.png" }}>
-        <WidgetPreviewBridge iframe={iframe} active={widgetActive()} revision={1000} queries={{ originals: { items: [{ value: widgetItem, feedId: "widget:feed", metadata: { title: ["Original feed"] } }] } }} />
+        <WidgetPreviewBridge iframe={iframe} active={widgetActive()} revision={1000} data={{ story: { value: widgetItem, feedId: "widget:feed", metadata: widgetMetadata } }} />
       </CardIdentityContext>
       <CardIdentityContext value={{ title: ["Other Widget"], color: "green" }}>
-        <WidgetPreviewBridge iframe={otherFrame} active revision={2000} queries={{}} />
+        <WidgetPreviewBridge iframe={otherFrame} active revision={2000} />
       </CardIdentityContext>
     </ItemPreviewProvider>
   ), root))
@@ -90,6 +90,31 @@ function hoverFirst(root: HTMLElement) {
   root.querySelector("[data-preview-trigger]")!.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }))
   flush()
 }
+
+it("keeps native and framed articles visible when the Feed title has no text", async () => {
+  mocks.ranking.mockResolvedValue([])
+  const { root, iframe } = mount({ title: [] }, { title: [" "], icon: "/custom.svg" })
+  hoverFirst(root)
+  await waitForHover(first.url)
+  expect(visibleHover()?.dataset.title).toBe("Feed")
+  send(iframe)
+  expect(visibleHover()?.dataset.url).toBe(widgetItem.url)
+  expect(visibleHover()?.dataset.title).toBe("Widget")
+  expect(visibleHover()?.dataset.icon).toBe("/custom.svg")
+})
+
+it("keeps valid source fields when History and custom Widgets include other metadata", async () => {
+  mocks.ranking.mockResolvedValue([])
+  const { root, iframe } = mount(
+    { title: ["Selected source"], badge: "/card.svg", desc: "A card", home: "https://example.com" },
+    { title: "From Widget", icon: "/source.svg", info: { author: { name: {} } } },
+  )
+  hoverFirst(root)
+  await waitForHover(first.url)
+  expect(visibleHover()?.dataset.title).toBe("Selected source")
+  send(iframe)
+  expect(visibleHover()?.dataset).toMatchObject({ title: "From Widget", icon: "/source.svg", owned: "false", badge: "/badge.png" })
+})
 
 it("uses one host when switching between LiveCard and Widget and retains unrelated DOM", async () => {
   mocks.ranking.mockResolvedValue([])

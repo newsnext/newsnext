@@ -1,5 +1,6 @@
 import type { ActionDescriptor, ActionListOptions, PluginMethods } from "@newsnext/sdk"
-import type { BrowserConnection, FeedMetadata, FeedNetworkRule, LiveCardReadResult, NewsItem, WidgetCatalogEntry } from "@newsnext/sdk/models"
+import type { ActionResult } from "@newsnext/sdk/actions"
+import type { BrowserConnection, FeedDescriptor, FeedLoadResponse, FeedMetadata, FeedNetworkRule, LiveCardReadResult, LiveCardSummary, NewsItem, SourceDescriptor, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { WidgetActionContext, FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
 import { createClient, definePlugin, NewsNextError } from "@newsnext/sdk"
 import { actionContracts } from "@newsnext/sdk/actions"
@@ -37,6 +38,23 @@ definePlugin({
   },
 })
 const { myPlugin } = createClient().actions
+const catalog = createClient().actions
+const feeds: Promise<FeedDescriptor[]> = catalog.feed.list()
+const sources: Promise<SourceDescriptor[]> = catalog.source.list()
+const feedDescriptor: Promise<FeedDescriptor> = catalog.feed.get({ feedId: "demo:latest" })
+const sourceDescriptor: Promise<SourceDescriptor> = catalog.source.get({ sourceId: "demo" })
+const loadedFeed: Promise<FeedLoadResponse> = catalog.feed.load({ feedId: "demo:latest" })
+const summaries: Promise<LiveCardSummary[]> = catalog.liveCard.readSummaries({ cardIds: ["card"] })
+const collectedItem: Promise<NewsItem | undefined> = loadedFeed.then(load => load.result.items[0]?.value)
+type LoadedItem = ActionResult<"feed.load">["result"]["items"][number]["value"]
+const item: LoadedItem = { title: ["Example"], url: "/post", stats: { score: -1 } }
+// @ts-expect-error Every collected item has a URL.
+const missingUrl: LoadedItem = { title: ["Post"] }
+// @ts-expect-error Plain-text titles are a loader input shorthand.
+const inputTitle: LoadedItem = { title: "Post", url: "/post" }
+// @ts-expect-error Only declared metrics are part of a NewsItem.
+const extraStats: LoadedItem = { ...item, stats: { unknown: 1 } }
+void [feeds, sources, feedDescriptor, sourceDescriptor, summaries, collectedItem, missingUrl, inputTitle, extraStats]
 const echoed: Promise<string> = myPlugin.echo({ text: "hello" }, { timeoutMs: 500 })
 const length: Promise<number> = myPlugin.length({ value: "hello" })
 const exists: Promise<boolean> = createClient().actions.has("myPlugin.echo")

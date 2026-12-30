@@ -9,7 +9,7 @@ import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from 
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
 import { actionContracts, widgetQueryActions } from "@newsnext/sdk/actions"
-import { networkRules, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
+import { loaderMetadataSchema, networkRules, newsItemSchema, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { consoleCompletionsGo } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
 
@@ -20,15 +20,40 @@ const appearancePatchSchema = {
   properties: appearanceSettingsSchema.properties,
   additionalProperties: false,
 }
+
+// Only the daemon bundle shares schema resources. Match TypeBox objects by
+// identity so independent schemas with similar shapes keep their own scope.
+const feed = actionContracts["feed.list"].result.items
+const shared = {
+  ...actionContracts["feed.get"].result.$defs,
+  feed,
+  feedMetadata: feed.properties.metadata,
+  feedParams: feed.properties.params,
+  networkRules,
+  sourceIdentity: feed.properties.source,
+  board: actionContracts["board.get"].result,
+  liveWidget: actionContracts["liveWidget.get"].result,
+  liveCard: actionContracts["liveCard.get"].result,
+  liveCardSummary: actionContracts["liveCard.readSummaries"].result.items,
+  liveCardSnapshot: actionContracts["liveCard.readSnapshot"].result,
+  newsItem: newsItemSchema,
+  itemInfo: newsItemSchema.properties.info,
+}
+const references = new Map<unknown, string>(
+  Object.entries(shared).map(([name, schema]) => [schema, `urn:newsnext:shared#/$defs/${name}`]),
+)
+
 const contracts = {
   version: metadata.version,
   protocolVersion: PROTOCOL_VERSION,
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
   widgetQueries: widgetQueryActions.map(action => action.name),
+  $defs: shared,
   actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
   schemas: {
     ...portableJsonSchemas,
+    "feed.loaderMetadata": loaderMetadataSchema,
     "rss": rssConfigDefinition,
     "plugin.network": networkRules,
     "settings.appearancePatch": appearancePatchSchema,
@@ -79,7 +104,11 @@ async function generatedGo(path: string, source: string): Promise<void> {
   await generated(path, output)
 }
 
-await generated("internal/server/contracts.gen.json", `${JSON.stringify(contracts, null, 2)}\n`)
+const contractJSON = JSON.stringify(contracts, function (_key, value: unknown) {
+  const ref = this === shared ? undefined : references.get(value)
+  return ref ? { $ref: ref } : value
+}, 2)
+await generated("internal/server/contracts.gen.json", `${contractJSON}\n`)
 await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)
 await generatedGo("internal/server/web_limits.gen.go", limitsGo)
 await generatedGo("../desktop/internal/app/console_sdk.gen.go", consoleCompletionsGo())

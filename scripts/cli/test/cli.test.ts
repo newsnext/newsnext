@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import process from "node:process"
 import { fileURLToPath } from "node:url"
+import { actionContracts } from "@newsnext/sdk/actions"
 import { endpointPath, rpcCall, scopedIpcName } from "@newsnext/tooling/daemon/dev/ipc-client"
 import { configFor } from "@newsnext/tooling/daemon/dev/server-config"
 import { ensureDaemon } from "@newsnext/tooling/daemon/dev/server-process"
@@ -86,6 +87,20 @@ async function cli<T = unknown>(root: string, args: string[], options: { cwd?: s
   expect(code).not.toBe(0)
   return stderr as T
 }
+it("publishes standalone built-in Action schemas identical to the SDK", async () => {
+  await fixture(async ({ endpoint }) => {
+    const expected = Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({
+      name,
+      kind,
+      description,
+      inputSchema: params,
+      outputSchema: result,
+    }))
+    // Compare the public JSON, excluding TypeBox's non-JSON type annotations.
+    expect(await rpcCall(endpoint, "actions.list")).toEqual(JSON.parse(JSON.stringify(expected)))
+  })
+})
+
 async function developmentDaemon(root: string) {
   const database = join(root, "data", "newsnext.history.db")
   const name = scopedIpcName(database, root)

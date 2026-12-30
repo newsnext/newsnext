@@ -36,7 +36,7 @@ func TestWidgetIntervalsAndCronSchedule(t *testing.T) {
 	}
 }
 
-func widgetTestServer(t *testing.T, manifest Object) (*Server, string) {
+func widgetTestServer(t testing.TB, manifest Object) (*Server, string) {
 	t.Helper()
 	app := sdkCacheServer(t)
 	root := t.TempDir()
@@ -50,7 +50,7 @@ func widgetTestServer(t *testing.T, manifest Object) (*Server, string) {
 	if err := writePrivate(filepath.Join(directory, "widget.json"), manifest); err != nil {
 		t.Fatal(err)
 	}
-	if err := writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First"}}}); err != nil {
+	if err := writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "First", "url": "/first"}}}); err != nil {
 		t.Fatal(err)
 	}
 	app.widgets = newWidgets(app)
@@ -68,7 +68,7 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 		t.Fatal("Manual-only widget entered background scheduling")
 	}
 	entries := app.widgets.Entries()
-	if len(entries) != 1 || entries[0]["hasView"] != false || entries[0]["hasData"] != true {
+	if len(entries) != 1 || entries[0]["view"] != nil || entries[0]["url"] != nil || entries[0]["hasData"] != true {
 		t.Fatalf("Data-only widget missing from catalog: %v", entries)
 	}
 	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", trigger: "visible"}); err == nil {
@@ -113,7 +113,7 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if err := app.widgets.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if entries := app.widgets.Entries(); len(entries) != 1 || entries[0]["hasData"] != false || entries[0]["hasView"] != true {
+	if entries := app.widgets.Entries(); len(entries) != 1 || entries[0]["hasData"] != false || entries[0]["url"] != "/widgets/example/index.html" {
 		t.Fatalf("View-only catalog: %v", entries)
 	}
 	if _, exists := app.widgets.Entries()[0]["on"]; exists {

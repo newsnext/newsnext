@@ -1,39 +1,20 @@
-import type {
-  FeedDescriptor,
-  FeedMetadata,
-  FeedType,
-} from "./feed.js"
-import type { NewsItem } from "./items.js"
+import type { FeedDescriptor } from "./feed.js"
+import type { feedCollectionSchema, feedLoadResponseSchema } from "../schemas/collection.js"
+import type { SchemaValue } from "../schemas/common.js"
 
-export type LoadedFeedDescriptor = Pick<
-  FeedDescriptor,
-  "id" | "metadata" | "network" | "params" | "source" | "version"
->
+type LoadResponse = SchemaValue<typeof feedLoadResponseSchema>
+type LoadResult = LoadResponse["result"]
 
-export interface FeedEntry {
-  /** One-based order before filtering. A source rank only in a ranking collection. */
-  position: number
-  value: NewsItem
-}
+export type LoadedFeedDescriptor = Pick<FeedDescriptor, keyof LoadResult["feed"]>
 
-export interface FeedCollection {
-  kind: FeedType
-  items: FeedEntry[]
-  /** Number of items hidden by block rules, omitted when none were hidden. */
-  blockedCount?: number
-}
+export type FeedCollection = SchemaValue<typeof feedCollectionSchema>
+/** One-based positions are assigned before filtering. Only rankings imply a source rank. */
+export type FeedEntry = FeedCollection["items"][number]
 
-export interface FeedLoadResult extends FeedCollection {
-  metadata?: FeedMetadata
+export interface FeedLoadResult extends Omit<LoadResult, "feed"> {
   feed: LoadedFeedDescriptor
-  /** Keys inherited from the Feed rather than supplied by the loader. */
-  defaultedFields?: (keyof FeedMetadata)[]
 }
 
-export interface FeedLoadResponse {
-  fetchProtected: boolean
-  fetchedAt: number
-  loadedAt: number
-  params: Record<string, unknown>
+export interface FeedLoadResponse extends Omit<LoadResponse, "result"> {
   result: FeedLoadResult
 }

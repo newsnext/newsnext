@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "bun:test"
 import { actions } from "./actions"
 import { setObservedCards } from "./card-socket"
 import { connectDaemonEvents, daemonCall, daemonEvents, disconnectDaemonEvents, setDaemonBackend } from "./daemon"
+import { socketRead, socketResult } from "./daemon-rpc"
 
 const sockets: TestSocket[] = []
 class TestSocket {
@@ -198,6 +199,26 @@ it("delivers read batches and summaries independently while another card is refr
   socket.receive({ id: socket.call(0).id, result: { cardId: "one", content: null } })
   expect((await pending).content).toBeNull()
   expect(http).not.toHaveBeenCalled()
+})
+
+it("distinguishes batch replies without scanning or copying their rows", () => {
+  const ids = ["one", "two"]
+  const read = socketRead("app.readItems", { feedId: "feed", itemIds: ids })!
+  const summaries = socketRead("app.action", { name: "liveCard.readSummaries", input: { cardIds: ids } })!
+  const rows = ids.map(cardId => ({ cardId, feed: null, inputKey: "", revision: 1, definitionStatus: "pending" as const }))
+  for (const [call, result] of [[read, ids.slice()], [summaries, rows]] as const) {
+    Object.defineProperty(result, 1, { get() {
+      throw new Error("Unexpected batch scan")
+    } })
+    expect(socketResult(call, { id: call.id, result })).toBe(result)
+  }
+})
+
+it("rejects a different card even when the request ID matches", async () => {
+  const socket = openSocket()
+  const pending = actions.liveCard.readSnapshot({ cardId: "one" })
+  socket.receive({ id: socket.call(0).id, result: { cardId: "other", content: null } })
+  await expect(pending).rejects.toThrow("Mismatched LiveCard response")
 })
 
 it("keeps invalid and oversized batches off the socket, and keeps serving other requests", async () => {

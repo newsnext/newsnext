@@ -74,18 +74,20 @@ it("preserves Feed login links in Widget SDK errors", () => {
 
 it("accepts only bounded HTTP(S) preview requests and finite anchor geometry", async () => {
   const { isWidgetPreviewMessage } = await import("./widget-host")
-  const valid = { type: "newsnext.widget.preview", version: 1, action: "enter", url: "https://example.com/a", query: "feed", index: 0, revision: 1000, rect: { x: 5, y: 10, width: 100, height: 20 } }
+  const valid = { type: "newsnext.widget.preview", version: 1, action: "enter", url: "https://example.com/a", path: ["stories", "0"], revision: 1000, rect: { x: 5, y: 10, width: 100, height: 20 } }
   expect(isWidgetPreviewMessage(valid)).toBe(true)
   expect(isWidgetPreviewMessage({ type: valid.type, version: 1, action: "leave" })).toBe(true)
   for (const value of [
     { ...valid, version: 2 },
     { ...valid, url: "javascript:alert(1)" },
-    { ...valid, query: " " },
-    { ...valid, query: "a".repeat(129) },
-    { ...valid, index: -1 },
-    { ...valid, index: 0.5 },
-    { ...valid, index: 10000 },
-    { ...valid, index: NaN },
+    { ...valid, url: "https://" },
+    { ...valid, url: `https://example.com/${"a".repeat(8192)}` },
+    { ...valid, url: "/relative" },
+    { ...valid, path: undefined, index: 0 },
+    { ...valid, path: "stories.0" },
+    { ...valid, path: ["stories", 0] },
+    { ...valid, path: Array.from({ length: 65 }, () => "next") },
+    { ...valid, path: ["x".repeat(8193)] },
     { ...valid, revision: -1 },
     { ...valid, revision: NaN },
     { ...valid, revision: 0.5 },

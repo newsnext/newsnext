@@ -7,44 +7,18 @@
         {
           "anyOf": [
             {
-              "type": "string",
-              "const": "strip_html"
-            },
-            {
-              "type": "string",
-              "const": "normalize_whitespace"
-            },
-            {
-              "type": "string",
-              "const": "first_line"
-            },
-            {
-              "type": "string",
-              "const": "date_to_ms"
-            },
-            {
-              "type": "string",
-              "const": "seconds_to_ms"
-            },
-            {
-              "type": "string",
-              "const": "parse_compact_number"
-            },
-            {
-              "type": "string",
-              "const": "css_url"
-            },
-            {
-              "type": "string",
-              "const": "favicon_url"
-            },
-            {
-              "type": "string",
-              "const": "absolute_url"
-            },
-            {
-              "type": "string",
-              "const": "lowercase"
+              "enum": [
+                "strip_html",
+                "normalize_whitespace",
+                "first_line",
+                "date_to_ms",
+                "seconds_to_ms",
+                "parse_compact_number",
+                "css_url",
+                "favicon_url",
+                "absolute_url",
+                "lowercase"
+              ]
             },
             {
               "type": "object",
@@ -260,44 +234,18 @@
           "items": {
             "anyOf": [
               {
-                "type": "string",
-                "const": "strip_html"
-              },
-              {
-                "type": "string",
-                "const": "normalize_whitespace"
-              },
-              {
-                "type": "string",
-                "const": "first_line"
-              },
-              {
-                "type": "string",
-                "const": "date_to_ms"
-              },
-              {
-                "type": "string",
-                "const": "seconds_to_ms"
-              },
-              {
-                "type": "string",
-                "const": "parse_compact_number"
-              },
-              {
-                "type": "string",
-                "const": "css_url"
-              },
-              {
-                "type": "string",
-                "const": "favicon_url"
-              },
-              {
-                "type": "string",
-                "const": "absolute_url"
-              },
-              {
-                "type": "string",
-                "const": "lowercase"
+                "enum": [
+                  "strip_html",
+                  "normalize_whitespace",
+                  "first_line",
+                  "date_to_ms",
+                  "seconds_to_ms",
+                  "parse_compact_number",
+                  "css_url",
+                  "favicon_url",
+                  "absolute_url",
+                  "lowercase"
+                ]
               },
               {
                 "type": "object",

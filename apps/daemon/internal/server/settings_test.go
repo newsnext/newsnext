@@ -235,8 +235,8 @@ func TestApplicationStreamSkipsOnlyItsOwnCardLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectCard(first, background)
-	expectCard(second, background)
+	expectCard(first, jsonValue(background))
+	expectCard(second, jsonValue(background))
 }
 
 func TestHostedCardLoadStreamPreflight(t *testing.T) {
