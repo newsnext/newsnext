@@ -134,9 +134,10 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
   Web access is off. Keep port editing in native settings.
   Console, Settings and About; Quit. Keep version and update controls in About.
   Status is Starting, Running, Restarting or Stopped; Restart Server stays visible
-  but disabled during startup/restart. Backend failure preserves the tray and
-  last error tooltip until recovery. Closing browser tabs or Settings leaves
-  the tray and daemon running.
+  but disabled during startup/restart. Update status labels and the restart
+  action in place while the menu is open. On macOS, keep the menu open when
+  restarting. Backend failure preserves the tray and last error tooltip until
+  recovery. Closing browser tabs or Settings leaves the tray and daemon running.
   Keep browser status current while all windows are closed. Identify duplicate
   browser installations by a short ID; disconnected entries and read-only
   selection cannot be chosen. Confirm selection through daemon events.

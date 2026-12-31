@@ -34,6 +34,7 @@ type desktopApp struct {
 	settingsWindow    *mygo.Window
 	settings          *nativeSettings
 	tray              *mygo.Tray
+	trayMenu          *mygo.Menu
 	connections       *nativeConnectionsSession
 	settingsSnapshot  *ui.Store[settingsSnapshot]
 	settingsLoaded    *ui.Signal[bool]
@@ -44,7 +45,6 @@ type desktopApp struct {
 	settingsRequested bool
 	settingsTab       string
 	iconColor         string
-	appIconMenuItem   *mygo.MenuItem
 	shutdownDone      chan struct{}
 	resources         string
 	deepLinkScheme    string

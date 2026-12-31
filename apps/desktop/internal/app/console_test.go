@@ -249,7 +249,7 @@ func TestConsoleCompactLayout(t *testing.T) {
 
 func TestConsoleTrayEntry(t *testing.T) {
 	a := newDesktopApp()
-	menu, _ := a.trayMenu()
+	menu := a.buildTrayMenu()
 	count := 0
 	for _, entry := range menu.Items() {
 		if entry.Label == locales.ConsoleTitle() {
@@ -259,7 +259,7 @@ func TestConsoleTrayEntry(t *testing.T) {
 			}
 		}
 	}
-	if count != 1 || len(a.serverMenuItem().Submenu) != 1 {
+	if count != 1 || len(menu.ItemByID("server").Submenu) != 1 {
 		t.Fatal("expected a single top-level console entry")
 	}
 }

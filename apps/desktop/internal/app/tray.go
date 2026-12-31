@@ -11,7 +11,7 @@ import (
 	"newsnext/desktop/internal/app/locales"
 )
 
-func (a *desktopApp) serverMenuItem() *mygo.MenuItem {
+func (a *desktopApp) serverStatus() string {
 	status := locales.BackendStopped()
 	switch a.backendState {
 	case "ready":
@@ -21,10 +21,15 @@ func (a *desktopApp) serverMenuItem() *mygo.MenuItem {
 	case "restarting":
 		status = locales.Restarting()
 	}
-	// This replaces the owned Go server process, including while it is healthy.
+	return locales.ServerStatus(status)
+}
+
+func (a *desktopApp) serverMenuItem() *mygo.MenuItem {
 	restart := item(locales.RestartServer(), "", a.restartBackend)
+	restart.ID = "restart-server"
+	restart.KeepOpen = true
 	restart.Disabled = a.backendBusy()
-	return &mygo.MenuItem{Label: locales.ServerStatus(status), Submenu: []*mygo.MenuItem{restart}}
+	return &mygo.MenuItem{ID: "server", Label: a.serverStatus(), Submenu: []*mygo.MenuItem{restart}}
 }
 
 func (b browserConnections) statusLabel(browser browserConnection) string {
@@ -56,7 +61,7 @@ func (a *desktopApp) browserStatus() string {
 }
 
 func (a *desktopApp) browserMenuItem() *mygo.MenuItem {
-	menu := &mygo.MenuItem{Label: a.browserStatus()}
+	menu := &mygo.MenuItem{ID: "browser", Label: a.browserStatus()}
 	s := a.connections
 	if a.backendState == "ready" && s != nil && s.browserLoaded {
 		for _, browser := range s.browsers.Browsers {
@@ -83,6 +88,13 @@ func (a *desktopApp) browserMenuItem() *mygo.MenuItem {
 		a.showSettings()
 	}))
 	return menu
+}
+
+func (a *desktopApp) webAccessLabel() string {
+	if s := a.connections; a.backendState == "ready" && s != nil && s.webLoaded && s.web.Port > 0 {
+		return locales.WebAccessPort(strconv.Itoa(s.web.Port))
+	}
+	return locales.WebAccess()
 }
 
 func (a *desktopApp) webAccessMenuItem() *mygo.MenuItem {
@@ -127,11 +139,7 @@ func (a *desktopApp) webAccessMenuItem() *mygo.MenuItem {
 	localLink.ToolTip, lanLink.ToolTip = locales.OpenBrowser(), locales.OpenBrowser()
 	localLink.Disabled = !available || !s.web.Enabled || s.webBusy || local == ""
 	lanLink.Disabled = !available || !s.web.Enabled || !s.web.LAN || s.webBusy || lan == ""
-	label := locales.WebAccess()
-	if available && s.web.Port > 0 {
-		label = locales.WebAccessPort(strconv.Itoa(s.web.Port))
-	}
-	menu := &mygo.MenuItem{Label: label, Submenu: []*mygo.MenuItem{allow, localLink, allowLAN, lanLink}}
+	menu := &mygo.MenuItem{ID: "web-access", Label: a.webAccessLabel(), Submenu: []*mygo.MenuItem{allow, localLink, allowLAN, lanLink}}
 	if s != nil && s.webError != "" {
 		menu.Submenu = append(menu.Submenu, &mygo.MenuItem{Label: locales.WebAccessError(s.webError), Disabled: true})
 	}
@@ -146,7 +154,6 @@ func (a *desktopApp) makeTray() {
 	if a.tray != nil || a.instance != nil && !a.instance.owns() {
 		return
 	}
-	a.appIconMenuItem = nil
 	icon := appIcon(a.selectedIconColor()).PNG
 	if runtime.GOOS == "darwin" {
 		var err error
@@ -156,30 +163,36 @@ func (a *desktopApp) makeTray() {
 			return
 		}
 	}
-	menu, tooltip := a.trayMenu()
+	a.trayMenu = a.buildTrayMenu()
 	var err error
-	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: "newsnext", Icon: icon, IconIsTemplate: runtime.GOOS == "darwin", ToolTip: tooltip, Menu: menu})
+	a.tray, err = mygo.NewTray(mygo.TrayOptions{
+		ID: "newsnext", Icon: icon, IconIsTemplate: runtime.GOOS == "darwin",
+		Menu: a.trayMenu, ToolTip: a.trayToolTip(),
+	})
 	if err != nil {
 		a.report(err)
 		return
 	}
 	a.tray.OnClick(a.openMain)
+	// SetMenu builds the next menu. Only item setters update an open menu.
+	a.tray.OnMenuWillOpen(func() {
+		a.trayMenu = a.buildTrayMenu()
+		a.tray.SetMenu(a.trayMenu)
+	})
 }
 
-func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
-	name := mygo.App.Name()
+func (a *desktopApp) buildTrayMenu() *mygo.Menu {
 	header := item(locales.OpenApp(), "", a.openMain)
+	header.ID = "open-app"
 	icon, err := mygo.NewMenuIcon(appIcon(a.selectedIconColor()).PNG, false)
 	header.Icon = icon
-	a.appIconMenuItem = header
 	if err != nil {
 		a.report(err)
 	}
-	server := a.serverMenuItem()
-	items := []*mygo.MenuItem{
+	return mygo.NewMenu([]*mygo.MenuItem{
 		header,
 		mygo.Separator(),
-		server,
+		a.serverMenuItem(),
 		a.browserMenuItem(),
 		a.webAccessMenuItem(),
 		mygo.Separator(),
@@ -187,22 +200,39 @@ func (a *desktopApp) trayMenu() (*mygo.Menu, string) {
 		item(locales.SettingsMenu(), "CmdOrCtrl+,", a.showSettings),
 		item(locales.AboutMenu(), "", a.showAbout),
 		mygo.Separator(),
-		item(locales.QuitMenu(), "CmdOrCtrl+Q", func() { a.quit() }),
-	}
-	tooltip := name + "\n" + server.Label + "\n" + a.browserStatus()
+		item(locales.QuitMenu(), "CmdOrCtrl+Q", a.quit),
+	})
+}
+
+func (a *desktopApp) trayToolTip() string {
+	tooltip := mygo.App.Name() + "\n" + a.trayMenu.ItemByID("server").Label + "\n" + a.trayMenu.ItemByID("browser").Label
 	if a.backendError != "" {
 		tooltip += "\n" + a.backendError
 	}
-	return mygo.NewMenu(items), tooltip
+	return tooltip
+}
+
+func (a *desktopApp) updateTrayStatus() {
+	setLabel := func(id, label string) {
+		if entry := a.trayMenu.ItemByID(id); entry.Label != label {
+			entry.SetLabel(label)
+		}
+	}
+	setLabel("server", a.serverStatus())
+	setLabel("browser", a.browserStatus())
+	setLabel("web-access", a.webAccessLabel())
+	restart := a.trayMenu.ItemByID("restart-server")
+	if busy := a.backendBusy(); restart.Disabled != busy {
+		restart.SetEnabled(!busy)
+	}
 }
 
 func (a *desktopApp) refreshTrayMenu() {
-	if !mygo.App.IsReady() || a.tray == nil {
+	if a.tray == nil {
 		return
 	}
-	menu, tooltip := a.trayMenu()
-	a.tray.SetMenu(menu)
-	a.tray.SetToolTip(tooltip)
+	a.updateTrayStatus()
+	a.tray.SetToolTip(a.trayToolTip())
 }
 
 func (a *desktopApp) refreshTray() {

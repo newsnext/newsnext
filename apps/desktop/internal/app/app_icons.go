@@ -65,12 +65,12 @@ var applyAppIcon = func(a *desktopApp, png []byte) error {
 			return err
 		}
 	}
-	if a.appIconMenuItem != nil {
+	if a.trayMenu != nil {
 		icon, err := mygo.NewMenuIcon(png, false)
 		if err != nil {
 			return err
 		}
-		a.appIconMenuItem.SetIcon(icon)
+		a.trayMenu.ItemByID("open-app").SetIcon(icon)
 	}
 	return nil
 }
