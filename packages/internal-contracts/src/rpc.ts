@@ -17,6 +17,14 @@ const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const browserConnection = object({ browserConnectionId: id })
 export const widgetCreatePresets = ["live-card", "data-only", "custom", "view-only"] as const
+const historyWindow = object({
+  from: timestamp,
+  to: timestamp,
+  boardIds: Type.Optional(strings),
+  cardIds: Type.Optional(strings),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50 })),
+  cursor: Type.Optional(id),
+})
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
 const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_READ_ITEM_BATCH }) })
@@ -40,7 +48,7 @@ export const cardSocketInputSchema = Type.Union([
 ])
 export type CardSocketInput = Static<typeof cardSocketInputSchema>
 type CardContent = NonNullable<LiveCardReadResult["content"]>
-type CardView = LiveCardSummary & {
+type CardView = Omit<LiveCardReadResult, "content"> & {
   content: (Omit<CardContent, "items"> & Partial<Pick<CardContent, "items">>) | null
 }
 export interface WebRPCError {
@@ -98,6 +106,8 @@ export const rpcInputSchemas = {
   "widgets.preview": object({ widgetId: text }),
   "widgets.validate": object({ widgetId: Type.Optional(text) }),
   "widgets.create": object({ widgetId: text, preset: Type.Optional(text), force: Type.Optional(Type.Boolean()) }),
+  "history.collected": historyWindow,
+  "history.changes": historyWindow,
   "history.search": object({
     boardIds: Type.Optional(strings),
     cardIds: Type.Optional(strings),

@@ -10,7 +10,11 @@ change NewsNext data and run Feeds, Widgets and Plugin Actions. Eval has no
 `ctx`, global `fetch` or filesystem access. Read files outside eval and pass
 their content as data.
 
-For recent news, start with `client.history.latest()`. For a specific LiveCard
+For recent news, start with `client.history.latest()`. For all items in a
+[collection window](references/history.md#collected-observations), including
+undated articles, use `client.history.collected({ from, to, boardIds })`.
+For additions, edits and ranking moves, use `client.history.changes`.
+For a specific LiveCard
 or LiveWidget, use `readSnapshot` to read saved data or `load` to refresh it.
 To [load data without adding anything to a Board](references/sdk.md#loading-data),
 pass the definition ID and inputs to `client.feed.load` or `client.widget.load`.
@@ -20,7 +24,7 @@ or [`client.widget.debug`](references/widget-authoring.md#debug-a-widget). Both 
 ```sh
 newsnext eval 'return await client.help()'
 newsnext eval 'return await client.help({ path: "liveCard" })'
-newsnext eval 'return await client.help({ path: "liveCard.configure", schema: true })'
+newsnext eval 'return await client.help({ path: "liveCard.load" })'
 newsnext eval 'return await client.history.latest({ limit: 10 })'
 ```
 
@@ -32,8 +36,9 @@ Use the returned entity’s `id` in named inputs such as `boardId`, `cardId` or
 `liveWidgetId`. Creation and configuration return the entity directly.
 
 Call known methods directly. For an unfamiliar task, discover the relevant
-module, then request one method's example. Ask for schemas only when needed.
-Check the method kind before running examples and resolve IDs with read calls.
+module and look up the exact method. Read `signature` for inputs, `returns`
+for result fields and `errors` for relevant recovery steps. Check `kind` and
+resolve IDs before running `example`. Add `schema: true` for full schemas.
 
 Use `newsnext <command> --help` for options and `newsnext status` / `newsnext doctor`
 for connections. Read local `paths` from `newsnext status --json` or `client.status()`.

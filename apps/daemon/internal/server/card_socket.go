@@ -212,8 +212,8 @@ func (s *Server) callCardSocket(ctx context.Context, input Object, streamID stri
 		Items json.RawMessage `json:"items,omitempty"`
 	}
 	reply.Result = struct {
-		liveCardSummary
+		*liveCardReadResult
 		Content socketContent `json:"content"`
-	}{state.liveCardSummary, socketContent{state.Content, items}}
+	}{state, socketContent{state.Content, items}}
 	return reply
 }

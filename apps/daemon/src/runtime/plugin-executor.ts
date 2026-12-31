@@ -1,4 +1,5 @@
 import type { CallOptions, PluginActionContract, PluginDefinition, PluginHandler } from "@newsnext/sdk"
+import { argumentsHint, exampleInput, resultHint } from "@newsnext/sdk/internal/help"
 import { NewsNextError } from "@newsnext/sdk"
 import { installPluginInvoker, pluginFetch, scriptContext } from "@newsnext/sdk/internal/host"
 
@@ -16,7 +17,7 @@ async function register(module: string, discover = false) {
   const definition: PluginDefinition = (await import(module)).default
   if (typeof definition?.setup !== "function") throw new TypeError("Expected a default Plugin with setup()")
   let registering = true
-  const actions: Array<PluginActionContract & { name: string }> = []
+  const actions: Array<PluginActionContract & { name: string, args: string, example: string, result: string }> = []
   const result = definition.setup({
     registerActions(entries) {
       if (!registering) throw new Error("Plugin registration is closed")
@@ -29,7 +30,15 @@ async function register(module: string, discover = false) {
         handlers.set(name, handler)
         if (discover) {
           const { description = name, inputSchema = { type: "object" }, outputSchema = {} } = handler.contract ?? {}
-          actions.push({ name, description, inputSchema, outputSchema })
+          actions.push({
+            name,
+            description,
+            inputSchema,
+            outputSchema,
+            args: argumentsHint(inputSchema),
+            example: exampleInput(inputSchema),
+            result: resultHint(outputSchema),
+          })
         }
       }
     },

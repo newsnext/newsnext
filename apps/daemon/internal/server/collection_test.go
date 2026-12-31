@@ -465,7 +465,7 @@ func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
 	if _, err := app.database.cache.Exec("UPDATE cache_entries SET value_json=json_set(value_json,'$.load.fetchedAt',?) WHERE namespace='app-feed'", now()-61000); err != nil {
 		t.Fatal(err)
 	}
-	if load, err := app.loadFeed(t.Context(), rssFeedID, params, "", nil); err != nil || !load.FetchProtected {
+	if load, err := app.loadFeed(t.Context(), rssFeedID, params, "", nil); err != nil || !load.Cached {
 		t.Fatalf("Foreground reuse changed: %v", err)
 	}
 	c := newCollector(app)
@@ -489,7 +489,7 @@ func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
 func TestCachedCollectionSchedulesRemainingFreshness(t *testing.T) {
 	p := newPolicy()
 	fetched := now() - 45000
-	p.observe(Load{FetchedAt: fetched, FetchProtected: true})
+	p.observe(Load{FetchedAt: fetched, Cached: true})
 	if p.Next != fetched+60000 {
 		t.Fatal("A cache hit started another full minute of waiting")
 	}

@@ -104,7 +104,7 @@ func TestCardReadsWithOccupiedScriptSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 	load, err := service.loadFeed(ctx, card.FeedID, object(card.Patch["params"]), "", &BrowserLease{})
-	if err != nil || !load.FetchProtected {
+	if err != nil || !load.Cached {
 		t.Fatalf("Cached Feed load waited for a script slot: %v, %s", err, raw(load))
 	}
 	if _, err := database.history.ExecContext(ctx, "DELETE FROM card_snapshots WHERE card_id='card'"); err != nil {

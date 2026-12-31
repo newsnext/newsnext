@@ -140,7 +140,7 @@ function Workbench(props: { widget: LocalWidgetManifest }) {
     const loading = state === "previewLoading"
     const base = { isLoading: loading, isFetching: loading, refetch: async () => {} }
     try {
-      const data = state === "previewExample" ? { data: JSON.parse(draft() ?? "{}"), errors: [], refreshedAt: Date.now() } : undefined
+      const data = state === "previewExample" ? { data: JSON.parse(draft() ?? "{}"), refreshed: false, refreshedAt: Date.now() } : undefined
       return { ...base, data, error: state === "previewError" ? new Error(i18n.t("previewError")) : null }
     } catch (error) {
       return { ...base, data: undefined, error: error as Error }

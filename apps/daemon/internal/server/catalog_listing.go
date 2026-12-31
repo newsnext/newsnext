@@ -11,19 +11,23 @@ import (
 )
 
 // Source and loader descriptors are immutable for the life of a revision.
-func (s *Source) feedDescriptors() []any {
+func (s *Source) descriptor() Object {
+	source := maps.Clone(s.identity)
 	ids := slices.Sorted(maps.Keys(s.Feeds))
 	feeds := make([]any, len(ids))
 	for i, id := range ids {
 		feeds[i] = s.Feeds[id].descriptor
 	}
-	return feeds
+	source["id"], source["feeds"] = s.ID, feeds
+	return source
 }
 
-func (s *Source) descriptor() Object {
-	source := maps.Clone(object(s.identity))
-	source["id"], source["feeds"] = s.ID, s.feedDescriptors()
-	return source
+func feedSummary(feed Object) Object {
+	entry := Object{"id": feed["id"], "source": feed["source"], "version": feed["version"], "metadata": feed["metadata"]}
+	if name, ok := feed["name"]; ok {
+		entry["name"] = name
+	}
+	return entry
 }
 
 func (c *catalog) list(ctx context.Context, name string) (json.RawMessage, error) {
@@ -66,10 +70,15 @@ func (c *catalog) listing(name string) func() (json.RawMessage, error) {
 		slices.SortFunc(sources, func(a, b *Source) int { return strings.Compare(a.ID+":", b.ID+":") })
 		result := []any{}
 		for _, source := range sources {
+			ids := slices.Sorted(maps.Keys(source.Feeds))
 			if name == "source.list" {
-				result = append(result, source.descriptor())
-			} else {
-				result = append(result, source.feedDescriptors()...)
+				entry := maps.Clone(source.identity)
+				entry["id"], entry["feedIds"] = source.ID, ids
+				result = append(result, entry)
+				continue
+			}
+			for _, id := range ids {
+				result = append(result, feedSummary(source.Feeds[id].descriptor))
 			}
 		}
 		return marshal(result)

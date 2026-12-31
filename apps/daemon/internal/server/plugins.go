@@ -169,7 +169,7 @@ func (s *Server) discoverPlugin(ctx context.Context, id string, previous *plugin
 
 func (s *Server) beginPluginAction(ctx context.Context, action *pluginAction, input Object) (script.PluginCall, error) {
 	if err := action.input.Validate(input); err != nil {
-		return script.PluginCall{}, scriptHostError(invalid(err.Error()))
+		return script.PluginCall{}, scriptHostError(invalidInput(err, nil))
 	}
 	owner := action.owner
 	if s.plugins.current.Load().find(action.descriptor.Name) != action || !unchanged(owner.dependencies) {

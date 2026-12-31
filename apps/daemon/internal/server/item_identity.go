@@ -19,6 +19,8 @@ func rawFeedItemKey(item json.RawMessage) string {
 	return feedItemKey(ojson.GetBytesNoCopy(item, "id").Str, ojson.GetBytesNoCopy(item, "url").Str)
 }
 
-func historyIdentityKey(identity Object) string {
-	return canonical([]any{identity["sourceId"], feedItemKey(text(identity["id"]), text(identity["url"]))})
+type historyItemKey struct{ source, item string }
+
+func historyIdentityKey(identity Object) historyItemKey {
+	return historyItemKey{text(identity["sourceId"]), feedItemKey(text(identity["id"]), text(identity["url"]))}
 }

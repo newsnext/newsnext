@@ -5,6 +5,8 @@ import type {
   ActionShape,
 } from "./definition.js"
 
+import { builtinActions, widgetLoaderActions, widgetViewActions } from "./methods.gen.js"
+
 type Domain<Name extends string> = Name extends `${infer Value}.${string}` ? Value : never
 type Verb<Name extends string, SelectedDomain extends string> = Name extends `${SelectedDomain}.${infer Value}`
   ? Value
@@ -28,7 +30,22 @@ export type ActionsClient<Definitions extends readonly ActionShape[], Options = 
 
 export function createActionsClient<Definitions extends readonly ActionShape[], Options = never>(
   execute: (name: string, params: unknown, options?: Options) => Promise<unknown>,
+  scope: "trusted" | "loader" | "view" = "trusted",
 ): ActionsClient<Definitions, Options> {
+  const names = { trusted: builtinActions, loader: widgetLoaderActions, view: widgetViewActions }[scope]
+  const actions: Record<string, Record<string, unknown>> = Object.create(null)
+  for (const name of names) {
+    const dot = name.indexOf(".")
+    const domain = actions[name.slice(0, dot)] ??= Object.create(null)
+    domain[name.slice(dot + 1)] = (value: unknown = {}, options?: Options) => execute(name, value, options)
+  }
+  return actions as ActionsClient<Definitions, Options>
+}
+
+// Installed plugins can change independently of the bundled SDK.
+export function createPluginClient<Options>(
+  execute: (name: string, params: unknown, options?: Options) => Promise<unknown>,
+) {
   const domains = new Map<string, object>()
   return new Proxy({}, {
     get(_target, domainProperty) {
@@ -44,5 +61,5 @@ export function createActionsClient<Definitions extends readonly ActionShape[], 
       domains.set(domainProperty, domain)
       return domain
     },
-  }) as ActionsClient<Definitions, Options>
+  })
 }

@@ -115,8 +115,14 @@ it("CLI operations connect to explicitly started isolated development daemons", 
   const one = join(temporary, "one")
   const two = join(temporary, "two")
   await mkdir(two)
-  await write(join(one, "plugins/greeting/index.ts"), `import { definePlugin } from "@newsnext/sdk"
-    export default definePlugin({setup(ctx){ctx.registerActions({hello: ({name}) => "Hello " + name})}})`)
+  await write(join(one, "plugins/greeting/index.ts"), `import { defineAction, definePlugin, Type } from "@newsnext/sdk/plugin"
+    const hello = defineAction({
+      description: "Greet a reader.",
+      params: Type.Object({ name: Type.String(), loud: Type.Optional(Type.Boolean()) }),
+      result: Type.Object({ greeting: Type.String() }),
+      run({ name, loud }) { return { greeting: "Hello " + name + (loud ? "!" : "") } },
+    })
+    export default definePlugin({ setup(ctx) { ctx.registerActions({ hello }) } })`)
   await write(join(one, "sources/login/source.json"), { title: "Login", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "custom", load: "./loaders.js#loadFeed" } }] })
   await write(join(one, "sources/login/loaders.js"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export async function loadFeed() { throw new FeedLoginRequiredError('https://example.com/login'); }`)
 
@@ -124,15 +130,40 @@ it("CLI operations connect to explicitly started isolated development daemons", 
     await developmentDaemon(one)
     const status = await cli<{ paths: { config: string, sources: string } }>(one, ["status", "--json"])
     expect(status.paths).toMatchObject({ config: one, sources: join(one, "sources"), plugins: join(one, "plugins") })
-    expect(await cli(one, ["eval", "return !!(await client.help({ path: 'plugins.greeting.hello' }))"])).toBe(true)
-    expect(await cli(one, ["eval", "return await client.plugins.greeting.hello({name:'NewsNext'})"])).toBe("Hello NewsNext")
+    const greeting = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'plugins.greeting.hello' })"])
+    expect(greeting).toMatchObject({ signature: "client.plugins[\"greeting\"][\"hello\"]({ name, loud? })", returns: "{ greeting }" })
+    expect(await cli(one, ["eval", greeting.example.replace("<name>", "NewsNext")])).toEqual({ greeting: "Hello NewsNext" })
+    const invalidGreeting = await cli<string>(one, ["eval", "return await client.plugins.greeting.hello({})"], { success: false })
+    expect(invalidGreeting).toContain("missing property 'name'")
+    expect(invalidGreeting).toContain("client.help({ path: \"plugins.greeting.hello\", schema: true })")
     expect(await cli(one, ["eval", "return await client.help({ path: 'plugins.greeting' })"])).toMatchObject([{ name: "plugins.greeting.hello" }])
     expect(status).not.toHaveProperty("workspace")
     expect(status).not.toHaveProperty("localSources")
     expect(await cli(one, ["eval", "return (await client.status()).paths"])).toEqual(status.paths)
     const loginError = await cli(one, ["eval", "try { await client.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
     expect(loginError).toMatchObject({ name: "NewsNextError", code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
-    expect(await cli(one, ["eval", "try { await client.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
+    await cli(one, ["eval", `
+      for (const [module, input, methods, code] of [
+        ["board", { boardId: "gone" }, ["get"], "BOARD_NOT_FOUND"],
+        ["source", { sourceId: "gone" }, ["get"], "SOURCE_NOT_FOUND"],
+        ["feed", { feedId: "login:missing" }, ["get", "load", "debug"], "FEED_NOT_FOUND"],
+        ["liveCard", { cardId: "gone" }, ["get", "load", "readSnapshot"], "LIVE_CARD_NOT_FOUND"],
+        ["widget", { widgetId: "gone" }, ["load", "readSnapshot", "debug"], "WIDGET_NOT_FOUND"],
+        ["liveWidget", { liveWidgetId: "gone" }, ["get", "load", "readSnapshot"], "LIVE_WIDGET_NOT_FOUND"],
+      ]) {
+        for (const method of methods) {
+          const detail = await client.help({ path: module + "." + method })
+          if (!detail.errors?.[code]) throw new Error(detail.name + " help omits " + code)
+          try { await client[module][method](input) }
+          catch (error) {
+            if (error.code === code) continue
+            throw new Error(module + "." + method + " returned " + error.code + " instead of " + code)
+          }
+          throw new Error(module + "." + method + " accepted a missing ID")
+        }
+      }
+      return true
+    `])
     const modules = await cli<string[]>(one, ["eval", "return await client.help()"])
     expect(modules).toContain("board")
     expect(modules).toContain("plugins")
@@ -140,11 +171,25 @@ it("CLI operations connect to explicitly started isolated development daemons", 
     const invalid = await cli<string>(one, ["eval", "return await client.board.update({boardId:'missing'})"], { success: false })
     expect(invalid).toContain("client.help({ path: \"board.update\", schema: true })")
     const help = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'help' })"])
-    expect(await cli(one, ["eval", help.example])).toMatchObject({ name: "liveCard.load" })
+    const detail = await cli(one, ["eval", help.example])
+    expect(detail).toMatchObject({
+      name: "liveCard.load",
+      signature: "client.liveCard.load({ cardId })",
+      returns: expect.stringContaining("items: { position, value }[]"),
+      errors: { LIVE_CARD_NOT_FOUND: expect.stringContaining("liveCard.list") },
+    })
+    expect(detail).not.toHaveProperty("inputSchema")
+    expect(detail).not.toHaveProperty("outputSchema")
     const cache = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'cache.getOrComputeMany' })"])
     expect(await cli(one, ["eval", cache.example])).toEqual({ item: 1 })
     const latest = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'history.latest' })"])
     expect(await cli(one, ["eval", latest.example])).toEqual({ items: [], hasMore: false })
+    const collected = await cli<{ example: string, inputSchema: { required: string[] } }>(one, ["eval", "return await client.help({ path: 'history.collected', schema: true })"])
+    expect(collected.inputSchema.required).toEqual(["from", "to"])
+    expect(await cli(one, ["eval", collected.example])).toEqual({ observations: [], hasMore: false })
+    expect(await cli(one, ["eval", "return Object.keys(client.feed).sort()"])).toEqual(["cancel", "debug", "get", "inspect", "list", "load"])
+    expect(await cli(one, ["eval", "return typeof client.feed.run"])).toBe("undefined")
+    expect(await cli(one, ["eval", "return await client.history.changes({from:0,to:new Date()})"])).toEqual({ changes: [], hasMore: false })
     expect(await cli(one, ["eval", "return await client.history.datasets({cardIds:[]})"])).toEqual([])
     expect(await cli(one, ["eval", "return (await client.help({ path: 'board.list' })).name"])).toBe("board.list")
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
@@ -221,6 +266,52 @@ it("uses the built-in SDK through eval", async () => {
   })
 })
 
+it("directs invalid eval calls to the public SDK method and its inputs", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    await cli(root, ["--ipc-name", basename(endpoint), "eval", `
+      const calls = [
+        ["board.get", () => client.board.get({ id: "x" }), "boardId"],
+        ["board.delete", () => client.board.delete({ boardId: "x" }), "targetBoardId", "deleteContents"],
+        ["history.latest", () => client.history.latest({ boardId: "x" }), "boardId"],
+        ["history.latest", () => client.history.latest({ keyword: "news", searchIn: "fullText" }), "searchIn", "history.search()"],
+        ["history.latest", () => client.history.latest({ cursor: "2" }), "cursor"],
+        ["history.search", () => client.history.search({}), "keyword", "history.latest()"],
+        ["history.search", () => client.history.search({ keyword: "   " }), "keyword"],
+        ["history.get", () => client.history.get({ datasetId: "x", at: 10 }), "observedAt"],
+        ["history.compare", () => client.history.compare({ datasetId: "x", before: 10, after: 1 }), "before must not exceed after"],
+        ["history.changes", () => client.history.changes({ from: "yesterday", to: Date.now() }), "from"],
+        ["history.collected", () => client.history.collected({ from: 2, to: 1 }), "from must not exceed to"],
+        ["history.datasets", () => client.history.datasets({ boardIds: [] }), "boardIds"],
+        ["history.datasets", () => client.history.datasets({ limit: 1 }), "limit", "history.datasetPage()"],
+        ["history.observations", () => client.history.observations(), "Expected an object"],
+        ["history.observations", () => client.history.observations({ datasetId: "x", type: "get" }), "type"],
+        ["history.export", () => client.history.export({}).next(), "datasetId"],
+        ["history.export", () => client.history.export({ datasetId: "x", limit: 1 }).next(), "limit", "history.observations()"],
+        ["history.export", () => client.history.export({ datasetId: "x", from: 2, to: 1 }).next(), "from must not exceed to"],
+        ["cache.getOrComputeMany", () => client.cache.getOrComputeMany({ keys: ["x"], compute: async () => ({}) }), "namespace"],
+        ["cache.getOrComputeMany", () => client.cache.getOrComputeMany({ namespace: "test", keys: ["x"] }), "compute"],
+        ["cache.getOrComputeMany", () => client.cache.getOrComputeMany({ namespace: "test", keys: ["x"], ttl: 100, compute: async () => ({}) }), "ttl"],
+      ]
+      for (const [path, call, ...details] of calls) {
+        try { await call() }
+        catch (error) {
+          const hint = 'client.help({ path: "' + path + '", schema: true })'
+          if (error.code !== "INVALID_PARAMS" || !error.message.endsWith(hint)
+            || error.message.split("client.help").length !== 2 || error.message.includes("history.query")
+            || error.message.includes("urn:newsnext") || !details.every(detail => error.message.includes(detail))) {
+            throw new Error(path + " returned " + error.code + " " + error.message)
+          }
+          const help = await client.help({ path, schema: true })
+          if (!help?.inputSchema) throw new Error("Cannot look up " + path)
+          continue
+        }
+        throw new Error(path + " accepted invalid input")
+      }
+      return true
+    `])
+  })
+})
+
 it("debugs and inspects a temporary Source without installing it or replacing a matching Feed", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "newsnext preview-"))
   onTestFinished(() => rm(temporary, { recursive: true, force: true }))
@@ -255,6 +346,59 @@ it("debugs and inspects a temporary Source without installing it or replacing a 
       const saved = await client.feed.debug({ feedId: "example:latest" })
       return [local.items[0].title, saved.items[0].title]
     `)).toEqual([["Edited"], ["Installed"]])
+  })
+})
+
+it("builds a Board digest and compares rankings across collections through eval", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    const run = (script: string) => cli(root, ["--ipc-name", basename(endpoint), "eval", script])
+    const directory = join(root, "sources/desk")
+    await write(join(directory, "source.json"), {
+      title: "Desk",
+      color: "blue",
+      feeds: [{ id: "hot", network: [], metadata: { type: "ranking" }, loader: { type: "custom", load: "./data.js#load" } }],
+    })
+    const publish = async (titles: string[]) => {
+      const items = titles.map(title => ({ id: title, title, url: `https://example.org/${title}`, publishedAt: title === "Alpha" ? 1700000000000 : undefined }))
+      await write(join(directory, "data.js"), `export function load() { return { items: ${JSON.stringify(items)} } }`)
+      await rpcCall(endpoint, "catalog.reload")
+    }
+    await publish(["Alpha", "Beta", "Gamma"])
+    expect(await run(`
+      const [feed] = await client.feed.list()
+      const board = await client.board.create({
+        name: "Daily",
+        autoCollection: { enabled: false, intervalMs: 60000 },
+        liveCards: [{ feedId: feed.id }],
+      })
+      return (await client.liveCard.load({ cardId: board.nowLayer.liveCards[0].id })).refreshed
+    `)).toBe(true)
+    await publish(["Beta", "Alpha", "Delta"])
+    expect(await run(`
+      const board = (await client.board.list()).find(b => b.name === "Daily")
+      await client.liveCard.load({ cardId: board.cardIds[0] })
+      const query = { boardIds: [board.id], from: 0, to: Date.now() }
+      const published = await client.history.latest(query)
+      const first = await client.history.collected({ ...query, limit: 1 })
+      const second = await client.history.collected({ ...query, limit: 1, cursor: first.nextCursor })
+      const [diff] = (await client.history.changes(query)).changes
+      const title = item => item.value.title[0]
+      return {
+        published: published.items.map(title),
+        digest: [...first.observations, ...second.observations].map(row => row.items.map(title)),
+        hasMore: [first.hasMore, second.hasMore],
+        added: diff.added.map(title),
+        missing: diff.missing.map(title),
+        moved: diff.moved.map(item => [item.beforePosition, item.afterPosition]).sort(),
+      }
+    `)).toEqual({
+      published: ["Alpha"],
+      digest: [["Beta", "Alpha", "Delta"], ["Alpha", "Beta", "Gamma"]],
+      hasMore: [true, false],
+      added: ["Delta"],
+      missing: ["Gamma"],
+      moved: [[1, 2], [2, 1]],
+    })
   })
 })
 
@@ -369,6 +513,7 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
       await liveWidget.configure({ liveWidgetId, params: { count: 4 } })
       const afterEdit = await liveWidget.readSnapshot(placement)
       const edited = await liveWidget.load({ ...placement, trigger: "visible" })
+      const reused = await liveWidget.load({ ...placement, trigger: "visible" })
       const { id: other } = await board.create({ name: "Empty" })
       const saved = await liveWidget.move({ liveWidgetId, targetBoardId: other })
       const afterMove = await liveWidget.readSnapshot(placement)
@@ -376,6 +521,7 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
       return {
         debug: [debug.data.count, debug.data.trigger, debug.execution.cardIds[0] === cardId, debug.fetches],
         before, afterEdit, afterMove, title: saved.metadata.title, owner: saved.boardId === other,
+        refreshed: [first.refreshed, matching?.refreshed, edited.refreshed, reused.refreshed, moved.refreshed],
         matches: first.refreshedAt === matching?.refreshedAt && first.data.cards[0] === cardId,
         first: first.data.count, trigger: first.data.trigger, edited: edited.data.count,
         visible: edited.data.trigger, moved: moved.data,
@@ -386,6 +532,7 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
       before: null,
       afterEdit: null,
       afterMove: null,
+      refreshed: [true, false, true, false, true],
       matches: true,
       title: "Today",
       owner: true,

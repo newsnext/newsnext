@@ -150,7 +150,7 @@ func TestHistorySearchAndExport(t *testing.T) {
 	if err != nil || object(result)["stdout"] != "251\n" {
 		t.Fatalf("Embedded SDK export: %s %v", raw(result), err)
 	}
-	search, err := app.database.search(ctx, []scopedCard{{"a", Card{FeedID: "test:feed", HistoryScopeID: "daemon", Patch: Object{}}}}, Object{"keyword": "新闻", "limit": 500, "descending": true}, nil)
+	search, err := app.database.search(ctx, []scopedCard{{"a", Card{FeedID: "test:feed", HistoryScopeID: "daemon", Patch: Object{}}}}, Object{"keyword": "新闻", "limit": 500}, nil)
 	if err != nil || len(array(search["items"])) != 251 {
 		t.Fatalf("Search: %v %s", err, raw(search))
 	}
@@ -437,7 +437,7 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	same, err := app.widgets.execute(context.Background(), widgetDataRequest{widgetID: "example", trigger: "visible"})
-	if err != nil || canonical(first) != canonical(same) {
+	if err != nil || !matchesWidgetSnapshot(first, same) {
 		t.Fatalf("Widget protection changed result: %v %s %s", err, raw(first), raw(same))
 	}
 	for _, method := range []string{"widget.readSnapshot", "widget.load"} {

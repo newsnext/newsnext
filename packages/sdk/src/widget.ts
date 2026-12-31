@@ -7,7 +7,7 @@ import { NewsNextError } from "./client/protocol.js"
 import { streamMessages } from "./client/transports/message.js"
 
 export { NewsNextError } from "./client/protocol.js"
-export type { HelpQuery, MethodHelp, CallOptions, CompareQuery, Comparison, Completeness, Dataset, DatasetPage, DatasetQuery, HistoryLatestQuery, HistorySearchItem, HistorySearchPage, HistorySearchQuery, HistoryTime, ItemIdentity, JsonObject, JsonValue, Observation, ObservationGetQuery, ObservationPage, ObservationQuery, ObservationResult, ObservationSummary, ObservedItem, WidgetDataResult, WidgetSnapshotResult } from "./client/types.js"
+export type { HelpQuery, MethodHelp, MethodSummary, CallOptions, ChangesPage, HistoryChange, CollectedPage, CollectedObservation, HistoryWindowQuery, CompareQuery, Comparison, Completeness, Dataset, DatasetPage, DatasetQuery, HistoryLatestQuery, HistorySearchItem, HistorySearchPage, HistorySearchQuery, HistoryTime, ItemIdentity, JsonObject, JsonValue, Observation, ObservationGetQuery, ObservationPage, ObservationQuery, ObservationResult, ObservationSummary, ObservedItem, WidgetDataResult, WidgetSnapshotResult } from "./client/types.js"
 export { createFetch } from "./fetch.js"
 
 export type ActionName = typeof widgetClientActions[number]["name"]
@@ -32,10 +32,10 @@ export class NewsNextClient {
   }
 
   constructor(options: CallOptions = {}) {
-    const client = new BaseClient(options, stream)
+    const client = new BaseClient(options, stream, "view")
     const { export: _export, ...history } = client.history
     this.history = history
-    this.help = client.help.bind(client)
+    this.help = client.help
     this.board = client.board
     this.liveCard = client.liveCard
     this.liveWidget = client.liveWidget

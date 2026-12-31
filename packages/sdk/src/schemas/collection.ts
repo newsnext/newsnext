@@ -57,8 +57,10 @@ export const feedCollectionSchema = strictObject({
   blockedCount: Type.Optional(positiveInteger),
 })
 
+export const refreshed = Type.Boolean({ description: "True for a new or shared in-flight execution. False for saved results and snapshot reads." })
+
 export const feedLoadResponseSchema = strictObject({
-  fetchProtected: Type.Boolean(),
+  refreshed,
   fetchedAt: Type.Number(),
   loadedAt: Type.Number(),
   params,
@@ -81,6 +83,7 @@ export const liveCardSummarySchema = strictObject({
 
 export const liveCardReadResultSchema = strictObject({
   ...liveCardSummarySchema.properties,
+  refreshed,
   content: Type.Union([strictObject({
     ...feedCollectionSchema.properties,
     params,

@@ -85,9 +85,10 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   on demand for pasted samples and retained results from a different query.
   Preserve the cached array order when sorting a timeline.
 - A failed scheduled or data-change run also publishes `widget.changed`. Retain
-  `WIDGET_REFRESH_FAILED` until the next success. Show the failure alongside
-  saved content and offer manual refresh. Without a saved result, return the
-  error from the snapshot read.
+  the saved data and `refreshedAt`. Include `refreshError: "WIDGET_REFRESH_FAILED"`
+  on snapshot reads until the next success. Show the failure alongside saved
+  content and offer manual refresh. Without a saved result, throw that code
+  from the snapshot read.
 
 ## Sandbox and state
 

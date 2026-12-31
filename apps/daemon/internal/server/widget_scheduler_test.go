@@ -372,13 +372,33 @@ func TestWidgetCronBoundariesAndTimezones(t *testing.T) {
 	}
 }
 
+func TestWidgetBackgroundFailureWithoutSnapshot(t *testing.T) {
+	app, directory := widgetTestServer(t, dataWidget(Object{"schedule": []any{Object{"cron": "0 * * * *", "timezone": "UTC"}}}))
+	read := func() (any, error) {
+		return app.dispatch(t.Context(), "widget.readSnapshot", Object{"widgetId": "example"})
+	}
+	if result, err := read(); err != nil || result != nil {
+		t.Fatalf("expected no saved result, got %v %v", result, err)
+	}
+	if err := writePrivate(filepath.Join(directory, "data.json"), Object{"items": "invalid"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", trigger: "schedule"}); err == nil {
+		t.Fatal("invalid data succeeded")
+	}
+	if _, err := read(); err == nil || errorValue(err).Code != "WIDGET_REFRESH_FAILED" {
+		t.Fatalf("missing background failure: %v", err)
+	}
+}
+
 func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 	app, directory := widgetTestServer(t, dataWidget(Object{"schedule": []any{Object{"cron": "0 * * * *", "timezone": "UTC"}}}))
 	run := func(snapshot bool, trigger string) (any, error) {
 		return app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: snapshot, trigger: trigger})
 	}
-	if _, err := run(false, "manual"); err != nil {
-		t.Fatal(err)
+	first, err := run(false, "manual")
+	if err != nil || object(first)["refreshed"] != true {
+		t.Fatalf("expected a fresh result: %v %v", first, err)
 	}
 	events, unsubscribe := app.events.subscribe()
 	defer unsubscribe()
@@ -402,18 +422,21 @@ func TestWidgetBackgroundFailureRetainsSnapshotUntilRecovery(t *testing.T) {
 	}
 	checkUpdate()
 	saved, err := run(true, "")
-	if err != nil || !strings.Contains(string(raw(saved)), "First") || canonical(object(saved)["errors"]) != `["WIDGET_REFRESH_FAILED"]` {
+	want := clone(object(first))
+	want["refreshed"], want["refreshError"] = false, "WIDGET_REFRESH_FAILED"
+	if err != nil || canonical(saved) != canonical(want) {
 		t.Fatalf("missing retained content or failure status: %s %v", raw(saved), err)
 	}
 	if err := writePrivate(path, Object{"items": []any{Object{"title": "Recovered"}}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := run(false, "manual"); err != nil {
-		t.Fatal(err)
+	recovered, err := run(false, "manual")
+	if err != nil || object(recovered)["refreshError"] != nil || !strings.Contains(string(raw(recovered)), "Recovered") {
+		t.Fatalf("manual refresh did not recover: %s %v", raw(recovered), err)
 	}
 	checkUpdate()
 	saved, err = run(true, "")
-	if err != nil || !strings.Contains(string(raw(saved)), "Recovered") || len(array(object(saved)["errors"])) != 0 {
+	if err != nil || !matchesWidgetSnapshot(recovered, saved) {
 		t.Fatalf("failure was not cleared: %s %v", raw(saved), err)
 	}
 }

@@ -58,7 +58,9 @@ return await words.count({ text: "Hello world" })
 Call `client.plugins[id][method](input)` for dynamic names. Discover Plugins
 with `client.help({ path: "plugins" })` and list their methods with `client.help({ path: "plugins.words" })`.
 For an optional dependency, check `await client.help({ path: "plugins.words.count" })`.
-Use `client.help({ path: "plugins.words.count", schema: true })` to inspect its schemas.
+Exact help derives `signature`, `example` and `returns` from the registered
+contract. An undeclared result appears as `JSON`. Use
+`client.help({ path: "plugins.words.count", schema: true })` to inspect the schemas.
 Method properties are created on demand even when the Plugin is missing.
 
 In TypeScript, use the same object for registration and client types. Include the

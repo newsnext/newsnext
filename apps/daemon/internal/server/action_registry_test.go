@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -41,14 +42,25 @@ func TestActionRegistry(t *testing.T) {
 		}
 	})
 	t.Run("widget loader", func(t *testing.T) {
+		loaderCtx := context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
+		for _, name := range []string{"status", "board.create", "feed.debug", "widget.load", "liveWidget.load"} {
+			err := app.SDK(loaderCtx, Object{"version": 1, "method": name}, func(any) error { return nil })
+			if err == nil || errorValue(err).Code != "FORBIDDEN" {
+				t.Fatalf("Loader access to %s: %v", name, err)
+			}
+		}
 		wd := filepath.Join(app.Config.Widgets, "probe")
 		write(filepath.Join(wd, "data.js"), `export async function load(_, {client}) {
   if (!await client.help({ path: "feed.load" })) throw new Error("Missing feed.load")
   for (const name of ["board.create", "feed.debug", "widget.debug", "feed.inspect", "feed.cancel", "liveWidget.readSnapshot", "liveWidget.load"]) {
     if (await client.help({ path: name })) throw new Error("Denied Action visible: "+name)
     const [group, method] = name.split(".")
-    try { await client[group][method](); throw new Error("Unexpected permission: "+name) }
-    catch(e) { if (e.code !== "FORBIDDEN") throw e }
+    if (client[group][method] !== undefined) throw new Error("Denied method present: "+name)
+  }
+  if ("status" in client || "load" in client.widget) throw new Error("Unexpected method")
+  for (const group of ["board","feed","source","liveCard","liveWidget","widget","history","cache"]) {
+    const names = (await client.help({path:group})).map(m => m.name.split(".")[1]).sort()
+    if (String(Object.keys(client[group]).sort()) !== String(names)) throw new Error("Wrong methods: "+group)
   }
   return {value:42}
 }`)
@@ -93,10 +105,45 @@ func TestSDKHelp(t *testing.T) {
 			t.Fatal(m)
 		}
 	}
+	for _, name := range []string{"history.latest", "history.search", "history.datasets", "history.collected", "history.changes", "cache.getOrComputeMany"} {
+		detail := object(s.methodHelp(trustedActions, name, true))
+		schema := object(detail["inputSchema"])
+		fields := object(schema["properties"])
+		if fields == nil || fields["type"] != nil || detail["outputSchema"] != nil {
+			t.Fatal(name, detail)
+		}
+		switch name {
+		case "history.collected", "history.changes":
+			if !slices.Equal(stringArray(schema["required"]), []string{"from", "to"}) || fields["boardIds"] == nil || fields["cursor"] == nil {
+				t.Fatal(schema)
+			}
+		case "history.latest":
+			if fields["searchIn"] != nil || fields["keyword"] == nil {
+				t.Fatal(schema)
+			}
+		case "history.search":
+			if !slices.Contains(stringArray(schema["required"]), "keyword") {
+				t.Fatal(schema)
+			}
+		case "history.datasets":
+			if fields["limit"] != nil || fields["cursor"] != nil {
+				t.Fatal(schema)
+			}
+		case "cache.getOrComputeMany":
+			if fields["compute"] == nil || fields["entries"] != nil {
+				t.Fatal(schema)
+			}
+		}
+	}
 	for _, method := range contracts.SDK {
 		detail := object(help("client." + method.Name))
-		if len(detail) != 5 || text(detail["signature"]) == "" || text(detail["example"]) == "" || text(detail["description"]) == "" || text(detail["kind"]) == "" {
+		if detail["inputSchema"] != nil || detail["outputSchema"] != nil || detail["name"] != method.Name {
 			t.Fatal(method.Name, detail)
+		}
+		for _, field := range []string{"kind", "description", "signature", "returns", "example"} {
+			if text(detail[field]) == "" {
+				t.Fatalf("%s missing %s", method.Name, field)
+			}
 		}
 		if builtinMethods[method.Name] == nil {
 			continue
@@ -109,6 +156,25 @@ func TestSDKHelp(t *testing.T) {
 		}
 		if _, err := validateRequest(method.Name, input); err != nil {
 			t.Fatal(method.Name, err)
+		}
+	}
+	for _, test := range []struct{ name, fields, code string }{
+		{"feed.load", "items: { position, value }[]", "FEED_LOGIN_REQUIRED"},
+		{"liveCard.load", "content: {", "LIVE_CARD_NOT_FOUND"},
+		{"liveWidget.readSnapshot", " | null", "WIDGET_REFRESH_FAILED"},
+		{"history.latest", "items: { cardId, feedId, metadata, value }[]", "INVALID_PARAMS"},
+		{"history.changes", "added, missing, moved, updated", "INVALID_PARAMS"},
+		{"history.export", "AsyncGenerator<", "DATASET_NOT_FOUND"},
+	} {
+		detail := jsonValue(help(test.name))
+		if !strings.Contains(text(detail["returns"]), test.fields) || text(object(detail["errors"])[test.code]) == "" {
+			t.Fatal(test.name, detail)
+		}
+		full := jsonValue(s.methodHelp(trustedActions, test.name, true))
+		delete(full, "inputSchema")
+		delete(full, "outputSchema")
+		if canonical(detail) != canonical(full) {
+			t.Fatal("Schemas changed the method help", test.name)
 		}
 	}
 	for _, name := range []string{"feed.debug", "feed.load", "liveCard.load", "widget.debug", "widget.load", "liveWidget.load"} {

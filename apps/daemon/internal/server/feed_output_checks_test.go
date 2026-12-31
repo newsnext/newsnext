@@ -13,7 +13,7 @@ import (
 
 func liveCardOutputFixture() Object {
 	return Object{
-		"id": "card", "inputKey": "", "revision": int64(1), "definitionStatus": "available",
+		"id": "card", "inputKey": "", "revision": int64(1), "refreshed": false, "definitionStatus": "available",
 		"feed":     Object{"id": "example:feed", "source": Object{"title": "Example", "color": "slate"}, "version": float64(2)},
 		"metadata": Object{"title": []any{"Example", Object{"name": "Alice"}}},
 		"content": Object{
@@ -77,6 +77,7 @@ func TestLiveCardOutputParity(t *testing.T) {
 	summary := liveCardOutputFixture()
 	check(name, []any{summary}, false)
 	delete(summary, "content")
+	delete(summary, "refreshed")
 	check(name, []any{summary}, true)
 	check(name, []any{}, true)
 	check(name, []any(nil), false)
@@ -167,7 +168,7 @@ func TestFeedLoadOutputParity(t *testing.T) {
 		check(false)
 	}
 	delete(body, "defaultedFields")
-	result["fetchProtected"] = 1
+	result["refreshed"] = 1
 	check(false)
 }
 
@@ -217,7 +218,7 @@ func TestFeedLoadCacheBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		response, ok := result.(*feedLoadResponse)
-		if !ok || response.FetchProtected != cached || len(response.Content.Items) != 1 {
+		if !ok || response.Refreshed == cached || len(response.Content.Items) != 1 {
 			t.Fatalf("unexpected Feed response: %s", raw(result))
 		}
 		if err := validateOutput("feed.load", jsonValue(result)); err != nil {
@@ -257,16 +258,17 @@ func TestDirectSchemaOutputParity(t *testing.T) {
 	}
 	for _, name := range []string{"liveWidget.load", "liveWidget.readSnapshot"} {
 		assertOutputParity(t, name, nil, name == "liveWidget.readSnapshot")
-		result := newsOutput{}.widget(Object{}, nil, []any{}, now())
+		result := newsOutput{}.widget(Object{}, nil, false, now())
 		assertOutputParity(t, name, result, true)
 		delete(result, "data")
 		assertOutputParity(t, name, result, false)
 		result["data"] = json.RawMessage(`{"title":"Example"}`)
 		assertOutputParity(t, name, result, true)
 		result["data"] = []any{Object{"title": "Example"}}
-		result["errors"] = []any(nil)
+		result["refreshError"] = "failed"
 		assertOutputParity(t, name, result, false)
-		result["errors"] = []any{}
+		result["refreshError"] = "WIDGET_REFRESH_FAILED"
+		assertOutputParity(t, name, result, true)
 		result["blockedCount"] = 0
 		assertOutputParity(t, name, result, false)
 	}
@@ -319,7 +321,7 @@ func BenchmarkActionOutput(b *testing.B) {
 							if err := validateCachedFeed(b.Context(), current.Result); err != nil {
 								b.Fatal(err)
 							}
-							current.FetchProtected = true
+							current.Cached = true
 						}
 						if _, err := server.outputFeed(current, nil); err != nil {
 							b.Fatal(err)

@@ -178,6 +178,15 @@ func TestWidgetFileQueryLimit(t *testing.T) {
 	}
 }
 
+func matchesWidgetSnapshot(loaded, saved any) bool {
+	if object(loaded)["refreshed"] != true {
+		return false
+	}
+	want := clone(object(loaded))
+	want["refreshed"] = false
+	return canonical(saved) == canonical(want)
+}
+
 // Check the same output contract on refresh, cache reuse and damaged storage.
 func checkWidgetSnapshot(t *testing.T, app *Server, dir string) any {
 	t.Helper()
@@ -195,7 +204,7 @@ func checkWidgetSnapshot(t *testing.T, app *Server, dir string) any {
 	if _, err := run(false); err == nil || !strings.Contains(err.Error(), field) {
 		t.Fatalf("Invalid refresh passed validation: %v", err)
 	}
-	if saved, err := run(true); err != nil || canonical(saved) != canonical(first) {
+	if saved, err := run(true); err != nil || !matchesWidgetSnapshot(first, saved) {
 		t.Fatalf("Invalid refresh replaced the snapshot: %s %v", raw(saved), err)
 	}
 	items := "$.feed.items"
@@ -295,7 +304,7 @@ func TestWidgetScriptPassThroughSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true})
-	if err != nil || canonical(saved) != canonical(result) {
+	if err != nil || !matchesWidgetSnapshot(result, saved) {
 		t.Fatalf("Snapshot changed the custom output: %v, %s", err, raw(saved))
 	}
 	data := object(object(saved)["data"])

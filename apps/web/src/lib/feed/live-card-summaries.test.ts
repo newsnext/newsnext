@@ -20,13 +20,14 @@ function state(card: StoredCard, loadedAt: number, title = "Loaded", available =
     inputKey: getLiveCardInputKey(card),
     revision,
     metadata: { title: [title] },
+    refreshed: false,
     definitionStatus: available ? "available" : "missing",
     feed: { id: card.feedId, version: 1, source: card.source },
     content: { params: card.patch.params ?? {}, fetchedAt: loadedAt, feedVersion: 1, kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }] },
   }
 }
 function summary(card: StoredCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardSummary {
-  const { content: _content, ...view } = state(card, loadedAt, title, available, revision)
+  const { content: _content, refreshed: _refreshed, ...view } = state(card, loadedAt, title, available, revision)
   return view
 }
 

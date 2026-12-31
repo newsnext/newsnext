@@ -94,13 +94,17 @@ const LiveWidgetResult = Type.Unsafe<LiveWidget>(strictObject({
   widgetId: Identifier,
 }))
 
-const BoardResult = Type.Unsafe<Board>(strictObject({
-  autoCollection: Type.Optional(BoardAutoCollectionSchema),
-  color: stringEnum(COLORS),
-  createdAt: Type.Number(),
-  layer: stringEnum(["now", "next"] as const),
+const BoardFields = {
   id: Identifier,
   name: Identifier,
+  color: stringEnum(COLORS),
+  layer: stringEnum(["now", "next"] as const),
+}
+
+const BoardResult = Type.Unsafe<Board>(strictObject({
+  ...BoardFields,
+  autoCollection: Type.Optional(BoardAutoCollectionSchema),
+  createdAt: Type.Number(),
   nowLayer: strictObject({
     liveCards: Type.Array(LiveCardResult),
   }),
@@ -112,7 +116,7 @@ const BoardResult = Type.Unsafe<Board>(strictObject({
 const boardCreateAction = defineActionContract({
   name: "board.create",
   kind: "mutation",
-  description: "Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query.",
+  description: "Create a Board with optional LiveCards in input order.",
   params: strictObject({
     ...BoardConfigurationFields,
     liveCards: Type.Optional(Type.Array(LiveCardCreationParams)),
@@ -124,7 +128,7 @@ const boardCreateAction = defineActionContract({
 const boardImportOpmlAction = defineActionContract({
   name: "board.importOpml",
   kind: "mutation",
-  description: "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Uses the built-in rss:feed Feed. Returns the created Board.",
+  description: "Import OPML into a new Board of RSS LiveCards. Duplicate feed URLs are skipped.",
   params: strictObject({ xml: Type.String({ minLength: 1 }) }),
   result: BoardResult,
 })
@@ -155,7 +159,7 @@ const BoardDeleteParams = Type.Unsafe<BoardDeleteInput>(Type.Union([
 const boardDeleteAction = defineActionContract({
   name: "board.delete",
   kind: "mutation",
-  description: "Delete a Board. Pass deleteContents: true to remove all LiveCards and LiveWidgets, or targetBoardId to transfer both.",
+  description: "Delete a Board by boardId. Pass targetBoardId to transfer its cards and Widgets or deleteContents: true to remove them all.",
   params: BoardDeleteParams,
   result: EmptyObject,
 })
@@ -163,7 +167,7 @@ const boardDeleteAction = defineActionContract({
 const liveCardSetOrderAction = defineActionContract({
   name: "liveCard.setOrder",
   kind: "mutation",
-  description: "Set the complete manual LiveCard order for a Board's Now Layer. Returns the ordered cards so callers can verify without a follow-up query.",
+  description: "Set the manual order of all LiveCards on a Board. Include every card ID once.",
   params: strictObject({
     boardId: BoardIdParam,
     cardIds: Type.Array(CardIdParam, { description: "Every LiveCard in the Board exactly once, in display order." }),
@@ -174,7 +178,7 @@ const liveCardSetOrderAction = defineActionContract({
 const liveCardReorderAction = defineActionContract({
   name: "liveCard.reorder",
   kind: "mutation",
-  description: "Move one card before another card in the same Board, or to the end with beforeId: null. Applies to the current order and preserves the order of other cards.",
+  description: "Move one LiveCard within a Board. Set beforeId to null to move it to the end.",
   params: strictObject({
     boardId: BoardIdParam,
     cardId: CardIdParam,
@@ -186,7 +190,7 @@ const liveCardReorderAction = defineActionContract({
 const liveWidgetReorderAction = defineActionContract({
   name: "liveWidget.reorder",
   kind: "mutation",
-  description: "Move one Widget before another placement in the same Board, or to the end with beforeId: null. Preserves other placements' order and sizes.",
+  description: "Move one LiveWidget within a Board. Set beforeId to null to move it to the end.",
   params: strictObject({
     boardId: BoardIdParam,
     liveWidgetId: LiveWidgetIdParam,
@@ -198,7 +202,7 @@ const liveWidgetReorderAction = defineActionContract({
 const liveWidgetCreateAction = defineActionContract({
   name: "liveWidget.create",
   kind: "mutation",
-  description: "Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query.",
+  description: "Add a Widget to the start of the Board's Next Layer. Width and height each default to 2.",
   params: strictObject({
     boardId: BoardIdParam,
     browserConnectionId: Type.Optional(Identifier),
@@ -220,7 +224,7 @@ const liveWidgetListAction = defineActionContract({
 const liveWidgetMoveAction = defineActionContract({
   name: "liveWidget.move",
   kind: "mutation",
-  description: "Move a Widget placement to another Board while preserving its settings and size. Returns the moved placement (with its new Board ID).",
+  description: "Move a LiveWidget to another Board, keeping its settings and size.",
   params: strictObject({ targetBoardId: TargetBoardIdParam, liveWidgetId: LiveWidgetIdParam }),
   result: LiveWidgetResult,
 })
@@ -283,7 +287,7 @@ const liveWidgetGetAction = defineActionContract({
 const liveCardMoveAction = defineActionContract({
   name: "liveCard.move",
   kind: "mutation",
-  description: "Move an existing LiveCard to a Board. Returns the moved LiveCard.",
+  description: "Move a LiveCard to another Board.",
   params: strictObject({
     targetBoardId: TargetBoardIdParam,
     cardId: CardIdParam,
@@ -294,7 +298,7 @@ const liveCardMoveAction = defineActionContract({
 const liveCardCreateAction = defineActionContract({
   name: "liveCard.create",
   kind: "mutation",
-  description: "Create a configured LiveCard in one Board. Use params and metadata for overrides. Use defaultMetadata for Feed defaults from Radar or OPML. Returns the created LiveCard.",
+  description: "Add a LiveCard with optional params and metadata overrides. Use defaultMetadata for Radar or OPML defaults.",
   params: strictObject({
     boardId: BoardIdParam,
     ...LiveCardCreationParams.properties,
@@ -326,7 +330,7 @@ const liveCardDeleteAction = defineActionContract({
 const sourceListAction = defineActionContract({
   name: "source.list",
   kind: "query",
-  description: "List Sources with their available Feeds.",
+  description: "List Source identities and qualified feedIds. Use source.get for full Feed definitions.",
   params: EmptyObject,
   result: sourceListSchema,
 })
@@ -342,7 +346,7 @@ const sourceGetAction = defineActionContract({
 const feedListAction = defineActionContract({
   name: "feed.list",
   kind: "query",
-  description: "List Feeds available for creating or resolving LiveCards.",
+  description: "List Feed IDs, names, versions, Sources and metadata. Use feed.get for parameter schemas and request rules.",
   params: EmptyObject,
   result: feedListSchema,
 })
@@ -358,9 +362,13 @@ const feedGetAction = defineActionContract({
 const boardListAction = defineActionContract({
   name: "board.list",
   kind: "query",
-  description: "List Boards.",
+  description: "List Boards with ordered cardIds and liveWidgetIds. Use board.get for settings and expanded placements.",
   params: EmptyObject,
-  result: Type.Array(BoardResult),
+  result: Type.Array(strictObject({
+    ...BoardFields,
+    cardIds: Type.Array(Identifier),
+    liveWidgetIds: Type.Array(Identifier),
+  })),
 })
 
 const boardGetAction = defineActionContract({

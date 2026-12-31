@@ -297,7 +297,7 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 				t.Fatalf("Wrong live-card page for %v: %v", value, result)
 			}
 			data, ok := object(result)["data"]
-			if err != nil || !ok || canonical(data) != canonical(want) {
+			if err != nil || !ok || object(result)["refreshed"] != !snapshot || canonical(data) != canonical(want) {
 				t.Fatalf("raw result for %v (snapshot=%v): %v %v", value, snapshot, result, err)
 			}
 			if _, exists := object(result)["queries"]; exists {

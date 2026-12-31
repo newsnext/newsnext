@@ -23,7 +23,7 @@ func validateExpandedFeed(id string, index int, feed, snippets, config Object) e
 	if !ok {
 		return err
 	}
-	failure := feedSchemaFailure(root)
+	failure := schemaFailure(root)
 	path := slices.Clone(failure.InstanceLocation)
 	var detail string
 	switch issue := failure.ErrorKind.(type) {
@@ -58,75 +58,6 @@ func validateExpandedFeed(id string, index int, feed, snippets, config Object) e
 	trace := &feedTrace{origins: Object{}}
 	expandFeedConfig(feed, snippets, trace)
 	return invalid(fmt.Sprintf("Invalid Feed '%s' at %s: %s", id, trace.authoredPath(index, path), detail))
-}
-
-// JSON Schema reports every failing union branch. Prefer the declared loader,
-// parameter or transform and surface typos ahead of the resulting missing keys.
-func feedSchemaFailure(e *jsonschema.ValidationError) *jsonschema.ValidationError {
-	switch e.ErrorKind.(type) {
-	case *kind.OneOf, *kind.PropertyNames:
-		return e
-	}
-	_, union := e.ErrorKind.(*kind.AnyOf)
-	var best, mismatch *jsonschema.ValidationError
-	for _, child := range e.Causes {
-		if union {
-			if discriminator := feedDiscriminatorFailure(child, len(e.InstanceLocation)); discriminator != nil {
-				mismatch = discriminator
-				continue
-			}
-		}
-		current := feedSchemaFailure(child)
-		if best == nil || preferFeedIssue(current, best) {
-			best = current
-		}
-	}
-	if mismatch != nil && (best == nil || feedIssuePriority(best) == 0 && len(best.InstanceLocation) < len(mismatch.InstanceLocation)) {
-		return mismatch
-	}
-	if best != nil {
-		return best
-	}
-	return e
-}
-
-func preferFeedIssue(current, best *jsonschema.ValidationError) bool {
-	if len(current.InstanceLocation) != len(best.InstanceLocation) {
-		return len(current.InstanceLocation) > len(best.InstanceLocation)
-	}
-	// Multiple object alternatives can reject the same value. Prefer the
-	// branch recognizing more of its fields, e.g. a formatted value vs an entity.
-	a, left := current.ErrorKind.(*kind.AdditionalProperties)
-	b, right := best.ErrorKind.(*kind.AdditionalProperties)
-	if left && right {
-		return len(a.Properties) < len(b.Properties)
-	}
-	return feedIssuePriority(current) > feedIssuePriority(best)
-}
-
-func feedDiscriminatorFailure(e *jsonschema.ValidationError, depth int) *jsonschema.ValidationError {
-	path := e.InstanceLocation
-	if _, literal := e.ErrorKind.(*kind.Const); literal && len(path) == depth+1 && (path[depth] == "type" || path[depth] == "op") {
-		return e
-	}
-	if _, nestedUnion := e.ErrorKind.(*kind.AnyOf); !nestedUnion && len(path) == depth {
-		for _, child := range e.Causes {
-			if mismatch := feedDiscriminatorFailure(child, depth); mismatch != nil {
-				return mismatch
-			}
-		}
-	}
-	return nil
-}
-
-func feedIssuePriority(e *jsonschema.ValidationError) int {
-	switch e.ErrorKind.(type) {
-	case *kind.AdditionalProperties:
-		return 2
-	case *kind.Type, *kind.Const:
-		return 0
-	}
-	return 1
 }
 
 var feedPathKey = regexp.MustCompile(`^[\w-]+$`)

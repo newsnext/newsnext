@@ -10,7 +10,7 @@ const { load, readSnapshot } = vi.hoisted(() => {
 })
 vi.mock("@/lib/actions", () => ({ actions: { widget: { load, readSnapshot } } }))
 const input = { widgetId: "gold", cardIds: [], params: {}, dataRevision: "1" }
-const snapshot = { data: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
+const snapshot = { data: { gold: { latest: 862 } }, refreshed: false, refreshedAt: 1000 }
 
 afterEach(() => {
   vi.useRealTimers()

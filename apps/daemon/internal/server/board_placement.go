@@ -1,8 +1,10 @@
 package server
 
-import (
-	"errors"
-	"slices"
+import "slices"
+
+var (
+	errLiveCardNotFound   = fail("LIVE_CARD_NOT_FOUND", "LiveCard not found")
+	errLiveWidgetNotFound = fail("LIVE_WIDGET_NOT_FOUND", "LiveWidget not found")
 )
 
 type boardLayer uint8
@@ -43,9 +45,9 @@ func (layer boardLayer) detach(data *ApplicationData, id string) error {
 	boardID, index := layer.locate(*data, id)
 	if index < 0 {
 		if layer == nextLayer {
-			return errors.New("Widget not found")
+			return errLiveWidgetNotFound
 		}
-		return errors.New("LiveCard not found")
+		return errLiveCardNotFound
 	}
 	order := layer.order(data.Boards[boardID])
 	layer.setOrder(data, boardID, slices.Delete(order, index, index+1))

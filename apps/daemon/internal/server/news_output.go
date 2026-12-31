@@ -162,8 +162,8 @@ func (o newsOutput) walk(value any, parent *itemFilter, page *widgetPage) (any, 
 	return value, false
 }
 
-func (o newsOutput) widget(view Object, data any, errors []any, at int64) Object {
-	result := Object{"data": data, "errors": errors, "refreshedAt": at}
+func (o newsOutput) widget(view Object, data any, refreshed bool, at int64) Object {
+	result := Object{"data": data, "refreshed": refreshed, "refreshedAt": at}
 	var page *widgetPage
 	if view["preset"] == "live-card" {
 		page = &widgetPage{query: text(view["query"])}

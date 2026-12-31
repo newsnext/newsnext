@@ -13,7 +13,7 @@ const request = { feedId: "test:feed", params: {} }
 
 function response(loadedAt: number): FeedLoadResponse {
   return {
-    fetchProtected: false,
+    refreshed: true,
     fetchedAt: loadedAt,
     loadedAt,
     params: { user: "alice" },
@@ -39,6 +39,7 @@ function readResult(loadedAt: number | null, available = true, revision = loaded
     id: "card",
     inputKey: getLiveCardInputKey({ ...request, patch: { params: request.params } }),
     revision,
+    refreshed: false,
     definitionStatus: available ? "available" : "missing",
     feed: { id: load.content.feed.id, version: load.content.feed.version, source: load.content.feed.source },
     content: loadedAt === null ? null : { params: load.params, feedVersion: 1, kind: load.content.kind, items: load.content.items, fetchedAt: load.fetchedAt },

@@ -38,7 +38,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
    const read = feedId => client.feed.load({feedId,params:{label:"news"}})
    const [a,b] = await Promise.all([read("recent"),read("shared:recent")])
    const again = await read("recent")
-   return {local:a.content.items[0].value.title[0], shared:b.content.items[0].value.title[0], cached:again.fetchProtected}
+   return {local:a.content.items[0].value.title[0], shared:b.content.items[0].value.title[0], refreshed:[a.refreshed,again.refreshed]}
   }
   export async function check(input,{client}) {return (await client.feed.load(input)).content.items[0].value.title[0]}`)
 	}
@@ -47,7 +47,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 	}
 	for _, name := range []string{"first", "second"} {
 		value, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: name})
-		if err != nil || canonical(object(value)["data"]) != canonical(Object{"local": name + " news", "shared": "public news", "cached": true}) {
+		if err != nil || canonical(object(value)["data"]) != canonical(Object{"local": name + " news", "shared": "public news", "refreshed": []bool{true, false}}) {
 			t.Fatalf("%s: %s %v", name, raw(value), err)
 		}
 	}
@@ -123,7 +123,7 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		t.Fatal(saved)
 	}
 	snapshot, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "first", snapshot: true})
-	if err != nil || canonical(snapshot) != canonical(result) {
+	if err != nil || !matchesWidgetSnapshot(result, snapshot) {
 		t.Fatalf("metadata edits invalidated the snapshot: %s, %v", raw(snapshot), err)
 	}
 	got, err := app.widgetInstanceCall(ctx, Object{"method": "instance.execute", "widgetId": "first", "liveWidgetId": placement, "name": "check", "input": Object{"feedId": "recent"}})

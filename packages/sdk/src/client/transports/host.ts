@@ -17,6 +17,7 @@ interface HostError {
 type HostResult<T> = { result: T } | { error: HostError }
 
 interface HostTransport {
+  widgetLoader?: boolean
   call: (request: string, id: string) => Promise<HostResult<unknown>>
   cancel: (id: string) => void
   stream: (request: string) => {
@@ -33,6 +34,7 @@ interface HostBindings {
 // Capture bridges before loading local modules. Only the SDK can use them.
 const bindings = globalThis as HostBindings
 const { __newsnextTransport: bridge, __newsnextExec: runCommand, __newsnextSaveSecrets: persist } = bindings
+export const widgetLoader = bridge?.widgetLoader === true
 delete bindings.__newsnextTransport
 delete bindings.__newsnextExec
 delete bindings.__newsnextSaveSecrets

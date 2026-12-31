@@ -26,20 +26,24 @@ func callerActionScope(ctx context.Context) actionScope {
 // The host supplies the scope. Discovery and execution consult the same policy.
 func (r actionScope) allowsMethod(name string) bool {
 	switch name {
-	case "help", "history.query", "history.search":
+	case "help", "history.query", "history.search", "history.collected", "history.changes":
 		return true
-	case "history.export", "cache.getMany", "cache.putMany", "feed.load":
+	case "history.export", "cache.getMany", "cache.putMany":
 		return r != widgetViewActions
-	case "widget.load", "widget.readSnapshot":
-		return r != widgetLoaderActions
 	case "status":
 		return r == trustedActions
 	}
 	if strings.HasPrefix(name, "plugins.") {
 		return r != widgetViewActions
 	}
-	method := builtinMethods[name]
-	return method != nil && (r == trustedActions || slices.Contains(contracts.WidgetActions, name))
+	switch r {
+	case widgetLoaderActions:
+		return slices.Contains(contracts.WidgetLoaderActions, name)
+	case widgetViewActions:
+		return slices.Contains(contracts.WidgetViewActions, name)
+	default:
+		return r == trustedActions && builtinMethods[name] != nil
+	}
 }
 
 func builtinActionDomain(id string) bool {
@@ -73,17 +77,10 @@ func (m methodDescriptor) detail(scope actionScope, withSchema bool) Object {
 	if plugin, ok := strings.CutPrefix(m.Name, "plugins."); ok {
 		id, verb, _ := strings.Cut(plugin, ".")
 		call = fmt.Sprintf("client.plugins[%q][%q]", id, verb)
-		fields := slices.Sorted(maps.Keys(object(m.Input["properties"])))
-		required := stringArray(m.Input["required"])
-		sample := Object{}
-		for i, key := range fields {
-			if slices.Contains(required, key) {
-				sample[key] = "<" + key + ">"
-			} else {
-				fields[i] += "?"
-			}
+		m.Errors = map[string]string{
+			"ACTION_NOT_AVAILABLE":  "Check installed Actions with client.help({ path: \"plugins\" }).",
+			"INVALID_ACTION_RESULT": "Check the Plugin output against its declared result.",
 		}
-		m.Args, m.Example, m.Result = "{ "+strings.Join(fields, ", ")+" }", string(raw(sample)), "JSON"
 	}
 	if scope == widgetViewActions && m.ViewArgs != "" {
 		m.Args, m.Example = m.ViewArgs, ""
@@ -96,13 +93,20 @@ func (m methodDescriptor) detail(scope actionScope, withSchema bool) Object {
 		}
 	}
 	entry := m.summary()
-	entry["signature"] = call + "(" + m.Args + ") → " + m.Result
+	entry["signature"] = call + "(" + m.Args + ")"
+	entry["returns"] = m.Result
+	if len(m.Errors) > 0 {
+		entry["errors"] = m.Errors
+	}
 	entry["example"] = "return await " + call + "(" + m.Example + ")"
 	if m.Name == "history.export" {
 		entry["example"] = "for await (const row of " + call + "(" + m.Example + ")) console.log(row.observedAt)"
 	}
 	if withSchema && m.Input != nil {
-		entry["inputSchema"], entry["outputSchema"] = m.Input, m.Output
+		entry["inputSchema"] = m.Input
+		if m.Output != nil {
+			entry["outputSchema"] = m.Output
+		}
 	}
 	return entry
 }

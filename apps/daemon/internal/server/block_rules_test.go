@@ -239,7 +239,7 @@ func TestNewsBlockRankingLoaderAndCache(t *testing.T) {
 	feed := func() Object { return object(call("feed.load", Object{"feedId": feedID})["content"]) }
 	check(feed(), "A1C3E5")
 	cached, err := s.loadFeed(ctx, feedID, Object{}, "", nil)
-	if err != nil || !cached.FetchProtected {
+	if err != nil || !cached.Cached {
 		t.Fatal("missing shared Feed cache", err)
 	}
 	unfiltered, err := cached.collection(true)
@@ -361,7 +361,7 @@ func TestNewsBlockWidgetProjections(t *testing.T) {
 	global := Object{"url": "https://example.net", "title": []any{"Global"}}
 	rows := []any{Object{"cardId": "card-0", "value": sale}, Object{"cardId": "card-1", "value": sale}, Object{"feedId": "other:news", "value": sale}, sale, global}
 	values := Object{"top": Object{"items": rows}, "extra": []any{global, sale}, "labels": []any{"Global", nil}}
-	scoped := out.widget(Object{"preset": "live-card"}, Object{"feedId": "other:news", "items": []any{sale, Object{"title": []any{"Keep"}}}}, nil, 1)
+	scoped := out.widget(Object{"preset": "live-card"}, Object{"feedId": "other:news", "items": []any{sale, Object{"title": []any{"Keep"}}}}, false, 1)
 	if number(scoped["blockedCount"]) != 1 {
 		t.Fatal("missing parent feed scope", scoped)
 	}
@@ -370,7 +370,7 @@ func TestNewsBlockWidgetProjections(t *testing.T) {
 	}
 	original := canonical(values)
 	for _, view := range []Object{{"preset": "live-card", "query": "top"}, {"entry": "view.js"}} {
-		result := out.widget(view, values, nil, 1)
+		result := out.widget(view, values, false, 1)
 		value := object(result["data"])
 		if len(array(object(value["top"])["items"])) != 2 || len(array(value["extra"])) != 1 || len(array(value["labels"])) != 2 || canonical(values) != original {
 			t.Fatalf("mixed widget output: %s", raw(result))
@@ -392,14 +392,14 @@ func TestNewsBlockWidgetNestedItems(t *testing.T) {
 	kept := Object{"value": Object{"url": "https://example.org/b", "title": []any{"Public"}}}
 	rows := []any{blocked, kept, blocked}
 	data := Object{"news": Object{"items": rows}, "citations": []any{Object{"id": 1, "preview": blocked}, Object{"id": 2, "preview": kept}}}
-	result := out.widget(Object{"entry": "view.js"}, data, nil, 1)
+	result := out.widget(Object{"entry": "view.js"}, data, false, 1)
 	value := object(result["data"])
 	if canonical(object(value["news"])["items"]) != canonical([]any{kept}) ||
 		canonical(value["citations"]) != canonical([]any{Object{"id": 1, "preview": nil}, Object{"id": 2, "preview": kept}}) ||
 		result["blockedCount"] != nil || object(array(data["citations"])[0])["preview"] == nil {
 		t.Fatalf("Incorrect preview projection: %s", raw(result))
 	}
-	live := out.widget(Object{"preset": "live-card", "query": "news"}, data, nil, 1)
+	live := out.widget(Object{"preset": "live-card", "query": "news"}, data, false, 1)
 	if number(live["blockedCount"]) != 2 || canonical(object(object(live["data"])["news"])["items"]) != canonical([]any{kept}) {
 		t.Fatalf("Incorrect LiveCard projection: %s", raw(live))
 	}

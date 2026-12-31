@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -445,7 +444,7 @@ func boardValue(data ApplicationData, id string) Object {
 func requireBoard(data ApplicationData, id string) (Board, error) {
 	board, ok := data.Boards[id]
 	if !ok {
-		return Board{}, fmt.Errorf("Board '%s' not found", id)
+		return Board{}, fail("BOARD_NOT_FOUND", "Board '"+id+"' not found")
 	}
 	return board, nil
 }

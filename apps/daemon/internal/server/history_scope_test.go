@@ -157,3 +157,114 @@ func TestHistoryDatasetsByPlacementAndCollectionTime(t *testing.T) {
 		t.Fatal(all)
 	}
 }
+
+func TestScopedHistoryWindows(t *testing.T) {
+	s := builtinRSSTestServer(t)
+	ctx := t.Context()
+	data := validationWorkspace(2, 0)
+	if _, err := s.workspace.Mutate(ctx, func(state *State) (any, error) { state.Data = data; return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	news := func(id, title string) json.RawMessage {
+		return raw(Object{"id": id, "title": []any{title}, "url": "https://example.test/" + title})
+	}
+	for _, sample := range []struct {
+		at      int64
+		version int
+		items   []json.RawMessage
+	}{
+		{90, 1, []json.RawMessage{news("before", "Before")}},
+		{100, 1, []json.RawMessage{news("hot", "Old"), news("gone", "Gone")}},
+		{150, 1, []json.RawMessage{news("middle", "Middle")}},
+		{200, 1, []json.RawMessage{news("new", "Sale"), news("hot", "Updated")}},
+		{200, 2, []json.RawMessage{news("once", "Once")}},
+		{210, 2, []json.RawMessage{news("after", "After")}},
+	} {
+		load := Load{Params: Object{}, FetchedAt: sample.at, Result: FeedResult{Feed: Object{"id": "test:feed", "version": sample.version}, Metadata: Object{"type": "ranking"}, Items: sample.items}}
+		if _, err := s.database.Retain("history", load); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setNewsRules(t, s, Object{"scope": "liveCard", "target": "card-0", "field": "title", "text": "sale"})
+	page := func(method string, input Object) Object {
+		t.Helper()
+		value, err := s.dispatch(ctx, "history."+method, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return object(value)
+	}
+	query := Object{"boardIds": data.BoardOrder, "from": 100, "to": 200, "limit": 1}
+	var times []int64
+	seen := map[string]bool{}
+	for {
+		result := page("collected", query)
+		rows := array(result["observations"])
+		if len(rows) != 1 || len(times) >= 4 {
+			t.Fatal(result)
+		}
+		row := object(rows[0])
+		at := int64(number(row["observedAt"]))
+		times = append(times, at)
+		if at == 200 {
+			seen[text(row["datasetId"])] = true
+			if number(row["feedVersion"]) == 1 && len(array(row["items"])) != 2 {
+				t.Fatal(row)
+			}
+		}
+		if !slices.Equal(stringArray(row["cardIds"]), []string{"card-0", "card-1"}) || row["feedId"] != "test:feed" {
+			t.Fatal(row)
+		}
+		if result["hasMore"] == false {
+			break
+		}
+		query["cursor"] = result["nextCursor"]
+	}
+	if !slices.Equal(times, []int64{200, 200, 150, 100}) || len(seen) != 2 {
+		t.Fatal(times, seen)
+	}
+	delete(query, "cursor")
+	result := page("changes", query)
+	rows := array(result["changes"])
+	if len(rows) != 1 || result["hasMore"] != false {
+		t.Fatal(rows)
+	}
+	diff := object(rows[0])
+	if number(diff["beforeObservedAt"]) != 100 || number(diff["afterObservedAt"]) != 200 || number(diff["feedVersion"]) != 1 {
+		t.Fatal(diff)
+	}
+	for _, key := range []string{"added", "missing", "moved", "updated"} {
+		if len(array(diff[key])) != 1 {
+			t.Fatal(key, diff)
+		}
+	}
+	move := object(array(diff["moved"])[0])
+	if object(move["identity"])["id"] != "hot" || number(move["beforePosition"]) != 1 || number(move["afterPosition"]) != 2 {
+		t.Fatal(move)
+	}
+	query["cardIds"] = []string{"card-0"}
+	if diff := object(array(page("changes", query)["changes"])[0]); len(array(diff["added"])) != 0 {
+		t.Fatal(diff)
+	}
+	// Widening the interval adds a second comparison. Its cursor must not
+	// shorten either dataset's original window.
+	query["to"] = 210
+	first := page("changes", query)
+	query["cursor"] = first["nextCursor"]
+	last := page("changes", query)
+	if first["hasMore"] != true || last["hasMore"] != false ||
+		number(object(array(first["changes"])[0])["feedVersion"]) != 2 ||
+		number(object(array(last["changes"])[0])["beforeObservedAt"]) != 100 {
+		t.Fatal(first, last)
+	}
+	for _, field := range []string{"boardIds", "cardIds"} {
+		if len(array(page("collected", Object{field: []string{}, "from": 0, "to": 200})["observations"])) != 0 {
+			t.Fatal(field)
+		}
+	}
+	for _, input := range []Object{{"from": 200, "to": 100}, {"from": 0, "to": 200, "cursor": "bad"}, {"from": 0, "to": 200, "boardIds": []string{"missing"}}, {"from": 0, "to": 200, "limit": 0}, {"from": 0}} {
+		if _, err := s.dispatch(ctx, "history.changes", input); err == nil {
+			t.Fatal(input)
+		}
+	}
+}

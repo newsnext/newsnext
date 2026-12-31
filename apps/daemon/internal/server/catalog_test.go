@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -55,7 +56,7 @@ func testSourceEngine(t *testing.T, cat *catalog) *script.Engine {
 
 const catalogDefinition = `{"title":"Ready","color":"slate","feeds":[{"id":"feed","network":[],"loader":{"type":"rss","url":"https://example.test/feed"}}]}`
 
-func TestSourceGetMatchesListAndKeepsDescriptorsPrivate(t *testing.T) {
+func TestSourceListReferencesOrderedFeedsAndGetKeepsDescriptorsPrivate(t *testing.T) {
 	cat := testCatalog(t)
 	ctx := t.Context()
 	app := &Server{catalog: cat}
@@ -85,13 +86,19 @@ func TestSourceGetMatchesListAndKeepsDescriptorsPrivate(t *testing.T) {
 		t.Fatalf("Unexpected resolution or ordering: %s", raw(source))
 	}
 	list, err := app.dispatch(ctx, "source.list", Object{})
-	if err != nil || len(array(list)) != 2 || canonical(source) != canonical(array(list)[0]) {
-		t.Fatalf("Source differs from catalog: %s, %v", raw(list), err)
+	if err != nil || len(array(list)) != 2 {
+		t.Fatalf("Unexpected list: %s, %v", raw(list), err)
 	}
+	summary := object(array(list)[0])
+	if summary["id"] != "example" || summary["feeds"] != nil || !slices.Equal(stringArray(summary["feedIds"]), []string{"example:a", "example:z"}) {
+		t.Fatal(summary)
+	}
+	before := canonical(source)
 	object(object(feeds[0])["source"])["title"] = "Changed"
-	if canonical(get()) != canonical(array(list)[0]) {
+	if canonical(get()) != before {
 		t.Fatal("Source query exposed the cached descriptor")
 	}
+
 }
 
 func TestCatalogListContractsAndReload(t *testing.T) {
@@ -136,12 +143,16 @@ func TestCatalogListContractsAndReload(t *testing.T) {
 		sources := read("source.list")
 		feed := object(array(feeds)[0])
 		source := object(array(sources)[0])
-		for name, descriptor := range map[string]Object{"source.get": source, "feed.get": feed} {
-			if err := validateOutput(name, descriptor); err != nil {
+		for name, params := range map[string]Object{"source.get": {"sourceId": source["id"]}, "feed.get": {"feedId": feed["id"]}} {
+			detail, err := app.dispatch(ctx, name, params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := validateOutput(name, detail); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if source["title"] != title || object(feed["source"])["title"] != title || canonical(source["feeds"]) != canonical(array(feeds)) {
+		if source["title"] != title || object(feed["source"])["title"] != title || feed["network"] != nil || !slices.Equal(stringArray(source["feedIds"]), []string{text(feed["id"])}) {
 			t.Fatalf("Mismatched catalog after %s: %s, %s", title, feeds, sources)
 		}
 		feeds[0], sources[0] = '!', '!'

@@ -49,10 +49,10 @@ export function isLiveCardPresentationCurrent(client: QueryClient, state: LiveCa
   return !summary || state.revision >= summary.revision
 }
 
-export function setLiveCardPresentation(client: QueryClient, state: LiveCardSummary & { content?: LiveCardReadResult["content"] }): void {
+export function setLiveCardPresentation(client: QueryClient, state: LiveCardSummary & Partial<LiveCardReadResult>): void {
   if (!client.getQueryState(LIVE_CARD_SUMMARIES_QUERY_KEY))
     return
-  const { content: _content, ...incoming } = state
+  const { content: _content, refreshed: _refreshed, ...incoming } = state
   client.setQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY, (current = []) => {
     const existing = current.find(summary => summary.id === incoming.id)
     if (!existing)

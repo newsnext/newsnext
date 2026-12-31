@@ -39,7 +39,7 @@ const list = {
 const pipeline = { ...list, id: "hidden", view: undefined }
 const getWidgets = vi.fn(async (): Promise<WidgetCatalogEntry[]> => [pipeline, list, clock])
 const create = vi.fn(async () => ({ id: "added" }))
-const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, errors: [], data: { items: [{ position: 1, value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
+const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, refreshed: false, data: { items: [{ position: 1, value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
 const data = vi.fn()
 let layer = "now"
 const navigate = vi.fn(async (options: { search: { layer: string } }) => {

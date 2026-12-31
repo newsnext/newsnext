@@ -7,12 +7,12 @@ describe("history time boundaries", () => {
     expect(historyTime("1970-01-01T08:00:01+08:00")).toBe(1000)
     expect(historyTime("1000")).toBe(1000)
     expect(historyTime(new Date(1000))).toBe(1000)
+    expect(timeRange("1970-01-01", new Date(1000))).toEqual({ from: 0, to: 1000 })
   })
   it("rejects ambiguous, negative and unsafe times", () => {
     for (const time of ["2026-09-08T12:00:00", "yesterday", "2026-02-30", "2026-02-30T00:00:00Z", -1, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
       expect(() => historyTime(time)).toThrow()
     }
-    expect(() => timeRange(2, 1)).toThrow()
   })
 })
 

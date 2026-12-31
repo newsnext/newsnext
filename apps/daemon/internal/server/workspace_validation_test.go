@@ -1,6 +1,7 @@
 package server
 
 import (
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -128,6 +129,15 @@ func TestWorkspaceActionProjections(t *testing.T) {
 			}
 			if err := validateOutput(query.name, jsonValueForSchema(result)); err != nil {
 				t.Fatal(err)
+			}
+			if query.name == "board.list" {
+				summary := object(array(result)[0])
+				ids := stringArray(summary["cardIds"])
+				if summary["nowLayer"] != nil || summary["nextLayer"] != nil || !slices.Equal(ids, data.Boards[data.BoardOrder[0]].Now.LiveCards) || !slices.Equal(stringArray(summary["liveWidgetIds"]), data.Boards[data.BoardOrder[0]].Next.LiveWidgets) {
+					t.Fatal(summary)
+				}
+				clear(summary["cardIds"].([]string))
+				clear(summary["liveWidgetIds"].([]string))
 			}
 			// Consumers may change their result after the workspace lock is released.
 			var clearResult func(any)

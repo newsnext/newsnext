@@ -1,4 +1,4 @@
-import type { ActionInput } from "../actions/index.js"
+import type { ActionInput, ActionResult } from "../actions/index.js"
 import type { NewsItem } from "../models/items.js"
 import type { FeedType } from "../models/feed.js"
 import type { FeedEntry } from "../models/load-result.js"
@@ -106,6 +106,34 @@ export interface HistorySearchQuery {
   limit?: number
   searchIn?: "title" | "fullText"
 }
+/** Inclusive collection timestamps. Omit both scopes to select all placed cards. */
+export interface HistoryWindowQuery {
+  from: HistoryTime
+  to: HistoryTime
+  boardIds?: string[]
+  cardIds?: string[]
+  /** Number of observations or dataset comparisons per page (default 10, max 50). */
+  limit?: number
+  cursor?: string
+}
+interface HistoryStream {
+  datasetId: string
+  feedId: string
+  feedVersion: number
+  cardIds: string[]
+}
+export interface CollectedObservation extends Observation, HistoryStream {}
+export interface CollectedPage {
+  observations: CollectedObservation[]
+  hasMore: boolean
+  nextCursor?: string
+}
+export type HistoryChange = HistoryStream & NonNullable<Comparison["diff"]>
+export interface ChangesPage {
+  changes: HistoryChange[]
+  hasMore: boolean
+  nextCursor?: string
+}
 export interface HistoryLatestQuery extends Omit<HistorySearchQuery, "keyword" | "searchIn"> {
   keyword?: string
 }
@@ -160,12 +188,18 @@ export interface HelpQuery {
   schema?: boolean
 }
 
-export interface MethodHelp {
+export interface MethodSummary {
   name: string
   kind: "command" | "query" | "mutation"
-  signature?: string
   description: string
-  example?: string
+}
+
+export interface MethodHelp extends MethodSummary {
+  signature: string
+  returns: string
+  example: string
+  /** Selected error codes and suggested recovery steps. */
+  errors?: Record<string, string>
   inputSchema?: object
   outputSchema?: object
 }
@@ -173,13 +207,5 @@ export interface MethodHelp {
 /** Inputs for a Widget definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
 export type WidgetDataQuery = ActionInput<"widget.load">
 /** Raw loader result and refresh status. */
-export interface WidgetDataResult {
-  /** Page normalized by the daemon for the live-card preset. Empty string selects the root. */
-  liveCardQuery?: string
-  /** Number of items hidden by block rules, omitted when none were hidden. */
-  blockedCount?: number
-  data: JsonValue
-  refreshedAt: number
-  errors: JsonValue[]
-}
-export type WidgetSnapshotResult = WidgetDataResult | null
+export type WidgetDataResult = ActionResult<"widget.load">
+export type WidgetSnapshotResult = ActionResult<"widget.readSnapshot">

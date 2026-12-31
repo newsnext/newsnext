@@ -28,7 +28,8 @@ type liveCardContent struct {
 
 type liveCardReadResult struct {
 	liveCardSummary
-	Content *liveCardContent `json:"content"`
+	Refreshed bool             `json:"refreshed"`
+	Content   *liveCardContent `json:"content"`
 }
 
 type cardReadView struct {

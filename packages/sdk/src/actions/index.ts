@@ -7,7 +7,8 @@ export { BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput } from "./sch
 
 export const actionContracts = createActionCatalog([...applicationActionContracts, ...daemonActionContracts])
 
-// The iframe client's types and the daemon's discovery and execution checks share this list.
+// Widget callbacks and frames share reads. Only the frame can load its own
+// Widget, and only the backend may execute a standalone Feed.
 export const widgetClientActions = [
   ...applicationActionContracts.filter(action => action.kind === "query"),
   actionContracts["widget.list"],
@@ -15,6 +16,9 @@ export const widgetClientActions = [
   actionContracts["liveCard.readSnapshot"],
   actionContracts["liveCard.readSummaries"],
 ]
+
+export const widgetLoaderActions = [...widgetClientActions, actionContracts["feed.load"]]
+export const widgetViewActions = [...widgetClientActions, actionContracts["widget.load"], actionContracts["widget.readSnapshot"]]
 
 export type ActionName = keyof typeof actionContracts
 export type AllActionContract = typeof actionContracts[ActionName]

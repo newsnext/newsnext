@@ -296,6 +296,7 @@ func TestCardSocketWatchSummaryAndEcho(t *testing.T) {
 		if !full {
 			summary := clone(state)
 			delete(summary, "content")
+			delete(summary, "refreshed")
 			want = Event{Name: "liveCard.summary", Payload: summary}
 		}
 		if frame := client.read(); canonical(frame) != canonical(want) {
@@ -314,6 +315,9 @@ func TestCardSocketWatchSummaryAndEcho(t *testing.T) {
 	compact := caller.call("liveCard.load", cardID, text(loaded["itemsHash"]))
 	state := object(compact["result"])
 	content := object(state["content"])
+	if object(loaded["result"])["refreshed"] != true || state["refreshed"] != false {
+		t.Fatal("wrong refresh status on first or cached load", loaded, compact)
+	}
 	if _, present := content["items"]; present {
 		t.Fatal("repeated load sent unchanged items")
 	}

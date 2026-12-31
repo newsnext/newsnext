@@ -117,18 +117,20 @@ func TestCompressedSearchPageRetriesDuplicatePrefix(t *testing.T) {
 		if i >= 12 {
 			title = fmt.Sprintf("common %d", i)
 		}
-		load.Result.Items = append(load.Result.Items, raw(Object{"url": fmt.Sprintf("https://example.test/%02d", i), "title": title, "content": strings.Repeat("compress ", 60)}))
+		load.Result.Items = append(load.Result.Items, raw(Object{"url": fmt.Sprintf("https://example.test/%02d", i), "title": title, "publishedAt": 100 - i, "content": strings.Repeat("compress ", 60)}))
 	}
 	if _, err := d.Retain("s", load); err != nil {
 		t.Fatal(err)
 	}
+	query := Object{"deduplicateBy": "title", "limit": 1, "keyword": "common"}
 	for i, want := range []string{"common", "common 12", "common 13", "common 14"} {
-		res, err := d.search(t.Context(), cards, Object{"deduplicateBy": "title", "limit": 1, "offset": i, "keyword": "common"}, nil)
+		res, err := d.search(t.Context(), cards, query, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		items := res["items"].([]any)
-		if len(items) != 1 || text(object(object(items[0])["value"])["title"]) != want {
+		query["cursor"] = res["nextCursor"]
+		if len(items) != 1 || text(object(object(items[0])["value"])["title"]) != want || res["hasMore"] != (i < 3) {
 			t.Fatalf("page %d: %s", i, raw(res))
 		}
 	}

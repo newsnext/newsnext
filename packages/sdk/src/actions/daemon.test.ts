@@ -4,7 +4,10 @@ import { createClient as createWidgetClient } from "../widget.js"
 import { actionContracts } from "./index.js"
 
 it("keeps loader debugging outside Widget frames", () => {
-  expect(Object.keys(createWidgetClient().widget).sort()).toEqual(["list", "load", "readSnapshot"])
+  const frame = createWidgetClient()
+  expect(Object.keys(frame.feed).sort()).toEqual(["get", "list"])
+  expect(Object.keys(frame.board).sort()).toEqual(["get", "list"])
+  expect(Object.keys(frame.widget).sort()).toEqual(["list", "load", "readSnapshot"])
 })
 
 describe("collected Feed results", () => {
@@ -14,12 +17,12 @@ describe("collected Feed results", () => {
 
   function checkItem(value: unknown, valid: boolean) {
     const collection = { kind: "ranking", items: [{ position: 2, value }], blockedCount: 1 }
-    const snapshot = { ...summary, content: { ...collection, params: {}, feedVersion: 1, fetchedAt: 1 } }
+    const snapshot = { ...summary, refreshed: false, content: { ...collection, params: {}, feedVersion: 1, fetchedAt: 1 } }
     const load = {
       params: {},
       fetchedAt: 1,
       loadedAt: 1,
-      fetchProtected: false,
+      refreshed: true,
       content: { ...collection, feed: { ...feed, network: [], metadata: {} }, defaultedFields: ["title"] },
     }
     expect(Value.Check(actionContracts["feed.load"].result, load)).toBe(valid)
@@ -73,7 +76,7 @@ describe("collected Feed results", () => {
       [{ ...summary, metadata: { title: "raw" } }, false],
     ] as const) {
       expect(Value.Check(actionContracts["liveCard.readSummaries"].result, [value])).toBe(valid)
-      expect(Value.Check(actionContracts["liveCard.readSnapshot"].result, { ...value, content: null })).toBe(valid)
+      expect(Value.Check(actionContracts["liveCard.readSnapshot"].result, { ...value, refreshed: false, content: null })).toBe(valid)
     }
   })
 })

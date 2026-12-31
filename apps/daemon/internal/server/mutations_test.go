@@ -109,7 +109,7 @@ func TestPlacementIntentsMergeAgainstCurrentBoard(t *testing.T) {
 func TestBoardItemPlacement(t *testing.T) {
 	for _, item := range []struct{ action, key, missing string }{
 		{"liveCard", "cardId", "LiveCard not found"},
-		{"liveWidget", "liveWidgetId", "Widget not found"},
+		{"liveWidget", "liveWidgetId", "LiveWidget not found"},
 	} {
 		t.Run(item.action, func(t *testing.T) {
 			data := newApplicationData("Source")

@@ -24,8 +24,12 @@ describe("catalog results", () => {
   it("describes the public models and resolves local references in every result", () => {
     expect(Value.Check(actionContracts["feed.get"].result, feed)).toBe(true)
     expect(Value.Check(actionContracts["source.get"].result, source)).toBe(true)
-    expect(Value.Check(actionContracts["feed.list"].result, [feed])).toBe(true)
-    expect(Value.Check(actionContracts["source.list"].result, [source])).toBe(true)
+    const listing = { id: feed.id, name: "Latest", source: identity, version: 2, metadata: feed.metadata } satisfies ActionResult<"feed.list">[number]
+    const summary = { ...identity, id: source.id, feedIds: [feed.id] } satisfies ActionResult<"source.list">[number]
+    expect(Value.Check(actionContracts["feed.list"].result, [listing])).toBe(true)
+    expect(Value.Check(actionContracts["source.list"].result, [summary])).toBe(true)
+    expect(Value.Check(actionContracts["feed.list"].result, [feed])).toBe(false)
+    expect(Value.Check(actionContracts["source.list"].result, [source])).toBe(false)
   })
 
   it("rejects missing fields, loader input and invalid nested descriptors", () => {
@@ -74,6 +78,9 @@ const board = {
 describe("application results", () => {
   it("accepts the current Board structure including authored parameter values", () => {
     expect(Value.Check(getBoard.result, board)).toBe(true)
+    const { id, name, color, layer } = board
+    expect(Value.Check(actionContracts["board.list"].result, [{ id, name, color, layer, cardIds: [card.id], liveWidgetIds: [widget.id] }])).toBe(true)
+    expect(Value.Check(actionContracts["board.list"].result, [board])).toBe(false)
   })
 
   it("rejects undeclared result fields at the Board, LiveCard and Widget boundaries", () => {

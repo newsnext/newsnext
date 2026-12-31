@@ -293,12 +293,27 @@ of specific Bun releases and canary revisions.
   the daemon generator consumes them alongside SDK Action schemas. Expose
   shared business methods under their own names, e.g. `board.list`. Keep
   `client.help()` and Console completions in sync through `scripts/console-completions.ts`.
+  Generate the enumerable built-in client methods from the same Action catalog.
+  Keep dynamic lookup for installed Plugins. Helper schemas describe SDK inputs
+  for discovery and do not register extra validators.
+  Keep parameter errors focused on the failing field. The SDK points callers
+  to the public method's help even when several methods share one RPC.
   SDK methods take one object for business input and an optional second object
   for `signal` and `timeoutMs`. Keep no-input calls callable with zero arguments.
+  Board and Source lists return ordered placement IDs or qualified Feed IDs.
+  Feed lists return identity and presentation. Keep expanded placements, parameter
+  schemas and request rules on their respective `get` calls.
   Return created and updated entities directly. Public entities use `id` for
   identity and named IDs for references. Keep stored placement patches internal.
   Discovery and execution must follow the same caller permissions. Do not infer
   input types from field names or maintain separate method field lists in Go.
+  History search and latest use publication bounds. Page through visible,
+  deduplicated results using stable row IDs to break ties and exclude inserts
+  after the first page. Keep range ordering checks at the RPC boundary.
+  For placed cards,
+  `history.collected` pages through actual observations by collection time and
+  `history.changes` compares each dataset's first and last observations within
+  the inclusive window. Apply block rules only for matching placements.
   Author Appearance setting fields, defaults and constraints in
   `packages/application/src/settings/appearance.ts`. The daemon generator
   produces the patch schema and Go snapshot type. New workspaces use the
@@ -567,6 +582,9 @@ of specific Bun releases and canary revisions.
 - Compile Feed [JSON selectors](skills/newsnext-sdk/references/source-authoring.md#json-selectors)
   with `ojson.Compile`. Keep response views local to each run and preserve strict
   validation, protected-property checks, cancellation and projection budgets.
+- Feed, LiveCard, Widget and LiveWidget loads report `refreshed` for this call.
+  Set it on fresh and shared in-flight executions. Keep it false on cache hits,
+  snapshot reads and superseded results. Exclude it from summaries and storage.
 - Web draft query keys use submitted parameters. LiveCard reads carry the saved
   request and resolved automatic metadata. Match pushes against the saved inputs
   and use the returned metadata for saved cards and search. Source authoring
@@ -767,6 +785,9 @@ of specific Bun releases and canary revisions.
   uses JSON Lines in JSON mode. Human CLI help stays concise and action-oriented.
 - Ship the complete `skills/newsnext-sdk` directory with the CLI. Keep it a task
   index with focused references and discover available methods through `client.help()`.
+  Keep module lists compact. Exact lookups include input signatures, result
+  shapes, eval examples and relevant error codes. Include schemas only on
+  request. Format built-in and Plugin hints with the same SDK helpers.
   `install-skill --force` may replace conflicting symlinks, never real files/directories.
 
 ## Solid 2 presentation

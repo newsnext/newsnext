@@ -32,7 +32,7 @@ vi.mock("@/hooks/use-card-activity", () => ({ useCardActivity: () => ({ active: 
 vi.mock("@/components/card-shell/card-header", () => ({ CardHeader: () => null, CardHeaderActionButton: () => null }))
 vi.mock("@/components/next-layer/catalog/use-widget-definitions", () => ({ useWidgetDefinitions: () => ({ widgets: [definition] }) }))
 vi.mock("@/components/next-layer/data/use-live-widget-data", () => ({
-  useWidgetData: () => ({ data: { data: { count: 2 }, refreshedAt: 1, errors: [] }, refetch }),
+  useWidgetData: () => ({ data: { data: { count: 2 }, refreshedAt: 1, refreshed: false }, refetch }),
 }))
 vi.mock("@/components/next-layer/widget-sdk", () => ({ bindWidgetSdk: () => () => {} }))
 

@@ -12,7 +12,7 @@ func validateRequest(method string, params Object) (Object, error) {
 	}
 	value := schemaInput(params)
 	if err := schema.Validate(value); err != nil {
-		return nil, invalid(err.Error())
+		return nil, invalidInput(err, builtinMethods[method])
 	}
 	input := object(value)
 	if input["from"] != nil && input["to"] != nil && number(input["from"]) > number(input["to"]) {

@@ -6,7 +6,7 @@ describe("parseWidgetItems", () => {
 
   it("reuses only the exact page the daemon prepared, including the root page", async () => {
     const items = [{ position: 3, value: item }]
-    const status = { errors: [], refreshedAt: 1 }
+    const status = { refreshed: false, refreshedAt: 1 }
     expect(widgetItems({ ...status, data: { items }, liveCardQuery: "" })).toBe(items)
     const data = { feed: { items }, other: { items: [{ position: 1, value: { title: "Missing URL" } }] } }
     const result = { ...status, data, liveCardQuery: "feed" }
@@ -17,7 +17,7 @@ describe("parseWidgetItems", () => {
 
   it("validates pasted samples even when they include a field named liveCardQuery", async () => {
     const data = { liveCardQuery: "", items: [{ position: 1, value: { title: "Sample", url: "/sample" } }] }
-    expect((await widgetItems({ data, errors: [], refreshedAt: 1 }))[0]?.value.title).toEqual(["Sample"])
+    expect((await widgetItems({ data, refreshed: false, refreshedAt: 1 }))[0]?.value.title).toEqual(["Sample"])
     expect(data.items[0]?.value.title).toBe("Sample")
   })
 

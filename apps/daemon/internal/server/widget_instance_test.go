@@ -214,7 +214,7 @@ func TestWidgetCrossBoardSelection(t *testing.T) {
 	if check("a", "c") != key {
 		t.Fatal("Moving a selected card changed its fixed inputs")
 	}
-	if saved, err := app.dispatch(ctx, "liveWidget.readSnapshot", input); err != nil || canonical(saved) != canonical(loaded) {
+	if saved, err := app.dispatch(ctx, "liveWidget.readSnapshot", input); err != nil || !matchesWidgetSnapshot(loaded, saved) {
 		t.Fatalf("Lost cross-board snapshot: %v %v", saved, err)
 	}
 	mutate("liveCard.move", Object{"cardId": "b", "targetBoardId": "other"})
@@ -284,7 +284,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	events, unsubscribe := app.events.subscribe()
 	defer unsubscribe()
 	loaded, err := app.dispatch(ctx, "liveWidget.load", Object{"liveWidgetId": "one"})
-	if err != nil || loaded == nil || canonical(read("two")) != canonical(loaded) {
+	if err != nil || loaded == nil || !matchesWidgetSnapshot(loaded, read("two")) {
 		t.Fatalf("Equivalent placements should share a snapshot: %v %v", loaded, err)
 	}
 	if err := validateOutput("liveWidget.load", jsonValue(loaded)); err != nil {
@@ -300,7 +300,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 		t.Fatal("Missing Widget update")
 	}
 	standalone, err := app.dispatch(ctx, "widget.readSnapshot", Object{"widgetId": "example", "cardIds": []string{"a", "b", "a"}})
-	if err != nil || canonical(standalone) != canonical(loaded) {
+	if err != nil || !matchesWidgetSnapshot(loaded, standalone) {
 		t.Fatalf("Definition and placement keys differ: %v %v", standalone, err)
 	}
 	for _, input := range []Object{

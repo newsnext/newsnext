@@ -160,7 +160,7 @@ func (e *Engine) Run(ctx context.Context, method string, input Object, directory
 				return Result{}, err
 			}
 		}
-		if err := installApplicationTransport(ctx, loop, host.SDK); err != nil {
+		if err := installApplicationTransport(ctx, loop, host.SDK, method == "loadWidget"); err != nil {
 			return Result{}, err
 		}
 	}

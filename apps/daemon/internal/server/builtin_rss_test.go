@@ -156,7 +156,7 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 		t.Fatalf("RSS HTML did not pass through Go Markdown conversion: %s", raw(item))
 	}
 	second, err := service.loadFeed(ctx, rssFeedID, params, "", &BrowserLease{ID: "unrelated", Revision: "changed"})
-	if err != nil || !second.FetchProtected || requests.Load() != 1 {
+	if err != nil || !second.Cached || requests.Load() != 1 {
 		t.Fatalf("RSS cache reuse failed: %v, requests=%d", err, requests.Load())
 	}
 	created, err := service.dispatch(ctx, "liveCard.create", Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "params": params})

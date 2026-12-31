@@ -1,8 +1,8 @@
-import type { JsonValue, WidgetDataResult } from "../client/types.js"
+import type { JsonValue } from "../client/types.js"
 import type { FeedFetchResult, FeedInspection, InspectFeedInput, DebugFeedInput } from "../models/index.js"
 import * as Type from "typebox"
 import { widgetCatalogEntrySchema } from "../models/service"
-import { feedLoadResponseSchema, liveCardReadResultSchema, liveCardSummarySchema, newsItemSchema } from "../schemas/collection.js"
+import { feedLoadResponseSchema, liveCardReadResultSchema, liveCardSummarySchema, newsItemSchema, refreshed } from "../schemas/collection.js"
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
@@ -58,7 +58,7 @@ const feedInspectAction = defineActionContract({
 const feedLoadAction = defineActionContract({
   name: "feed.load",
   kind: "command",
-  description: "Load a configured Feed and return its collection with item positions and blocking applied.",
+  description: "Load a Feed with item positions and blocking applied. Cache hits have refreshed set to false.",
   params: strictObject({
     params: Type.Optional(RecordValue),
     requestId: Type.Optional(Identifier),
@@ -87,7 +87,7 @@ const widgetListAction = defineActionContract({
 const liveCardLoadAction = defineActionContract({
   name: "liveCard.load",
   kind: "command",
-  description: "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
+  description: "Load a LiveCard using its saved settings. Cache hits and missing definitions have refreshed set to false.",
   params: CardIdInput,
   result: liveCardReadResultSchema,
 })
@@ -95,7 +95,7 @@ const liveCardLoadAction = defineActionContract({
 const liveCardReadSnapshotAction = defineActionContract({
   name: "liveCard.readSnapshot",
   kind: "query",
-  description: "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
+  description: "Read saved content without running the Source. Check definitionStatus even when content is available.",
   params: CardIdInput,
   result: liveCardReadResultSchema,
 })
@@ -134,20 +134,21 @@ const widgetDebugAction = defineActionContract({
   }),
 })
 
-const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(strictObject({
-  data: Type.Unknown(),
+const WidgetDataResultSchema = strictObject({
+  data: Type.Unsafe<JsonValue>(Type.Unknown()),
   liveCardQuery: Type.Optional(Type.String()),
   blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
   refreshedAt: Type.Number(),
-  errors: Type.Array(Type.Unknown()),
-}))
+  refreshed,
+  refreshError: Type.Optional(Type.Literal("WIDGET_REFRESH_FAILED")),
+})
 
 const WidgetSnapshot = Type.Union([WidgetDataResultSchema, Type.Null()])
 
 const widgetReadSnapshotAction = defineActionContract({
   name: "widget.readSnapshot",
   kind: "query",
-  description: "Read the saved Widget snapshot for the supplied inputs without running the loader. Returns null when no snapshot exists.",
+  description: "Read saved data for these inputs, or null if absent. Background failures mark saved data with refreshError.",
   params: strictObject(WidgetTarget),
   result: WidgetSnapshot,
 })
@@ -155,7 +156,7 @@ const widgetReadSnapshotAction = defineActionContract({
 const widgetLoadAction = defineActionContract({
   name: "widget.load",
   kind: "command",
-  description: "Refresh a Widget definition with optional cardIds and params. Defaults to manual refresh. Use liveWidget.load for a saved placement.",
+  description: "Run a Widget with optional cardIds and params. Defaults to manual. Visible loads can reuse saved data.",
   params: strictObject({ ...WidgetTarget, trigger: WidgetTrigger }),
   result: WidgetDataResultSchema,
 })
@@ -163,7 +164,7 @@ const widgetLoadAction = defineActionContract({
 const liveWidgetReadSnapshotAction = defineActionContract({
   name: "liveWidget.readSnapshot",
   kind: "query",
-  description: "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
+  description: "Read saved data for this placement, or null if absent. Background failures mark saved data with refreshError.",
   params: LiveWidgetIdInput,
   result: WidgetSnapshot,
 })
@@ -171,7 +172,7 @@ const liveWidgetReadSnapshotAction = defineActionContract({
 const liveWidgetLoadAction = defineActionContract({
   name: "liveWidget.load",
   kind: "command",
-  description: "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
+  description: "Run a LiveWidget with its saved parameters and Board scope. Defaults to manual. Visible loads can reuse saved data.",
   params: strictObject({
     liveWidgetId: LiveWidgetIdParam,
     trigger: WidgetTrigger,

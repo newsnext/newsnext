@@ -16,23 +16,25 @@ import (
 //go:embed contracts.gen.json
 var contractJSON []byte
 
-// SDK helpers only describe how to call an existing method. A built-in
-// business method also owns its RPC input and result schemas.
+// SDK helpers point to an existing RPC. Only built-in Actions register a
+// new RPC using their own input and result schemas.
 type methodDescriptor struct {
 	Name, Kind, Description              string
 	Args, ViewArgs, Example, Result, RPC string
+	Errors                               map[string]string
 	Input                                Object `json:"inputSchema"`
 	Output                               Object `json:"outputSchema"`
 }
 type contractSet struct {
-	SDK             []methodDescriptor `json:"sdk"`
-	Version         string             `json:"version"`
-	ProtocolVersion int                `json:"protocolVersion"`
-	Defaults        Object             `json:"defaults"`
-	Environments    map[string]Object  `json:"environments"`
-	WidgetActions   []string           `json:"widgetActions"`
-	Schemas         map[string]Object  `json:"schemas"`
-	Shared          Object             `json:"$defs"`
+	SDK                 []methodDescriptor `json:"sdk"`
+	Version             string             `json:"version"`
+	ProtocolVersion     int                `json:"protocolVersion"`
+	Defaults            Object             `json:"defaults"`
+	Environments        map[string]Object  `json:"environments"`
+	WidgetLoaderActions []string           `json:"widgetLoaderActions"`
+	WidgetViewActions   []string           `json:"widgetViewActions"`
+	Schemas             map[string]Object  `json:"schemas"`
+	Shared              Object             `json:"$defs"`
 }
 
 var contracts contractSet
@@ -67,7 +69,7 @@ func loadContracts() error {
 	}
 	for i := range contracts.SDK {
 		method := &contracts.SDK[i]
-		if method.Input == nil {
+		if method.RPC != "" {
 			continue
 		}
 		key := "rpc." + method.Name
@@ -94,9 +96,12 @@ func loadContracts() error {
 	// Expose standalone schemas for discovery. Only inputs need runtime validators.
 	inlineShared(contracts.Shared, contracts.Shared)
 	checkLoaderItem = buildItemCheck("", object(contracts.Shared["newsItem"]))
-	for _, action := range builtinMethods {
-		action.Input = inlineShared(action.Input, contracts.Shared).(Object)
-		action.Output = inlineShared(action.Output, contracts.Shared).(Object)
+	for i := range contracts.SDK {
+		method := &contracts.SDK[i]
+		method.Input = inlineShared(method.Input, contracts.Shared).(Object)
+		if method.Output != nil {
+			method.Output = inlineShared(method.Output, contracts.Shared).(Object)
+		}
 	}
 	return nil
 }

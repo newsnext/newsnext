@@ -24,6 +24,7 @@ function result(loadedAt: number): LiveCardReadResult {
     id: "card",
     inputKey: getLiveCardInputKey({ feedId: feed.id, patch: {} }),
     revision: loadedAt,
+    refreshed: false,
     definitionStatus: "available",
     feed,
     content: { fetchedAt: loadedAt, feedVersion: 1, params: {}, kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }] },

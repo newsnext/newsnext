@@ -59,8 +59,14 @@ func TestExpiredCardSnapshotsRemainReadable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (read.Content != nil) != test.want {
+			if read.Refreshed || (read.Content != nil) != test.want {
 				t.Fatalf("Unexpected retained snapshot: %s", raw(read))
+			}
+			if test.name == "missing" {
+				loaded, err := service.loadCard(ctx, "card")
+				if err != nil || loaded.Refreshed || loaded.DefinitionStatus != "missing" || canonical(loaded.Content) != canonical(read.Content) {
+					t.Fatalf("Missing definition lost the saved result: %s %v", raw(loaded), err)
+				}
 			}
 			summaries, err := service.cardSummaries(ctx, []string{"card"})
 			if err != nil {
@@ -120,11 +126,11 @@ func testCardCommits(t *testing.T, readonly bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if late.Revision <= first.Revision || feedText(late.Metadata["title"]) != "Newest" || late.Content.FetchedAt != 300 {
+	if !first.Refreshed || late.Refreshed || late.Revision <= first.Revision || feedText(late.Metadata["title"]) != "Newest" || late.Content.FetchedAt != 300 {
 		t.Fatalf("Late commit regressed the card view: %s", raw(late))
 	}
 	read, err := service.readCard(ctx, "card")
-	if err != nil || feedText(read.Metadata["title"]) != "Newest" || read.Content.FetchedAt != 300 {
+	if err != nil || read.Refreshed || feedText(read.Metadata["title"]) != "Newest" || read.Content.FetchedAt != 300 {
 		t.Fatalf("Late commit regressed persisted content: %v, %s", err, raw(read))
 	}
 	summaries, err := service.cardSummaries(ctx, []string{"card"})

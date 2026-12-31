@@ -100,9 +100,6 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	}
 	value, err := call(ctx, method, params)
 	if err != nil {
-		if failure, ok := err.(*Error); ok && failure.Code == "INVALID_PARAMS" && builtinMethods[method] != nil {
-			return invalid(fmt.Sprintf("%s\nSee client.help({ path: %q, schema: true })", failure.Message, method))
-		}
 		return err
 	}
 	return yield(value)

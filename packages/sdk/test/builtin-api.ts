@@ -38,8 +38,14 @@ definePlugin({
 })
 const { myPlugin } = createClient().plugins
 const catalog = createClient()
-const feeds: Promise<FeedDescriptor[]> = catalog.feed.list()
-const sources: Promise<SourceDescriptor[]> = catalog.source.list()
+const feeds: Promise<ActionResult<"feed.list">> = catalog.feed.list()
+const sources: Promise<ActionResult<"source.list">> = catalog.source.list()
+void sources.then(rows => rows[0]?.feedIds)
+void catalog.board.list().then(rows => rows[0]?.cardIds)
+// @ts-expect-error Parameter schemas are available on feed.get.
+void feeds.then(rows => rows[0]?.params)
+// @ts-expect-error Expanded placements are available on board.get.
+void catalog.board.list().then(rows => rows[0]?.nowLayer)
 const feedDescriptor: Promise<FeedDescriptor> = catalog.feed.get({ feedId: "demo:latest" })
 const sourceDescriptor: Promise<SourceDescriptor> = catalog.source.get({ sourceId: "demo" })
 const loadedFeed: Promise<FeedLoadResponse> = catalog.feed.load({ feedId: "demo:latest" })
@@ -120,6 +126,10 @@ void client.liveWidget.readSnapshot({ widgetId: "definition" })
 
 const frame = createWidgetClient()
 void frame.history.latest()
+void frame.history.collected({ from: 0, to: new Date(), boardIds: ["tech"] }).then(page => page.observations[0]?.items)
+void frame.history.changes({ from: 0, to: "2026-11-14" }).then(page => page.changes[0]?.moved)
+// @ts-expect-error A collection window needs both bounds.
+void client.history.collected({ from: 0 })
 void frame.board.list()
 void frame.liveCard.readSnapshot({ cardId: "card" })
 void frame.widget.load({ params: { count: 3 } })
@@ -152,13 +162,24 @@ void client.liveCard.load({ wrong: true })
 void new WidgetClient().actions
 void client.help().then(modules => modules.includes("history"))
 void client.help({ path: "board" }).then(methods => methods?.map(method => method.name))
-void client.help({ path: "history.latest" }).then(method => method?.example)
+void client.help({ path: "history.latest" }).then(method => method?.returns.includes("items"))
+void client.help({ path: "feed.load" }).then(method => method?.errors?.FEED_LOGIN_REQUIRED)
 void client.help({ path: "board.list", schema: true }, { timeoutMs: 1000 }).then(method => method?.outputSchema)
 void client.liveCard.list({ boardId: "one" })
 void client.liveCard.configure({ cardId: "one", params: null })
 void client.liveWidget.create({ boardId: "one", widgetId: "widget" })
 const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
 declare const ctx: WidgetActionContext
+void ctx.client.feed.load({ feedId: "test:feed" })
+void ctx.client.feed.list()
+// @ts-expect-error Widget callbacks cannot debug a Feed.
+void ctx.client.feed.debug({ feedId: "test:feed" })
+// @ts-expect-error A Widget callback cannot recursively load a Widget.
+void ctx.client.widget.load({ widgetId: "example" })
+// @ts-expect-error Widget callbacks cannot create boards.
+void ctx.client.board.create({ name: "test" })
+// @ts-expect-error Only trusted scripts have daemon status.
+void ctx.client.status()
 const commandResult: Promise<{ stdout: string, stderr: string, exitCode: number }> = ctx.exec("gh", ["api", "notifications"] as const)
 void commandResult
 // @ts-expect-error Commands take a literal argv of strings.

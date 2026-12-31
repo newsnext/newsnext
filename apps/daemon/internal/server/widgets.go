@@ -19,6 +19,8 @@ import (
 	"newsnext/server/protocol"
 )
 
+var errWidgetNotFound = fail("WIDGET_NOT_FOUND", "Widget not found")
+
 // Published definitions are immutable. A catalog refresh swaps the whole map.
 type widgetDefinition struct {
 	digest    string
@@ -99,9 +101,12 @@ func widgetFile(directory, name string) (string, error) {
 
 func (i *widgets) readDefinition(directory string) (widgetDefinition, error) {
 	if directory == "" {
-		return widgetDefinition{}, invalid("Unknown Widget")
+		return widgetDefinition{}, errWidgetNotFound
 	}
 	path, err := widgetFile(directory, "widget.json")
+	if os.IsNotExist(err) {
+		return widgetDefinition{}, errWidgetNotFound
+	}
 	if err != nil {
 		return widgetDefinition{}, err
 	}
@@ -473,7 +478,7 @@ func (i *widgets) Validate(id string) ([]Object, error) {
 	} else {
 		directory := i.directory(id)
 		if directory == "" {
-			return nil, invalid("Unknown Widget")
+			return nil, errWidgetNotFound
 		}
 		result = []Object{i.inspect(id, directory)}
 	}
@@ -664,8 +669,6 @@ func (i *widgets) widgetQueries(ctx context.Context, directory string, loader Ob
 			if search["limit"] == nil {
 				search["limit"] = 80
 			}
-			search["descending"] = q["direction"] != "asc"
-			search["fullText"] = q["searchIn"] == "fullText"
 			if q["type"] == "search" && search["deduplicateBy"] == nil {
 				search["deduplicateBy"] = "identity"
 			}
@@ -676,7 +679,7 @@ func (i *widgets) widgetQueries(ctx context.Context, directory string, loader Ob
 				}
 				search["from"] = max(int64(0), now()-duration)
 			}
-			page, err := i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
+			page, err := i.app.database.searchItems(ctx, scopes[name], search, out.searchFilters(scopes[name]), nil)
 			if err != nil {
 				return nil, err
 			}
@@ -708,14 +711,14 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	} else if instance := request.liveWidgetID; instance != "" {
 		placement, ok := workspace.LiveWidgets[instance]
 		if !ok || id != "" && placement.WidgetID != id {
-			return nil, invalid("Widget is unavailable")
+			return nil, errLiveWidgetNotFound
 		}
 		connectionID = placement.BrowserConnectionID
 		// Frame SDK calls supply explicit inputs but inherit the hosting placement's extension.
 		if id == "" {
 			boardID, _ = nextLayer.locate(workspace, instance)
 			if boardID == "" {
-				return nil, invalid("Widget is unavailable")
+				return nil, errLiveWidgetNotFound
 			}
 			id, params = placement.WidgetID, object(placement.Patch["params"])
 		}
@@ -810,7 +813,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	var previousScope widgetCacheScope
 	json.Unmarshal(cache[key+":scope"].Value, &previousScope)
 	view := object(manifest["view"])
-	project := func(snapshot CacheEntry, errors []any) (any, error) {
+	project := func(snapshot CacheEntry, refreshed bool) (Object, error) {
 		var data any
 		if err := json.Unmarshal(snapshot.Value, &data); err != nil {
 			return nil, err
@@ -818,15 +821,19 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		if err := prepareWidgetOutput(ctx, view, data); err != nil {
 			return nil, err
 		}
-		return out.widget(view, data, errors, snapshot.CreatedAt), nil
+		return out.widget(view, data, refreshed, snapshot.CreatedAt), nil
 	}
-	readSnapshot := func(errors []any) (any, error) {
+	failed := string(cache[key+":failure"].Value) == "true"
+	readSnapshot := func() (Object, error) {
 		if previousScope.BrowserRevision != "" {
 			i.noteBrowserUse(id)
 		}
-		return project(cached, errors)
+		result, err := project(cached, false)
+		if err == nil && failed {
+			result["refreshError"] = "WIDGET_REFRESH_FAILED"
+		}
+		return result, err
 	}
-	failed := string(cache[key+":failure"].Value) == "true"
 	if request.snapshot {
 		// A background error must not replace a good snapshot or expose script diagnostics.
 		if !hasCache {
@@ -835,11 +842,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			}
 			return nil, nil
 		}
-		errors := []any{}
-		if failed {
-			errors = append(errors, "WIDGET_REFRESH_FAILED")
-		}
-		return readSnapshot(errors)
+		return readSnapshot()
 	}
 	currentSession := previousScope.BrowserRevision == "" || (lease != nil && previousScope.BrowserRevision == lease.Revision && i.app.browsers.Assert(lease) == nil)
 	previous := map[string]string{}
@@ -858,7 +861,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		reuseFor = min(reuseFor, duration.Milliseconds())
 	}
 	if trigger == "visible" && hasCache && previousScope.BlockKey == rules.key && currentSession && !failed && now()-cached.CreatedAt < reuseFor && (cached.ExpiresAt == nil || *cached.ExpiresAt > now()) && len(cache[key+":inputs"].Value) > 0 && maps.Equal(current, previous) {
-		return readSnapshot([]any{})
+		return readSnapshot()
 	}
 	// Different rule sets run independently but share the offline cache. An
 	// older loader must not overwrite the result of a more recent rule change.
@@ -893,7 +896,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			return nil, err
 		}
 		shared.snapshot = CacheEntry{Value: encoded, CreatedAt: refreshedAt}
-		payload := out.widget(view, data, []any{}, refreshedAt)
+		payload := out.widget(view, data, true, refreshedAt)
 		// Check loaded modules at publication and reuse those hashes for
 		// inputs that also contributed to the shared work key.
 		if err := checkLoaderDependencies(loaded); err != nil {
@@ -995,7 +998,7 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	// another page, which needs its own normalization, positions and filtering.
 	query, live := result.value["liveCardQuery"].(string)
 	if live != (view["preset"] == "live-card") || query != text(view["query"]) {
-		return project(result.snapshot, []any{})
+		return project(result.snapshot, true)
 	}
 	return result.value, nil
 }

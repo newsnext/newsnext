@@ -52,7 +52,7 @@ const manifest = {
   params: {},
   view: { preset: "live-card", query: "items" },
 } satisfies WidgetCatalogEntry
-const saved = { data: { items: { items: [{ position: 1, value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, errors: [], refreshedAt: 1000 }
+const saved = { data: { items: { items: [{ position: 1, value: { title: ["Saved content"], url: "https://example.com/item" } }] } }, refreshed: false, refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose())
@@ -293,7 +293,7 @@ it("sends cloneable snapshots and updates to a custom view in the stationary slo
   expect(post).not.toHaveBeenCalled()
   window.dispatchEvent(new MessageEvent("message", { source: frame.contentWindow, data: { type: "newsnext.widget.ready", version: 1 } }))
   expect(lastPayload()).toMatchObject({ ...saved, on })
-  mocks.snapshot.mockResolvedValue({ ...saved, errors: ["WIDGET_REFRESH_FAILED"] })
+  mocks.snapshot.mockResolvedValue({ ...saved, refreshError: "WIDGET_REFRESH_FAILED" })
   daemonEvents.dispatchEvent(new CustomEvent("widget.changed", { detail: { widgetId: manifest.id, inputKey: widgetInputKey({ cardIds: [], params: {} }) } }))
   await vi.waitFor(() => expect(lastPayload()).toMatchObject({ data: saved.data, status: "error", stale: true }))
   const updated = { ...saved, refreshedAt: 2000, data: { items: { items: [] } } }

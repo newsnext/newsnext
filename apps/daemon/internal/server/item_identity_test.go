@@ -230,16 +230,16 @@ func TestCollectionPolicyRetainsFreshBaselineAcrossFailures(t *testing.T) {
 	restored.restore()
 	load.Result.Items = []json.RawMessage{item("b", "b-new"), item("d", "d"), a}
 	for _, sample := range []struct {
-		at        int64
-		protected bool
+		at     int64
+		cached bool
 	}{{3, true}, {1, false}, {2, false}, {now() + 60000, false}} {
-		load.FetchedAt, load.FetchProtected = sample.at, sample.protected
+		load.FetchedAt, load.Cached = sample.at, sample.cached
 		restored.observe(load)
 		if *restored.Outcome != "cached" || *restored.Fetched != 2 || *restored.Changed != 2 || canonical(restored.Last) != baseline || canonical(restored.Changes) != wantChanges {
 			t.Fatalf("Cached result changed the successful baseline: %s", raw(restored))
 		}
 	}
-	load.FetchedAt, load.FetchProtected = 3, false
+	load.FetchedAt, load.Cached = 3, false
 	restored.observe(load)
 	wantChanges = canonical(Object{"added": 1, "removed": 1, "edited": 1, "moved": 2})
 	if *restored.Outcome != "fresh" || *restored.Fetched != 3 || *restored.Changed != 3 || restored.Error != nil || canonical(restored.Changes) != wantChanges {

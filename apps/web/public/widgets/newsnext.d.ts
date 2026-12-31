@@ -15,7 +15,8 @@ declare module "*/widgets/lit.js" {
     params: Params
     refreshedAt?: number
     error?: string
-    errors?: unknown[]
+    refreshed?: boolean
+    refreshError?: "WIDGET_REFRESH_FAILED"
     blockedCount?: number
     on?: Record<string, unknown>
   }

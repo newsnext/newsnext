@@ -61,10 +61,10 @@ func (s *Server) outputFeed(load Load, err error) (*feedLoadResponse, error) {
 	}
 	s.newsRules().forFeed(load.Result).project(collection)
 	return &feedLoadResponse{
-		FetchProtected: load.FetchProtected,
-		FetchedAt:      load.FetchedAt,
-		LoadedAt:       load.LoadedAt,
-		Params:         load.Params,
+		Refreshed: !load.Cached,
+		FetchedAt: load.FetchedAt,
+		LoadedAt:  load.LoadedAt,
+		Params:    load.Params,
 		Content: feedLoadResult{
 			feedCollection:  *collection,
 			Feed:            load.Result.Feed,
@@ -145,7 +145,7 @@ func (s *Server) loadSharedFeed(ctx context.Context, execution *feedExecution, r
 			}
 			recordWidgetDependencies(ctx, cached.Dependencies)
 			cached.Load.Params = params
-			cached.Load.FetchProtected = true
+			cached.Load.Cached = true
 			cached.Load.LoadedAt = now()
 			return cached.Load, nil
 		}
@@ -469,7 +469,7 @@ func (s *Server) readCard(ctx context.Context, cardID string) (*liveCardReadResu
 	defer view.tx.Rollback()
 	card, ok := s.workspace.readCard(cardID)
 	if !ok {
-		return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
+		return nil, errLiveCardNotFound
 	}
 	definition, pending := s.readFeed(card.FeedID)
 	entries, err := cardSnapshots(ctx, view.tx, ids, map[string]Card{cardID: card}, false)
@@ -495,7 +495,7 @@ func (s *Server) loadCard(ctx context.Context, cardID string) (*liveCardReadResu
 func (s *Server) refreshCard(ctx context.Context, cardID string) (Load, *liveCardReadResult, error) {
 	card, ok := s.workspace.readCard(cardID)
 	if !ok {
-		return Load{}, nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
+		return Load{}, nil, errLiveCardNotFound
 	}
 	execution, err := s.resolveLoadExecution(ctx, card.FeedID, object(card.Patch["params"]))
 	if err != nil {
@@ -592,6 +592,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	if err != nil {
 		return Load{}, nil, err
 	}
+	state.Refreshed = !superseded && !load.Cached
 	if s.Config.Readonly {
 		if lease != nil && lease.Used.Load() {
 			s.browsers.mu.Lock()

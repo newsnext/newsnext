@@ -175,13 +175,40 @@ unclear. It lists the modules and top-level calls available in this context.
 | Need                                       | Call                                                                         |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | Discover methods, kinds and descriptions   | `client.help({ path: "liveCard" })`                                          |
-| Check a signature and an eval example      | `client.help({ path: "liveCard.configure" })`                                |
-| Inspect available input and output schemas | `client.help({ path: "liveCard.configure", schema: true })`                  |
+| Check inputs, returns, errors and example  | `client.help({ path: "liveCard.load" })`                                     |
+| Inspect available input and output schemas | `client.help({ path: "liveCard.load", schema: true })`                       |
 | List Boards                                | `client.board.list()`                                                        |
 | List a Board's LiveCards or LiveWidgets    | `client.liveCard.list({ boardId })` or `client.liveWidget.list({ boardId })` |
 | Read a LiveCard's configuration            | `client.liveCard.get({ cardId })`                                            |
 | Find available Feeds or Widgets            | `client.feed.list()` or `client.widget.list()`                               |
 | Read the latest retained items             | `client.history.latest({ boardIds: [boardId], limit: 10 })`                  |
+| Read observations on a Board               | `client.history.collected({ boardIds: [boardId], from, to })`                |
+| Compare first and last observations        | `client.history.changes({ boardIds: [boardId], from, to })`                  |
+
+Use `list()` to find IDs and `get(...)` to inspect a definition or placement.
+
+- `board.list()` gives `id`, `name`, `color`, `layer`, and ordered `cardIds` and
+  `liveWidgetIds`. Pass `cardIds` to `liveCard.readSummaries({ cardIds })` for
+  display metadata. Use `board.get({ boardId })` for settings and full placements.
+- `source.list()` gives Source identity and qualified `feedIds`. Use
+  `source.get({ sourceId })` for all its Feed definitions.
+- `feed.list()` gives `id`, optional `name`, `version`, `source` and `metadata`.
+  Call `feed.get({ feedId })` before supplying parameters to a Feed.
+
+Built-in methods are enumerable. For example, `Object.keys(client.feed)` lists
+the methods available to this caller. A module lookup returns only `name`,
+`kind` and `description` for each method. An exact path adds the following fields.
+
+| Field       | Use                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `signature` | Read required inputs first, then optional inputs marked with `?`.                            |
+| `returns`   | Locate the result fields, including nested items and nullable results.                       |
+| `example`   | Run the JavaScript in eval after filling in placeholders.                                    |
+| `errors`    | Look up `error.code` for suggested recovery steps. This optional map covers selected errors. |
+
+Use `schema: true` on an exact method for `inputSchema` and, when available,
+`outputSchema`. SDK helpers such as `history.changes` and `cache.getMany`
+provide an input schema and describe the returned fields in `returns`.
 
 An unknown or unavailable method returns `null` from help. Replace placeholders
 such as `"<cardId>"` with IDs from a read. Check `kind` before executing an
@@ -229,9 +256,13 @@ return { id: updated.id, name: updated.name, color: updated.color }
 Deletes and removals return `{}`. `widgetId` identifies a Widget definition;
 `liveWidgetId` identifies one installed instance.
 
-Inspect `NewsNextError.code` before retrying. `FEED_LOGIN_REQUIRED` carries
-`loginUrl`; `FEED_NOT_FOUND` indicates an unavailable Feed. Transport failures
-can also be process or stream errors.
+Inspect `NewsNextError.code` before retrying. For `INVALID_PARAMS`, check the
+field in the message and use the suggested `client.help({ path, schema: true })`
+call to see the method's inputs. `FEED_LOGIN_REQUIRED` carries
+`loginUrl`. For `BOARD_NOT_FOUND`, `SOURCE_NOT_FOUND`, `FEED_NOT_FOUND`,
+`LIVE_CARD_NOT_FOUND`, `WIDGET_NOT_FOUND` or `LIVE_WIDGET_NOT_FOUND`, list the
+corresponding collection again to resolve the ID. Transport failures can also
+be process or stream errors.
 
 ## Loading data
 
@@ -250,16 +281,23 @@ or supply different inputs without creating a Board item, use the standalone
 call. `feed.load` leaves card history untouched. A LiveCard refresh can update
 its snapshot and history. Widget results carry the loader output in `data`.
 
+`load` returns `refreshed: true` when it ran the loader or joined an in-flight
+execution. The result can be unchanged or empty. `refreshed: false` means the
+call used saved state, including a LiveCard with a missing definition.
+`readSnapshot` never executes a loader and every result object has
+`refreshed: false`. A failed manual refresh throws. Call `readSnapshot` to
+retrieve any previous result.
+
 To test a loader with request traces, call [`client.feed.debug({ feedId, params })`](source-authoring.md#debug-a-source)
 or [`client.widget.debug({ widgetId, cardIds, params })`](widget-authoring.md#debug-a-widget).
 Both accept installed IDs or absolute paths on the host. Use `client.feed.inspect({ feedId })`
 to inspect the expanded definition without running a Feed.
 
-LiveCard data returns the same presentation as `readSummaries`, plus `content`.
+LiveCard data returns the same presentation as `readSummaries`, plus `content` and `refreshed`.
 Presentation contains `id`, `inputKey`, `revision`, `definitionStatus`, a small
 `feed` identity (`id`, `version`, `source`), and daemon-resolved automatic `metadata`.
 `definitionStatus` is `pending`, `available`, or `missing`; full definitions and
-parameter schemas are obtained through `client.feed.list()` / `feed.get()`.
+parameter schemas are available through `client.feed.get({ feedId })`.
 `content` contains `kind`, `items`, normalized `params`, `feedVersion`, and `fetchedAt`,
 or is `null` before a compatible successful load. Missing definitions
 can retain compatible saved content. Compare daemon `revision` values to reject
@@ -297,9 +335,11 @@ defaults tied to the previous selection.
 
 For a saved LiveWidget, the daemon resolves the current Board, parameter
 overrides and defaults. Use the definition methods for a preview, a data-only
-Widget or a test with explicit inputs. Both return `{ data, refreshedAt, errors }`.
-`readSnapshot` includes stale data and returns `null` when no matching result
-exists. A background failure without a saved result raises `WIDGET_REFRESH_FAILED`.
+Widget or a test with explicit inputs. Both return `{ data, refreshed, refreshedAt }`.
+`readSnapshot` returns `null` if nothing has been saved. A saved `{ data: null, … }`
+is a successful loader result. If a background refresh fails, the snapshot
+keeps its data and timestamp and includes `refreshError: "WIDGET_REFRESH_FAILED"`
+until the next success. Without a saved result the read throws that code.
 Running a Widget leaves its Feeds unchanged. See the
 [Widget workflow](widget-authoring.md#custom-callbacks) for the result shape,
 input scope and reuse rules.

@@ -78,7 +78,7 @@ func (p *collectionPolicy) failed(err error) {
 	// Persistent configuration failures should not be probed every minute.
 	systemic := strings.HasPrefix(failure.Code, "DATABASE_")
 	switch failure.Code {
-	case "LIVE_CARD_FAILED", "ACTION_NOT_AVAILABLE", "BROWSER_PERMISSION_DENIED", "BROWSER_INVALID_REQUEST", "BROWSER_RESPONSE_TOO_LARGE", "BROWSER_SELECTOR_NOT_FOUND":
+	case "LIVE_CARD_NOT_FOUND", "ACTION_NOT_AVAILABLE", "BROWSER_PERMISSION_DENIED", "BROWSER_INVALID_REQUEST", "BROWSER_RESPONSE_TOO_LARGE", "BROWSER_SELECTOR_NOT_FOUND":
 		systemic = true
 	}
 	p.Attempt = pointer(now())
@@ -108,9 +108,9 @@ func (p *collectionPolicy) pauseForBrowser() {
 }
 func (p *collectionPolicy) observe(load Load) {
 	currentTime := now()
-	if load.FetchProtected || load.FetchedAt > currentTime || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
+	if load.Cached || load.FetchedAt > currentTime || (p.Last != nil && load.FetchedAt <= p.Last.Fetched) {
 		p.cached()
-		if load.FetchProtected && load.FetchedAt <= currentTime {
+		if load.Cached && load.FetchedAt <= currentTime {
 			p.Next = max(currentTime+1000, load.FetchedAt+collectionCacheTTL)
 		}
 		return

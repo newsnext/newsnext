@@ -327,7 +327,7 @@ it("uses the same Widget display overrides in the header and a news item's detai
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(460)
   probe.readWidget.mockResolvedValueOnce({
     data: { items: [{ position: 1, value: { title: ["Story"], url: "https://example.com/1" } }] },
-    errors: [],
+    refreshed: false,
     refreshedAt: 1000,
   })
   const { slot, setData } = await enterBoard("next")
@@ -375,7 +375,7 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
   const updatedAt = cachedAt + 60_000
   function result(title: string, revision: number, fetchedAt = cachedAt) {
     const items = [{ position: 1, value: { title: [title], url: "https://example.com/1" } }]
-    if (layer === "next") return { data: { items }, errors: [], refreshedAt: fetchedAt }
+    if (layer === "next") return { data: { items }, refreshed: false, refreshedAt: fetchedAt }
     return {
       id: "shared",
       inputKey: getLiveCardInputKey(storedCard),
@@ -432,7 +432,7 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
 
 it("allows a first manual refresh before the Widget has a saved result", async () => {
   probe.readWidget.mockResolvedValueOnce(null)
-  probe.loadWidget.mockResolvedValueOnce({ data: { items: [] }, errors: [], refreshedAt: 1700000000000 })
+  probe.loadWidget.mockResolvedValueOnce({ data: { items: [] }, refreshed: false, refreshedAt: 1700000000000 })
   const { button } = await openBack("next")
   const refresh = button("refresh")!
   expect(refresh.textContent).toBe("refresh")

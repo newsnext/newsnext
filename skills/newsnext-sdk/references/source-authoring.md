@@ -137,8 +137,8 @@ the first matching host and path rule. Credentialed requests bypass reusable cac
 
 ## Source files
 
-Discover existing Feeds with `client.feed.list()` and inspect the Source
-directory for the closest transport and parameter shape. Each Feed needs a unique
+Discover existing Feeds with `client.feed.list()`. Inspect request rules and
+parameter schemas with `client.feed.get({ feedId })`. Each Feed needs a unique
 local `id` without colons or whitespace. Its full ID is `<source-id>:<feed-id>`.
 
 Use `<source-id>/source.json` for the static definition. Pure declarative Sources

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -114,7 +113,7 @@ func insertCard(data *ApplicationData, input Object, feeds map[string]Object) (s
 	feedID := text(input["feedId"])
 	feed, ok := feeds[feedID]
 	if !ok {
-		return "", errors.New("Unknown Feed '" + feedID + "'")
+		return "", fail("FEED_NOT_FOUND", "Unknown Feed '"+feedID+"'")
 	}
 	cardID := id()
 	source := clone(object(feed["source"]))
@@ -175,7 +174,7 @@ func mutateCardData(data *ApplicationData, name string, input Object, feeds map[
 	case "liveCard.configure":
 		card, ok := data.LiveCards[cardID]
 		if !ok {
-			return nil, errors.New("LiveCard not found")
+			return nil, errLiveCardNotFound
 		}
 		before := canonical(object(card.Patch["params"]))
 		configurePlacement(&card.BrowserConnectionID, &card.Patch, input)
@@ -265,7 +264,7 @@ func mutateWidgetData(data *ApplicationData, name string, input Object) (any, er
 	case "liveWidget.configure":
 		widget, ok := data.LiveWidgets[widgetID]
 		if !ok {
-			return nil, errors.New("Widget not found")
+			return nil, errLiveWidgetNotFound
 		}
 		configurePlacement(&widget.BrowserConnectionID, &widget.Patch, input)
 		data.LiveWidgets[widgetID] = widget

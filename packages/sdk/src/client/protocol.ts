@@ -64,27 +64,28 @@ export function parseFrameValue(value: unknown): Frame {
 }
 
 /** Date-only strings mean midnight UTC; datetime strings must include an explicit zone. */
-export function historyTime(value: HistoryTime): number {
+export function historyTime(value: HistoryTime, field = "time"): number {
+  if (value === undefined) throw new NewsNextError("INVALID_PARAMS", `Missing ${field}.`)
   if (typeof value === "string" && !/^\d+$/.test(value)
     && !/^\d{4}-\d{2}-\d{2}$/.test(value)
     && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
-    throw new RangeError("History times must be Unix milliseconds, YYYY-MM-DD, or RFC 3339 with a timezone")
+    throw new NewsNextError("INVALID_PARAMS", `${field} must be Unix milliseconds, YYYY-MM-DD, or RFC 3339 with a timezone`)
   }
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     const date = value.slice(0, 10)
     const midnight = new Date(`${date}T00:00:00Z`)
     if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== date) {
-      throw new RangeError("Invalid calendar date")
+      throw new NewsNextError("INVALID_PARAMS", `Invalid calendar date for ${field}`)
     }
   }
   const timestamp = value instanceof Date ? value.getTime() : typeof value === "number" || /^\d+$/.test(value) ? Number(value) : Date.parse(value)
-  if (!Number.isSafeInteger(timestamp) || timestamp < 0) throw new RangeError("History time must be a nonnegative safe integer timestamp")
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0) throw new NewsNextError("INVALID_PARAMS", `${field} must be a nonnegative safe integer timestamp`)
   return timestamp
 }
 
 export function timeRange(from?: HistoryTime, to?: HistoryTime): { from?: number, to?: number } {
-  const start = from === undefined ? undefined : historyTime(from)
-  const end = to === undefined ? undefined : historyTime(to)
-  if (start !== undefined && end !== undefined && start > end) throw new RangeError("from must not exceed to")
-  return { from: start, to: end }
+  return {
+    from: from === undefined ? undefined : historyTime(from, "from"),
+    to: to === undefined ? undefined : historyTime(to, "to"),
+  }
 }

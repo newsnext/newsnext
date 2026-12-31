@@ -8,7 +8,7 @@ import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
-import { actionContracts, BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput, widgetClientActions } from "@newsnext/sdk/actions"
+import { actionContracts, BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput, widgetLoaderActions, widgetViewActions } from "@newsnext/sdk/actions"
 import { loaderMetadataSchema, networkRules, newsItemSchema, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
 import { consoleCompletionsGo, sdkMethods } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
@@ -23,7 +23,7 @@ const appearancePatchSchema = {
 
 // Only the daemon bundle shares schema resources. Match TypeBox objects by
 // identity so independent schemas with similar shapes keep their own scope.
-const feed = actionContracts["feed.list"].result.items
+const feed = actionContracts["source.get"].result.properties.feeds.items
 const loaded = actionContracts["feed.load"].result.properties.content.properties
 const shared = {
   ...actionContracts["feed.get"].result.$defs,
@@ -58,7 +58,8 @@ const contracts = {
   protocolVersion: PROTOCOL_VERSION,
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
-  widgetActions: widgetClientActions.map(action => action.name),
+  widgetLoaderActions: widgetLoaderActions.map(action => action.name),
+  widgetViewActions: widgetViewActions.map(action => action.name),
   $defs: shared,
   sdk: sdkMethods,
   schemas: {
@@ -85,7 +86,7 @@ const contracts = {
 async function generated(path: string, contents: string): Promise<void> {
   const destination = resolve(daemon, path)
   if (await readFile(destination, "utf8").catch(() => "") === contents) return
-  if (process.argv.includes("--check")) throw new Error(`Go contract ${path} is stale; run bun run generate`)
+  if (process.argv.includes("--check")) throw new Error(`Generated file ${path} is stale; run bun run generate`)
   await writeFile(destination, contents)
 }
 
@@ -127,6 +128,16 @@ function contractJSON(data: object) {
     return ref ? { $ref: ref } : value
   }, 2)}\n`
 }
+// The runtime needs method names only. Keep TypeBox and the schema graph out of clients.
+function actionNames(name: string, names: string[]) {
+  return `export const ${name} = [\n${names.map(id => `  "${id}",`).join("\n")}\n] as const\n`
+}
+await generated("../../packages/sdk/src/actions/methods.gen.ts", [
+  "// Code generated from SDK Actions. DO NOT EDIT.\n",
+  actionNames("builtinActions", Object.keys(actionContracts)),
+  actionNames("widgetLoaderActions", contracts.widgetLoaderActions),
+  actionNames("widgetViewActions", contracts.widgetViewActions),
+].join(""))
 await generated("internal/server/contracts.gen.json", contractJSON(contracts))
 await generated("internal/server/testdata/events.gen.json", contractJSON(eventPayloadSchemas))
 await generatedGo("protocol/appearance_settings.gen.go", appearanceGo)

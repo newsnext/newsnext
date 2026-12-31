@@ -271,12 +271,12 @@ func TestNativeServer(t *testing.T) {
 		return value.(*liveCardReadResult)
 	}
 	empty := read("liveCard.readSnapshot")
-	if empty.Content != nil || feedText(empty.Metadata["title"]) != "Page 2" {
+	if empty.Refreshed || empty.Content != nil || feedText(empty.Metadata["title"]) != "Page 2" {
 		t.Fatalf("Read resolved metadata without loading the Feed: %s", raw(empty))
 	}
 	loaded := read("liveCard.load")
-	if loaded.Content == nil {
-		t.Fatalf("Missing snapshot: %s", raw(loaded))
+	if !loaded.Refreshed || loaded.Content == nil {
+		t.Fatalf("Missing fresh result: %s", raw(loaded))
 	}
 	if loaded.InputKey != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "02"}}}) {
 		t.Fatalf("Load result did not identify the stored request: %s", raw(loaded))
@@ -288,7 +288,7 @@ func TestNativeServer(t *testing.T) {
 	if saved.InputKey != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "2"}}}) {
 		t.Fatalf("Snapshot read did not identify the current request: %s", raw(saved))
 	}
-	if saved.Content == nil || number(saved.Content.Params["page"]) != 2 || feedText(saved.Metadata["title"]) != "Page 2" {
+	if saved.Refreshed || saved.Content == nil || number(saved.Content.Params["page"]) != 2 || feedText(saved.Metadata["title"]) != "Page 2" {
 		t.Fatalf("Equivalent raw params did not retain the normalized snapshot: %s", raw(saved))
 	}
 	output, err := service.Call(ctx, "javascript.eval", Object{"script": "return (await client.board.list()).length"})

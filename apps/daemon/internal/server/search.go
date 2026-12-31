@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -15,6 +14,21 @@ import (
 type scopedCard struct {
 	ID   string
 	Card Card
+}
+
+// Workspace mutations publish a new State. History only reads the selected
+// placements and rules, so it need not clone unrelated cards or Widgets.
+func (w *Workspace) historyScope(input Object) ([]scopedCard, newsRules, error) {
+	boardIDs, cardIDs := stringArray(input["boardIds"]), stringArray(input["cardIds"])
+	// Omission selects all. An empty selection must never broaden a query.
+	if input["cardIds"] != nil && len(cardIDs) == 0 || input["boardIds"] != nil && len(boardIDs) == 0 {
+		return nil, newsRules{}, nil
+	}
+	w.mu.RLock()
+	data, rules := w.state.Data, w.rules
+	w.mu.RUnlock()
+	cards, err := scopedCards(data, boardIDs, cardIDs)
+	return cards, rules, err
 }
 
 func scopedCards(data ApplicationData, boardIDs, cardIDs []string) ([]scopedCard, error) {
@@ -175,16 +189,31 @@ func trigramFilter(keyword string) string {
 	return strings.Join(probes, " AND ")
 }
 
-func (s *Server) searchNews(ctx context.Context, cards []scopedCard, input Object) (Object, error) {
-	filters, err := s.cardFilters(ctx, cards, s.newsRules())
-	if err != nil {
-		return nil, err
-	}
-	maps.DeleteFunc(filters, func(_ string, f *itemFilter) bool { return f == nil })
-	return s.database.search(ctx, cards, input, filters)
+// A refresh updates observed_at even for unchanged articles. Use the stable
+// search row ID to break publication ties and exclude later inserts.
+type searchCursor struct {
+	MaxID     int64  `json:"maxId"`
+	Published *int64 `json:"published"`
+	ID        int64  `json:"id"`
+	Scope     int    `json:"scope"`
 }
 
 func (d *Database) search(ctx context.Context, cards []scopedCard, input Object, filters map[string]*itemFilter) (Object, error) {
+	var cursor searchCursor
+	if token, ok := input["cursor"]; ok {
+		if json.Unmarshal([]byte(text(token)), &cursor) != nil || cursor.ID <= 0 || cursor.MaxID < cursor.ID || cursor.Scope < 0 {
+			return nil, invalid("Invalid search cursor")
+		}
+	} else if len(cards) != 0 {
+		if err := d.history.QueryRowContext(ctx, "SELECT coalesce(max(id),0) FROM history_search_items").Scan(&cursor.MaxID); err != nil {
+			return nil, err
+		}
+	}
+	return d.searchItems(ctx, cards, input, filters, &cursor)
+}
+
+// Declarative Widget queries take one batch without a cursor.
+func (d *Database) searchItems(ctx context.Context, cards []scopedCard, input Object, filters map[string]*itemFilter, cursor *searchCursor) (Object, error) {
 	limit := int(number(input["limit"]))
 	if limit == 0 {
 		limit = 50
@@ -192,15 +221,16 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 	if limit < 1 || limit > 500 {
 		return nil, invalid("History search limit must be 1–500")
 	}
-	offset := int64(number(input["offset"]))
-	if offset < 0 {
-		return nil, invalid("Invalid search cursor")
+	result := Object{"items": []any{}}
+	dedup := input["deduplicateBy"]
+	if cursor != nil {
+		result["hasMore"] = false
+		limit++ // Look ahead one visible item.
 	}
 	keys, err := resolveCardKeys(ctx, d.history, nil, cards, true)
 	if err != nil {
 		return nil, err
 	}
-	result := Object{"items": []any{}}
 	if len(keys) == 0 {
 		return result, nil
 	}
@@ -217,7 +247,7 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 	dedupJoin := ""
 	var fieldArgs []any
 	materialize := ""
-	if dedup := input["deduplicateBy"]; dedup != nil {
+	if dedup != nil {
 		if dedup == "identity" {
 			partition = "CASE WHEN substr(item_key,1,3)='id:' THEN stream_id ELSE '' END,item_key"
 		} else if dedup == "url" {
@@ -248,7 +278,7 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 	}
 	keyword := strings.ToLower(strings.TrimSpace(text(input["keyword"])))
 	column := "title_folded"
-	if boolean(input["fullText"]) {
+	if input["searchIn"] == "fullText" {
 		column = "text_folded"
 	}
 	conditions := []string{}
@@ -270,11 +300,18 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 		conditions = append(conditions, "i.published_at<=?")
 		args = append(args, input["to"])
 	}
-	direction := "DESC"
-	if input["descending"] == false {
-		direction = "ASC"
+	direction, compare := "DESC", "<"
+	if input["direction"] == "asc" {
+		direction, compare = "ASC", ">"
 	}
-	ordering := "published_at " + direction + " NULLS LAST,observed_at DESC,scope_index,url,search_id"
+	ordering := "published_at " + direction + " NULLS LAST,"
+	if cursor == nil {
+		ordering += "observed_at DESC,scope_index,url,search_id"
+	} else {
+		ordering += "search_id DESC,scope_index"
+		conditions = append(conditions, "i.id<=?")
+		args = append(args, cursor.MaxID)
+	}
 	where := ""
 	if len(conditions) > 0 {
 		where = " WHERE " + strings.Join(conditions, " AND ")
@@ -282,19 +319,32 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 	// Rank an ordered prefix first. Later rows cannot change the first
 	// visible occurrence of a key once a full page has been found.
 	var bound int64
-	if (materialize != "" || len(filters) > 0) && offset <= 1000-int64(limit) {
-		bound = 4 * (offset + int64(limit))
+	if len(filters) > 0 || materialize != "" && (cursor == nil || cursor.ID == 0) {
+		bound = 4 * int64(limit)
 	}
 	args = append(args, fieldArgs...)
 	rank := "ROW_NUMBER() OVER(PARTITION BY " + partition + " ORDER BY " + ordering + ")"
-	page := " WHERE duplicate_rank=1 ORDER BY " + ordering + " LIMIT ? OFFSET ?"
+	// Apply the cursor after ranking. Otherwise a duplicate from an earlier
+	// page could become the first occurrence of its key on this page.
+	after := "1"
+	if cursor != nil && cursor.ID != 0 {
+		tie := "(search_id,-scope_index)<(?,?)"
+		if cursor.Published == nil {
+			after = "published_at IS NULL AND " + tie
+		} else {
+			after = "published_at IS NULL OR published_at" + compare + "? OR (published_at=? AND " + tie + ")"
+			args = append(args, *cursor.Published, *cursor.Published)
+		}
+		args = append(args, cursor.ID, -cursor.Scope)
+	}
+	page := " WHERE duplicate_rank=1 AND after_cursor ORDER BY " + ordering + " LIMIT ?"
 	if len(filters) > 0 {
 		// Keep alternate owners of the same item until their rules have been
 		// applied. Dense ranks give equal keys the same group even for custom fields.
 		rank = "DENSE_RANK() OVER(ORDER BY " + partition + ")"
 		page = ""
 	} else {
-		args = append(args, limit, offset)
+		args = append(args, limit)
 	}
 	for {
 		prefix := ""
@@ -308,16 +358,17 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
     ), candidates AS ` + materialize + `(
       SELECT f.*,` + dedupSQL + ` dedup_value FROM filtered f ` + dedupJoin + `
     ), ranked AS (
-      SELECT *,` + rank + ` duplicate_rank FROM candidates
+      SELECT *,` + rank + ` duplicate_rank, (` + after + `) after_cursor FROM candidates
     ), page AS (
       SELECT * FROM ranked` + page + `
     )
-    SELECT p.scope_index,history_json(c.payload),i.url,m.value_json,p.duplicate_rank FROM page p
+    SELECT p.scope_index,history_json(c.payload),i.url,m.value_json,p.duplicate_rank,p.after_cursor,p.published_at,p.search_id FROM page p
     JOIN history_search_items i ON i.id=p.search_id
     JOIN history_contents c ON c.id=i.content_id
     LEFT JOIN history_metrics m ON m.id=i.metric_id
     ORDER BY p.` + strings.ReplaceAll(ordering, ",", ",p.")
-		items, scanned, err := d.searchPage(ctx, query, args, cards, filters, offset, limit)
+		var next searchCursor
+		items, scanned, err := d.searchPage(ctx, query, args, cards, filters, &next, limit)
 		if err != nil {
 			return nil, err
 		}
@@ -331,12 +382,18 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 			}
 			continue
 		}
+		if cursor != nil && len(items) == limit {
+			items = items[:limit-1]
+			next.MaxID = cursor.MaxID
+			result["hasMore"] = true
+			result["nextCursor"] = string(raw(next))
+		}
 		result["items"] = items
 		return result, nil
 	}
 }
 
-func (d *Database) searchPage(ctx context.Context, query string, args []any, cards []scopedCard, filters map[string]*itemFilter, offset int64, limit int) ([]any, int64, error) {
+func (d *Database) searchPage(ctx context.Context, query string, args []any, cards []scopedCard, filters map[string]*itemFilter, next *searchCursor, limit int) ([]any, int64, error) {
 	rows, err := d.history.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
@@ -351,7 +408,10 @@ func (d *Database) searchPage(ctx context.Context, query string, args []any, car
 		var index int
 		var content, url string
 		var stats sql.NullString
-		if err := rows.Scan(&index, &content, &url, &stats, &group); err != nil {
+		var after bool
+		var id int64
+		var published *int64
+		if err := rows.Scan(&index, &content, &url, &stats, &group, &after, &published, &id); err != nil {
 			return nil, 0, err
 		}
 		if index < 0 || index >= len(cards) {
@@ -365,9 +425,9 @@ func (d *Database) searchPage(ctx context.Context, query string, args []any, car
 				continue
 			}
 			seen[group] = true
-			if int64(len(seen)) <= offset {
-				continue
-			}
+		}
+		if !after {
+			continue
 		}
 		value, err := restoreRetainedItem(content, url, stats)
 		if err != nil {
@@ -378,6 +438,7 @@ func (d *Database) searchPage(ctx context.Context, query string, args []any, car
 		if len(items) == limit {
 			break
 		}
+		next.ID, next.Scope, next.Published = id, index, published
 	}
 	return items, scanned, rows.Err()
 }

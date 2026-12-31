@@ -25,6 +25,9 @@ func TestPluginNamespaceIsolation(t *testing.T) {
 	if err := app.refreshPlugins(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	if help := object(app.methodHelp(trustedActions, "plugins.list.ping", false)); help["returns"] != "JSON" {
+		t.Fatalf("Undeclared Plugin result should stay opaque: %v", help)
+	}
 	result, err := app.Call(t.Context(), "javascript.eval", Object{"script": `const ids = await client.help({ path: "plugins" })
  return await Promise.all(ids.map(id => client.plugins[id.split(".")[1]].ping()))`})
 	if err != nil || strings.TrimSpace(text(object(result)["stdout"])) != `["pong","pong","pong"]` {

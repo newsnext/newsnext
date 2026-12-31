@@ -340,9 +340,9 @@ type FeedResult struct {
 	Metadata        Object            `json:"metadata,omitempty"`
 }
 type Load struct {
-	Params         Object     `json:"params"`
-	Result         FeedResult `json:"result"`
-	FetchedAt      int64      `json:"fetchedAt"`
-	LoadedAt       int64      `json:"loadedAt"`
-	FetchProtected bool       `json:"fetchProtected"`
+	Params    Object     `json:"params"`
+	Result    FeedResult `json:"result"`
+	FetchedAt int64      `json:"fetchedAt"`
+	LoadedAt  int64      `json:"loadedAt"`
+	Cached    bool       `json:"-"`
 }

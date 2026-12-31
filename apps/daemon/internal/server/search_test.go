@@ -2,10 +2,67 @@ package server
 
 import (
 	"database/sql"
+	"slices"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
 )
+
+func TestSearchCursorAcrossRefresh(t *testing.T) {
+	for _, direction := range []string{"asc", "desc"} {
+		t.Run(direction, func(t *testing.T) {
+			d := readItemsServer(t).database
+			cards := []scopedCard{{"card", Card{HistoryScopeID: "scope", FeedID: "site:feed", Patch: Object{}}}}
+			load := Load{Params: Object{}, Result: FeedResult{Feed: Object{"id": "site:feed", "version": 1}}}
+			publish := func(at int64, times ...int) {
+				t.Helper()
+				load.FetchedAt = at
+				for _, stamp := range times {
+					title := string(rune('A' + len(load.Result.Items)))
+					item := Object{"title": title, "url": "https://test/" + title}
+					if stamp != 0 {
+						item["publishedAt"] = stamp
+					}
+					load.Result.Items = append(load.Result.Items, raw(item))
+				}
+				if _, err := d.Retain("scope", load); err != nil {
+					t.Fatal(err)
+				}
+			}
+			publish(1, 10, 20, 20, 30, 0, 0)
+			query := Object{"limit": 1, "direction": direction, "deduplicateBy": "identity"}
+			var titles []string
+			for {
+				page, err := d.search(t.Context(), cards, query, nil)
+				items := array(page["items"])
+				if err != nil || len(items) != 1 || len(titles) >= 6 {
+					t.Fatalf("after %v: %s, %v", titles, raw(page), err)
+				}
+				titles = append(titles, text(object(object(items[0])["value"])["title"]))
+				if len(titles) == 2 {
+					// Refresh all existing rows and insert newer, older and undated
+					// articles while the cursor splits a publication-time tie.
+					publish(2, 40, 5, 0)
+				}
+				if page["hasMore"] == false {
+					break
+				}
+				query["cursor"] = page["nextCursor"]
+			}
+			want := []string{"D", "C", "B", "A", "F", "E"}
+			if direction == "asc" {
+				want = []string{"A", "C", "B", "D", "F", "E"}
+			}
+			if !slices.Equal(titles, want) {
+				t.Fatalf("continued search returned %v, want %v", titles, want)
+			}
+			fresh, err := d.search(t.Context(), cards, Object{}, nil)
+			if err != nil || len(array(fresh["items"])) != 9 {
+				t.Fatalf("fresh search: %s, %v", raw(fresh), err)
+			}
+		})
+	}
+}
 
 func TestHistorySearchCompactIndex(t *testing.T) {
 	d := readItemsServer(t).database
@@ -25,7 +82,11 @@ func TestHistorySearchCompactIndex(t *testing.T) {
 	}
 	check := func(keyword string, full bool, want int) {
 		t.Helper()
-		result, err := d.search(t.Context(), cards, Object{"keyword": keyword, "fullText": full}, nil)
+		query := Object{"keyword": keyword}
+		if full {
+			query["searchIn"] = "fullText"
+		}
+		result, err := d.search(t.Context(), cards, query, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

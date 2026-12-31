@@ -7,8 +7,7 @@ import { extractionDefs } from "./source-fields"
 import { feedMetadataDefinition } from "./source-metadata"
 import { radarMetadataFields, radarRule } from "./source-radar"
 
-// Every Action is a standalone schema, so local Radar references resolve
-// from the result root, including for lists and nested Source descriptors.
+// Detail results resolve local Radar references from the result root.
 const $defs = {
   fieldTransforms: extractionDefs.fieldTransforms,
   htmlField: extractionDefs.htmlField,
@@ -34,5 +33,9 @@ export const feedDescriptorSchema = { ...feed, $defs }
 export const loadedFeedSchema = strictObject(Type.Pick(feed, ["id", "version", "source", "metadata", "network", "params"]).properties)
 export const cardFeedSchema = strictObject(Type.Pick(feed, ["id", "version", "source"]).properties)
 export const sourceDescriptorSchema = { ...source, $defs }
-export const feedListSchema = { ...Type.Array(feed), $defs }
-export const sourceListSchema = { ...Type.Array(source), $defs }
+export const feedListSchema = Type.Array(strictObject(Type.Pick(feed, ["id", "name", "source", "version", "metadata"]).properties))
+export const sourceListSchema = Type.Array(strictObject({
+  ...sourceIdentityDefinition.properties,
+  id: source.properties.id,
+  feedIds: Type.Array(feed.properties.id, { minItems: 1 }),
+}))

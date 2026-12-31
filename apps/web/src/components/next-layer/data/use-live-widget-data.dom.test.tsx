@@ -13,7 +13,7 @@ const placed = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { widget: mocks, liveWidget: placed } }))
 
 const input = { widgetId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
-const saved: WidgetDataResult = { data: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
+const saved: WidgetDataResult = { data: { gold: { latest: 862 } }, refreshed: false, refreshedAt: 1000 }
 const disposers: Array<() => void> = []
 function mountPanel(client: QueryClient, view: () => JSX.Element) {
   const root = document.createElement("div")

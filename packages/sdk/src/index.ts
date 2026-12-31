@@ -1,6 +1,6 @@
 import type { CallOptions } from "./client/types.js"
 import { NewsNextClient as BaseClient } from "./client/index.js"
-import { transport } from "./client/transports/host.js"
+import { transport, widgetLoader } from "./client/transports/host.js"
 
 export { defineAction, definePlugin } from "./plugin.js"
 export type * from "./plugin.js"
@@ -17,7 +17,7 @@ export class NewsNextClient extends BaseClient {
   declare readonly plugins: BaseClient["plugins"] & PluginActions
 
   constructor(options: CallOptions = {}) {
-    super(options, transport)
+    super(options, transport, widgetLoader ? "loader" : "trusted")
   }
 }
 

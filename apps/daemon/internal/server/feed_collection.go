@@ -34,11 +34,11 @@ type feedLoadResult struct {
 }
 
 type feedLoadResponse struct {
-	FetchProtected bool           `json:"fetchProtected"`
-	FetchedAt      int64          `json:"fetchedAt"`
-	LoadedAt       int64          `json:"loadedAt"`
-	Params         Object         `json:"params"`
-	Content        feedLoadResult `json:"content"`
+	Refreshed bool           `json:"refreshed"`
+	FetchedAt int64          `json:"fetchedAt"`
+	LoadedAt  int64          `json:"loadedAt"`
+	Params    Object         `json:"params"`
+	Content   feedLoadResult `json:"content"`
 }
 
 func (load Load) feedType() any {

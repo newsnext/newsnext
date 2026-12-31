@@ -11,7 +11,11 @@ func (w *Workspace) queryAction(name string, input Object) (any, error) {
 	case "board.list":
 		result := make([]any, len(data.BoardOrder))
 		for i, id := range data.BoardOrder {
-			result[i] = boardValue(data, id)
+			board := data.Boards[id]
+			result[i] = Object{
+				"id": id, "name": board.Name, "color": board.Color, "layer": board.Layer,
+				"cardIds": slices.Clone(board.Now.LiveCards), "liveWidgetIds": slices.Clone(board.Next.LiveWidgets),
+			}
 		}
 		return result, nil
 	case "liveCard.list", "liveWidget.list":
@@ -35,7 +39,7 @@ func (w *Workspace) queryAction(name string, input Object) (any, error) {
 		id := text(input["cardId"])
 		card, ok := data.LiveCards[id]
 		if !ok {
-			return nil, fail("LIVE_CARD_FAILED", "LiveCard is unavailable")
+			return nil, errLiveCardNotFound
 		}
 		boardID, _ := nowLayer.locate(data, id)
 		return cardValue(boardID, id, card), nil
@@ -43,7 +47,7 @@ func (w *Workspace) queryAction(name string, input Object) (any, error) {
 		id := text(input["liveWidgetId"])
 		boardID, _ := nextLayer.locate(data, id)
 		if boardID == "" {
-			return nil, invalid("Widget is unavailable")
+			return nil, errLiveWidgetNotFound
 		}
 		return widgetValue(boardID, id, data.LiveWidgets[id]), nil
 	case "board.get":

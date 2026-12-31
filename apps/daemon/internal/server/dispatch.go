@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"slices"
@@ -55,48 +55,24 @@ func (s *Server) dispatch(ctx context.Context, method string, params Object) (an
 		return s.collection.Status(ctx)
 	case "history.query":
 		return s.queryHistory(ctx, input)
-	case "history.search":
-		// Omission selects all. An empty selection must never broaden a query.
-		boardIDs, cardIDs := stringArray(input["boardIds"]), stringArray(input["cardIds"])
-		if (input["cardIds"] != nil && len(cardIDs) == 0) || (input["boardIds"] != nil && len(boardIDs) == 0) {
-			return Object{"items": []any{}, "hasMore": false}, nil
-		}
-		cards, err := scopedCards(s.workspace.readData(), boardIDs, cardIDs)
+	case "history.search", "history.collected", "history.changes":
+		cards, rules, err := s.workspace.historyScope(input)
 		if err != nil {
 			return nil, err
 		}
-		limit := int(number(input["limit"]))
-		if input["limit"] == nil {
-			limit = 50
+		filters, err := s.cardFilters(ctx, cards, rules)
+		if err != nil {
+			return nil, err
 		}
-		offset := 0
-		if input["cursor"] != nil {
-			if _, err := fmt.Sscan(text(input["cursor"]), &offset); err != nil || offset < 0 {
-				return nil, invalid("Invalid search cursor")
-			}
+		if method != "history.search" {
+			return s.historyWindow(ctx, cards, filters, input, method == "history.changes")
 		}
-		query := clone(input)
-		query["limit"] = limit + 1
-		query["offset"] = offset
-		query["fullText"] = input["searchIn"] == "fullText"
-		query["descending"] = input["direction"] != "asc"
 		if input["deduplicateBy"] == nil {
-			query["deduplicateBy"] = "identity"
+			input = maps.Clone(input)
+			input["deduplicateBy"] = "identity"
 		}
-		result, err := s.searchNews(ctx, cards, query)
-		if err != nil {
-			return nil, err
-		}
-		items := array(result["items"])
-		more := len(items) > limit
-		if more {
-			items = items[:limit]
-		}
-		page := Object{"items": items, "hasMore": more}
-		if more {
-			page["nextCursor"] = fmt.Sprint(offset + limit)
-		}
-		return page, nil
+		maps.DeleteFunc(filters, func(_ string, f *itemFilter) bool { return f == nil })
+		return s.database.search(ctx, cards, input, filters)
 	case "cache.getMany":
 		entries, err := s.database.GetCache(ctx, text(input["namespace"]), stringArray(input["keys"]), false)
 		if err == nil {

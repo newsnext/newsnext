@@ -58,7 +58,7 @@
     },
     "version": 1
   },
-  "widgetActions": [
+  "widgetLoaderActions": [
     "liveWidget.get",
     "source.list",
     "source.get",
@@ -72,7 +72,26 @@
     "widget.list",
     "liveCard.load",
     "liveCard.readSnapshot",
-    "liveCard.readSummaries"
+    "liveCard.readSummaries",
+    "feed.load"
+  ],
+  "widgetViewActions": [
+    "liveWidget.get",
+    "source.list",
+    "source.get",
+    "feed.list",
+    "feed.get",
+    "board.list",
+    "board.get",
+    "liveCard.list",
+    "liveCard.get",
+    "liveWidget.list",
+    "widget.list",
+    "liveCard.load",
+    "liveCard.readSnapshot",
+    "liveCard.readSummaries",
+    "widget.load",
+    "widget.readSnapshot"
   ],
   "$defs": {
     "fieldTransforms": {
@@ -2256,32 +2275,22 @@
     "board": {
       "type": "object",
       "required": [
-        "color",
-        "createdAt",
-        "layer",
         "id",
         "name",
+        "color",
+        "layer",
+        "createdAt",
         "nowLayer",
         "nextLayer"
       ],
       "properties": {
-        "autoCollection": {
-          "type": "object",
-          "required": [
-            "enabled",
-            "intervalMs"
-          ],
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "intervalMs": {
-              "type": "integer",
-              "minimum": 60000,
-              "maximum": 86400000
-            }
-          },
-          "additionalProperties": false
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
         },
         "color": {
           "type": "string",
@@ -2300,9 +2309,6 @@
             "slate"
           ]
         },
-        "createdAt": {
-          "type": "number"
-        },
         "layer": {
           "type": "string",
           "enum": [
@@ -2310,13 +2316,26 @@
             "next"
           ]
         },
-        "id": {
-          "type": "string",
-          "minLength": 1
+        "autoCollection": {
+          "type": "object",
+          "required": [
+            "enabled",
+            "intervalMs"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "intervalMs": {
+              "type": "integer",
+              "minimum": 60000,
+              "maximum": 86400000
+            }
+          },
+          "additionalProperties": false
         },
-        "name": {
-          "type": "string",
-          "minLength": 1
+        "createdAt": {
+          "type": "number"
         },
         "nowLayer": {
           "type": "object",
@@ -2453,7 +2472,7 @@
       "required": [
         "data",
         "refreshedAt",
-        "errors"
+        "refreshed"
       ],
       "properties": {
         "data": {},
@@ -2467,9 +2486,13 @@
         "refreshedAt": {
           "type": "number"
         },
-        "errors": {
-          "type": "array",
-          "items": {}
+        "refreshed": {
+          "type": "boolean",
+          "description": "True for a new or shared in-flight execution. False for saved results and snapshot reads."
+        },
+        "refreshError": {
+          "type": "string",
+          "const": "WIDGET_REFRESH_FAILED"
         }
       },
       "additionalProperties": false
@@ -2980,6 +3003,7 @@
         "revision",
         "definitionStatus",
         "feed",
+        "refreshed",
         "content"
       ],
       "properties": {
@@ -3179,6 +3203,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "refreshed": {
+          "type": "boolean",
+          "description": "True for a new or shared in-flight execution. False for saved results and snapshot reads."
         },
         "content": {
           "anyOf": [
@@ -3504,38 +3532,148 @@
     {
       "name": "help",
       "args": "{ path?, schema? }",
-      "description": "List modules or methods. Pass a path for a signature and example. Set schema to true for available schemas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "List modules or methods. An exact path returns a signature, result shape, example and relevant error codes. Set schema to true for available schemas.",
       "example": "{ path: \"liveCard.load\" }",
-      "result": "MethodHelp or list or null",
+      "result": "string[] | { name, kind, description }[] | { name, kind, description, signature, returns, example, errors?, inputSchema?, outputSchema? } | null",
+      "rpc": "help",
       "kind": "query"
     },
     {
       "name": "status",
       "args": "",
+      "inputSchema": {
+        "$ref": "urn:newsnext:shared#/$defs/empty"
+      },
       "description": "Read daemon status, paths and browser connections.",
       "example": "",
-      "result": "Status",
+      "result": "{ daemonVersion, protocolVersion, pid, startedAt, webUrl, paths: { config, database, sources, widgets, plugins, logs }, sourceCount, browsers, defaultBrowserConnectionId }",
+      "rpc": "status",
       "kind": "query"
     },
     {
       "name": "cache.getMany",
       "args": "{ namespace, keys }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "keys"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          }
+        },
+        "additionalProperties": false
+      },
       "description": "Read cached entries by namespace and key.",
       "example": "{ namespace: \"example\", keys: [\"item\"] }",
-      "result": "Record<string, CacheEntry>",
+      "result": "Record<string, { value, createdAt, expiresAt }>",
+      "rpc": "cache.getMany",
       "kind": "query"
     },
     {
       "name": "cache.putMany",
       "args": "{ namespace, entries, ttlMs? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "entries"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "value"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "ttlMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 315360000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "DATABASE_READ_ONLY": "The cache is read-only. Use cache.getMany() for reads."
+      },
       "description": "Store entries with an optional ttlMs.",
       "example": "{ namespace: \"example\", entries: [{ key: \"item\", value: 1 }] }",
       "result": "{ stored }",
+      "rpc": "cache.putMany",
       "kind": "mutation"
     },
     {
       "name": "cache.getOrComputeMany",
       "args": "{ namespace, keys, compute, ttlMs? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "keys",
+          "compute"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "compute": {
+            "description": "JavaScript callback (missingKeys) => Promise<Record<string, JSON>>. Runs locally."
+          },
+          "ttlMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 315360000000
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "DATABASE_READ_ONLY": "The cache is read-only. Use cache.getMany() for reads."
+      },
       "description": "Compute and cache only missing keys.",
       "example": "{ namespace: \"example\", keys: [\"item\"], compute: async keys => Object.fromEntries(keys.map(key => [key, 1])) }",
       "result": "Record<string, JSON>",
@@ -3544,78 +3682,675 @@
     },
     {
       "name": "history.latest",
-      "args": "{ boardIds?, cardIds?, keyword?, direction?, deduplicateBy?, limit?, cursor?, from?, to? }",
+      "args": "{ boardIds?, cardIds?, keyword?, direction?: \"asc\" | \"desc\", deduplicateBy?, limit?, cursor?, from?, to? }",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "boardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "asc"
+              },
+              {
+                "type": "string",
+                "const": "desc"
+              }
+            ]
+          },
+          "deduplicateBy": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "INVALID_PARAMS": "Use history.search() for searchIn. Pass nextCursor unchanged with the same filters."
+      },
       "description": "Read recent retained items, optionally filtering titles. Time bounds use publication time.",
       "example": "{ limit: 20 }",
-      "result": "{ items, hasMore, nextCursor? }",
+      "result": "{ items: { cardId, feedId, metadata, value }[], hasMore, nextCursor? }",
       "rpc": "history.search",
       "kind": "query"
     },
     {
       "name": "history.search",
-      "args": "{ boardIds?, cardIds?, keyword, searchIn?, direction?, deduplicateBy?, limit?, cursor?, from?, to? }",
-      "description": "Search retained items by keyword. Set searchIn to title or fullText.",
+      "args": "{ keyword, boardIds?, cardIds?, searchIn?: \"title\" | \"fullText\", direction?: \"asc\" | \"desc\", deduplicateBy?, limit?, cursor?, from?, to? }",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "boardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "searchIn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "title"
+              },
+              {
+                "type": "string",
+                "const": "fullText"
+              }
+            ]
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "asc"
+              },
+              {
+                "type": "string",
+                "const": "desc"
+              }
+            ]
+          },
+          "deduplicateBy": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "keyword"
+        ]
+      },
+      "errors": {
+        "INVALID_PARAMS": "Provide a non-empty keyword or use history.latest() without one."
+      },
+      "description": "Search by keyword in title or fullText. Time bounds use publication time.",
       "example": "{ keyword: \"news\", limit: 20 }",
-      "result": "{ items, hasMore, nextCursor? }",
+      "result": "{ items: { cardId, feedId, metadata, value }[], hasMore, nextCursor? }",
+      "rpc": "history.search",
+      "kind": "query"
+    },
+    {
+      "name": "history.collected",
+      "args": "{ from, to, boardIds?, cardIds?, limit?, cursor? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "boardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "INVALID_PARAMS": "Check Board and card IDs. Use nextCursor with the same filters."
+      },
+      "description": "Read full observations by collection time, newest first, including repeats and undated items. Limit counts observations (default 10, max 50).",
+      "example": "{ from: Date.now() - 3600000, to: Date.now() }",
+      "result": "{ observations: { datasetId, cardIds, feedId, feedVersion, observedAt, kind, metadata?, items: { position, identity, value }[] }[], hasMore, nextCursor? }",
+      "rpc": "history.collected",
+      "kind": "query"
+    },
+    {
+      "name": "history.changes",
+      "args": "{ from, to, boardIds?, cardIds?, limit?, cursor? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "boardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "INVALID_PARAMS": "Check Board and card IDs. Use nextCursor with the same filters."
+      },
+      "description": "Compare the first and last observations per dataset within the collection window. Skips datasets with fewer than two. Limit counts datasets (default 10, max 50).",
+      "example": "{ from: Date.now() - 3600000, to: Date.now() }",
+      "result": "{ changes: { datasetId, cardIds, feedId, feedVersion, beforeObservedAt, afterObservedAt, added, missing, moved, updated }[], hasMore, nextCursor? }",
+      "rpc": "history.changes",
       "kind": "query"
     },
     {
       "name": "history.datasetPage",
       "args": "{ from?, to?, cardIds?, limit?, cursor?, historyScopeId?, sourceId?, feedId?, feedVersion? }",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "historyScopeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feedId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "INVALID_PARAMS": "Check cardIds and use the previous page's nextCursor."
+      },
       "description": "Read one page of datasets. Filter by cardIds, from, to, feedId, sourceId, historyScopeId or feedVersion.",
       "example": "{ limit: 10 }",
-      "result": "{ datasets, hasMore, nextCursor? }",
+      "result": "{ datasets: { id, feedId, feedVersion, sourceId, cardIds?, historyScopeId, params, lastObservedAt, observationCount }[], hasMore, nextCursor? }",
       "rpc": "history.query",
       "kind": "query"
     },
     {
       "name": "history.datasets",
       "args": "{ from?, to?, cardIds?, historyScopeId?, sourceId?, feedId?, feedVersion? }",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "historyScopeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feedId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feedVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "INVALID_PARAMS": "Resolve cardIds with liveCard.list(). For limit or cursor use history.datasetPage()."
+      },
       "description": "Find all datasets observed between from and to. Pass cardIds to include matching cardIds on each dataset.",
       "example": "{ cardIds: [\"<cardId>\"] }",
-      "result": "Dataset[]",
+      "result": "{ id, feedId, feedVersion, sourceId, cardIds?, historyScopeId, params, lastObservedAt, observationCount }[]",
       "rpc": "history.query",
       "kind": "query"
     },
     {
       "name": "history.observations",
       "args": "{ datasetId, cursor?, limit?, from?, to? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "datasetId"
+        ],
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false
+      },
       "description": "Page through collection times and item counts for a dataset.",
       "example": "{ datasetId: \"<datasetId>\", limit: 10 }",
-      "result": "ObservationPage",
+      "result": "{ completeness: { complete, warnings }, dataset?, observations: { observedAt, feedVersion, kind, metadata?, itemCount }[], hasMore, nextCursor? }",
       "rpc": "history.query",
       "kind": "query"
     },
     {
       "name": "history.get",
       "args": "{ datasetId, observedAt }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "datasetId",
+          "observedAt"
+        ],
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false
+      },
       "description": "Read one full observation at an exact collection time.",
       "example": "{ datasetId: \"<datasetId>\", observedAt: 1700000000000 }",
-      "result": "ObservationResult",
+      "result": "{ completeness: { complete, warnings }, dataset?, observation?: { observedAt, feedVersion, kind, metadata?, items: { position, identity, value }[] } }",
       "rpc": "history.query",
       "kind": "query"
     },
     {
       "name": "history.compare",
       "args": "{ datasetId, before, after }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "datasetId",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false
+      },
       "description": "Compare two observation timestamps in one dataset.",
       "example": "{ datasetId: \"<datasetId>\", before: 1700000000000, after: 1700003600000 }",
-      "result": "Comparison",
+      "result": "{ completeness: { complete, warnings }, dataset?, diff?: { beforeObservedAt, afterObservedAt, added, missing, moved, updated } }",
       "rpc": "history.query",
       "kind": "query"
     },
     {
       "name": "history.export",
       "args": "{ datasetId, from?, to? }",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "datasetId"
+        ],
+        "properties": {
+          "datasetId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Unix milliseconds, YYYY-MM-DD (UTC), or RFC 3339 with a timezone. JavaScript Date is also accepted."
+          }
+        },
+        "additionalProperties": false
+      },
+      "errors": {
+        "DATASET_NOT_FOUND": "Resolve datasetId with history.datasetPage().",
+        "INVALID_PARAMS": "Pass datasetId and optional from and to. For paged timestamps use history.observations()."
+      },
       "description": "Stream observations in ascending collection time. Use for await, optionally with from and to.",
       "example": "{ datasetId: \"<datasetId>\" }",
-      "result": "AsyncGenerator<Observation>",
+      "result": "AsyncGenerator<{ observedAt, feedVersion, kind, metadata?, items: { position, identity, value }[] }>",
+      "rpc": "history.export",
       "kind": "query"
     },
     {
       "name": "board.create",
       "kind": "mutation",
-      "description": "Create a Board and optional configured LiveCards in input order. Returns the created Board so callers can verify without a follow-up query.",
+      "description": "Create a Board with optional LiveCards in input order.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -3891,14 +4626,17 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
       },
-      "args": "{ autoCollection?, color?, layer?, liveCards?, name }",
+      "errors": {
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list()."
+      },
+      "args": "{ name, autoCollection?, color?, layer?: \"now\" | \"next\", liveCards? }",
       "example": "{\"name\":\"<name>\"}",
-      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
+      "result": "{ id, name, color, layer: \"now\" | \"next\", autoCollection?, createdAt, nowLayer: { liveCards }, nextLayer: { liveWidgets } }"
     },
     {
       "name": "board.importOpml",
       "kind": "mutation",
-      "description": "Import OPML XML into a new Board with RSS LiveCards. The daemon parses and validates the document, deduplicates feed URLs and creates the Board atomically. Uses the built-in rss:feed Feed. Returns the created Board.",
+      "description": "Import OPML into a new Board of RSS LiveCards. Duplicate feed URLs are skipped.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -3915,9 +4653,12 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
       },
+      "errors": {
+        "INVALID_PARAMS": "Provide OPML with RSS subscriptions using xmlUrl."
+      },
       "args": "{ xml }",
       "example": "{\"xml\":\"<xml>\"}",
-      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
+      "result": "{ id, name, color, layer: \"now\" | \"next\", autoCollection?, createdAt, nowLayer: { liveCards }, nextLayer: { liveWidgets } }"
     },
     {
       "name": "board.update",
@@ -3987,14 +4728,17 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
       },
-      "args": "{ autoCollection?, color?, layer?, boardId, name? }",
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
+      },
+      "args": "{ boardId, autoCollection?, color?, layer?: \"now\" | \"next\", name? }",
       "example": "{\"boardId\":\"<boardId>\",\"color\":\"blue\"}",
-      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
+      "result": "{ id, name, color, layer: \"now\" | \"next\", autoCollection?, createdAt, nowLayer: { liveCards }, nextLayer: { liveWidgets } }"
     },
     {
       "name": "board.delete",
       "kind": "mutation",
-      "description": "Delete a Board. Pass deleteContents: true to remove all LiveCards and LiveWidgets, or targetBoardId to transfer both.",
+      "description": "Delete a Board by boardId. Pass targetBoardId to transfer its cards and Widgets or deleteContents: true to remove them all.",
       "inputSchema": {
         "anyOf": [
           {
@@ -4041,14 +4785,18 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
-      "args": "{ boardId, deleteContents } | { boardId, targetBoardId }",
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "INVALID_PARAMS": "Keep at least one Board. Transfer to a different Board or explicitly delete its contents."
+      },
+      "args": "{ boardId, deleteContents: true } | { boardId, targetBoardId }",
       "example": "{\"boardId\":\"<boardId>\",\"targetBoardId\":\"<targetBoardId>\"}",
       "result": "{}"
     },
     {
       "name": "liveCard.setOrder",
       "kind": "mutation",
-      "description": "Set the complete manual LiveCard order for a Board's Now Layer. Returns the ordered cards so callers can verify without a follow-up query.",
+      "description": "Set the manual order of all LiveCards on a Board. Include every card ID once.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4079,6 +4827,10 @@
           "$ref": "urn:newsnext:shared#/$defs/liveCard"
         }
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "INVALID_PARAMS": "Include every current card ID exactly once."
+      },
       "args": "{ boardId, cardIds }",
       "example": "{\"boardId\":\"<boardId>\",\"cardIds\":[\"<cardId>\"]}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }[]"
@@ -4086,7 +4838,7 @@
     {
       "name": "liveCard.reorder",
       "kind": "mutation",
-      "description": "Move one card before another card in the same Board, or to the end with beforeId: null. Applies to the current order and preserves the order of other cards.",
+      "description": "Move one LiveCard within a Board. Set beforeId to null to move it to the end.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4123,6 +4875,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
+      },
       "args": "{ boardId, cardId, beforeId }",
       "example": "{\"boardId\":\"<boardId>\",\"cardId\":\"<cardId>\",\"beforeId\":null}",
       "result": "{}"
@@ -4130,7 +4885,7 @@
     {
       "name": "liveWidget.reorder",
       "kind": "mutation",
-      "description": "Move one Widget before another placement in the same Board, or to the end with beforeId: null. Preserves other placements' order and sizes.",
+      "description": "Move one LiveWidget within a Board. Set beforeId to null to move it to the end.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4166,6 +4921,9 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
+      },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
       },
       "args": "{ boardId, liveWidgetId, beforeId }",
       "example": "{\"boardId\":\"<boardId>\",\"liveWidgetId\":\"<liveWidgetId>\",\"beforeId\":null}",
@@ -4209,6 +4967,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
+      },
       "args": "{ boardId, liveWidgetId, height?, width? }",
       "example": "{\"boardId\":\"<boardId>\",\"liveWidgetId\":\"<liveWidgetId>\",\"width\":4}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
@@ -4216,7 +4977,7 @@
     {
       "name": "liveWidget.create",
       "kind": "mutation",
-      "description": "Create a configured LiveWidget in one Board's Next Layer. The placement prepends before existing Widgets; omitted size fields default to 2. Returns the created LiveWidget so callers can verify without a follow-up query.",
+      "description": "Add a Widget to the start of the Board's Next Layer. Width and height each default to 2.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4298,7 +5059,12 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
       },
-      "args": "{ boardId, browserConnectionId?, height?, width?, params?, metadata?, widgetId }",
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list().",
+        "INVALID_PARAMS": "Choose a Widget with a view."
+      },
+      "args": "{ boardId, widgetId, browserConnectionId?, height?, width?, params?, metadata? }",
       "example": "{\"boardId\":\"<boardId>\",\"widgetId\":\"<widgetId>\"}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
@@ -4312,6 +5078,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
+      "errors": {
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list()."
+      },
       "args": "{ liveWidgetId }",
       "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
       "result": "{}"
@@ -4319,7 +5088,7 @@
     {
       "name": "liveWidget.move",
       "kind": "mutation",
-      "description": "Move a Widget placement to another Board while preserving its settings and size. Returns the moved placement (with its new Board ID).",
+      "description": "Move a LiveWidget to another Board, keeping its settings and size.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4342,6 +5111,10 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
+      },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list()."
       },
       "args": "{ targetBoardId, liveWidgetId }",
       "example": "{\"targetBoardId\":\"<targetBoardId>\",\"liveWidgetId\":\"<liveWidgetId>\"}",
@@ -4398,6 +5171,10 @@
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveWidget"
         }
+      },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "INVALID_PARAMS": "Include every current placement ID exactly once."
       },
       "args": "{ boardId, liveWidgets }",
       "example": "{\"boardId\":\"<boardId>\",\"liveWidgets\":[{\"liveWidgetId\":\"<liveWidgetId>\",\"width\":4}]}",
@@ -4495,6 +5272,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
       },
+      "errors": {
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list()."
+      },
       "args": "{ liveWidgetId, browserConnectionId?, params?, metadata? }",
       "example": "{\"liveWidgetId\":\"<liveWidgetId>\",\"metadata\":{\"title\":\"News\"}}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
@@ -4509,6 +5289,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
       },
+      "errors": {
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list()."
+      },
       "args": "{ liveWidgetId }",
       "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
@@ -4516,7 +5299,7 @@
     {
       "name": "liveCard.move",
       "kind": "mutation",
-      "description": "Move an existing LiveCard to a Board. Returns the moved LiveCard.",
+      "description": "Move a LiveCard to another Board.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4540,6 +5323,10 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list()."
+      },
       "args": "{ targetBoardId, cardId }",
       "example": "{\"targetBoardId\":\"<targetBoardId>\",\"cardId\":\"<cardId>\"}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
@@ -4547,7 +5334,7 @@
     {
       "name": "liveCard.create",
       "kind": "mutation",
-      "description": "Create a configured LiveCard in one Board. Use params and metadata for overrides. Use defaultMetadata for Feed defaults from Radar or OPML. Returns the created LiveCard.",
+      "description": "Add a LiveCard with optional params and metadata overrides. Use defaultMetadata for Radar or OPML defaults.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4771,7 +5558,11 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
       },
-      "args": "{ boardId, browserConnectionId?, defaultMetadata?, params?, metadata?, feedId }",
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list().",
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list()."
+      },
+      "args": "{ boardId, feedId, browserConnectionId?, defaultMetadata?, params?, metadata? }",
       "example": "{\"boardId\":\"<boardId>\",\"feedId\":\"<feedId>\"}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
     },
@@ -4875,6 +5666,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
       },
+      "errors": {
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list()."
+      },
       "args": "{ cardId, browserConnectionId?, params?, metadata? }",
       "example": "{\"cardId\":\"<cardId>\",\"params\":{\"limit\":10}}",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
@@ -4889,6 +5683,9 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
+      "errors": {
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list()."
+      },
       "args": "{ cardId }",
       "example": "{\"cardId\":\"<cardId>\"}",
       "result": "{}"
@@ -4896,7 +5693,7 @@
     {
       "name": "source.list",
       "kind": "query",
-      "description": "List Sources with their available Feeds.",
+      "description": "List Source identities and qualified feedIds. Use source.get for full Feed definitions.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
@@ -4908,7 +5705,7 @@
             "title",
             "color",
             "id",
-            "feeds"
+            "feedIds"
           ],
           "properties": {
             "title": {
@@ -4951,31 +5748,21 @@
               "type": "string",
               "minLength": 1
             },
-            "feeds": {
+            "feedIds": {
               "type": "array",
               "items": {
-                "$ref": "urn:newsnext:shared#/$defs/feed"
+                "type": "string",
+                "pattern": "^[^:\\s]+:[^:\\s]+$"
               },
               "minItems": 1
             }
           },
           "additionalProperties": false
-        },
-        "$defs": {
-          "fieldTransforms": {
-            "$ref": "urn:newsnext:shared#/$defs/fieldTransforms"
-          },
-          "htmlField": {
-            "$ref": "urn:newsnext:shared#/$defs/htmlField"
-          },
-          "radarMetadataFields": {
-            "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
-          }
         }
       },
       "args": "",
       "example": "",
-      "result": "{ title, color, category?, icon?, baseUrl?, id, feeds }[]"
+      "result": "{ title, color, category?, icon?, baseUrl?, id, feedIds }[]"
     },
     {
       "name": "source.get",
@@ -5065,6 +5852,9 @@
           }
         }
       },
+      "errors": {
+        "SOURCE_NOT_FOUND": "Resolve the Source ID with source.list()."
+      },
       "args": "{ sourceId }",
       "example": "{\"sourceId\":\"<sourceId>\"}",
       "result": "{ title, color, category?, icon?, baseUrl?, id, feeds }"
@@ -5072,30 +5862,46 @@
     {
       "name": "feed.list",
       "kind": "query",
-      "description": "List Feeds available for creating or resolving LiveCards.",
+      "description": "List Feed IDs, names, versions, Sources and metadata. Use feed.get for parameter schemas and request rules.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
         "items": {
-          "$ref": "urn:newsnext:shared#/$defs/feed"
-        },
-        "$defs": {
-          "fieldTransforms": {
-            "$ref": "urn:newsnext:shared#/$defs/fieldTransforms"
+          "type": "object",
+          "required": [
+            "id",
+            "source",
+            "version",
+            "metadata"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[^:\\s]+:[^:\\s]+$"
+            },
+            "source": {
+              "$ref": "urn:newsnext:shared#/$defs/sourceIdentity"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "metadata": {
+              "$ref": "urn:newsnext:shared#/$defs/feedMetadata"
+            }
           },
-          "htmlField": {
-            "$ref": "urn:newsnext:shared#/$defs/htmlField"
-          },
-          "radarMetadataFields": {
-            "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
-          }
+          "additionalProperties": false
         }
       },
       "args": "",
       "example": "",
-      "result": "{ name?, network, exec?, imageProxy?, secrets?, id, source, version, metadata, params?, radar? }[]"
+      "result": "{ name?, id, source, version, metadata }[]"
     },
     {
       "name": "feed.get",
@@ -5632,6 +6438,9 @@
           }
         }
       },
+      "errors": {
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list()."
+      },
       "args": "{ feedId, params? }",
       "example": "{\"feedId\":\"<feedId>\"}",
       "result": "{ name?, network, exec?, imageProxy?, secrets?, id, source, version, metadata, params?, radar? }"
@@ -5639,19 +6448,76 @@
     {
       "name": "board.list",
       "kind": "query",
-      "description": "List Boards.",
+      "description": "List Boards with ordered cardIds and liveWidgetIds. Use board.get for settings and expanded placements.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
       },
       "outputSchema": {
         "type": "array",
         "items": {
-          "$ref": "urn:newsnext:shared#/$defs/board"
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "color",
+            "layer",
+            "cardIds",
+            "liveWidgetIds"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "red",
+                "pink",
+                "fuchsia",
+                "purple",
+                "indigo",
+                "blue",
+                "cyan",
+                "teal",
+                "green",
+                "amber",
+                "orange",
+                "slate"
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "now",
+                "next"
+              ]
+            },
+            "cardIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "liveWidgetIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "args": "",
       "example": "",
-      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }[]"
+      "result": "{ id, name, color, layer: \"now\" | \"next\", cardIds, liveWidgetIds }[]"
     },
     {
       "name": "board.get",
@@ -5663,9 +6529,12 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
+      },
       "args": "{ boardId }",
       "example": "{\"boardId\":\"<boardId>\"}",
-      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
+      "result": "{ id, name, color, layer: \"now\" | \"next\", autoCollection?, createdAt, nowLayer: { liveCards }, nextLayer: { liveWidgets } }"
     },
     {
       "name": "liveCard.list",
@@ -5680,6 +6549,9 @@
           "$ref": "urn:newsnext:shared#/$defs/liveCard"
         }
       },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
+      },
       "args": "{ boardId? }",
       "example": "",
       "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }[]"
@@ -5693,6 +6565,9 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
+      },
+      "errors": {
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list()."
       },
       "args": "{ cardId }",
       "example": "{\"cardId\":\"<cardId>\"}",
@@ -5710,6 +6585,9 @@
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveWidget"
         }
+      },
+      "errors": {
+        "BOARD_NOT_FOUND": "Resolve the Board ID with board.list()."
       },
       "args": "{ boardId? }",
       "example": "",
@@ -5768,6 +6646,9 @@
           }
         },
         "additionalProperties": false
+      },
+      "errors": {
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list()."
       },
       "args": "{ feedId }",
       "example": "{\"feedId\":\"<feedId>\"}",
@@ -6009,14 +6890,19 @@
         },
         "additionalProperties": false
       },
+      "errors": {
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list().",
+        "FEED_LOGIN_REQUIRED": "Ask the user to sign in at error.loginUrl before retrying.",
+        "FORBIDDEN": "Drafts in eval cannot use commands, secrets or direct HTTP."
+      },
       "args": "{ feedId, params? }",
       "example": "{\"feedId\":\"<feedId>\"}",
-      "result": "{ items, metadata?, execution, fetches }"
+      "result": "{ items: { id?, title, url, publishedAt?, info?, stats?, mark?, content?: { text?, markdown?, thumbnail?, pictures? } }[], metadata?, execution: { durationMs, loadedAt, params, sourceId, feedId, feedVersion }, fetches }"
     },
     {
       "name": "feed.load",
       "kind": "command",
-      "description": "Load a configured Feed and return its collection with item positions and blocking applied.",
+      "description": "Load a Feed with item positions and blocking applied. Cache hits have refreshed set to false.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -6047,15 +6933,16 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "fetchProtected",
+          "refreshed",
           "fetchedAt",
           "loadedAt",
           "params",
           "content"
         ],
         "properties": {
-          "fetchProtected": {
-            "type": "boolean"
+          "refreshed": {
+            "type": "boolean",
+            "description": "True for a new or shared in-flight execution. False for saved results and snapshot reads."
           },
           "fetchedAt": {
             "type": "number"
@@ -6303,9 +7190,14 @@
         },
         "additionalProperties": false
       },
-      "args": "{ params?, requestId?, browserConnectionId?, feedId }",
+      "errors": {
+        "FEED_NOT_FOUND": "Check the qualified Feed ID with feed.list().",
+        "FEED_LOGIN_REQUIRED": "Ask the user to sign in at error.loginUrl before retrying.",
+        "INVALID_PARAMS": "Check the Feed's params with feed.get({ feedId })."
+      },
+      "args": "{ feedId, params?, requestId?, browserConnectionId? }",
       "example": "{\"feedId\":\"<feedId>\"}",
-      "result": "{ fetchProtected, fetchedAt, loadedAt, params, content }"
+      "result": "{ refreshed, fetchedAt, loadedAt, params, content: { kind: \"list\" | \"ranking\" | \"timeline\", items: { position, value }[], blockedCount?, feed, metadata?, defaultedFields? } }"
     },
     {
       "name": "feed.cancel",
@@ -7080,14 +7972,18 @@
         },
         "additionalProperties": false
       },
+      "errors": {
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list().",
+        "FORBIDDEN": "Drafts in eval cannot use commands, secrets or direct HTTP."
+      },
       "args": "{ widgetId, cardIds?, params? }",
       "example": "{\"widgetId\":\"<widgetId>\"}",
-      "result": "{ data, execution, fetches }"
+      "result": "{ data, execution: { durationMs, loadedAt, params, widgetId, cardIds }, fetches }"
     },
     {
       "name": "widget.load",
       "kind": "command",
-      "description": "Refresh a Widget definition with optional cardIds and params. Defaults to manual refresh. Use liveWidget.load for a saved placement.",
+      "description": "Run a Widget with optional cardIds and params. Defaults to manual. Visible loads can reuse saved data.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -7126,15 +8022,18 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/widgetData"
       },
-      "args": "{ widgetId, cardIds?, params?, trigger? }",
-      "viewArgs": "{ cardIds?, params?, trigger? }",
+      "errors": {
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list()."
+      },
+      "args": "{ widgetId, cardIds?, params?, trigger?: \"manual\" | \"visible\" }",
+      "viewArgs": "{ cardIds?, params?, trigger?: \"manual\" | \"visible\" }",
       "example": "{\"widgetId\":\"<widgetId>\"}",
-      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors }"
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, refreshed, refreshError?: \"WIDGET_REFRESH_FAILED\" }"
     },
     {
       "name": "widget.readSnapshot",
       "kind": "query",
-      "description": "Read the saved Widget snapshot for the supplied inputs without running the loader. Returns null when no snapshot exists.",
+      "description": "Read saved data for these inputs, or null if absent. Background failures mark saved data with refreshError.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -7166,38 +8065,50 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/widgetSnapshot"
       },
+      "errors": {
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list().",
+        "WIDGET_REFRESH_FAILED": "Background refresh failed without a saved result. Try a manual load."
+      },
       "args": "{ widgetId, cardIds?, params? }",
       "viewArgs": "{ cardIds?, params? }",
       "example": "{\"widgetId\":\"<widgetId>\"}",
-      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors } | null"
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, refreshed, refreshError?: \"WIDGET_REFRESH_FAILED\" } | null"
     },
     {
       "name": "liveCard.load",
       "kind": "command",
-      "description": "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
+      "description": "Load a LiveCard using its saved settings. Cache hits and missing definitions have refreshed set to false.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
       },
+      "errors": {
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list().",
+        "FEED_LOGIN_REQUIRED": "Ask the user to sign in at error.loginUrl before retrying.",
+        "ABORTED": "Read the current card and check its settings before retrying."
+      },
       "args": "{ cardId }",
       "example": "{\"cardId\":\"<cardId>\"}",
-      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata?, content }"
+      "result": "{ id, inputKey, revision, definitionStatus: \"pending\" | \"available\" | \"missing\", feed, metadata?, refreshed, content: { kind: \"list\" | \"ranking\" | \"timeline\", items: { position, value }[], blockedCount?, params, feedVersion, fetchedAt } | null }"
     },
     {
       "name": "liveCard.readSnapshot",
       "kind": "query",
-      "description": "Read cached LiveCard presentation and content without executing its Source. Definition availability is explicit.",
+      "description": "Read saved content without running the Source. Check definitionStatus even when content is available.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
       },
+      "errors": {
+        "LIVE_CARD_NOT_FOUND": "Resolve the card ID with liveCard.list()."
+      },
       "args": "{ cardId }",
       "example": "{\"cardId\":\"<cardId>\"}",
-      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata?, content }"
+      "result": "{ id, inputKey, revision, definitionStatus: \"pending\" | \"available\" | \"missing\", feed, metadata?, refreshed, content: { kind: \"list\" | \"ranking\" | \"timeline\", items: { position, value }[], blockedCount?, params, feedVersion, fetchedAt } | null }"
     },
     {
       "name": "liveCard.readSummaries",
@@ -7229,26 +8140,31 @@
       },
       "args": "{ cardIds }",
       "example": "{\"cardIds\":[\"<cardId>\"]}",
-      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata? }[]"
+      "result": "{ id, inputKey, revision, definitionStatus: \"pending\" | \"available\" | \"missing\", feed, metadata? }[]"
     },
     {
       "name": "liveWidget.readSnapshot",
       "kind": "query",
-      "description": "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
+      "description": "Read saved data for this placement, or null if absent. Background failures mark saved data with refreshError.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/widgetSnapshot"
       },
+      "errors": {
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list().",
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list().",
+        "WIDGET_REFRESH_FAILED": "Background refresh failed without a saved result. Try a manual load."
+      },
       "args": "{ liveWidgetId }",
       "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
-      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors } | null"
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, refreshed, refreshError?: \"WIDGET_REFRESH_FAILED\" } | null"
     },
     {
       "name": "liveWidget.load",
       "kind": "command",
-      "description": "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
+      "description": "Run a LiveWidget with its saved parameters and Board scope. Defaults to manual. Visible loads can reuse saved data.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -7273,9 +8189,13 @@
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/widgetData"
       },
-      "args": "{ liveWidgetId, trigger? }",
+      "errors": {
+        "LIVE_WIDGET_NOT_FOUND": "Resolve the placement ID with liveWidget.list().",
+        "WIDGET_NOT_FOUND": "Check the installed definition with widget.list()."
+      },
+      "args": "{ liveWidgetId, trigger?: \"manual\" | \"visible\" }",
       "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
-      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors }"
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, refreshed, refreshError?: \"WIDGET_REFRESH_FAILED\" }"
     }
   ],
   "schemas": {
@@ -12093,6 +13013,88 @@
         },
         "force": {
           "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.history.collected": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "boardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "rpc.history.changes": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "boardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cardIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

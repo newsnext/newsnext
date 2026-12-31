@@ -60,7 +60,13 @@ func (s *Server) datasetCards(ctx context.Context, ids []string) (map[string][]s
 		}
 		cards[i] = scopedCard{id, card}
 	}
-	reader := s.database.history
+	return datasetOwners(ctx, s.database.history, cards)
+}
+
+func datasetOwners(ctx context.Context, reader cardSnapshotReader, cards []scopedCard) (map[string][]string, error) {
+	if len(cards) == 0 {
+		return nil, nil
+	}
 	datasets, err := readHistoryDatasets(ctx, reader, cards...)
 	if err != nil || len(datasets) == 0 {
 		return nil, err
@@ -311,67 +317,104 @@ func (d *Database) observation(ctx context.Context, dataset *Dataset, at int64, 
 		return nil, err
 	}
 	defer tx.Rollback()
-	return readObservation(ctx, tx, dataset, at, blocked)
-}
-
-func readObservation(ctx context.Context, tx *sql.Tx, dataset *Dataset, at int64, blocked func(Object) bool) (Object, error) {
 	result := Object{"completeness": completeness()}
-	if dataset == nil {
-		return result, nil
-	}
-	result["dataset"] = dataset
-	var version int
-	var kind string
-	var metadata sql.NullString
-	var snapshot, metrics int64
-	err := tx.QueryRowContext(ctx, "SELECT feed_version,kind,m.value_json,snapshot_id,metric_snapshot_id FROM history_observations o LEFT JOIN history_metadata m ON m.id=o.metadata_id WHERE dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND observed_at=?", dataset.ID, at).Scan(&version, &kind, &metadata, &snapshot, &metrics)
-	if errors.Is(err, sql.ErrNoRows) {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	rows, err := tx.QueryContext(ctx, `SELECT s.position,i.source_id,coalesce(c.observed_id,''),coalesce(c.observed_url,i.url),history_json(c.payload),m.value_json
-		FROM history_snapshot_items s
-		JOIN history_contents c ON c.id=s.content_id
-		JOIN history_items i ON i.id=c.item_id
-		LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=? AND ms.position=s.position
-		LEFT JOIN history_metrics m ON m.id=ms.metric_id
-		WHERE s.snapshot_id=? ORDER BY s.position`, metrics, snapshot)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []any{}
-	for rows.Next() {
-		var position int
-		var source, id, url, content string
-		var stats sql.NullString
-		if err := rows.Scan(&position, &source, &id, &url, &content, &stats); err != nil {
-			return nil, err
-		}
-		value, err := restoreRetainedItem(content, url, stats)
+	if dataset != nil {
+		result["dataset"] = dataset
+		observation, err := readObservation(ctx, tx, dataset.ID, at, blocked)
 		if err != nil {
 			return nil, err
 		}
-		if blocked != nil && blocked(object(value)) {
+		if observation != nil {
+			result["observation"] = observation
+		}
+	}
+	return result, nil
+}
+
+type observationRecord struct {
+	version           int
+	at                int64
+	kind              string
+	metadata          sql.NullString
+	snapshot, metrics int64
+}
+
+func (r observationRecord) value(items []any) Object {
+	result := Object{"items": items, "kind": r.kind, "observedAt": r.at, "feedVersion": r.version}
+	if r.metadata.Valid {
+		result["metadata"] = json.RawMessage(r.metadata.String)
+	}
+	return result
+}
+
+func readObservation(ctx context.Context, tx *sql.Tx, datasetID string, at int64, blocked func(Object) bool) (Object, error) {
+	r := observationRecord{at: at}
+	err := tx.QueryRowContext(ctx, `SELECT feed_version,kind,m.value_json,snapshot_id,metric_snapshot_id
+        FROM history_observations o LEFT JOIN history_metadata m ON m.id=o.metadata_id
+        WHERE dataset_id=(SELECT dataset_key FROM history_datasets WHERE id=?) AND observed_at=?`, datasetID, at).Scan(&r.version, &r.kind, &r.metadata, &r.snapshot, &r.metrics)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	batch := []snapshotRead{{snapshot: r.snapshot, metrics: r.metrics, blocked: blocked}}
+	if err := readSnapshotItems(ctx, tx, batch); err != nil {
+		return nil, err
+	}
+	return r.value(batch[0].items), nil
+}
+
+type snapshotRead struct {
+	snapshot, metrics int64
+	blocked           func(Object) bool
+	items             []any
+}
+
+func readSnapshotItems(ctx context.Context, tx *sql.Tx, batch []snapshotRead) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	refs := make([][2]int64, len(batch))
+	for i, r := range batch {
+		refs[i] = [2]int64{r.snapshot, r.metrics}
+		batch[i].items = []any{}
+	}
+	rows, err := tx.QueryContext(ctx, `WITH selected(idx,snapshot,metrics) AS MATERIALIZED (
+        SELECT key,value->>0,value->>1 FROM json_each(?)
+    ) SELECT selected.idx,s.position,i.source_id,coalesce(c.observed_id,''),coalesce(c.observed_url,i.url),history_json(c.payload),m.value_json
+        FROM selected CROSS JOIN history_snapshot_items s ON s.snapshot_id=selected.snapshot
+        JOIN history_contents c ON c.id=s.content_id
+        JOIN history_items i ON i.id=c.item_id
+        LEFT JOIN history_metric_snapshot_items ms ON ms.snapshot_id=selected.metrics AND ms.position=s.position
+        LEFT JOIN history_metrics m ON m.id=ms.metric_id
+        ORDER BY selected.idx,s.position`, string(raw(refs)))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var idx, position int
+	var source, id, url, content string
+	var stats sql.NullString
+	for rows.Next() {
+		if err := rows.Scan(&idx, &position, &source, &id, &url, &content, &stats); err != nil {
+			return err
+		}
+		read := &batch[idx]
+		value, err := restoreRetainedItem(content, url, stats)
+		if err != nil {
+			return err
+		}
+		if read.blocked != nil && read.blocked(object(value)) {
 			continue
 		}
 		identity := Object{"sourceId": source, "url": url}
 		if id != "" {
 			identity["id"] = id
 		}
-		items = append(items, Object{"position": position, "identity": identity, "value": value})
+		read.items = append(read.items, Object{"position": position, "identity": identity, "value": value})
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	observation := Object{"items": items, "kind": kind, "observedAt": at, "feedVersion": version}
-	if metadata.Valid {
-		observation["metadata"] = json.RawMessage(metadata.String)
-	}
-	result["observation"] = observation
-	return result, nil
+	return rows.Err()
 }
 
 func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after int64, blocked func(Object) bool) (Object, error) {
@@ -383,22 +426,25 @@ func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after 
 		return nil, err
 	}
 	defer tx.Rollback()
-	old, err := readObservation(ctx, tx, dataset, before, blocked)
-	if err != nil {
-		return nil, err
-	}
-	current := old
-	if before != after {
-		current, err = readObservation(ctx, tx, dataset, after, blocked)
+	var old, current Object
+	if dataset != nil {
+		old, err = readObservation(ctx, tx, dataset.ID, before, blocked)
 		if err != nil {
 			return nil, err
 		}
+		current = old
+		if before != after {
+			current, err = readObservation(ctx, tx, dataset.ID, after, blocked)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	warnings := []string{}
-	if old["observation"] == nil {
+	if old == nil {
 		warnings = append(warnings, fmt.Sprintf("Before observation %d is unavailable", before))
 	}
-	if current["observation"] == nil {
+	if current == nil {
 		warnings = append(warnings, fmt.Sprintf("After observation %d is unavailable", after))
 	}
 	result := Object{"completeness": Object{"complete": len(warnings) == 0, "warnings": warnings}}
@@ -408,12 +454,16 @@ func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after 
 	if len(warnings) > 0 {
 		return result, nil
 	}
-	earlier, later := object(old["observation"]), object(current["observation"])
+	result["diff"] = diffObservations(old, current)
+	return result, nil
+}
+
+func diffObservations(earlier, later Object) Object {
 	ranking := earlier["kind"] == "ranking" && later["kind"] == "ranking"
 	// An observation preserves every occurrence. Diffs compare each identity
 	// once, at the first visible position on each side.
-	previous := make(map[string]Object)
-	var order []string
+	previous := make(map[historyItemKey]Object, len(array(earlier["items"])))
+	order := make([]historyItemKey, 0, len(array(earlier["items"])))
 	for _, item := range array(earlier["items"]) {
 		entry := object(item)
 		key := historyIdentityKey(object(entry["identity"]))
@@ -422,7 +472,7 @@ func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after 
 			order = append(order, key)
 		}
 	}
-	seen := make(map[string]bool)
+	seen := make(map[historyItemKey]bool, len(array(later["items"])))
 	added, removed, moved, updated := []any{}, []any{}, []any{}, []any{}
 	for _, item := range array(later["items"]) {
 		entry := object(item)
@@ -444,18 +494,7 @@ func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after 
 		if bytes.Equal(from, to) {
 			continue
 		}
-		previousFields := storedValueFields(from)
-		var changed []string
-		for key, value := range storedValueFields(to) {
-			if previousFields[key] != value {
-				changed = append(changed, key)
-			}
-			delete(previousFields, key)
-		}
-		for key := range previousFields {
-			changed = append(changed, key)
-		}
-		slices.Sort(changed)
+		changed := changedItemFields(from, to)
 		if len(changed) > 0 {
 			updated = append(updated, Object{"identity": entry["identity"], "before": was, "after": entry, "changedFields": changed})
 		}
@@ -465,8 +504,7 @@ func (d *Database) compare(ctx context.Context, dataset *Dataset, before, after 
 			removed = append(removed, previous[key])
 		}
 	}
-	result["diff"] = Object{"added": added, "missing": removed, "moved": moved, "updated": updated, "beforeObservedAt": before, "afterObservedAt": after}
-	return result, nil
+	return Object{"added": added, "missing": removed, "moved": moved, "updated": updated, "beforeObservedAt": earlier["observedAt"], "afterObservedAt": later["observedAt"]}
 }
 
 type rawField struct {
@@ -521,21 +559,31 @@ func restoreRetainedItem(content, url string, stats sql.NullString) (json.RawMes
 	if !json.Valid([]byte(content)) {
 		return nil, fmt.Errorf("Invalid stored content")
 	}
-	fields := []string{}
+	var link json.RawMessage
 	if !ojson.Get(content, "url").Exists() {
-		fields = append(fields, "\"url\":"+string(raw(url)))
+		link = raw(url)
 	}
-	if stats.Valid {
-		fields = append(fields, "\"stats\":"+stats.String)
-	}
-	if len(fields) == 0 {
+	if link == nil && !stats.Valid {
 		return json.RawMessage(content), nil
 	}
-	prefix := strings.TrimSuffix(content, "}")
-	if len(prefix) > 1 {
-		prefix += ","
+	// Allocate once for the retained fields and the separately stored URL and metrics.
+	result := make(json.RawMessage, 0, len(content)+len(link)+len(stats.String)+18)
+	result = append(result, strings.TrimSuffix(content, "}")...)
+	if link != nil {
+		if len(result) > 1 {
+			result = append(result, ',')
+		}
+		result = append(result, `"url":`...)
+		result = append(result, link...)
 	}
-	return json.RawMessage(prefix + strings.Join(fields, ",") + "}"), nil
+	if stats.Valid {
+		if len(result) > 1 {
+			result = append(result, ',')
+		}
+		result = append(result, `"stats":`...)
+		result = append(result, stats.String...)
+	}
+	return append(result, '}'), nil
 }
 
 func publicationTime(value any) any {
@@ -589,23 +637,40 @@ func foldText(value any) string {
 	return ""
 }
 
-func storedValueFields(value json.RawMessage) map[string]string {
-	fields, _ := rawFields(value)
-	result := map[string]string{}
-	for _, field := range fields {
-		key := field.name
-		var value any
-		json.Unmarshal(field.value, &value)
-		if key == "info" && len(object(value)) > 0 {
-			entries, _ := rawFields(field.value)
-			ordered := []any{}
-			for _, entry := range entries {
-				ordered = append(ordered, []any{entry.name, object(value)[entry.name]})
-			}
-			result[key] = canonical(ordered)
-		} else {
-			result[key] = canonical(value)
+// Retained values are already valid JSON. Decode only fields whose bytes
+// differ, preserving semantic equality for objects and the display order of info.
+func changedItemFields(before, after json.RawMessage) []string {
+	previous := map[string]string{}
+	ojson.ParseBytes(before).ForEach(func(key, field ojson.Result) bool {
+		previous[key.Str] = field.Raw
+		return true
+	})
+	var changed []string
+	ojson.ParseBytes(after).ForEach(func(key, field ojson.Result) bool {
+		old, ok := previous[key.Str]
+		if !ok || old != field.Raw && comparableField(key.Str, old) != comparableField(key.Str, field.Raw) {
+			changed = append(changed, key.Str)
 		}
+		delete(previous, key.Str)
+		return true
+	})
+	for key := range previous {
+		changed = append(changed, key)
 	}
-	return result
+	slices.Sort(changed)
+	return changed
+}
+
+func comparableField(key, encoded string) string {
+	var value any
+	json.Unmarshal([]byte(encoded), &value)
+	if key != "info" || len(object(value)) == 0 {
+		return canonical(value)
+	}
+	var ordered []any
+	ojson.Parse(encoded).ForEach(func(k, _ ojson.Result) bool {
+		ordered = append(ordered, []any{k.Str, object(value)[k.Str]})
+		return true
+	})
+	return canonical(ordered)
 }

@@ -97,7 +97,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   const errorMessage = createMemo(() => {
     if (frame.connectionError || !frame.widget.hasData)
       return frame.connectionError
-    if (dataQuery().data?.errors.includes("WIDGET_REFRESH_FAILED"))
+    if (dataQuery().data?.refreshError)
       return i18n.t("widgetRefreshFailed")
     return dataQuery().error?.message
   })

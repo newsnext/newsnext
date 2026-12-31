@@ -164,11 +164,12 @@ func installBinding(ctx context.Context, loop *eventloop.Loop, name string, hand
 }
 
 // App SDK requests, cancellation and streams share one transport per execution.
-func installApplicationTransport(ctx context.Context, loop *eventloop.Loop, sdk SDKHandler) error {
+func installApplicationTransport(ctx context.Context, loop *eventloop.Loop, sdk SDKHandler, widgetLoader bool) error {
 	rt := loop.Runtime()
 	pending := map[string]context.CancelFunc{}
 	var pendingMu sync.Mutex
 	return rt.SetGlobal("__newsnextTransport", Object{
+		"widgetLoader": widgetLoader,
 		"call": moejs.NativeFunc(func(_ *moejs.Realm, _ moejs.Value, args []moejs.Value) (moejs.Value, error) {
 			params := []byte(moejs.Arg(args, 0).String())
 			id := moejs.Arg(args, 1).String()

@@ -189,7 +189,12 @@ return await client.widget.load({
 })
 ```
 
-The result is `{ data, refreshedAt, errors }`. Pass `cardIds` explicitly for
+The result is `{ data, refreshed, refreshedAt }`. A snapshot read or cache hit
+has `refreshed: false`. After a failed background run, a saved snapshot includes
+`refreshError: "WIDGET_REFRESH_FAILED"` until the next success. See
+[loading data](sdk.md#loading-data) for missing and empty results.
+
+Pass `cardIds` explicitly for
 standalone history scope. Manual calls recompute; identical concurrent calls share
 work. Requests with `trigger: "visible"` require `on.visible` and reuse successful
 results for up to 60 seconds, bounded by the configured visible interval. Changed
@@ -499,8 +504,8 @@ export default class extends WidgetElement {
   `static styles` applies to this iframe. Target `newsnext-widget` for the root.
   Use `static fill = true` for a panel-height view. Otherwise let the host scroll.
 - Read `this.data`, `this.params`, `this.active` and `this.frame` (including
-  grid `layout.width` and `layout.height`, pixel `width` and `height`, `status`, `stale`, `refreshedAt`, `error`, and
-  `errors`). Data can be absent on the first load. Keep saved data visible on errors.
+  grid `layout.width` and `layout.height`, pixel `width` and `height`, `status`, `stale`,
+  `refreshed`, `refreshedAt`, `error` and `refreshError`). Data can be absent on the first load. Keep saved data visible on errors.
 - Initialize reactive state in the constructor. A class field with the same
   name would hide Lit’s accessor. Keep `render()` a function of state. For
   clocks, refresh a reactive timestamp when the view becomes active and

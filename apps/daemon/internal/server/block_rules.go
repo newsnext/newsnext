@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -346,7 +347,7 @@ func (s *Server) historyBlocker(ctx context.Context, dataset *Dataset, rules new
 	if !rules.scopes["liveCard"] && !rules.scopes["cardTitle"] {
 		return fallback, nil
 	}
-	cards, err := scopedCards(s.workspace.readData(), nil, nil)
+	cards, _, err := s.workspace.historyScope(nil)
 	if err != nil {
 		return nil, err
 	}
@@ -374,20 +375,25 @@ func (s *Server) historyBlocker(ctx context.Context, dataset *Dataset, rules new
 	if err != nil {
 		return nil, err
 	}
-	for _, f := range filters {
-		if f == nil {
-			return nil, nil
-		}
-		if len(filters) == 1 {
-			return f.blocks, nil
+	return blockForOwners(slices.Collect(maps.Keys(filters)), filters), nil
+}
+
+// A shared stream is blocked only when every selected owner hides the item.
+func blockForOwners(ids []string, filters map[string]*itemFilter) func(Object) bool {
+	for _, id := range ids {
+		if filters[id] == nil {
+			return nil
 		}
 	}
+	if len(ids) == 1 {
+		return filters[ids[0]].blocks
+	}
 	return func(item Object) bool {
-		for _, f := range filters {
-			if !f.blocks(item) {
+		for _, id := range ids {
+			if !filters[id].blocks(item) {
 				return false
 			}
 		}
 		return true
-	}, nil
+	}
 }

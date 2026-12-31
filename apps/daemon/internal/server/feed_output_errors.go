@@ -16,7 +16,7 @@ func feedOutputError(location string, value Object, err error) error {
 	if !errors.As(err, &root) {
 		return err
 	}
-	failure := feedSchemaFailure(root)
+	failure := schemaFailure(root)
 	path := failure.InstanceLocation
 	switch failure.ErrorKind.(type) {
 	case *kind.PropertyNames:

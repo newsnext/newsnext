@@ -34,14 +34,23 @@ try {
   const xml = "<opml><head><title>Imported reading</title></head><body><outline text=\"Example\" xmlUrl=\"https://example.com/rss\"/></body></opml>"
   const config = configFor(database, endpoint, { root, create: true })
   await ensureDaemon(config)
-  const sources = await rpcCall(endpoint, "feed.list", {}) as { id: string }[]
-  assert.deepEqual(sources.map(source => source.id), ["demo:feed"])
+  const feeds = await rpcCall(endpoint, "feed.list", {}) as { id: string }[]
+  assert.deepEqual(feeds.map(feed => feed.id), ["demo:feed"])
+  assert.equal("network" in feeds[0]!, false)
+  assert.deepEqual(await cli(["eval", "return (await client.source.list())[0].feedIds"]), ["demo:feed"])
+  assert.equal(await cli(["eval", "return (await client.source.get({ sourceId: 'demo' })).feeds[0].network.length"]), 1)
   assert.equal((await cli(["eval", "return await client.history.datasetPage({limit: 1})"])).datasets.length, 0)
   const imported = await cli(["eval", `return await client.board.importOpml({xml:${JSON.stringify(xml)}})`])
   assert.equal(imported.name, "Imported reading")
   assert.equal(imported.nowLayer.liveCards.length, 1)
+  const listed = await cli(["eval", `return (await client.board.list()).find(b => b.id === ${JSON.stringify(imported.id)})`])
+  assert.deepEqual(listed.cardIds, [imported.nowLayer.liveCards[0].id])
+  assert.equal("nowLayer" in listed, false)
   assert.deepEqual(imported.nowLayer.liveCards[0].params, { url: "https://example.com/rss" })
-  assert.equal((await cli(["eval", "return await client.help({ path: 'board.list' })"])).name, "board.list")
+  const listHelp = await cli(["eval", "return await client.help({ path: 'board.list' })"])
+  assert.equal(listHelp.signature, "client.board.list()")
+  assert.match(listHelp.returns, /cardIds, liveWidgetIds/)
+  assert.deepEqual(await cli(["eval", listHelp.example]), await rpcCall(endpoint, "board.list", {}))
   const feedMethods = await cli(["eval", "return (await client.help({ path: 'feed' })).map(method => method.name).sort()"])
   assert.deepEqual(feedMethods, ["feed.cancel", "feed.debug", "feed.get", "feed.inspect", "feed.list", "feed.load"])
 
@@ -120,6 +129,8 @@ try {
   assert.equal(run.fetches.length, 1)
   assert.equal(run.fetches[0].response.status, 200)
   const load = await cli(["eval", "return await client.feed.load({feedId: 'demo:feed'})"])
+  assert.equal("refreshed" in run, false)
+  assert.equal(load.refreshed, true)
   assert.equal("fetches" in load, false)
   const loaded = load.content
   assert.equal(loaded.kind, "list")
@@ -133,11 +144,13 @@ try {
   assert.equal(source.definitionStatus, "available")
   assert.equal("snapshot" in source, false)
   const saved = await cli(["eval", `return await client.liveCard.readSnapshot({ cardId: ${JSON.stringify(card.id)} })`])
+  assert.equal(saved.refreshed, false)
   assert.deepEqual(saved.content, source.content)
   const [summary] = await cli(["eval", `return await client.liveCard.readSummaries({ cardIds: [${JSON.stringify(card.id)}] })`])
   assert.deepEqual(summary.metadata, saved.metadata)
   assert.deepEqual(summary.feed, saved.feed)
   assert.equal("content" in summary, false)
+  assert.equal("refreshed" in summary, false)
   await eventually(async () => {
     const page = await rpcCall(endpoint, "history.search", { keyword: "Compiled browser", limit: 1 }) as { items: { value: { title: string[] } }[] }
     return page.items[0]?.value.title[0] === "Compiled browser fetch"
@@ -147,8 +160,12 @@ try {
   assert.equal(latest.items[0]?.cardId, card.id)
   assert.deepEqual(latest.items[0]?.value.title, ["Compiled browser fetch"])
   assert.deepEqual(await cli(["eval", "return await client.history.latest({ cardIds: [] })"]), { items: [], hasMore: false })
+  const collected = await cli(["eval", `return await client.history.collected({ cardIds: ${cardIds}, from: new Date(0), to: new Date(), limit: 1 })`])
+  assert.deepEqual(collected.observations[0].cardIds, [card.id])
+  assert.deepEqual(collected.observations[0].items[0].value.title, ["Compiled browser fetch"])
   const datasets = await cli(["eval", `return await client.history.datasets({ cardIds: ${cardIds}, from: new Date(0), to: new Date() })`])
   assert.equal(datasets.length, 1)
+  assert.equal(collected.observations[0].datasetId, datasets[0].id)
   assert.deepEqual(datasets[0].cardIds, [card.id])
   const exact = await cli(["eval", `return await client.history.get({ datasetId: ${JSON.stringify(datasets[0].id)}, observedAt: ${datasets[0].lastObservedAt} })`])
   assert.equal(exact.observation.observedAt, datasets[0].lastObservedAt)
