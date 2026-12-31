@@ -14,10 +14,10 @@ it("uses the selected HTTP backend for application and SDK calls", async () => {
   vi.stubGlobal("fetch", fetch)
   setDaemonBackend("http://127.0.0.1:7332")
   expect(await daemonCall("app.state")).toEqual({ value: 42 })
-  await daemonWidget({ method: "actions.list" })
+  await daemonWidget({ method: "help" })
   expect(fetch.mock.calls).toMatchObject([
     ["http://127.0.0.1:7332/api/rpc", { method: "POST", body: JSON.stringify({ method: "app.state", params: {} }) }],
-    ["http://127.0.0.1:7332/api/widget", { method: "POST", body: JSON.stringify({ method: "actions.list" }) }],
+    ["http://127.0.0.1:7332/api/widget", { method: "POST", body: JSON.stringify({ method: "help" }) }],
   ])
   const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Headers
   expect(headers.get("Authorization")).toBeNull()
@@ -31,10 +31,10 @@ it("prioritizes startup and visible snapshots over background refreshes", async 
   })
   await daemonCall("app.info")
   await daemonCall("app.state")
-  await daemonCall("app.action", { name: "liveCard.readSnapshot" })
-  await daemonCall("app.action", { name: "liveCard.load" })
-  await daemonCall("app.action", { name: "liveWidget.readSnapshot" })
-  await daemonCall("app.action", { name: "liveWidget.load" })
+  await daemonCall("liveCard.readSnapshot", {})
+  await daemonCall("liveCard.load", {})
+  await daemonCall("liveWidget.readSnapshot", {})
+  await daemonCall("liveWidget.load", {})
   expect(priorities).toEqual(["high", "high", "high", "auto", "high", "auto"])
 })
 
@@ -106,7 +106,7 @@ it("scopes card echoes to the current stream and decodes event boundaries across
     })
     return new Response(body, { headers: { [header]: String(streams.length).padStart(16, "0") } })
   })
-  const load = () => daemonCall("app.action", { name: "liveCard.load", input: { cardId: "card" } })
+  const load = () => daemonCall("liveCard.load", { cardId: "card" })
   const events: string[] = []
   const receive = (event: Event) => events.push((event as CustomEvent<string>).detail)
   daemonEvents.addEventListener("test.chunk", receive)
@@ -115,7 +115,7 @@ it("scopes card echoes to the current stream and decodes event boundaries across
     connectDaemonEvents()
     await vi.advanceTimersByTimeAsync(0)
     await load()
-    await daemonCall("app.action", { name: "liveCard.readSnapshot", input: { cardId: "card" } })
+    await daemonCall("liveCard.readSnapshot", { cardId: "card" })
     const event = (payload: string) => `data: ${JSON.stringify({ name: "test.chunk", payload })}\n\n`
     const first = new TextEncoder().encode(event("消息"))
     for (const byte of first.subarray(0, first.length - 1))

@@ -5,7 +5,7 @@ import { createSignal, flush } from "solid-js"
 import { expect, it, onTestFinished, vi } from "bun:test"
 import { I18nRuntimeContext } from "@/lib/i18n"
 
-const create = vi.fn(async () => ({ boardId: "new" }))
+const create = vi.fn(async () => ({ id: "new" }))
 const update = vi.fn(async () => {})
 const remove = vi.fn(async () => {})
 vi.mock("@/lib/actions", () => ({ actions: { board: { create, update, delete: remove } } }))
@@ -18,7 +18,7 @@ const boards: Board[] = ["work", "home"].map(id => ({
   color: "blue",
   createdAt: 1,
   nowLayer: { liveCards: [] },
-  nextLayer: { liveWidgets: id === "work" ? [{ liveWidgetId: "w", widgetId: "notes", createdAt: 1, layout: { width: 2, height: 2 } }] : [] },
+  nextLayer: { liveWidgets: id === "work" ? [{ boardId: id, id: "w", widgetId: "notes", createdAt: 1, layout: { width: 2, height: 2 } }] : [] },
 }))
 
 async function mount(mode: "create" | "edit") {
@@ -107,7 +107,7 @@ it("deletes contents only after the user chooses and confirms that option", asyn
   expect(remove).not.toHaveBeenCalled()
   click("Confirm delete")
   await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1))
-  expect(remove).toHaveBeenCalledWith({ boardId: "work", deleteLiveCards: true })
+  expect(remove).toHaveBeenCalledWith({ boardId: "work", deleteContents: true })
   expect(deleted).toHaveBeenCalledWith("home")
 })
 

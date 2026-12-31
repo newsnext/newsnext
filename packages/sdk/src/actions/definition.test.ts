@@ -3,10 +3,10 @@ import { describe, expect, it } from "bun:test"
 import { createActionCatalog, defineActionContract } from "./definition.js"
 
 describe("action catalog", () => {
-  const getLogs = defineActionContract({
-    name: "daemon.getLogs",
+  const listBoards = defineActionContract({
+    name: "board.list",
     kind: "query",
-    description: "Read logs",
+    description: "List Boards",
     params: Type.Object({}),
     result: Type.Array(Type.String()),
   })
@@ -19,15 +19,15 @@ describe("action catalog", () => {
   })
 
   it("indexes combined contract lists by their declared names", () => {
-    const catalog = createActionCatalog([createBoard, getLogs])
+    const catalog = createActionCatalog([createBoard, listBoards])
 
-    expect(Object.keys(catalog)).toEqual(["board.create", "daemon.getLogs"])
+    expect(Object.keys(catalog)).toEqual(["board.create", "board.list"])
     expect(catalog["board.create"]).toBe(createBoard)
-    expect(catalog["daemon.getLogs"]).toBe(getLogs)
+    expect(catalog["board.list"]).toBe(listBoards)
   })
 
   it("rejects duplicate names instead of replacing a contract", () => {
-    expect(() => createActionCatalog([getLogs, { ...createBoard, name: getLogs.name }]))
-      .toThrow("Duplicate Action name 'daemon.getLogs'")
+    expect(() => createActionCatalog([listBoards, { ...createBoard, name: listBoards.name }]))
+      .toThrow("Duplicate Action name 'board.list'")
   })
 })

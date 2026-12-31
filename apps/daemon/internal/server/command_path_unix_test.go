@@ -95,7 +95,7 @@ printf '%s|%s|%s' "$PATH" "$PROFILE_SECRET" "$1"
 	if err != nil || len(items) != 1 || items[0]["path"] != tool {
 		t.Fatal(items, err)
 	}
-	got, err := app.Call(ctx, "widgets.data", Object{"widgetId": "inspect"})
+	got, err := app.Call(ctx, "widget.load", Object{"widgetId": "inspect"})
 	if err != nil || object(object(got)["data"])["stdout"] != bin+":/bin||$(echo literal)" {
 		t.Fatal(got, err)
 	}

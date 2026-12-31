@@ -25,11 +25,11 @@ func TestCollectorSchedulesFromInternalLoad(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.dispatch(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cardID := text(object(created)["cardId"])
+	cardID := text(object(created)["id"])
 	card := app.workspace.Read().Data.LiveCards[cardID]
 	collector := newCollector(app)
 	collect := func() *collectionPolicy {
@@ -68,7 +68,7 @@ func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.dispatch(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestCollectorSchedulesBuiltinRSSFromTick(t *testing.T) {
 	if requests.Load() != 1 {
 		t.Fatalf("RSS tick performed %d upstream requests", requests.Load())
 	}
-	view, err := app.readCard(t.Context(), text(object(created)["cardId"]))
+	view, err := app.readCard(t.Context(), text(object(created)["id"]))
 	if err != nil || view.Content == nil {
 		t.Fatalf("Scheduled RSS has no saved content: %v %s", err, raw(view))
 	}
@@ -108,11 +108,11 @@ func TestCollectorPausesAuthoredFeedsUntilBrowserReconnects(t *testing.T) {
 	events, cancel := app.Subscribe()
 	defer cancel()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": "local:feed", "patch": Object{}})
+	created, err := app.dispatch(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": "local:feed"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cardID := text(object(created)["cardId"])
+	cardID := text(object(created)["id"])
 	expectPaused := func() {
 		t.Helper()
 		status, err := app.collection.Status(t.Context())
@@ -254,17 +254,17 @@ func TestCollectorDelaysMissingDefinition(t *testing.T) {
 
 func TestCollectorNotifiesOnceUntilRecovery(t *testing.T) {
 	app := builtinRSSTestServer(t)
-	app.logs = &logger{level: "off"}
+	app.logs = &logger{}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unavailable", http.StatusServiceUnavailable)
 	}))
 	defer upstream.Close()
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.dispatch(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := text(object(created)["cardId"])
+	id := text(object(created)["id"])
 	card := app.workspace.Read().Data.LiveCards[id]
 	events, cancel := app.Subscribe()
 	defer cancel()
@@ -322,7 +322,7 @@ func TestBoardCollectionSettings(t *testing.T) {
 	boardID := app.workspace.Read().Data.BoardOrder[0]
 	action := func(name string, input Object) Object {
 		t.Helper()
-		result, err := app.Action(t.Context(), name, input)
+		result, err := app.dispatch(t.Context(), name, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -333,7 +333,7 @@ func TestBoardCollectionSettings(t *testing.T) {
 		action("board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": enabled, "intervalMs": interval}})
 	}
 	createCard := func(boardID string) string {
-		return text(action("liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})["cardId"])
+		return text(action("liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})["id"])
 	}
 	cardID := createCard(boardID)
 	update(boardID, false, 1800000)
@@ -359,7 +359,7 @@ func TestBoardCollectionSettings(t *testing.T) {
 		t.Fatalf("Board interval was not applied: %+v", policy)
 	}
 	// A second Board shares this stream, but only enabled Boards contribute demand.
-	secondID := text(action("board.create", Object{"name": "Second"})["boardId"])
+	secondID := text(action("board.create", Object{"name": "Second"})["id"])
 	createCard(secondID)
 	update(secondID, true, 120000)
 	collector.tick()
@@ -449,7 +449,7 @@ func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
 	board := app.workspace.Read().Data.BoardOrder[0]
 	mutate := func(name string, input Object) Object {
 		t.Helper()
-		result, err := app.Action(t.Context(), name, input)
+		result, err := app.dispatch(t.Context(), name, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -457,7 +457,7 @@ func TestMinuteCollectionDoesNotReuseOlderForegroundCache(t *testing.T) {
 	}
 	mutate("board.update", Object{"boardId": board, "autoCollection": Object{"enabled": true, "intervalMs": 60000}})
 	params := Object{"url": server.URL}
-	mutate("liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": params}})
+	mutate("liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "params": params})
 	if _, err := app.loadFeed(t.Context(), rssFeedID, params, "", nil); err != nil {
 		t.Fatal(err)
 	}

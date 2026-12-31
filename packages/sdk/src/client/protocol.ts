@@ -1,4 +1,4 @@
-import type { FeedFetchResult } from "../models/developer.js"
+import type { FeedFetchResult } from "../models/feed.js"
 import type { HistoryTime } from "./types.js"
 
 const DEFAULT_TIMEOUT_MS = 60_000
@@ -35,7 +35,7 @@ export class NewsNextError extends Error {
   }
 }
 
-export async function singleResponse<T>(responses: AsyncIterable<unknown> | Iterable<unknown>): Promise<T> {
+export async function singleResponse<T>(responses: AsyncIterable<unknown>): Promise<T> {
   let result: unknown
   let count = 0
   for await (const value of responses) {

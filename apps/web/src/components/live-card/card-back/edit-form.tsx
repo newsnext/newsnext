@@ -20,19 +20,19 @@ export function LiveCardEditForm(props: LiveCardEditFormProps): JSX.Element {
   const save = async (patch: LiveCardPatch) => {
     const target = props.target
     if (target.kind === "draft") return target.onPatchChange(patch)
-    await actions.liveCard.configure({ cardId: target.id, patch })
+    await actions.liveCard.configure({ cardId: target.id, ...patch })
   }
   const resetParams = async () => {
     const target = props.target
     if (target.kind === "draft") return target.onPatchChange({ params: {} })
     if (Object.keys(props.feed.paramsValue ?? {}).length)
-      await actions.liveCard.resetParams({ cardId: target.id })
+      await actions.liveCard.configure({ cardId: target.id, params: null })
   }
   const resetMetadata = createMemo(() => {
     const target = props.target
     if (target.kind === "card")
       return async () => {
-        await actions.liveCard.resetMetadata({ cardId: target.id })
+        await actions.liveCard.configure({ cardId: target.id, metadata: null })
       }
   })
   return (

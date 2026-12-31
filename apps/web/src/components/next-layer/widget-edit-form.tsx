@@ -26,8 +26,8 @@ interface WidgetEditFormProps {
 }
 
 export function WidgetEditForm(props: WidgetEditFormProps) {
-  const save = async (patch: Parameters<typeof actions.liveWidget.configure>[0]["patch"]) => {
-    await actions.liveWidget.configure({ liveWidgetId: props.target.id, patch })
+  const save = async (patch: Pick<Parameters<typeof actions.liveWidget.configure>[0], "metadata" | "params">) => {
+    await actions.liveWidget.configure({ liveWidgetId: props.target.id, ...patch })
   }
   // Card selections share the patch but have their own save and reset lifetime.
   const saveParams = (params: Record<string, unknown>) => save({

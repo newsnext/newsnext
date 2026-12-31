@@ -216,7 +216,7 @@ func TestSourceFetchTransports(t *testing.T) {
 	object(rules[1])["path"] = "/items"
 	run := func(ctx context.Context, browser bool) (any, error) {
 		manifest := Object{"network": rules, "loader": Object{"type": "custom", "load": "./index.js#load"}}
-		result, err := app.widgets.loadWidget(ctx, action, manifest, Object{"browser": browser, "origin": web.URL}, Object{"widgetId": "network"}, app.browsers.Capture(""))
+		result, err := app.widgets.loadWidget(ctx, action, manifest, Object{"browser": browser, "origin": web.URL}, Object{"widgetId": "network"}, app.browsers.Capture(""), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -345,7 +345,7 @@ func runTestWidget(t *testing.T, app *Server, body string) (any, error) {
 	if err := os.WriteFile(filepath.Join(dir, "index.js"), []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	result, err := app.widgets.loadWidget(t.Context(), dir, Object{"network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./index.js#load"}}, Object{}, Object{"widgetId": "test"}, app.browsers.Capture(""))
+	result, err := app.widgets.loadWidget(t.Context(), dir, Object{"network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./index.js#load"}}, Object{}, Object{"widgetId": "test"}, app.browsers.Capture(""), nil)
 	if err != nil {
 		return nil, err
 	}

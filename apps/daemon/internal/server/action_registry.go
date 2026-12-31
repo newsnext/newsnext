@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -22,28 +23,28 @@ func callerActionScope(ctx context.Context) actionScope {
 	return scope
 }
 
-func builtinAction(name string) *ActionDescriptor {
-	for i := range contracts.Actions {
-		if contracts.Actions[i].Name == name {
-			return &contracts.Actions[i]
-		}
-	}
-	return nil
-}
-
-func (r actionScope) allows(action ActionDescriptor) bool {
-	if r == trustedActions {
+// The host supplies the scope. Discovery and execution consult the same policy.
+func (r actionScope) allowsMethod(name string) bool {
+	switch name {
+	case "help", "history.query", "history.search":
 		return true
+	case "history.export", "cache.getMany", "cache.putMany", "feed.load":
+		return r != widgetViewActions
+	case "widget.load", "widget.readSnapshot":
+		return r != widgetLoaderActions
+	case "status":
+		return r == trustedActions
 	}
-	if action.PluginID != "" || action.Name == "feed.load" {
-		return r == widgetLoaderActions
+	if strings.HasPrefix(name, "plugins.") {
+		return r != widgetViewActions
 	}
-	return action.Kind == "query" && slices.Contains(contracts.WidgetQueries, action.Name)
+	method := builtinMethods[name]
+	return method != nil && (r == trustedActions || slices.Contains(contracts.WidgetActions, name))
 }
 
 func builtinActionDomain(id string) bool {
-	for _, builtin := range contracts.Actions {
-		if strings.HasPrefix(builtin.Name, id+".") {
+	for _, builtin := range contracts.SDK {
+		if root, _, _ := strings.Cut(builtin.Name, "."); root == id {
 			return true
 		}
 	}
@@ -62,38 +63,114 @@ func (catalog *pluginCatalog) unavailable(id, method string) error {
 	return fail("ACTION_NOT_AVAILABLE", fmt.Sprintf("Plugin %q is not installed.", id))
 }
 
-func (r actionScope) resolve(name string, plugins *pluginCatalog) (ActionDescriptor, error) {
-	action := builtinAction(name)
-	if action == nil {
-		id, method, qualified := strings.Cut(name, ".")
-		if qualified && !builtinActionDomain(id) {
-			if r == widgetViewActions {
-				return ActionDescriptor{}, fail("FORBIDDEN", "Action unavailable to Widgets")
-			}
-			return ActionDescriptor{}, plugins.unavailable(id, method)
-		}
-		return ActionDescriptor{}, fail("ACTION_NOT_AVAILABLE", "Unknown Action '"+name+"'")
-	}
-	if !r.allows(*action) {
-		return ActionDescriptor{}, fail("FORBIDDEN", "Action unavailable to Widgets")
-	}
-	return *action, nil
+func (m methodDescriptor) summary() Object {
+	return Object{"name": m.Name, "kind": m.Kind, "description": m.Description}
 }
 
-func (s *Server) listActions(ctx context.Context, input Object) []ActionDescriptor {
-	r := callerActionScope(ctx)
-	name, prefix := text(input["name"]), text(input["prefix"])
-	actions := []ActionDescriptor{}
-	add := func(action ActionDescriptor) {
-		if (name == "" || name == action.Name) && strings.HasPrefix(action.Name, prefix) && r.allows(action) {
-			actions = append(actions, action)
+// Only exact lookups need examples, signatures and optional schemas.
+func (m methodDescriptor) detail(scope actionScope, withSchema bool) Object {
+	call := "client." + m.Name
+	if plugin, ok := strings.CutPrefix(m.Name, "plugins."); ok {
+		id, verb, _ := strings.Cut(plugin, ".")
+		call = fmt.Sprintf("client.plugins[%q][%q]", id, verb)
+		fields := slices.Sorted(maps.Keys(object(m.Input["properties"])))
+		required := stringArray(m.Input["required"])
+		sample := Object{}
+		for i, key := range fields {
+			if slices.Contains(required, key) {
+				sample[key] = "<" + key + ">"
+			} else {
+				fields[i] += "?"
+			}
+		}
+		m.Args, m.Example, m.Result = "{ "+strings.Join(fields, ", ")+" }", string(raw(sample)), "JSON"
+	}
+	if scope == widgetViewActions && m.ViewArgs != "" {
+		m.Args, m.Example = m.ViewArgs, ""
+		if withSchema {
+			m.Input = maps.Clone(m.Input)
+			properties := maps.Clone(object(m.Input["properties"]))
+			delete(properties, "widgetId")
+			m.Input["properties"] = properties
+			delete(m.Input, "required")
 		}
 	}
-	for _, action := range contracts.Actions {
-		add(action)
+	entry := m.summary()
+	entry["signature"] = call + "(" + m.Args + ") → " + m.Result
+	entry["example"] = "return await " + call + "(" + m.Example + ")"
+	if m.Name == "history.export" {
+		entry["example"] = "for await (const row of " + call + "(" + m.Example + ")) console.log(row.observedAt)"
 	}
-	for _, action := range s.plugins.actions() {
-		add(action.descriptor)
+	if withSchema && m.Input != nil {
+		entry["inputSchema"], entry["outputSchema"] = m.Input, m.Output
 	}
-	return actions
+	return entry
+}
+
+func (s *Server) methodHelp(scope actionScope, path string, withSchema bool) any {
+	path = strings.TrimPrefix(path, "client.")
+	plugins := s.plugins.current.Load()
+	canUsePlugins := scope.allowsMethod("plugins.") && plugins != nil
+	var list []Object
+	if path == "plugins" {
+		names := []string{}
+		if canUsePlugins {
+			for id, plugin := range plugins.byID {
+				if plugin != nil {
+					names = append(names, "plugins."+id)
+				}
+			}
+			slices.Sort(names)
+		}
+		return names
+	}
+	if plugin, ok := strings.CutPrefix(path, "plugins."); ok {
+		if !canUsePlugins {
+			return nil
+		}
+		if action := plugins.find(plugin); action != nil {
+			method := action.descriptor
+			method.Name = path
+			return method.detail(scope, withSchema)
+		}
+		if installed := plugins.byID[plugin]; installed != nil {
+			for _, action := range installed.actions {
+				method := action.descriptor
+				method.Name = "plugins." + method.Name
+				list = append(list, method.summary())
+			}
+			return list
+		}
+		return nil
+	}
+
+	modules := map[string]bool{}
+	for _, method := range contracts.SDK {
+		rpc := method.RPC
+		if rpc == "" {
+			rpc = method.Name
+		}
+		if !scope.allowsMethod(rpc) {
+			continue
+		}
+		if method.Name == path {
+			return method.detail(scope, withSchema)
+		}
+		module, _, _ := strings.Cut(method.Name, ".")
+		if path == "" {
+			modules[module] = true
+		} else if path == module {
+			list = append(list, method.summary())
+		}
+	}
+	if path == "" {
+		if canUsePlugins && len(plugins.byName) > 0 {
+			modules["plugins"] = true
+		}
+		return slices.Sorted(maps.Keys(modules))
+	}
+	if len(list) > 0 {
+		return list
+	}
+	return nil
 }

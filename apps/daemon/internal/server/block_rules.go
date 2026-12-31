@@ -356,7 +356,7 @@ func (s *Server) historyBlocker(ctx context.Context, dataset *Dataset, rules new
 	if len(cards) == 0 {
 		return fallback, nil
 	}
-	keys, err := logicalKeys(ctx, s.database.history, nil, cards)
+	keys, err := resolveCardKeys(ctx, s.database.history, nil, cards, true)
 	if err != nil {
 		return nil, err
 	}

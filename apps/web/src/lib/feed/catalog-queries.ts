@@ -1,9 +1,9 @@
 import type { LiveCard } from "@newsnext/sdk/models"
 import type { QueryKey } from "@tanstack/solid-query"
 
-export function feedCatalogQueryFilter(feedIds: readonly string[], cards: readonly Pick<LiveCard, "cardId" | "feedId">[]) {
+export function feedCatalogQueryFilter(feedIds: readonly string[], cards: readonly Pick<LiveCard, "id" | "feedId">[]) {
   const feeds = new Set(feedIds)
-  const cardIds = new Set(cards.filter(card => feeds.has(card.feedId)).map(card => card.cardId))
+  const cardIds = new Set(cards.filter(card => feeds.has(card.feedId)).map(card => card.id))
   return {
     predicate: (cachedQuery: {
       queryKey: QueryKey

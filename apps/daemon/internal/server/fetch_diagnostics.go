@@ -28,6 +28,13 @@ func (d *fetchDiagnostics) snapshot() []Object {
 	}
 	return result
 }
+
+func (d *fetchDiagnostics) failure(err error) error {
+	failure := *errorValue(err)
+	failure.Diagnostics = d.snapshot()
+	return &failure
+}
+
 func diagnosticURL(address string) string {
 	u, err := url.Parse(address)
 	if err != nil {

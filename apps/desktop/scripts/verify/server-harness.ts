@@ -163,10 +163,10 @@ export function deferredFeed() {
     },
     async start(endpoint: string) {
       const input = { feedId: "slow:feed" }
-      const descriptor = await rpcCall(endpoint, "actions.execute", { name: "feed.get", input }) as { id: string }
+      const descriptor = await rpcCall(endpoint, "feed.get", input) as { id: string }
       assert.equal(descriptor.id, input.feedId)
       assert.deepEqual(requests, [], "Discovery must not execute a Feed")
-      const requested = rpcCall(endpoint, "actions.execute", { name: "feed.load", input }, 20000)
+      const requested = rpcCall(endpoint, "feed.load", input, 20000)
       await Promise.race([
         started.promise,
         requested.then(() => {

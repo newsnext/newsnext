@@ -79,7 +79,7 @@ func TestAuthoredImportsExcludeNodeModules(t *testing.T) {
 	write("tsconfig.json", `{"compilerOptions":{"paths":{"alias":["./node_modules/fixture/index.js"]}}}`)
 	entry := write("entry.ts", `
 export async function load({name}) { return (await import(name)).default }
-export default {setup(ctx) { ctx.registerAction("read",load) }}`)
+export default {setup(ctx) { ctx.registerActions({read:load}) }}`)
 	check := func(method string, input Object) {
 		t.Helper()
 		if _, err := engine.Run(t.Context(), method, input, dir, Host{}); err == nil || !strings.Contains(err.Error(), "node_modules") {

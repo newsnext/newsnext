@@ -59,7 +59,8 @@ func TestFeedRuntimeBridge(t *testing.T) {
 	var err error
 	switch request.Method {
 	case "inspectFeed":
-		result, err = (&Server{}).developerInspect(ctx, object(request.Args[0]))
+		input := object(request.Args[0])
+		result, err = inspectFeedDefinition(text(input["sourceId"]), text(input["feedId"]), raw(input["source"]))
 	case "radar", "radarPlan":
 		matcher := radarMatcher{}
 		for _, feed := range array(request.Args[0]) {

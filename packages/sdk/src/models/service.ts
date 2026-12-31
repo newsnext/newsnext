@@ -5,7 +5,6 @@ import { widgetParamsDefinition } from "../schemas/params"
 import { widgetColor, widgetHeight, widgetLiveCardView, widgetTriggersDefinition, widgetWidth } from "../schemas/widget"
 
 const text = Type.String()
-const uint = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
 
 export const widgetCatalogEntrySchema = strictObject({
   usesBoard: Type.Optional(Type.Boolean()),
@@ -29,9 +28,6 @@ export const widgetCatalogEntrySchema = strictObject({
   hasData: Type.Boolean(),
   on: Type.Optional(widgetTriggersDefinition),
 })
-const logLevelSchema = Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")])
-export const logEntrySchema = strictObject({ id: uint, timestamp: text, level: logLevelSchema, target: text, message: text })
-export const logsSetLevelParamsSchema = strictObject({ level: Type.Union([Type.Literal("off"), Type.Literal("info"), Type.Literal("warn"), Type.Literal("error")]) })
 export type WidgetCatalogEntry = Static<typeof widgetCatalogEntrySchema>
 
 export interface BrowserConnection {

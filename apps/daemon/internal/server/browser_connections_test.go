@@ -10,8 +10,8 @@ func TestSavedBrowserConnectionRelink(t *testing.T) {
 	app, board := browserBindingApp(t)
 	old := connectAccount(t, app, "original", "old")
 	other := connectAccount(t, app, "personal", "other")
-	card := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "patch": Object{}, "browserConnectionId": old.ID})
-	cardID := text(card["cardId"])
+	card := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "browserConnectionId": old.ID})
+	cardID := text(card["id"])
 	before := app.workspace.Read().Data.LiveCards[cardID]
 	call := func(method string, input Object, want string) {
 		t.Helper()
@@ -41,7 +41,7 @@ func TestSavedBrowserConnectionRelink(t *testing.T) {
 		t.Fatal("auto-relinked")
 	}
 	call("relink", Object{"browserConnectionId": old.ID, "replacementId": fresh.ID}, "")
-	if _, err := app.Action(t.Context(), "liveCard.configure", Object{"cardId": cardID, "browserConnectionId": fresh.ID, "patch": Object{}}); err == nil {
+	if _, err := app.dispatch(t.Context(), "liveCard.configure", Object{"cardId": cardID, "browserConnectionId": fresh.ID}); err == nil {
 		t.Fatal("accepted removed connection")
 	}
 	if fresh.Context.Err() == nil {

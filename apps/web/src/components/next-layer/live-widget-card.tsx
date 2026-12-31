@@ -50,7 +50,7 @@ export function LiveWidgetCard(frame: LiveWidgetCardProps) {
   // Grid slots are keyed by placement. The picker keys unplaced previews by definition.
   const target = untrack(() => frame.target)
   const metadata = () => frame.patch?.metadata
-  const boardCardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.cardId).sort() : [], { lazy: true })
+  const boardCardIds = createMemo(() => frame.widget.usesBoard ? frame.cards.map(card => card.id).sort() : [], { lazy: true })
   const [previewMetadata, setPreviewMetadata] = createSignal<WidgetMetadata | null>(null)
   const title = createMemo(() => metadata()?.title || frame.widget.title)
   const preview = createMemo(() => ({ ...metadata(), ...previewMetadata() }), { lazy: true })

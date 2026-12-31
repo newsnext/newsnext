@@ -28,7 +28,7 @@ it("fills Board titles from one summary read before any full card load and prese
     bottom: { feedId: feed.id, source, historyScopeId: "history", patch: {}, createdAt: 2 },
   }
   mocks.data = data
-  mocks.summaries.mockResolvedValue(["first", "bottom"].map(cardId => ({ cardId, inputKey: getLiveCardInputKey(data.liveCards[cardId]!), definitionStatus: "available", feed, metadata: { title: [`Saved ${cardId}`] }, revision: 100 })))
+  mocks.summaries.mockResolvedValue(["first", "bottom"].map(cardId => ({ id: cardId, inputKey: getLiveCardInputKey(data.liveCards[cardId]!), definitionStatus: "available", feed, metadata: { title: [`Saved ${cardId}`] }, revision: 100 })))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   function Board() {
     const cards = useNowLayerLiveCards(() => "board")

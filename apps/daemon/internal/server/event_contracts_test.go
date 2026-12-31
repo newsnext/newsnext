@@ -15,7 +15,7 @@ import (
 var eventJSON []byte
 
 // Compile the public Action descriptors as standalone schemas, just as a
-// client of actions.list would. Event schemas are also checked only in tests.
+// client of help would. Event schemas are also checked only in tests.
 var outputSchemas = sync.OnceValues(func() (map[string]*jsonschema.Schema, error) {
 	if err := initializeContracts(); err != nil {
 		return nil, err
@@ -28,7 +28,7 @@ var outputSchemas = sync.OnceValues(func() (map[string]*jsonschema.Schema, error
 	for name, event := range events {
 		defs["event."+name] = object(inlineShared(event, contracts.Shared))
 	}
-	for _, action := range contracts.Actions {
+	for _, action := range builtinMethods {
 		defs[action.Name] = action.Output
 	}
 	result := map[string]*jsonschema.Schema{}

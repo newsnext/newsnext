@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -187,8 +188,7 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 	}
 	decoder := xml.NewDecoder(strings.NewReader(body))
 	title := "Imported Feeds"
-	type subscription struct{ url, title string }
-	feeds := []subscription{}
+	cards := []any{}
 	seen := map[string]bool{}
 	root := ""
 	depth := 0
@@ -229,7 +229,7 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 				if address == "" || err != nil || parsed.User != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || seen[address] {
 					continue
 				}
-				if len(feeds) >= 10000 {
+				if len(cards) >= 10000 {
 					return nil, invalid("Too many OPML subscriptions")
 				}
 				seen[address] = true
@@ -237,31 +237,23 @@ func (s *Server) importOPML(ctx context.Context, body string) (any, error) {
 				if name == "" {
 					name = attributes["text"]
 				}
-				feeds = append(feeds, subscription{address, name})
+				card := Object{"feedId": rssFeedID, "params": Object{"url": address}}
+				if name = strings.TrimSpace(name); name != "" {
+					card["defaultMetadata"] = Object{"title": []string{name}}
+				}
+				cards = append(cards, card)
 			}
 		case xml.EndElement:
 			depth--
 		}
 	}
-	if root != "opml" || len(feeds) == 0 {
+	if root != "opml" || len(cards) == 0 {
 		return nil, invalid("OPML contains no RSS subscriptions")
 	}
+	// Imported subscriptions appear newest first, as with individual additions.
+	slices.Reverse(cards)
+	input := Object{"name": title, "color": "orange", "liveCards": cards}
 	return s.workspace.Mutate(ctx, func(state *State) (any, error) {
-		definitions := map[string]Object{rssFeedID: builtinRSSFeed()}
-		created, err := mutateData(&state.Data, "board.create", Object{"name": title, "color": "orange"}, definitions)
-		if err != nil {
-			return nil, err
-		}
-		boardID := text(object(created)["boardId"])
-		for _, feed := range feeds {
-			input := Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": feed.url}}}
-			if title := strings.TrimSpace(feed.title); title != "" {
-				input["metadata"] = Object{"title": []string{title}}
-			}
-			if _, err := mutateData(&state.Data, "liveCard.create", input, definitions); err != nil {
-				return nil, err
-			}
-		}
-		return Object{"boardId": boardID, "board": boardValue(state.Data, boardID)}, nil
+		return mutateBoardData(&state.Data, "board.create", input, map[string]Object{rssFeedID: builtinRSSFeed()})
 	})
 }

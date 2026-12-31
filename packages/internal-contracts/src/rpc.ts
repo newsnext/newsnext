@@ -1,3 +1,4 @@
+import type { ActionInput, ActionName } from "@newsnext/sdk/actions"
 import type { Static, TProperties } from "typebox"
 import type { FeedFetchResult, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { CardIdInput, EmptyObject as empty } from "@newsnext/sdk/actions"
@@ -15,9 +16,7 @@ const record = Type.Record(text, Type.Unknown())
 const strings = Type.Array(text)
 const object = <T extends TProperties>(properties: T) => Type.Object(properties, { additionalProperties: false })
 const browserConnection = object({ browserConnectionId: id })
-const action = object({ name: text, input: record })
 export const widgetCreatePresets = ["live-card", "data-only", "custom", "view-only"] as const
-const widgetInput = { widgetId: id, liveWidgetId: Type.Optional(id), cardIds: Type.Optional(strings), params: Type.Optional(record) }
 const historyRange = { from: Type.Optional(timestamp), to: Type.Optional(timestamp) }
 
 const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_READ_ITEM_BATCH }) })
@@ -25,19 +24,16 @@ const readItems = object({ feedId: id, itemIds: Type.Array(id, { maxItems: MAX_R
 // Calls use the HTTP RPC envelope. Only these reads may share the event socket.
 const callId = Type.String({ pattern: "^[A-Za-z0-9]{16}$" })
 const call = { type: Type.Literal("call"), id: callId }
-const cardAction = { ...call, method: Type.Literal("app.action") }
 const cardId = { ...CardIdInput.properties.cardId, maxLength: MAX_CARD_ID_LENGTH }
 const cardIds = Type.Array(cardId, { maxItems: MAX_CARD_IDS, uniqueItems: true })
 export const cardSocketInputSchema = Type.Union([
   object({ type: Type.Literal("watch"), cardIds }),
   object({ ...call, method: Type.Literal("app.readItems"), params: readItems }),
-  object({ ...cardAction, params: object({ name: Type.Literal("liveCard.readSummaries"), input: object({ cardIds }) }) }),
+  object({ ...call, method: Type.Literal("liveCard.readSummaries"), params: object({ cardIds }) }),
   object({
-    ...cardAction,
-    params: object({
-      name: Type.Union([Type.Literal("liveCard.readSnapshot"), Type.Literal("liveCard.load")]),
-      input: object({ cardId }),
-    }),
+    ...call,
+    method: Type.Union([Type.Literal("liveCard.readSnapshot"), Type.Literal("liveCard.load")]),
+    params: object({ cardId }),
     knownItems: Type.Optional(Type.String({ pattern: "^[a-f0-9]{64}$" })),
   }),
   object({ type: Type.Literal("cancel"), id: callId }),
@@ -84,7 +80,6 @@ export const rpcInputSchemas = {
     object({ mode: Type.Literal("manual"), url: Type.String({ minLength: 1, maxLength: 2048 }) }),
   ]),
   "app.invalidateFeedRequests": empty,
-  "app.action": action,
   "app.patchSettings": object({ patch: record }),
   "app.selectBrowser": browserConnection,
   "app.renameBrowserConnection": object({ browserConnectionId: id, name: text }),
@@ -97,15 +92,9 @@ export const rpcInputSchemas = {
   "doctor.commands": empty,
   "stop": empty,
   "catalog.reload": empty,
-  "actions.list": object({
-    name: Type.Optional(text),
-    prefix: Type.Optional(text),
-  }),
-  "actions.execute": object({ name: id, input: record, timeoutMs: Type.Optional(timeout) }),
+  "help": object({ path: Type.Optional(text), schema: Type.Optional(Type.Boolean()) }),
   "javascript.eval": object({ script: text, timeoutMs: Type.Optional(timeout), pretty: Type.Optional(Type.Boolean()) }),
   "widgets.list": empty,
-  "widgets.data": object({ ...widgetInput, trigger: Type.Optional(Type.Union([Type.Literal("visible"), Type.Literal("manual")])) }),
-  "widgets.readSnapshot": object(widgetInput),
   "widgets.preview": object({ widgetId: text }),
   "widgets.validate": object({ widgetId: Type.Optional(text) }),
   "widgets.create": object({ widgetId: text, preset: Type.Optional(text), force: Type.Optional(Type.Boolean()) }),
@@ -121,7 +110,7 @@ export const rpcInputSchemas = {
     ...historyRange,
   }),
   "history.query": Type.Union([
-    object({ type: Type.Literal("datasets"), limit: Type.Optional(limit), cursor: Type.Optional(text), historyScopeId: Type.Optional(id), sourceId: Type.Optional(id), feedId: Type.Optional(id), feedVersion: Type.Optional(version) }),
+    object({ type: Type.Literal("datasets"), ...historyRange, cardIds: Type.Optional(Type.Array(id, { uniqueItems: true })), limit: Type.Optional(limit), cursor: Type.Optional(text), historyScopeId: Type.Optional(id), sourceId: Type.Optional(id), feedId: Type.Optional(id), feedVersion: Type.Optional(version) }),
     object({ type: Type.Literal("observations"), datasetId: id, cursor: Type.Optional(timestamp), limit: Type.Optional(limit), ...historyRange }),
     object({ type: Type.Literal("get"), datasetId: id, observedAt: timestamp }),
     object({ type: Type.Literal("compare"), datasetId: id, before: timestamp, after: timestamp }),
@@ -131,5 +120,5 @@ export const rpcInputSchemas = {
   "collection.status": empty,
 }
 
-export type RPCMethod = keyof typeof rpcInputSchemas
-export type RPCInput<Name extends RPCMethod> = Static<typeof rpcInputSchemas[Name]>
+export type RPCMethod = keyof typeof rpcInputSchemas | ActionName
+export type RPCInput<Name extends RPCMethod> = Name extends ActionName ? ActionInput<Name> : Static<typeof rpcInputSchemas[Name & keyof typeof rpcInputSchemas]>

@@ -62,7 +62,7 @@ export const feedLoadResponseSchema = strictObject({
   fetchedAt: Type.Number(),
   loadedAt: Type.Number(),
   params,
-  result: strictObject({
+  content: strictObject({
     ...feedCollectionSchema.properties,
     feed: loadedFeedSchema,
     metadata: Type.Optional(feedMetadataDefinition),
@@ -71,7 +71,7 @@ export const feedLoadResponseSchema = strictObject({
 })
 
 export const liveCardSummarySchema = strictObject({
-  cardId: Type.String({ minLength: 1 }),
+  id: Type.String({ minLength: 1 }),
   inputKey: Type.String(),
   revision: Type.Number(),
   definitionStatus: Type.Enum(["pending", "available", "missing"] as const),

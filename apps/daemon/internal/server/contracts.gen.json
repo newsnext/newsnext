@@ -58,8 +58,7 @@
     },
     "version": 1
   },
-  "widgetQueries": [
-    "board.listLiveWidgets",
+  "widgetActions": [
     "liveWidget.get",
     "source.list",
     "source.get",
@@ -67,12 +66,10 @@
     "feed.get",
     "board.list",
     "board.get",
-    "board.listLiveCards",
     "liveCard.list",
     "liveCard.get",
     "liveWidget.list",
-    "nowLayer.getLiveCards",
-    "daemon.getWidgets",
+    "widget.list",
     "liveCard.load",
     "liveCard.readSnapshot",
     "liveCard.readSummaries"
@@ -894,6 +891,17 @@
     "empty": {
       "type": "object",
       "properties": {},
+      "additionalProperties": false
+    },
+    "placementFilter": {
+      "type": "object",
+      "properties": {
+        "boardId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Board identifier. Board names are not unique: resolve with board.list first."
+        }
+      },
       "additionalProperties": false
     },
     "boardIdInput": {
@@ -2334,102 +2342,7 @@
             "liveWidgets": {
               "type": "array",
               "items": {
-                "type": "object",
-                "required": [
-                  "createdAt",
-                  "layout",
-                  "liveWidgetId",
-                  "widgetId"
-                ],
-                "properties": {
-                  "browserConnectionId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "createdAt": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
-                  "layout": {
-                    "type": "object",
-                    "required": [
-                      "height",
-                      "width"
-                    ],
-                    "properties": {
-                      "height": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 100
-                      },
-                      "width": {
-                        "type": "integer",
-                        "minimum": 2,
-                        "maximum": 12
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "liveWidgetId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "patch": {
-                    "type": "object",
-                    "properties": {
-                      "metadata": {
-                        "type": "object",
-                        "properties": {
-                          "icon": {
-                            "type": "string"
-                          },
-                          "badge": {
-                            "type": "string"
-                          },
-                          "color": {
-                            "type": "string",
-                            "enum": [
-                              "red",
-                              "pink",
-                              "fuchsia",
-                              "purple",
-                              "indigo",
-                              "blue",
-                              "cyan",
-                              "teal",
-                              "green",
-                              "amber",
-                              "orange",
-                              "slate"
-                            ]
-                          },
-                          "desc": {
-                            "type": "string"
-                          },
-                          "home": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "params": {
-                        "type": "object",
-                        "patternProperties": {
-                          "^.*$": {}
-                        }
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "widgetId": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "additionalProperties": false
+                "$ref": "urn:newsnext:shared#/$defs/liveWidget"
               }
             }
           },
@@ -2441,13 +2354,21 @@
     "liveWidget": {
       "type": "object",
       "required": [
+        "id",
+        "boardId",
         "createdAt",
         "layout",
-        "liveWidgetId",
-        "widgetId",
-        "boardId"
+        "widgetId"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1
+        },
         "browserConnectionId": {
           "type": "string",
           "minLength": 1
@@ -2455,6 +2376,50 @@
         "createdAt": {
           "type": "integer",
           "minimum": 0
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "icon": {
+              "type": "string"
+            },
+            "badge": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string",
+              "enum": [
+                "red",
+                "pink",
+                "fuchsia",
+                "purple",
+                "indigo",
+                "blue",
+                "cyan",
+                "teal",
+                "green",
+                "amber",
+                "orange",
+                "slate"
+              ]
+            },
+            "desc": {
+              "type": "string"
+            },
+            "home": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "layout": {
           "type": "object",
@@ -2476,94 +2441,129 @@
           },
           "additionalProperties": false
         },
-        "liveWidgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "patch": {
-          "type": "object",
-          "properties": {
-            "metadata": {
-              "type": "object",
-              "properties": {
-                "icon": {
-                  "type": "string"
-                },
-                "badge": {
-                  "type": "string"
-                },
-                "color": {
-                  "type": "string",
-                  "enum": [
-                    "red",
-                    "pink",
-                    "fuchsia",
-                    "purple",
-                    "indigo",
-                    "blue",
-                    "cyan",
-                    "teal",
-                    "green",
-                    "amber",
-                    "orange",
-                    "slate"
-                  ]
-                },
-                "desc": {
-                  "type": "string"
-                },
-                "home": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false
-            },
-            "params": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {}
-              }
-            }
-          },
-          "additionalProperties": false
-        },
         "widgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "boardId": {
           "type": "string",
           "minLength": 1
         }
       },
       "additionalProperties": false
     },
+    "widgetData": {
+      "type": "object",
+      "required": [
+        "data",
+        "refreshedAt",
+        "errors"
+      ],
+      "properties": {
+        "data": {},
+        "liveCardQuery": {
+          "type": "string"
+        },
+        "blockedCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "refreshedAt": {
+          "type": "number"
+        },
+        "errors": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "widgetSnapshot": {
+      "anyOf": [
+        {
+          "$ref": "urn:newsnext:shared#/$defs/widgetData"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "liveCard": {
       "type": "object",
       "required": [
-        "cardId",
+        "id",
+        "boardId",
         "createdAt",
-        "patch",
         "source",
         "feedId",
         "historyScopeId"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boardId": {
+          "type": "string",
+          "minLength": 1
+        },
         "browserConnectionId": {
           "type": "string",
           "minLength": 1
         },
-        "cardId": {
-          "type": "string",
-          "minLength": 1
-        },
         "createdAt": {
-          "type": "number"
+          "type": "integer",
+          "minimum": 0
+        },
+        "params": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
         },
         "metadata": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "badge": {
+              "type": "string"
+            },
+            "desc": {
+              "type": "string"
+            },
+            "home": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "defaultMetadata": {
           "type": "object",
           "properties": {
             "title": {
@@ -2707,64 +2707,6 @@
           },
           "additionalProperties": false
         },
-        "patch": {
-          "type": "object",
-          "properties": {
-            "metadata": {
-              "type": "object",
-              "properties": {
-                "title": {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "object",
-                        "required": [
-                          "name"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "icon": {
-                            "type": "string"
-                          },
-                          "url": {
-                            "type": "string"
-                          }
-                        },
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                },
-                "badge": {
-                  "type": "string"
-                },
-                "desc": {
-                  "type": "string"
-                },
-                "home": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false
-            },
-            "params": {
-              "type": "object",
-              "patternProperties": {
-                "^.*$": {}
-              }
-            }
-          },
-          "additionalProperties": false
-        },
         "source": {
           "type": "object",
           "required": [
@@ -2823,14 +2765,14 @@
     "liveCardSummary": {
       "type": "object",
       "required": [
-        "cardId",
+        "id",
         "inputKey",
         "revision",
         "definitionStatus",
         "feed"
       ],
       "properties": {
-        "cardId": {
+        "id": {
           "type": "string",
           "minLength": 1
         },
@@ -3033,7 +2975,7 @@
     "liveCardSnapshot": {
       "type": "object",
       "required": [
-        "cardId",
+        "id",
         "inputKey",
         "revision",
         "definitionStatus",
@@ -3041,7 +2983,7 @@
         "content"
       ],
       "properties": {
-        "cardId": {
+        "id": {
           "type": "string",
           "minLength": 1
         },
@@ -3558,7 +3500,118 @@
       }
     }
   },
-  "actions": [
+  "sdk": [
+    {
+      "name": "help",
+      "args": "{ path?, schema? }",
+      "description": "List modules or methods. Pass a path for a signature and example. Set schema to true for available schemas.",
+      "example": "{ path: \"liveCard.load\" }",
+      "result": "MethodHelp or list or null",
+      "kind": "query"
+    },
+    {
+      "name": "status",
+      "args": "",
+      "description": "Read daemon status, paths and browser connections.",
+      "example": "",
+      "result": "Status",
+      "kind": "query"
+    },
+    {
+      "name": "cache.getMany",
+      "args": "{ namespace, keys }",
+      "description": "Read cached entries by namespace and key.",
+      "example": "{ namespace: \"example\", keys: [\"item\"] }",
+      "result": "Record<string, CacheEntry>",
+      "kind": "query"
+    },
+    {
+      "name": "cache.putMany",
+      "args": "{ namespace, entries, ttlMs? }",
+      "description": "Store entries with an optional ttlMs.",
+      "example": "{ namespace: \"example\", entries: [{ key: \"item\", value: 1 }] }",
+      "result": "{ stored }",
+      "kind": "mutation"
+    },
+    {
+      "name": "cache.getOrComputeMany",
+      "args": "{ namespace, keys, compute, ttlMs? }",
+      "description": "Compute and cache only missing keys.",
+      "example": "{ namespace: \"example\", keys: [\"item\"], compute: async keys => Object.fromEntries(keys.map(key => [key, 1])) }",
+      "result": "Record<string, JSON>",
+      "rpc": "cache.putMany",
+      "kind": "mutation"
+    },
+    {
+      "name": "history.latest",
+      "args": "{ boardIds?, cardIds?, keyword?, direction?, deduplicateBy?, limit?, cursor?, from?, to? }",
+      "description": "Read recent retained items, optionally filtering titles. Time bounds use publication time.",
+      "example": "{ limit: 20 }",
+      "result": "{ items, hasMore, nextCursor? }",
+      "rpc": "history.search",
+      "kind": "query"
+    },
+    {
+      "name": "history.search",
+      "args": "{ boardIds?, cardIds?, keyword, searchIn?, direction?, deduplicateBy?, limit?, cursor?, from?, to? }",
+      "description": "Search retained items by keyword. Set searchIn to title or fullText.",
+      "example": "{ keyword: \"news\", limit: 20 }",
+      "result": "{ items, hasMore, nextCursor? }",
+      "kind": "query"
+    },
+    {
+      "name": "history.datasetPage",
+      "args": "{ from?, to?, cardIds?, limit?, cursor?, historyScopeId?, sourceId?, feedId?, feedVersion? }",
+      "description": "Read one page of datasets. Filter by cardIds, from, to, feedId, sourceId, historyScopeId or feedVersion.",
+      "example": "{ limit: 10 }",
+      "result": "{ datasets, hasMore, nextCursor? }",
+      "rpc": "history.query",
+      "kind": "query"
+    },
+    {
+      "name": "history.datasets",
+      "args": "{ from?, to?, cardIds?, historyScopeId?, sourceId?, feedId?, feedVersion? }",
+      "description": "Find all datasets observed between from and to. Pass cardIds to include matching cardIds on each dataset.",
+      "example": "{ cardIds: [\"<cardId>\"] }",
+      "result": "Dataset[]",
+      "rpc": "history.query",
+      "kind": "query"
+    },
+    {
+      "name": "history.observations",
+      "args": "{ datasetId, cursor?, limit?, from?, to? }",
+      "description": "Page through collection times and item counts for a dataset.",
+      "example": "{ datasetId: \"<datasetId>\", limit: 10 }",
+      "result": "ObservationPage",
+      "rpc": "history.query",
+      "kind": "query"
+    },
+    {
+      "name": "history.get",
+      "args": "{ datasetId, observedAt }",
+      "description": "Read one full observation at an exact collection time.",
+      "example": "{ datasetId: \"<datasetId>\", observedAt: 1700000000000 }",
+      "result": "ObservationResult",
+      "rpc": "history.query",
+      "kind": "query"
+    },
+    {
+      "name": "history.compare",
+      "args": "{ datasetId, before, after }",
+      "description": "Compare two observation timestamps in one dataset.",
+      "example": "{ datasetId: \"<datasetId>\", before: 1700000000000, after: 1700003600000 }",
+      "result": "Comparison",
+      "rpc": "history.query",
+      "kind": "query"
+    },
+    {
+      "name": "history.export",
+      "args": "{ datasetId, from?, to? }",
+      "description": "Stream observations in ascending collection time. Use for await, optionally with from and to.",
+      "example": "{ datasetId: \"<datasetId>\" }",
+      "result": "AsyncGenerator<Observation>",
+      "kind": "query"
+    },
     {
       "name": "board.create",
       "kind": "mutation",
@@ -3616,7 +3669,6 @@
             "items": {
               "type": "object",
               "required": [
-                "patch",
                 "feedId"
               ],
               "properties": {
@@ -3624,7 +3676,7 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "metadata": {
+                "defaultMetadata": {
                   "type": "object",
                   "properties": {
                     "title": {
@@ -3768,60 +3820,54 @@
                   },
                   "additionalProperties": false
                 },
-                "patch": {
+                "params": {
+                  "type": "object",
+                  "patternProperties": {
+                    "^.*$": {}
+                  }
+                },
+                "metadata": {
                   "type": "object",
                   "properties": {
-                    "metadata": {
-                      "type": "object",
-                      "properties": {
-                        "title": {
-                          "type": "array",
-                          "items": {
-                            "anyOf": [
-                              {
+                    "title": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "name"
+                            ],
+                            "properties": {
+                              "id": {
                                 "type": "string"
                               },
-                              {
-                                "type": "object",
-                                "required": [
-                                  "name"
-                                ],
-                                "properties": {
-                                  "id": {
-                                    "type": "string"
-                                  },
-                                  "name": {
-                                    "type": "string"
-                                  },
-                                  "icon": {
-                                    "type": "string"
-                                  },
-                                  "url": {
-                                    "type": "string"
-                                  }
-                                },
-                                "additionalProperties": false
+                              "name": {
+                                "type": "string"
+                              },
+                              "icon": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
                               }
-                            ]
+                            },
+                            "additionalProperties": false
                           }
-                        },
-                        "badge": {
-                          "type": "string"
-                        },
-                        "desc": {
-                          "type": "string"
-                        },
-                        "home": {
-                          "type": "string"
-                        }
-                      },
-                      "additionalProperties": false
-                    },
-                    "params": {
-                      "type": "object",
-                      "patternProperties": {
-                        "^.*$": {}
+                        ]
                       }
+                    },
+                    "badge": {
+                      "type": "string"
+                    },
+                    "desc": {
+                      "type": "string"
+                    },
+                    "home": {
+                      "type": "string"
                     }
                   },
                   "additionalProperties": false
@@ -3843,22 +3889,11 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "required": [
-          "board",
-          "boardId"
-        ],
-        "properties": {
-          "board": {
-            "$ref": "urn:newsnext:shared#/$defs/board"
-          },
-          "boardId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
-      }
+        "$ref": "urn:newsnext:shared#/$defs/board"
+      },
+      "args": "{ autoCollection?, color?, layer?, liveCards?, name }",
+      "example": "{\"name\":\"<name>\"}",
+      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
     },
     {
       "name": "board.importOpml",
@@ -3878,27 +3913,16 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "required": [
-          "board",
-          "boardId"
-        ],
-        "properties": {
-          "board": {
-            "$ref": "urn:newsnext:shared#/$defs/board"
-          },
-          "boardId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
-      }
+        "$ref": "urn:newsnext:shared#/$defs/board"
+      },
+      "args": "{ xml }",
+      "example": "{\"xml\":\"<xml>\"}",
+      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
     },
     {
       "name": "board.update",
       "kind": "mutation",
-      "description": "Atomically update a Board. Returns the updated Board so callers can verify without a follow-up query.",
+      "description": "Update and return a Board. Supply at least one of name, color, layer or autoCollection.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -3962,19 +3986,22 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
-      }
+      },
+      "args": "{ autoCollection?, color?, layer?, boardId, name? }",
+      "example": "{\"boardId\":\"<boardId>\",\"color\":\"blue\"}",
+      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
     },
     {
       "name": "board.delete",
       "kind": "mutation",
-      "description": "Delete a Board and either delete or transfer its LiveCards and Live Widgets.",
+      "description": "Delete a Board. Pass deleteContents: true to remove all LiveCards and LiveWidgets, or targetBoardId to transfer both.",
       "inputSchema": {
         "anyOf": [
           {
             "type": "object",
             "required": [
               "boardId",
-              "deleteLiveCards"
+              "deleteContents"
             ],
             "properties": {
               "boardId": {
@@ -3982,7 +4009,7 @@
                 "minLength": 1,
                 "description": "Board identifier. Board names are not unique: resolve with board.list first."
               },
-              "deleteLiveCards": {
+              "deleteContents": {
                 "type": "boolean",
                 "const": true
               }
@@ -4013,17 +4040,20 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ boardId, deleteContents } | { boardId, targetBoardId }",
+      "example": "{\"boardId\":\"<boardId>\",\"targetBoardId\":\"<targetBoardId>\"}",
+      "result": "{}"
     },
     {
-      "name": "nowLayer.setManualOrder",
+      "name": "liveCard.setOrder",
       "kind": "mutation",
       "description": "Set the complete manual LiveCard order for a Board's Now Layer. Returns the ordered cards so callers can verify without a follow-up query.",
       "inputSchema": {
         "type": "object",
         "required": [
           "boardId",
-          "liveCards"
+          "cardIds"
         ],
         "properties": {
           "boardId": {
@@ -4031,15 +4061,14 @@
             "minLength": 1,
             "description": "Board identifier. Board names are not unique: resolve with board.list first."
           },
-          "liveCards": {
+          "cardIds": {
             "type": "array",
             "items": {
               "type": "string",
               "minLength": 1,
               "description": "LiveCard identifier."
             },
-            "uniqueItems": true,
-            "description": "LiveCard identifiers in display order; rewrites the Now Layer order."
+            "description": "Every LiveCard in the Board exactly once, in display order."
           }
         },
         "additionalProperties": false
@@ -4047,66 +4076,15 @@
       "outputSchema": {
         "type": "array",
         "items": {
-          "type": "object",
-          "required": [
-            "boardId",
-            "cardId",
-            "feedId"
-          ],
-          "properties": {
-            "boardId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "cardId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "feedId": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false
+          "$ref": "urn:newsnext:shared#/$defs/liveCard"
         }
-      }
-    },
-    {
-      "name": "nextLayer.setManualOrder",
-      "kind": "mutation",
-      "description": "Set the complete manual Widget order for a Board's Next Layer. Returns the ordered widgets so callers can verify without a follow-up query.",
-      "inputSchema": {
-        "type": "object",
-        "required": [
-          "boardId",
-          "liveWidgetIds"
-        ],
-        "properties": {
-          "boardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
-          },
-          "liveWidgetIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "uniqueItems": true
-          }
-        },
-        "additionalProperties": false
       },
-      "outputSchema": {
-        "type": "array",
-        "items": {
-          "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-        }
-      }
+      "args": "{ boardId, cardIds }",
+      "example": "{\"boardId\":\"<boardId>\",\"cardIds\":[\"<cardId>\"]}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }[]"
     },
     {
-      "name": "nowLayer.moveCard",
+      "name": "liveCard.reorder",
       "kind": "mutation",
       "description": "Move one card before another card in the same Board, or to the end with beforeId: null. Applies to the current order and preserves the order of other cards.",
       "inputSchema": {
@@ -4144,10 +4122,13 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ boardId, cardId, beforeId }",
+      "example": "{\"boardId\":\"<boardId>\",\"cardId\":\"<cardId>\",\"beforeId\":null}",
+      "result": "{}"
     },
     {
-      "name": "nextLayer.moveWidget",
+      "name": "liveWidget.reorder",
       "kind": "mutation",
       "description": "Move one Widget before another placement in the same Board, or to the end with beforeId: null. Preserves other placements' order and sizes.",
       "inputSchema": {
@@ -4185,12 +4166,15 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ boardId, liveWidgetId, beforeId }",
+      "example": "{\"boardId\":\"<boardId>\",\"liveWidgetId\":\"<liveWidgetId>\",\"beforeId\":null}",
+      "result": "{}"
     },
     {
       "name": "liveWidget.resize",
       "kind": "mutation",
-      "description": "Resize one placement in its Board. Supply width, height, or both; omitted dimensions and the Board order stay intact.",
+      "description": "Resize a LiveWidget. Supply at least one of width or height. Omitted dimensions stay intact.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4208,15 +4192,15 @@
             "minLength": 1,
             "description": "LiveWidget instance identifier, not the Widget definition ID."
           },
-          "width": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 12
-          },
           "height": {
             "type": "integer",
             "minimum": 1,
             "maximum": 100
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
           }
         },
         "additionalProperties": false,
@@ -4224,7 +4208,10 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
+      },
+      "args": "{ boardId, liveWidgetId, height?, width? }",
+      "example": "{\"boardId\":\"<boardId>\",\"liveWidgetId\":\"<liveWidgetId>\",\"width\":4}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
     {
       "name": "liveWidget.create",
@@ -4234,7 +4221,6 @@
         "type": "object",
         "required": [
           "boardId",
-          "size",
           "widgetId"
         ],
         "properties": {
@@ -4247,18 +4233,56 @@
             "type": "string",
             "minLength": 1
           },
-          "size": {
+          "height": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "metadata": {
             "type": "object",
             "properties": {
-              "height": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 100
+              "icon": {
+                "type": "string"
               },
-              "width": {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 12
+              "badge": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "enum": [
+                  "red",
+                  "pink",
+                  "fuchsia",
+                  "purple",
+                  "indigo",
+                  "blue",
+                  "cyan",
+                  "teal",
+                  "green",
+                  "amber",
+                  "orange",
+                  "slate"
+                ]
+              },
+              "desc": {
+                "type": "string"
+              },
+              "home": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -4272,131 +4296,11 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "required": [
-          "liveWidget",
-          "liveWidgetId"
-        ],
-        "properties": {
-          "liveWidget": {
-            "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-          },
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    {
-      "name": "board.listLiveWidgets",
-      "kind": "query",
-      "description": "List the Widget placements in a Board's Next Layer in display order.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
+        "$ref": "urn:newsnext:shared#/$defs/liveWidget"
       },
-      "outputSchema": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": [
-            "createdAt",
-            "layout",
-            "liveWidgetId",
-            "widgetId"
-          ],
-          "properties": {
-            "browserConnectionId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "createdAt": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "layout": {
-              "type": "object",
-              "required": [
-                "height",
-                "width"
-              ],
-              "properties": {
-                "height": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "maximum": 100
-                },
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                }
-              },
-              "additionalProperties": false
-            },
-            "liveWidgetId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "patch": {
-              "type": "object",
-              "properties": {
-                "metadata": {
-                  "type": "object",
-                  "properties": {
-                    "icon": {
-                      "type": "string"
-                    },
-                    "badge": {
-                      "type": "string"
-                    },
-                    "color": {
-                      "type": "string",
-                      "enum": [
-                        "red",
-                        "pink",
-                        "fuchsia",
-                        "purple",
-                        "indigo",
-                        "blue",
-                        "cyan",
-                        "teal",
-                        "green",
-                        "amber",
-                        "orange",
-                        "slate"
-                      ]
-                    },
-                    "desc": {
-                      "type": "string"
-                    },
-                    "home": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "params": {
-                  "type": "object",
-                  "patternProperties": {
-                    "^.*$": {}
-                  }
-                }
-              },
-              "additionalProperties": false
-            },
-            "widgetId": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false
-        }
-      }
+      "args": "{ boardId, browserConnectionId?, height?, width?, params?, metadata?, widgetId }",
+      "example": "{\"boardId\":\"<boardId>\",\"widgetId\":\"<widgetId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
     {
       "name": "liveWidget.delete",
@@ -4407,7 +4311,10 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ liveWidgetId }",
+      "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
+      "result": "{}"
     },
     {
       "name": "liveWidget.move",
@@ -4416,14 +4323,14 @@
       "inputSchema": {
         "type": "object",
         "required": [
-          "boardId",
+          "targetBoardId",
           "liveWidgetId"
         ],
         "properties": {
-          "boardId": {
+          "targetBoardId": {
             "type": "string",
             "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
+            "description": "Destination Board identifier."
           },
           "liveWidgetId": {
             "type": "string",
@@ -4435,12 +4342,15 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
+      },
+      "args": "{ targetBoardId, liveWidgetId }",
+      "example": "{\"targetBoardId\":\"<targetBoardId>\",\"liveWidgetId\":\"<liveWidgetId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
     {
       "name": "liveWidget.setLayouts",
       "kind": "mutation",
-      "description": "Persist Widget sizes and order for a Board's Next Layer in display order. Returns the placements in display order.",
+      "description": "Set the complete Widget order in a Board. Omit width or height to keep its current value.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -4458,9 +4368,7 @@
             "items": {
               "type": "object",
               "required": [
-                "liveWidgetId",
-                "width",
-                "height"
+                "liveWidgetId"
               ],
               "properties": {
                 "liveWidgetId": {
@@ -4468,20 +4376,19 @@
                   "minLength": 1,
                   "description": "LiveWidget instance identifier, not the Widget definition ID."
                 },
-                "width": {
-                  "type": "integer",
-                  "minimum": 2,
-                  "maximum": 12
-                },
                 "height": {
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 100
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 12
                 }
               },
               "additionalProperties": false
-            },
-            "minItems": 1
+            }
           }
         },
         "additionalProperties": false
@@ -4491,19 +4398,26 @@
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveWidget"
         }
-      }
+      },
+      "args": "{ boardId, liveWidgets }",
+      "example": "{\"boardId\":\"<boardId>\",\"liveWidgets\":[{\"liveWidgetId\":\"<liveWidgetId>\",\"width\":4}]}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }[]"
     },
     {
       "name": "liveWidget.configure",
       "kind": "mutation",
-      "description": "Merge sparse overrides into a LiveWidget. Null resets a section to widget.json defaults. Returns the updated placement.",
+      "description": "Update a LiveWidget. Supply at least one of params, metadata or browserConnectionId. Use null to reset an override.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "liveWidgetId",
-          "patch"
+          "liveWidgetId"
         ],
         "properties": {
+          "liveWidgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveWidget instance identifier, not the Widget definition ID."
+          },
           "browserConnectionId": {
             "anyOf": [
               {
@@ -4516,114 +4430,88 @@
             ],
             "description": "Saved connection ID from client.status().browsers. Set null to follow the default connection."
           },
-          "liveWidgetId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveWidget instance identifier, not the Widget definition ID."
-          },
-          "patch": {
-            "type": "object",
-            "properties": {
-              "params": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "object",
-                    "patternProperties": {
-                      "^.*$": {}
-                    }
-                  }
-                ]
+          "params": {
+            "anyOf": [
+              {
+                "type": "null"
               },
-              "metadata": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "icon": {
-                        "type": "string"
-                      },
-                      "badge": {
-                        "type": "string"
-                      },
-                      "color": {
-                        "type": "string",
-                        "enum": [
-                          "red",
-                          "pink",
-                          "fuchsia",
-                          "purple",
-                          "indigo",
-                          "blue",
-                          "cyan",
-                          "teal",
-                          "green",
-                          "amber",
-                          "orange",
-                          "slate"
-                        ]
-                      },
-                      "desc": {
-                        "type": "string"
-                      },
-                      "home": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      }
-                    },
-                    "additionalProperties": false
-                  }
-                ]
+              {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
               }
-            },
-            "additionalProperties": false
+            ]
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "badge": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "enum": [
+                      "red",
+                      "pink",
+                      "fuchsia",
+                      "purple",
+                      "indigo",
+                      "blue",
+                      "cyan",
+                      "teal",
+                      "green",
+                      "amber",
+                      "orange",
+                      "slate"
+                    ]
+                  },
+                  "desc": {
+                    "type": "string"
+                  },
+                  "home": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "minProperties": 2
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
+      },
+      "args": "{ liveWidgetId, browserConnectionId?, params?, metadata? }",
+      "example": "{\"liveWidgetId\":\"<liveWidgetId>\",\"metadata\":{\"title\":\"News\"}}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
     {
       "name": "liveWidget.get",
       "kind": "query",
-      "description": "Get one configured LiveWidget. The entry carries only patch overrides; includes its Board ID.",
+      "description": "Get one configured LiveWidget. Includes its Board ID and overrides.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
-    },
-    {
-      "name": "liveWidget.resetMetadata",
-      "kind": "mutation",
-      "description": "Reset a LiveWidget's presentation overrides while preserving its parameters. Returns the updated LiveWidget.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
-      "outputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
-    },
-    {
-      "name": "liveWidget.resetParams",
-      "kind": "mutation",
-      "description": "Reset a LiveWidget's parameters while preserving presentation overrides. Returns the updated LiveWidget.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
-      },
-      "outputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveWidget"
-      }
+      "args": "{ liveWidgetId }",
+      "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }"
     },
     {
       "name": "liveCard.move",
@@ -4632,14 +4520,14 @@
       "inputSchema": {
         "type": "object",
         "required": [
-          "boardId",
+          "targetBoardId",
           "cardId"
         ],
         "properties": {
-          "boardId": {
+          "targetBoardId": {
             "type": "string",
             "minLength": 1,
-            "description": "Board identifier. Board names are not unique: resolve with board.list first."
+            "description": "Destination Board identifier."
           },
           "cardId": {
             "type": "string",
@@ -4651,17 +4539,19 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
-      }
+      },
+      "args": "{ targetBoardId, cardId }",
+      "example": "{\"targetBoardId\":\"<targetBoardId>\",\"cardId\":\"<cardId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
     },
     {
       "name": "liveCard.create",
       "kind": "mutation",
-      "description": "Create a configured LiveCard in one Board. Use metadata for card-specific Feed defaults and patch.metadata for personal overrides. Returns the created LiveCard.",
+      "description": "Create a configured LiveCard in one Board. Use params and metadata for overrides. Use defaultMetadata for Feed defaults from Radar or OPML. Returns the created LiveCard.",
       "inputSchema": {
         "type": "object",
         "required": [
           "boardId",
-          "patch",
           "feedId"
         ],
         "properties": {
@@ -4674,7 +4564,7 @@
             "type": "string",
             "minLength": 1
           },
-          "metadata": {
+          "defaultMetadata": {
             "type": "object",
             "properties": {
               "title": {
@@ -4818,60 +4708,54 @@
             },
             "additionalProperties": false
           },
-          "patch": {
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "metadata": {
             "type": "object",
             "properties": {
-              "metadata": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        {
+              "title": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
                           "type": "string"
                         },
-                        {
-                          "type": "object",
-                          "required": [
-                            "name"
-                          ],
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "icon": {
-                              "type": "string"
-                            },
-                            "url": {
-                              "type": "string"
-                            }
-                          },
-                          "additionalProperties": false
+                        "name": {
+                          "type": "string"
+                        },
+                        "icon": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
                         }
-                      ]
+                      },
+                      "additionalProperties": false
                     }
-                  },
-                  "badge": {
-                    "type": "string"
-                  },
-                  "desc": {
-                    "type": "string"
-                  },
-                  "home": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
+                  ]
                 }
+              },
+              "badge": {
+                "type": "string"
+              },
+              "desc": {
+                "type": "string"
+              },
+              "home": {
+                "type": "string"
               }
             },
             "additionalProperties": false
@@ -4885,34 +4769,27 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "required": [
-          "cardId",
-          "liveCard"
-        ],
-        "properties": {
-          "cardId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "liveCard": {
-            "$ref": "urn:newsnext:shared#/$defs/liveCard"
-          }
-        },
-        "additionalProperties": false
-      }
+        "$ref": "urn:newsnext:shared#/$defs/liveCard"
+      },
+      "args": "{ boardId, browserConnectionId?, defaultMetadata?, params?, metadata?, feedId }",
+      "example": "{\"boardId\":\"<boardId>\",\"feedId\":\"<feedId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
     },
     {
       "name": "liveCard.configure",
       "kind": "mutation",
-      "description": "Merge configuration and presentation overrides into a LiveCard. Returns the updated LiveCard so callers can verify without a follow-up query.",
+      "description": "Update a LiveCard. Supply at least one of params, metadata or browserConnectionId. Use null to reset an override.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "cardId",
-          "patch"
+          "cardId"
         ],
         "properties": {
+          "cardId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LiveCard identifier."
+          },
           "browserConnectionId": {
             "anyOf": [
               {
@@ -4925,15 +4802,25 @@
             ],
             "description": "Saved connection ID from client.status().browsers. Set null to follow the default connection."
           },
-          "cardId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "LiveCard identifier."
+          "params": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
+              }
+            ]
           },
-          "patch": {
-            "type": "object",
-            "properties": {
-              "metadata": {
+          "metadata": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
                 "type": "object",
                 "properties": {
                   "title": {
@@ -4978,44 +4865,19 @@
                   }
                 },
                 "additionalProperties": false
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
               }
-            },
-            "additionalProperties": false
+            ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "minProperties": 2
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
-      }
-    },
-    {
-      "name": "liveCard.resetParams",
-      "kind": "mutation",
-      "description": "Reset a LiveCard's parameters while preserving presentation overrides. Returns the updated LiveCard.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
-      "outputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveCard"
-      }
-    },
-    {
-      "name": "liveCard.resetMetadata",
-      "kind": "mutation",
-      "description": "Reset a LiveCard's presentation overrides while preserving its parameters. Returns the updated LiveCard.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
-      },
-      "outputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/liveCard"
-      }
+      "args": "{ cardId, browserConnectionId?, params?, metadata? }",
+      "example": "{\"cardId\":\"<cardId>\",\"params\":{\"limit\":10}}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
     },
     {
       "name": "liveCard.delete",
@@ -5026,7 +4888,10 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ cardId }",
+      "example": "{\"cardId\":\"<cardId>\"}",
+      "result": "{}"
     },
     {
       "name": "source.list",
@@ -5107,7 +4972,10 @@
             "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
           }
         }
-      }
+      },
+      "args": "",
+      "example": "",
+      "result": "{ title, color, category?, icon?, baseUrl?, id, feeds }[]"
     },
     {
       "name": "source.get",
@@ -5196,7 +5064,10 @@
             "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
           }
         }
-      }
+      },
+      "args": "{ sourceId }",
+      "example": "{\"sourceId\":\"<sourceId>\"}",
+      "result": "{ title, color, category?, icon?, baseUrl?, id, feeds }"
     },
     {
       "name": "feed.list",
@@ -5221,7 +5092,10 @@
             "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
           }
         }
-      }
+      },
+      "args": "",
+      "example": "",
+      "result": "{ name?, network, exec?, imageProxy?, secrets?, id, source, version, metadata, params?, radar? }[]"
     },
     {
       "name": "feed.get",
@@ -5757,7 +5631,10 @@
             "$ref": "urn:newsnext:shared#/$defs/radarMetadataFields"
           }
         }
-      }
+      },
+      "args": "{ feedId, params? }",
+      "example": "{\"feedId\":\"<feedId>\"}",
+      "result": "{ name?, network, exec?, imageProxy?, secrets?, id, source, version, metadata, params?, radar? }"
     },
     {
       "name": "board.list",
@@ -5771,7 +5648,10 @@
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/board"
         }
-      }
+      },
+      "args": "",
+      "example": "",
+      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }[]"
     },
     {
       "name": "board.get",
@@ -5782,136 +5662,73 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/board"
-      }
-    },
-    {
-      "name": "board.listLiveCards",
-      "kind": "query",
-      "description": "List the LiveCards in a Board's Now Layer in display order. Entries carry card metadata defaults and patch overrides; display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
       },
-      "outputSchema": {
-        "type": "array",
-        "items": {
-          "$ref": "urn:newsnext:shared#/$defs/liveCard"
-        }
-      }
+      "args": "{ boardId }",
+      "example": "{\"boardId\":\"<boardId>\"}",
+      "result": "{ autoCollection?, color, createdAt, layer, id, name, nowLayer, nextLayer }"
     },
     {
       "name": "liveCard.list",
       "kind": "query",
-      "description": "List configured LiveCards with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults. Use feed.get for the Feed definition.",
+      "description": "List configured cards in display order with their boardId. Omit boardId for all Boards.",
       "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/empty"
+        "$ref": "urn:newsnext:shared#/$defs/placementFilter"
       },
       "outputSchema": {
         "type": "array",
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveCard"
         }
-      }
+      },
+      "args": "{ boardId? }",
+      "example": "",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }[]"
     },
     {
       "name": "liveCard.get",
       "kind": "query",
-      "description": "Get one configured LiveCard with card metadata defaults and patch overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
+      "description": "Get one configured LiveCard with its Board ID, defaultMetadata and overrides. Display metadata resolves from overrides, loader metadata, card defaults, then Feed defaults.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCard"
-      }
+      },
+      "args": "{ cardId }",
+      "example": "{\"cardId\":\"<cardId>\"}",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, defaultMetadata?, source, feedId, historyScopeId }"
     },
     {
       "name": "liveWidget.list",
       "kind": "query",
-      "description": "List configured LiveWidgets across all Boards in Board order. Mirrors liveCard.list.",
+      "description": "List configured LiveWidgets in display order, optionally filtered by boardId.",
       "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/empty"
+        "$ref": "urn:newsnext:shared#/$defs/placementFilter"
       },
       "outputSchema": {
         "type": "array",
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveWidget"
         }
-      }
+      },
+      "args": "{ boardId? }",
+      "example": "",
+      "result": "{ id, boardId, browserConnectionId?, createdAt, params?, metadata?, layout, widgetId }[]"
     },
     {
-      "name": "nowLayer.getLiveCards",
+      "name": "feed.inspect",
       "kind": "query",
-      "description": "List the LiveCards in one Board's Now Layer.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/boardIdInput"
-      },
-      "outputSchema": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": [
-            "boardId",
-            "cardId",
-            "feedId"
-          ],
-          "properties": {
-            "boardId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "cardId": {
-              "type": "string",
-              "minLength": 1
-            },
-            "feedId": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "additionalProperties": false
-        }
-      }
-    },
-    {
-      "name": "application.replace",
-      "kind": "mutation",
-      "description": "Replace all durable Application data after validating its integrity.",
+      "description": "Inspect expanded configuration, field origins and omissions without executing loaders. Use github:issues for an installed Feed or /tmp/github:issues for a local Source.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "boardOrder",
-          "boards",
-          "liveCards",
-          "liveWidgets",
-          "version"
+          "feedId"
         ],
         "properties": {
-          "boardOrder": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "uniqueItems": true
-          },
-          "boards": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "liveCards": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "liveWidgets": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "version": {
-            "type": "number"
+          "feedId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Installed Feed ID (github:issues) or absolute Source directory or JSON manifest followed by the Feed key (/tmp/github:issues)."
           }
         },
         "additionalProperties": false
@@ -5919,122 +5736,76 @@
       "outputSchema": {
         "type": "object",
         "required": [
-          "boardOrder",
-          "boards",
-          "liveCards",
-          "liveWidgets",
-          "version"
+          "feedId",
+          "config",
+          "origins",
+          "omitted"
         ],
         "properties": {
-          "boardOrder": {
+          "feedId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "config": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "origins": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "string"
+              }
+            }
+          },
+          "omitted": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "uniqueItems": true
-          },
-          "boards": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
             }
-          },
-          "liveCards": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "liveWidgets": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "version": {
-            "type": "number"
           }
         },
         "additionalProperties": false
-      }
+      },
+      "args": "{ feedId }",
+      "example": "{\"feedId\":\"<feedId>\"}",
+      "result": "{ feedId, config, origins, omitted }"
     },
     {
-      "name": "developer.runFeed",
+      "name": "feed.debug",
       "kind": "command",
-      "description": "Run a registered or supplied Feed and inspect its results.",
+      "description": "Debug a Feed (github:issues or /tmp/github:issues) without using its saved result. Returns normalized NewsItems before collection ordering and request traces in fetches.",
       "inputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "debug",
-              "feedId"
-            ],
-            "properties": {
-              "debug": {
-                "type": "boolean"
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "additionalProperties": false
+        "type": "object",
+        "required": [
+          "feedId"
+        ],
+        "properties": {
+          "feedId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Installed Feed ID (github:issues) or absolute Source directory or JSON manifest followed by the Feed key (/tmp/github:issues)."
           },
-          {
+          "params": {
             "type": "object",
-            "required": [
-              "debug",
-              "source",
-              "sourceId",
-              "feedId"
-            ],
-            "properties": {
-              "debug": {
-                "type": "boolean"
-              },
-              "params": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "source": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "sourceId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "useSourceSecrets": {
-                "type": "boolean"
-              }
-            },
-            "additionalProperties": false
+            "patternProperties": {
+              "^.*$": {}
+            }
           }
-        ]
+        },
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
         "required": [
-          "data",
-          "execution"
+          "items",
+          "execution",
+          "fetches"
         ],
         "properties": {
-          "data": {
+          "items": {
             "type": "array",
             "items": {
               "$ref": "urn:newsnext:shared#/$defs/newsItem"
@@ -6237,95 +6008,15 @@
           }
         },
         "additionalProperties": false
-      }
-    },
-    {
-      "name": "developer.inspectFeed",
-      "kind": "query",
-      "description": "Inspect expanded Feed authoring configuration, field origins and omissions without executing loaders.",
-      "inputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "feedId"
-            ],
-            "properties": {
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "sourceId",
-              "source",
-              "feedId"
-            ],
-            "properties": {
-              "sourceId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "source": {
-                "type": "object",
-                "patternProperties": {
-                  "^.*$": {}
-                }
-              },
-              "feedId": {
-                "type": "string",
-                "minLength": 1
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
       },
-      "outputSchema": {
-        "type": "object",
-        "required": [
-          "feedId",
-          "config",
-          "origins",
-          "omitted"
-        ],
-        "properties": {
-          "feedId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "config": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {}
-            }
-          },
-          "origins": {
-            "type": "object",
-            "patternProperties": {
-              "^.*$": {
-                "type": "string"
-              }
-            }
-          },
-          "omitted": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "additionalProperties": false
-      }
+      "args": "{ feedId, params? }",
+      "example": "{\"feedId\":\"<feedId>\"}",
+      "result": "{ items, metadata?, execution, fetches }"
     },
     {
       "name": "feed.load",
       "kind": "command",
-      "description": "Load one configured Feed through the daemon Feed runtime.",
+      "description": "Load a configured Feed and return its collection with item positions and blocking applied.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -6360,7 +6051,7 @@
           "fetchedAt",
           "loadedAt",
           "params",
-          "result"
+          "content"
         ],
         "properties": {
           "fetchProtected": {
@@ -6378,7 +6069,7 @@
               "^.*$": {}
             }
           },
-          "result": {
+          "content": {
             "type": "object",
             "required": [
               "kind",
@@ -6611,7 +6302,10 @@
           }
         },
         "additionalProperties": false
-      }
+      },
+      "args": "{ params?, requestId?, browserConnectionId?, feedId }",
+      "example": "{\"feedId\":\"<feedId>\"}",
+      "result": "{ fetchProtected, fetchedAt, loadedAt, params, content }"
     },
     {
       "name": "feed.cancel",
@@ -6632,10 +6326,13 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+      },
+      "args": "{ requestId }",
+      "example": "{\"requestId\":\"<requestId>\"}",
+      "result": "{}"
     },
     {
-      "name": "daemon.getWidgets",
+      "name": "widget.list",
       "kind": "query",
       "description": "List Widget definitions, including data-only definitions and root-relative view entry paths.",
       "inputSchema": {
@@ -7289,109 +6986,204 @@
           },
           "additionalProperties": false
         }
-      }
-    },
-    {
-      "name": "daemon.getLogs",
-      "kind": "query",
-      "description": "Get recent NewsNext daemon logs.",
-      "inputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/empty"
       },
-      "outputSchema": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "required": [
-            "id",
-            "timestamp",
-            "level",
-            "target",
-            "message"
-          ],
-          "properties": {
-            "id": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "timestamp": {
-              "type": "string"
-            },
-            "level": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "const": "error"
-                },
-                {
-                  "type": "string",
-                  "const": "warn"
-                },
-                {
-                  "type": "string",
-                  "const": "info"
-                }
-              ]
-            },
-            "target": {
-              "type": "string"
-            },
-            "message": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        }
-      }
+      "args": "",
+      "example": "",
+      "result": "{ usesBoard?, usesBrowser?, icon?, id, title, color, width, height, minWidth, minHeight, url?, view?, params, dataRevision, viewRevision, hasData, on? }[]"
     },
     {
-      "name": "daemon.setLogLevel",
-      "kind": "mutation",
-      "description": "Set the NewsNext daemon log level (off disables logging entirely).",
+      "name": "widget.debug",
+      "kind": "command",
+      "description": "Debug a Widget loader by installed ID or absolute path (/tmp/notes). Returns data before view selection and request traces in fetches. Skips Widget snapshot reads and writes.",
       "inputSchema": {
         "type": "object",
         "required": [
-          "level"
+          "widgetId"
         ],
         "properties": {
-          "level": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "off"
+          "widgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Installed Widget ID or absolute path to a Widget directory (/tmp/notes) or its widget.json."
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "LiveCard identifier."
+            }
+          },
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "data",
+          "execution",
+          "fetches"
+        ],
+        "properties": {
+          "data": {},
+          "execution": {
+            "type": "object",
+            "required": [
+              "durationMs",
+              "loadedAt",
+              "params",
+              "widgetId",
+              "cardIds"
+            ],
+            "properties": {
+              "durationMs": {
+                "type": "number"
               },
-              {
-                "type": "string",
-                "const": "info"
+              "loadedAt": {
+                "type": "number"
               },
-              {
-                "type": "string",
-                "const": "warn"
+              "params": {
+                "type": "object",
+                "patternProperties": {
+                  "^.*$": {}
+                }
               },
-              {
-                "type": "string",
-                "const": "error"
+              "widgetId": {
+                "type": "string"
+              },
+              "cardIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "LiveCard identifier."
+                }
               }
+            },
+            "additionalProperties": false
+          },
+          "fetches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "args": "{ widgetId, cardIds?, params? }",
+      "example": "{\"widgetId\":\"<widgetId>\"}",
+      "result": "{ data, execution, fetches }"
+    },
+    {
+      "name": "widget.load",
+      "kind": "command",
+      "description": "Refresh a Widget definition with optional cardIds and params. Defaults to manual refresh. Use liveWidget.load for a saved placement.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "widgetId"
+        ],
+        "properties": {
+          "widgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Widget definition ID (the folder name under widgets/). Use liveWidgetId for an instance."
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "LiveCard identifier."
+            }
+          },
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "visible"
             ]
           }
         },
         "additionalProperties": false
       },
       "outputSchema": {
-        "$ref": "urn:newsnext:shared#/$defs/empty"
-      }
+        "$ref": "urn:newsnext:shared#/$defs/widgetData"
+      },
+      "args": "{ widgetId, cardIds?, params?, trigger? }",
+      "viewArgs": "{ cardIds?, params?, trigger? }",
+      "example": "{\"widgetId\":\"<widgetId>\"}",
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors }"
+    },
+    {
+      "name": "widget.readSnapshot",
+      "kind": "query",
+      "description": "Read the saved Widget snapshot for the supplied inputs without running the loader. Returns null when no snapshot exists.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "widgetId"
+        ],
+        "properties": {
+          "widgetId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Widget definition ID (the folder name under widgets/). Use liveWidgetId for an instance."
+          },
+          "cardIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "LiveCard identifier."
+            }
+          },
+          "params": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {}
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "$ref": "urn:newsnext:shared#/$defs/widgetSnapshot"
+      },
+      "args": "{ widgetId, cardIds?, params? }",
+      "viewArgs": "{ cardIds?, params? }",
+      "example": "{\"widgetId\":\"<widgetId>\"}",
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors } | null"
     },
     {
       "name": "liveCard.load",
-      "kind": "query",
+      "kind": "command",
       "description": "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
       "inputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/cardIdInput"
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
-      }
+      },
+      "args": "{ cardId }",
+      "example": "{\"cardId\":\"<cardId>\"}",
+      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata?, content }"
     },
     {
       "name": "liveCard.readSnapshot",
@@ -7402,7 +7194,10 @@
       },
       "outputSchema": {
         "$ref": "urn:newsnext:shared#/$defs/liveCardSnapshot"
-      }
+      },
+      "args": "{ cardId }",
+      "example": "{\"cardId\":\"<cardId>\"}",
+      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata?, content }"
     },
     {
       "name": "liveCard.readSummaries",
@@ -7431,7 +7226,10 @@
         "items": {
           "$ref": "urn:newsnext:shared#/$defs/liveCardSummary"
         }
-      }
+      },
+      "args": "{ cardIds }",
+      "example": "{\"cardIds\":[\"<cardId>\"]}",
+      "result": "{ id, inputKey, revision, definitionStatus, feed, metadata? }[]"
     },
     {
       "name": "liveWidget.readSnapshot",
@@ -7441,42 +7239,15 @@
         "$ref": "urn:newsnext:shared#/$defs/liveWidgetIdInput"
       },
       "outputSchema": {
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "data",
-              "refreshedAt",
-              "errors"
-            ],
-            "properties": {
-              "data": {},
-              "liveCardQuery": {
-                "type": "string"
-              },
-              "blockedCount": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "refreshedAt": {
-                "type": "number"
-              },
-              "errors": {
-                "type": "array",
-                "items": {}
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "null"
-          }
-        ]
-      }
+        "$ref": "urn:newsnext:shared#/$defs/widgetSnapshot"
+      },
+      "args": "{ liveWidgetId }",
+      "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors } | null"
     },
     {
       "name": "liveWidget.load",
-      "kind": "query",
+      "kind": "command",
       "description": "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
       "inputSchema": {
         "type": "object",
@@ -7500,31 +7271,11 @@
         "additionalProperties": false
       },
       "outputSchema": {
-        "type": "object",
-        "required": [
-          "data",
-          "refreshedAt",
-          "errors"
-        ],
-        "properties": {
-          "data": {},
-          "liveCardQuery": {
-            "type": "string"
-          },
-          "blockedCount": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "refreshedAt": {
-            "type": "number"
-          },
-          "errors": {
-            "type": "array",
-            "items": {}
-          }
-        },
-        "additionalProperties": false
-      }
+        "$ref": "urn:newsnext:shared#/$defs/widgetData"
+      },
+      "args": "{ liveWidgetId, trigger? }",
+      "example": "{\"liveWidgetId\":\"<liveWidgetId>\"}",
+      "result": "{ data, liveCardQuery?, blockedCount?, refreshedAt, errors }"
     }
   ],
   "schemas": {
@@ -11741,38 +11492,24 @@
             },
             "method": {
               "type": "string",
-              "const": "app.action"
+              "const": "liveCard.readSummaries"
             },
             "params": {
               "type": "object",
               "required": [
-                "name",
-                "input"
+                "cardIds"
               ],
               "properties": {
-                "name": {
-                  "type": "string",
-                  "const": "liveCard.readSummaries"
-                },
-                "input": {
-                  "type": "object",
-                  "required": [
-                    "cardIds"
-                  ],
-                  "properties": {
-                    "cardIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "LiveCard identifier.",
-                        "maxLength": 256
-                      },
-                      "maxItems": 1024,
-                      "uniqueItems": true
-                    }
+                "cardIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "LiveCard identifier.",
+                    "maxLength": 256
                   },
-                  "additionalProperties": false
+                  "maxItems": 1024,
+                  "uniqueItems": true
                 }
               },
               "additionalProperties": false
@@ -11798,42 +11535,28 @@
               "pattern": "^[A-Za-z0-9]{16}$"
             },
             "method": {
-              "type": "string",
-              "const": "app.action"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "liveCard.readSnapshot"
+                },
+                {
+                  "type": "string",
+                  "const": "liveCard.load"
+                }
+              ]
             },
             "params": {
               "type": "object",
               "required": [
-                "name",
-                "input"
+                "cardId"
               ],
               "properties": {
-                "name": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "const": "liveCard.readSnapshot"
-                    },
-                    {
-                      "type": "string",
-                      "const": "liveCard.load"
-                    }
-                  ]
-                },
-                "input": {
-                  "type": "object",
-                  "required": [
-                    "cardId"
-                  ],
-                  "properties": {
-                    "cardId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "LiveCard identifier.",
-                      "maxLength": 256
-                    }
-                  },
-                  "additionalProperties": false
+                "cardId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "LiveCard identifier.",
+                  "maxLength": 256
                 }
               },
               "additionalProperties": false
@@ -12165,25 +11888,6 @@
     "rpc.app.invalidateFeedRequests": {
       "$ref": "urn:newsnext:shared#/$defs/empty"
     },
-    "rpc.app.action": {
-      "type": "object",
-      "required": [
-        "name",
-        "input"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "input": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "rpc.app.patchSettings": {
       "type": "object",
       "required": [
@@ -12319,39 +12023,14 @@
     "rpc.catalog.reload": {
       "$ref": "urn:newsnext:shared#/$defs/empty"
     },
-    "rpc.actions.list": {
+    "rpc.help": {
       "type": "object",
       "properties": {
-        "name": {
+        "path": {
           "type": "string"
         },
-        "prefix": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "rpc.actions.execute": {
-      "type": "object",
-      "required": [
-        "name",
-        "input"
-      ],
-      "properties": {
-        "name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "input": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        },
-        "timeoutMs": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 600000
+        "schema": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -12378,76 +12057,6 @@
     },
     "rpc.widgets.list": {
       "$ref": "urn:newsnext:shared#/$defs/empty"
-    },
-    "rpc.widgets.data": {
-      "type": "object",
-      "required": [
-        "widgetId"
-      ],
-      "properties": {
-        "widgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "liveWidgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "cardIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "params": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        },
-        "trigger": {
-          "anyOf": [
-            {
-              "type": "string",
-              "const": "visible"
-            },
-            {
-              "type": "string",
-              "const": "manual"
-            }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "rpc.widgets.readSnapshot": {
-      "type": "object",
-      "required": [
-        "widgetId"
-      ],
-      "properties": {
-        "widgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "liveWidgetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "cardIds": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "params": {
-          "type": "object",
-          "patternProperties": {
-            "^.*$": {}
-          }
-        }
-      },
-      "additionalProperties": false
     },
     "rpc.widgets.preview": {
       "type": "object",
@@ -12565,6 +12174,24 @@
             "type": {
               "type": "string",
               "const": "datasets"
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cardIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
             },
             "limit": {
               "type": "integer",

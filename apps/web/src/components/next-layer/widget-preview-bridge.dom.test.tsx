@@ -8,7 +8,7 @@ import { ItemPreviewProvider } from "@/components/preview/item-preview-provider"
 import { WidgetPreviewBridge, widgetPreviewRect } from "./widget-preview-bridge"
 
 const mocks = vi.hoisted(() => ({ mark: vi.fn(), request: vi.fn() }))
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: mocks.request, readSnapshot: mocks.request } }))
+vi.mock("@/lib/actions", () => ({ actions: { widget: { load: mocks.request, readSnapshot: mocks.request } } }))
 vi.mock("@/store/read-items", () => ({ useMarkItemRead: () => mocks.mark }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/components/preview/item-preview", () => ({

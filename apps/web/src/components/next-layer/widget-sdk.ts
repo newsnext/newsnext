@@ -39,7 +39,7 @@ export function bindWidgetSdk(iframe: HTMLIFrameElement, placement: { widgetId: 
         }
         return daemonWidget({ method, key, value, name, input, widgetId, liveWidgetId }, controller.signal)
       }
-      const scoped = method === "widgets.data" || method === "widgets.readSnapshot"
+      const scoped = method === "widget.load" || method === "widget.readSnapshot"
       return daemonWidget(scoped ? { ...request, widgetId, liveWidgetId } : request, controller.signal)
     }
     channel.onmessage = (event: MessageEvent<unknown>) => {

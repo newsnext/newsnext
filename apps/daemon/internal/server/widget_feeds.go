@@ -17,6 +17,7 @@ type widgetFeedsKey struct{}
 type widgetFeeds struct {
 	directory    string
 	lease        *BrowserLease
+	debug        *widgetDebug
 	mu           sync.Mutex
 	dependencies map[string]string
 }
@@ -31,8 +32,8 @@ func recordWidgetDependencies(ctx context.Context, dependencies map[string]strin
 
 // Private Sources use the same compiler but never enter the public catalog.
 // The dot in their internal ID cannot occur in a public Source directory ID.
-func (i *widgets) privateSource(ctx context.Context, directory string) (*Source, error) {
-	name := filepath.Base(directory)
+func (i *widgets) privateSource(ctx context.Context, directory string, preview bool) (*Source, error) {
+	name := widgetDirectoryID(directory)
 	path := filepath.Join(directory, "source.json")
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -43,11 +44,13 @@ func (i *widgets) privateSource(ctx context.Context, directory string) (*Source,
 	if err != nil {
 		return nil, err
 	}
-	i.mu.RLock()
-	previous := i.sources[name]
-	i.mu.RUnlock()
-	if previous != nil && previous.Directory == directory && previous.manifestPath == resolved && previous.unchanged() {
-		return previous, nil
+	if !preview {
+		i.mu.RLock()
+		previous := i.sources[name]
+		i.mu.RUnlock()
+		if previous != nil && previous.Directory == directory && previous.manifestPath == resolved && previous.unchanged() {
+			return previous, nil
+		}
 	}
 	definition, err := readBounded(resolved, 16<<20)
 	if err != nil {
@@ -58,6 +61,10 @@ func (i *widgets) privateSource(ctx context.Context, directory string) (*Source,
 		return nil, fmt.Errorf("source.json: %w", err)
 	}
 	source.recordManifestDependencies(definition)
+	if preview {
+		source.SecretID = "preview:" + fingerprint("widget-source-path", directory)
+		return source, nil
+	}
 	source.Revision = fingerprint("widget-source", source.Dependencies)
 	i.mu.Lock()
 	i.sources[name] = source
@@ -67,26 +74,33 @@ func (i *widgets) privateSource(ctx context.Context, directory string) (*Source,
 
 func (s *Server) loadWidgetFeed(ctx context.Context, scope *widgetFeeds, id string, params Object) (Load, error) {
 	var execution *feedExecution
-	if strings.Contains(id, ":") {
-		var err error
-		execution, err = s.resolveLoadExecution(ctx, id, params)
-		if err != nil {
-			return Load{}, err
-		}
-	} else {
-		source, err := s.widgets.privateSource(ctx, scope.directory)
+	private := !strings.Contains(id, ":")
+	preview := private && scope.debug != nil && scope.debug.preview
+	if private {
+		source, err := s.widgets.privateSource(ctx, scope.directory, preview)
 		if err != nil {
 			return Load{}, err
 		}
 		if source != nil {
 			execution = source.execution(id)
-			if execution != nil {
-				execution.privateDependencies = maps.Clone(source.Dependencies)
-			}
+		}
+	} else {
+		var err error
+		execution, err = s.resolveLoadExecution(ctx, id, params)
+		if err != nil {
+			return Load{}, err
 		}
 	}
 	if execution == nil {
 		return Load{}, fail("FEED_NOT_FOUND", "Feed is unavailable")
+	}
+	if private {
+		execution.privateDependencies = maps.Clone(execution.source.Dependencies)
+	}
+	if preview {
+		if err := checkPreviewGrants(ctx, execution); err != nil {
+			return Load{}, err
+		}
 	}
 	// A nested call owns its usage flag, but cannot switch browser sessions.
 	var lease *BrowserLease
@@ -97,6 +111,9 @@ func (s *Server) loadWidgetFeed(ctx context.Context, scope *widgetFeeds, id stri
 				parent.Used.Store(true)
 			}
 		}()
+	}
+	if scope.debug != nil {
+		return s.debugResolvedFeed(ctx, execution, params, lease, &scope.debug.traces)
 	}
 	return s.loadResolvedFeed(ctx, execution, params, "", lease, feedCacheTTL)
 }

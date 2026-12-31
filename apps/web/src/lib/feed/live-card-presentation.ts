@@ -45,7 +45,7 @@ export function matchesLiveCardResult(card: StoredLiveCard, state: LiveCardSumma
 }
 
 export function isLiveCardPresentationCurrent(client: QueryClient, state: LiveCardSummary): boolean {
-  const summary = client.getQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY)?.find(value => value.cardId === state.cardId)
+  const summary = client.getQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY)?.find(value => value.id === state.id)
   return !summary || state.revision >= summary.revision
 }
 
@@ -54,7 +54,7 @@ export function setLiveCardPresentation(client: QueryClient, state: LiveCardSumm
     return
   const { content: _content, ...incoming } = state
   client.setQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY, (current = []) => {
-    const existing = current.find(summary => summary.cardId === incoming.cardId)
+    const existing = current.find(summary => summary.id === incoming.id)
     if (!existing)
       return [...current, incoming]
     if (existing.revision >= incoming.revision)

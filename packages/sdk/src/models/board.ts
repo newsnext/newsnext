@@ -19,13 +19,6 @@ export interface LiveWidgetLayout {
   width: number
 }
 
-// Sparse install size. Placements prepend before the Board's existing
-// Widgets; position is the array order, not coordinates.
-export interface LiveWidgetInstallSize {
-  height?: number
-  width?: number
-}
-
 export interface WidgetMetadata extends CardMetadata {
   icon?: string
 }
@@ -38,11 +31,11 @@ export interface WidgetPatch {
 }
 
 /** Configured carrier and view of a Widget. `widgetId` names the definition; edits target `liveWidgetId` only. */
-export interface LiveWidget {
+export interface LiveWidget extends WidgetPatch {
   /** Saved browser connection for extension requests. Omit to follow the default. */
   browserConnectionId?: string
-  liveWidgetId: string
-  patch?: WidgetPatch
+  id: string
+  boardId: string
   createdAt: number
   layout: LiveWidgetLayout
   widgetId: string

@@ -14,7 +14,7 @@ import { NextLayer } from "./index"
 
 const mocks = vi.hoisted(() => ({ cards: vi.fn(), metadata: vi.fn(), params: vi.fn(), catalog: vi.fn(), data: vi.fn(), snapshot: vi.fn(), bind: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getWidgets: mocks.catalog },
+  widget: { list: mocks.catalog },
   liveWidget: { load: mocks.data, readSnapshot: mocks.snapshot },
 } }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))

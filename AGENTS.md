@@ -290,7 +290,14 @@ of specific Bun releases and canary revisions.
   catalog listing and global Radar matching may resolve every Source explicitly.
 - Generate SDK schemas, native contracts and locale catalogs with `bun run generate`.
 - RPC input schemas and wire event payloads belong to `packages/internal-contracts`;
-  the daemon generator consumes them alongside SDK Action schemas. Do not infer
+  the daemon generator consumes them alongside SDK Action schemas. Expose
+  shared business methods under their own names, e.g. `board.list`. Keep
+  `client.help()` and Console completions in sync through `scripts/console-completions.ts`.
+  SDK methods take one object for business input and an optional second object
+  for `signal` and `timeoutMs`. Keep no-input calls callable with zero arguments.
+  Return created and updated entities directly. Public entities use `id` for
+  identity and named IDs for references. Keep stored placement patches internal.
+  Discovery and execution must follow the same caller permissions. Do not infer
   input types from field names or maintain separate method field lists in Go.
   Author Appearance setting fields, defaults and constraints in
   `packages/application/src/settings/appearance.ts`. The daemon generator
@@ -336,8 +343,7 @@ of specific Bun releases and canary revisions.
   modifiers. Retain the existing JSON editing implementation. Preserve HTTP body
   limits and trailing-data checks, IPC framing, and strict storage validation.
 - Workspace mutations serialize, validate and persist before publishing in revision
-  order. Validate complete Boards when opening storage or replacing application
-  data. For ordinary edits, validate Action inputs and check placement and
+  order. Validate complete Boards when opening storage. For ordinary edits, validate Action inputs and check placement and
   references across the Workspace before committing. Board changes publish a full
   `state` and wake collection. Mutation responses and events share the encoded
   committed snapshot. Settings-only changes publish `settings.changed` with
@@ -377,8 +383,11 @@ of specific Bun releases and canary revisions.
   reject incomplete or unsupported data without rewriting it.
   Support only the current layout; do not import former JSON Workspaces or
   transaction journals. Missing or obsolete state must fail without replacing it.
-- Source loaders and developer runs deal in NewsItems. Store complete collections
-  in their original order. Expose Feed and LiveCard items as FeedEntry records
+- `feed.debug` and `widget.debug` collect bounded request diagnostics. Return them in
+  `fetches` on success or `error.diagnostics` on failure. Keep tracing off
+  for ordinary loads.
+- Source loaders and `feed.debug` return NewsItems in `items`. Store complete collections
+  in their original order. Expose Feed and LiveCard `content.items` as FeedEntry records
   with a one-based position and a NewsItem value. History observations add
   identity to each entry. Determine kind before applying any output rules.
   Resolve `metadata.type` from the loader, then the Feed, then `list`. LiveCards
@@ -444,10 +453,15 @@ of specific Bun releases and canary revisions.
 - Eval and the native Console share a restricted Go host. Inject only `client`.
   Allow public SDK modules and Buffer. Exclude local imports, filesystem access,
   HTTP transports and raw RPC. Test website requests
-  with `client.run()`. Check both SDK call paths against the same allowlist.
-  Eval retains business reads and writes. Registered Feeds retain their
-  manifest grants. Check inline Feed previews after snippet expansion
-  to prevent scripts granting themselves commands, secrets or direct HTTP.
+  with `client.feed.debug()` or `client.widget.debug()`. Check both SDK call paths
+  against the same allowlist. Eval retains business reads and writes. Installed
+  Feeds and Widgets retain their manifest grants.
+- Accept an absolute Source path and local key in `feedId` for `feed.debug` and
+  `feed.inspect` (e.g. `/tmp/github:issues`). For `widget.debug`, accept a Widget
+  directory or its `widget.json` in `widgetId`. Resolve paths on the host without
+  registration and confine imports to the definition directory. Check eval
+  preview grants after snippet expansion, including each private Widget Feed.
+  Reject commands, secrets and direct HTTP for these previews.
 - Plugins register namespaced Actions through synchronous `setup` in their
   entry module under `plugins/<id>/`. Use the [SDK workflow](skills/newsnext-sdk/references/plugins.md).
   Publish a complete registry snapshot on reload. Keep built-in namespaces
@@ -462,7 +476,7 @@ of specific Bun releases and canary revisions.
 - Widget frames can run permitted queries. Widget loaders and instance Actions
   can also run `feed.load` and registered Plugin Actions.
   Source callbacks have no application transport. Never allow Widget code
-  to submit a manifest, mutate the Workspace or cancel unrelated requests.
+  to load arbitrary Source paths, mutate the Workspace or cancel unrelated requests.
 - Resolve qualified Feed IDs through the public registry. A bare ID in
   Widget backend code resolves only against that Widget's optional sibling
   `source.json`. Use the same compiler, grants, import confinement and cache
@@ -698,7 +712,7 @@ of specific Bun releases and canary revisions.
   follow the configured listener. Keep the native Settings credential scoped to
   the owning process and loopback, including when browser access is disabled.
   Require that session for HTTP settings, browser connection management, listener management,
-  reset, daemon diagnostics and `developer.runFeed` with a supplied manifest.
+  reset and calls to `feed.debug`, `feed.inspect` or `widget.debug` targeting a local path.
   Web clients may run installed Feeds. LAN Board access is
   intended for trusted networks. Keep desktop credentials and Radar tickets out
   of URLs, persistent storage and Widget frames.
@@ -752,7 +766,7 @@ of specific Bun releases and canary revisions.
 - Logs default to 50 entries (`--limit` 0–500); `--follow` explicitly streams and
   uses JSON Lines in JSON mode. Human CLI help stays concise and action-oriented.
 - Ship the complete `skills/newsnext-sdk` directory with the CLI. Keep it a task
-  index with focused references and discover Actions through `client.actions.list()`.
+  index with focused references and discover available methods through `client.help()`.
   `install-skill --force` may replace conflicting symlinks, never real files/directories.
 
 ## Solid 2 presentation

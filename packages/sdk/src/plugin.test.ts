@@ -23,12 +23,12 @@ test("defined Actions compose locally with the supplied invocation context", asy
   expect(await total({ items: ["one", "two"] }, context)).toBe(6)
 })
 
-test("has requests only the exact name and forwards cancellation and timeout", async () => {
+test("help requests only the exact name and forwards cancellation and timeout", async () => {
   const options = { signal: new AbortController().signal, timeoutMs: 250 }
   const client = createClientWithTransport(async function* (request, callOptions) {
-    expect(request).toEqual({ method: "actions.list", name: "words.count" })
+    expect(request).toEqual({ method: "help", path: "plugins.words.count" })
     expect(callOptions).toEqual(options)
-    yield [{ name: "words.countAll" }]
+    yield null
   })
-  expect(await client.actions.has("words.count", options)).toBe(false)
+  expect(await client.help({ path: "plugins.words.count" }, options)).toBeNull()
 })

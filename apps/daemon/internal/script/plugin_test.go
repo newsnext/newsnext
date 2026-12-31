@@ -49,11 +49,11 @@ func TestWidgetPluginLocalCalls(t *testing.T) {
 	widget := fixture(`
  export async function load(_, {client,fetch}){
    if (globalThis.loads) throw Error("Plugin loaded eagerly")
-   const {sample}=client.actions
+   const {sample}=client.plugins
    const stop = new AbortController()
    const pending = sample.wait({}, {signal:stop.signal}).catch(err=>err.name)
    const a=sample.read({label:"one"})
-   const b=client.actions.execute("sample.read",{label:"two"})
+   const b=client.plugins.sample.read({label:"two"})
    const direct=fetch("https://example.org",{headers:{"X-NewsNext-Invocation":"wrong"}}).text()
    await Promise.resolve()
    stop.abort()

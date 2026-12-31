@@ -6,7 +6,7 @@ it("preserves Feed login metadata and closes the Widget connection on failure", 
   vi.stubGlobal("window", new EventTarget())
   const close = vi.fn()
   try {
-    const stream = streamMessages({ method: "actions.execute" }, {}, (_payload, receive) => ({
+    const stream = streamMessages({ method: "board.list" }, {}, (_payload, receive) => ({
       send: (message) => {
         if (message.type === "next") receive({ version: 1, type: "error", error: { code: "FEED_LOGIN_REQUIRED", message: "Sign in", loginUrl: "https://example.com/login" } })
       },
@@ -27,7 +27,7 @@ it("cancels pending Widget requests and releases the connection", async () => {
   const close = vi.fn()
   const controls: string[] = []
   try {
-    const stream = streamMessages({ method: "actions.execute" }, { signal: controller.signal }, () => ({
+    const stream = streamMessages({ method: "board.list" }, { signal: controller.signal }, () => ({
       send: (message) => {
         controls.push(message.type)
         if (message.type === "next") queueMicrotask(() => controller.abort())

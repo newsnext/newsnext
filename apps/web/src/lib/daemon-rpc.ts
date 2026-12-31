@@ -42,11 +42,8 @@ export function socketRead(method: RPCMethod, params: unknown, previousItems?: F
     }
     return { type: "call", id: createId(), method, params: { feedId, itemIds } }
   }
-  if (method !== "app.action" || !exactFields(params, "name", "input"))
-    return
-  const { name, input } = params
-  if (name === "liveCard.readSummaries" && exactFields(input, "cardIds")) {
-    const { cardIds } = input
+  if (method === "liveCard.readSummaries" && exactFields(params, "cardIds")) {
+    const { cardIds } = params
     if (!Array.isArray(cardIds) || cardIds.length > MAX_CARD_IDS)
       return
     const seen = new Set<string>()
@@ -55,14 +52,14 @@ export function socketRead(method: RPCMethod, params: unknown, previousItems?: F
         return
       seen.add(id)
     }
-    return { type: "call", id: createId(), method, params: { name, input: { cardIds } } }
+    return { type: "call", id: createId(), method, params: { cardIds } }
   }
-  if ((name === "liveCard.readSnapshot" || name === "liveCard.load") && exactFields(input, "cardId") && validCardId(input.cardId))
-    return { type: "call", id: createId(), method, params: { name, input: { cardId: input.cardId } }, knownItems: previousItems && itemHashes.get(previousItems) }
+  if ((method === "liveCard.readSnapshot" || method === "liveCard.load") && exactFields(params, "cardId") && validCardId(params.cardId))
+    return { type: "call", id: createId(), method, params: { cardId: params.cardId }, knownItems: previousItems && itemHashes.get(previousItems) }
 }
 
 function isSummary(value: string | LiveCardSummary): value is LiveCardSummary {
-  return typeof value === "object" && typeof value?.cardId === "string" && !("content" in value)
+  return typeof value === "object" && typeof value?.id === "string" && !("content" in value)
 }
 
 export function socketResult(call: ReadCall, { result, itemsHash }: ReadReply, previousItems?: FeedEntry[]) {
@@ -73,12 +70,12 @@ export function socketResult(call: ReadCall, { result, itemsHash }: ReadReply, p
       throw new Error("Invalid read status response")
     return result
   }
-  if (call.params.name === "liveCard.readSummaries") {
+  if (call.method === "liveCard.readSummaries") {
     if (!Array.isArray(result) || (result.length > 0 && !isSummary(result[0]!)))
       throw new Error("Invalid LiveCard summaries")
     return result
   }
-  if (Array.isArray(result) || result.cardId !== call.params.input.cardId)
+  if (Array.isArray(result) || result.id !== call.params.cardId)
     throw new Error("Mismatched LiveCard response")
   if (result.content === null)
     return result

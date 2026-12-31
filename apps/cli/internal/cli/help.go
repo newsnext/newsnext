@@ -25,7 +25,7 @@ func cliCommand() *cobra.Command {
 func commandTree(development bool) *cobra.Command {
 	root := &cobra.Command{
 		Use: "newsnext", Short: "Manage NewsNext",
-		Example:       "newsnext install-skill\nnewsnext status\nnewsnext eval 'return await client.actions.board.list()'",
+		Example:       "newsnext install-skill\nnewsnext status\nnewsnext eval 'return await client.help()'",
 		SilenceErrors: true, SilenceUsage: true, TraverseChildren: true, SuggestionsMinimumDistance: 2,
 		Args: groupArguments, RunE: showHelp,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
@@ -55,7 +55,7 @@ func commandTree(development bool) *cobra.Command {
 	log := add(root, "log", "Show recent server logs", "Shows the latest 50 entries by default. --follow streams new entries across restarts.\nWith --follow, JSON output uses one entry per line (JSON Lines). Press Ctrl-C to stop.", "newsnext log\nnewsnext log --limit 20 --json\nnewsnext log --follow", cobra.NoArgs)
 	log.Flags().Bool("follow", false, "Keep streaming new entries")
 	log.Flags().Int("limit", 50, "Recent entry `count` (0 to 500)")
-	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client for NewsNext and client.run(...) to test Feeds.\nEval has no filesystem, local imports or fetch. Only run trusted scripts.\nThey can modify NewsNext data and run installed Feeds, Widgets and Plugin Actions.\nReturn a value to print it as JSON.", "newsnext eval 'return await client.actions.board.list()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
+	eval := add(root, "eval [script]", "Run JavaScript with the NewsNext SDK", "Use client.help() to discover methods, client.help({ path: \"board.create\" }) for examples and client.feed.debug(...) or client.widget.debug(...) to test loaders.\nEval has no filesystem, local imports or fetch. Only run trusted scripts.\nThey can modify NewsNext data and run installed Feeds, Widgets and Plugin Actions.\nReturn a value to print it as JSON.", "newsnext eval 'return await client.help()' --pretty\nnewsnext eval < ./script.js", cobra.MaximumNArgs(1))
 	widget := add(root, "widget", "Manage Widgets", "", "newsnext widget list\nnewsnext widget create digest --preset custom\nnewsnext widget validate digest", groupArguments)
 	widget.RunE = showHelp
 	list := add(widget, "list", "List installed Widgets", "", "newsnext widget list\nnewsnext widget list --json", cobra.NoArgs)

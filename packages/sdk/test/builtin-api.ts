@@ -1,4 +1,4 @@
-import type { ActionDescriptor, ActionListOptions, PluginMethods } from "@newsnext/sdk"
+import type { PluginMethods } from "@newsnext/sdk"
 import type { ActionResult } from "@newsnext/sdk/actions"
 import type { BrowserConnection, FeedDescriptor, FeedLoadResponse, FeedMetadata, FeedNetworkRule, LiveCardReadResult, LiveCardSummary, NewsItem, SourceDescriptor, WidgetCatalogEntry } from "@newsnext/sdk/models"
 import type { WidgetActionContext, FeedConfig, HashAlgorithm, HtmlDocument, HtmlNode, SourceManifest } from "@newsnext/sdk/source"
@@ -34,19 +34,18 @@ declare module "@newsnext/sdk" {
 definePlugin({
   setup(ctx) {
     ctx.registerActions(methods)
-    ctx.registerAction("alias", (input: { text: string }, context) => echo(input, context))
   },
 })
-const { myPlugin } = createClient().actions
-const catalog = createClient().actions
+const { myPlugin } = createClient().plugins
+const catalog = createClient()
 const feeds: Promise<FeedDescriptor[]> = catalog.feed.list()
 const sources: Promise<SourceDescriptor[]> = catalog.source.list()
 const feedDescriptor: Promise<FeedDescriptor> = catalog.feed.get({ feedId: "demo:latest" })
 const sourceDescriptor: Promise<SourceDescriptor> = catalog.source.get({ sourceId: "demo" })
 const loadedFeed: Promise<FeedLoadResponse> = catalog.feed.load({ feedId: "demo:latest" })
 const summaries: Promise<LiveCardSummary[]> = catalog.liveCard.readSummaries({ cardIds: ["card"] })
-const collectedItem: Promise<NewsItem | undefined> = loadedFeed.then(load => load.result.items[0]?.value)
-type LoadedItem = ActionResult<"feed.load">["result"]["items"][number]["value"]
+const collectedItem: Promise<NewsItem | undefined> = loadedFeed.then(load => load.content.items[0]?.value)
+type LoadedItem = ActionResult<"feed.load">["content"]["items"][number]["value"]
 const item: LoadedItem = { title: ["Example"], url: "/post", stats: { score: -1 } }
 // @ts-expect-error Every collected item has a URL.
 const missingUrl: LoadedItem = { title: ["Post"] }
@@ -57,7 +56,7 @@ const extraStats: LoadedItem = { ...item, stats: { unknown: 1 } }
 void [feeds, sources, feedDescriptor, sourceDescriptor, summaries, collectedItem, missingUrl, inputTitle, extraStats]
 const echoed: Promise<string> = myPlugin.echo({ text: "hello" }, { timeoutMs: 500 })
 const length: Promise<number> = myPlugin.length({ value: "hello" })
-const exists: Promise<boolean> = createClient().actions.has("myPlugin.echo")
+const exists: Promise<boolean> = createClient().help({ path: "plugins.myPlugin.echo" }).then(Boolean)
 const ping: Promise<string> = myPlugin.ping()
 void [echoed, length, exists, ping]
 // @ts-expect-error The SDK infers parameters from the Action schema.
@@ -106,28 +105,27 @@ const client = createClientWithTransport(async function* () {
 const hostClient = new RuntimeClient({}, async function* () {
   yield []
 })
-const importOpml: (input: { xml: string }) => Promise<{ boardId: string }> = client.actions.board.importOpml
-const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.actions.liveCard.load
+const importOpml: (input: { xml: string }) => Promise<{ id: string }> = client.board.importOpml
+const loadCard: (input: { cardId: string }) => Promise<LiveCardReadResult> = client.liveCard.load
 const placement = { liveWidgetId: "instance" }
-const widgetSnapshot: ReturnType<typeof client.widgets.readSnapshot> = client.actions.liveWidget.readSnapshot(placement)
-const refreshed: ReturnType<typeof client.widgets.data> = client.actions.liveWidget.load({ ...placement, trigger: "visible" })
-void [widgetSnapshot, refreshed, client.actions.liveWidget.load(placement)]
+const widgetSnapshot: ReturnType<typeof client.widget.readSnapshot> = client.liveWidget.readSnapshot(placement)
+const refreshed: ReturnType<typeof client.widget.load> = client.liveWidget.load({ ...placement, trigger: "visible" })
+void [widgetSnapshot, refreshed, client.liveWidget.load(placement)]
 // @ts-expect-error A saved Widget derives parameters from its placement.
-void client.actions.liveWidget.load({ ...placement, params: {} })
+void client.liveWidget.load({ ...placement, params: {} })
 // @ts-expect-error The scheduler owns background triggers.
-void client.actions.liveWidget.load({ ...placement, trigger: "schedule" })
+void client.liveWidget.load({ ...placement, trigger: "schedule" })
 // @ts-expect-error Snapshot reads require an instance ID.
-void client.actions.liveWidget.readSnapshot({ widgetId: "definition" })
+void client.liveWidget.readSnapshot({ widgetId: "definition" })
 
 const frame = createWidgetClient()
 void frame.history.latest()
-void frame.actions.board.list()
-void frame.actions.execute("board.list")
-void frame.actions.liveCard.readSnapshot({ cardId: "card" })
-void frame.widgets.data({ params: { count: 3 } })
-void frame.widgets.readSnapshot()
+void frame.board.list()
+void frame.liveCard.readSnapshot({ cardId: "card" })
+void frame.widget.load({ params: { count: 3 } })
+void frame.widget.readSnapshot()
 // @ts-expect-error A frame cannot choose a different definition.
-void frame.widgets.data({ widgetId: "other" })
+void frame.widget.load({ widgetId: "other" })
 // @ts-expect-error The iframe bridge has no history stream.
 void frame.history.export({ datasetId: "other" })
 // @ts-expect-error A frame has no backend cache.
@@ -135,30 +133,30 @@ void frame.cache
 // @ts-expect-error Raw daemon status includes host paths.
 void frame.status()
 // @ts-expect-error Test execution is a host capability.
-void frame.run({ feedId: "test:feed" })
+void frame.feed.debug({ feedId: "test:feed" })
+// @ts-expect-error Widget debugging is also host-only.
+void frame.widget.debug({ widgetId: "test" })
 // @ts-expect-error A frame cannot mutate the workspace.
-void frame.actions.board.create({ name: "test" })
+void frame.board.create({ name: "test" })
 // @ts-expect-error A frame cannot call Plugin Actions.
-void frame.actions.execute("myPlugin.ping")
+void frame.plugins.myPlugin.ping()
 // @ts-expect-error Diagnostics are unavailable even though they are queries.
-void frame.actions.daemon.getLogs()
+void frame.daemon.getLogs()
 // @ts-expect-error The host owns placed data access.
-void frame.actions.liveWidget.readSnapshot(placement)
-// @ts-expect-error Name-based execution is subject to the same restrictions.
-void new WidgetClient().actions.execute("liveWidget.load", placement)
-// @ts-expect-error Name-based execution preserves the required input.
-void frame.actions.execute("liveCard.readSnapshot")
-const actionFilter: ActionListOptions = { prefix: "board.", timeoutMs: 1000 }
-const boards: ReturnType<typeof client.actions.board.list> = client.actions.execute("board.list")
-void boards
-void client.actions.execute("myPlugin.echo", { text: "hello" })
-// @ts-expect-error Action names require a namespace.
-void client.actions.execute("echo")
-// @ts-expect-error Built-in calls still require the declared fields.
-void client.actions.execute("liveCard.load", { wrong: true })
+void frame.liveWidget.readSnapshot(placement)
 // @ts-expect-error A required built-in input cannot be omitted.
-void client.actions.execute("liveCard.load")
-const filteredActions: Promise<ActionDescriptor[]> = client.actions.list(actionFilter)
+void client.liveCard.load()
+// @ts-expect-error Built-in calls still require the declared fields.
+void client.liveCard.load({ wrong: true })
+// @ts-expect-error The frame cannot call arbitrary names.
+void new WidgetClient().actions
+void client.help().then(modules => modules.includes("history"))
+void client.help({ path: "board" }).then(methods => methods?.map(method => method.name))
+void client.help({ path: "history.latest" }).then(method => method?.example)
+void client.help({ path: "board.list", schema: true }, { timeoutMs: 1000 }).then(method => method?.outputSchema)
+void client.liveCard.list({ boardId: "one" })
+void client.liveCard.configure({ cardId: "one", params: null })
+void client.liveWidget.create({ boardId: "one", widgetId: "widget" })
 const configDirectory: Promise<string> = client.status().then(status => status.paths.config)
 declare const ctx: WidgetActionContext
 const commandResult: Promise<{ stdout: string, stderr: string, exitCode: number }> = ctx.exec("gh", ["api", "notifications"] as const)
@@ -189,11 +187,19 @@ const loginUrl: string | undefined = error.loginUrl
 // @ts-expect-error Embedded clients do not accept subprocess configuration.
 createClientWithTransport(async function* () {}, { command: ["newsnext"] })
 const exportedModels = null as unknown as [BrowserConnection, WidgetCatalogEntry, NewsItem, FeedMetadata, FeedNetworkRule]
-const inspection = client.actions.developer.inspectFeed({ feedId: "example:feed" })
-const suppliedInspection = client.actions.developer.inspectFeed({ sourceId: "example", source, feedId: "feed" })
-// @ts-expect-error A supplied Source requires its sourceId.
-client.actions.developer.inspectFeed({ source, feedId: "feed" })
-void [inspection, suppliedInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, relative, timestamp, title, views, importOpml, loadCard, filteredActions, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
+void client.feed.debug({ feedId: "example:feed" }).then(result => result.items)
+void client.widget.debug({ widgetId: "/tmp/notes", params: { count: 3 }, cardIds: ["card"] }).then(result => result.fetches.length)
+// @ts-expect-error Debugging takes a Widget definition, not a placement.
+void client.widget.debug({ liveWidgetId: "notes" })
+const draft = { feedId: "/tmp/github:issues" }
+void client.feed.debug(draft).then(result => result.fetches.length)
+// @ts-expect-error Feed previews read the Source from disk.
+void client.feed.debug({ source, sourceId: "example", feedId: "feed" })
+const inspection = client.feed.inspect({ feedId: "example:feed" })
+const draftInspection = client.feed.inspect(draft)
+// @ts-expect-error The Source path belongs in feedId.
+client.feed.inspect({ sourcePath: "/tmp/github", feedId: "issues" })
+void [inspection, draftInspection, feed, generatedUuid, generatedHex, generatedId, htmlNodes, htmlText, htmlAttribute, inheritedSource, conflictingRequest, metadata, song, jsonFeed, source, client, hostClient, loginUrl, exportedModels, createWidgetClient, actionContracts, createActionsClient, firstJsonSchemaIssue, sourceManifestSchema, parseHtml, digest, sha, relative, timestamp, title, views, importOpml, loadCard, configDirectory, groupCount, fetchJson, postJson, sharedFetch, HTTPError]
 
 // @ts-expect-error SDK clients are always hosted by NewsNext.
 createClient({ command: ["newsnext"] })

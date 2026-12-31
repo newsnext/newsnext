@@ -35,12 +35,12 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		write(dir, "widget.json", `{"title":"Test","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"},"actions":{"check":"./widget.js#check"}}`)
 		write(dir, "view.js", "export {}")
 		write(dir, "widget.js", `export async function load(_, {client}) {
-   const read = feedId => client.actions.feed.load({feedId,params:{label:"news"}})
+   const read = feedId => client.feed.load({feedId,params:{label:"news"}})
    const [a,b] = await Promise.all([read("recent"),read("shared:recent")])
    const again = await read("recent")
-   return {local:a.result.items[0].value.title[0], shared:b.result.items[0].value.title[0], cached:again.fetchProtected}
+   return {local:a.content.items[0].value.title[0], shared:b.content.items[0].value.title[0], cached:again.fetchProtected}
   }
-  export async function check(input,{client}) {return (await client.actions.feed.load(input)).result.items[0].value.title[0]}`)
+  export async function check(input,{client}) {return (await client.feed.load(input)).content.items[0].value.title[0]}`)
 	}
 	if _, err := app.Call(ctx, "catalog.reload", Object{}); err != nil {
 		t.Fatal(err)
@@ -58,8 +58,24 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		t.Fatal("private source in catalog", app.catalog.Feeds())
 	}
 	for _, id := range []string{"recent", "widget.first:recent"} {
-		if _, err := app.Call(ctx, "actions.execute", Object{"name": "feed.load", "input": Object{"feedId": id}}); err == nil {
+		if _, err := app.Call(ctx, "feed.load", Object{"feedId": id}); err == nil {
 			t.Fatalf("publicly visible %s", id)
+		}
+	}
+	for _, folder := range []string{"first", "draft widget"} {
+		draft := filepath.Join(t.TempDir(), folder)
+		install(draft, "draft")
+		write(draft, "widget.json", `{"title":"Draft","loader":{"type":"custom","load":"./widget.js#load"}}`)
+		write(draft, "widget.js", `export async function load(_, {client}) {return (await client.feed.load({feedId:"recent"})).content.items[0].value.title[0]}`)
+		result, err := app.dispatch(ctx, "widget.debug", Object{"widgetId": draft})
+		if err != nil || object(result)["data"] != "draft default" {
+			t.Fatalf("Draft private Feed: %v %v", result, err)
+		}
+		app.widgets.mu.RLock()
+		installed := app.widgets.sources["first"]
+		app.widgets.mu.RUnlock()
+		if installed == nil || installed.Directory != filepath.Join(app.Config.Widgets, "first") {
+			t.Fatal("Draft replaced the installed private Source")
 		}
 	}
 	first := filepath.Join(app.Config.Widgets, "first")
@@ -85,13 +101,13 @@ export function load(params){return {items:[{title:label+" "+params.label,url:"h
 		}
 	}
 	board := app.workspace.readData().BoardOrder[0]
-	created, err := app.Call(ctx, "actions.execute", Object{"name": "liveWidget.create", "input": Object{"boardId": board, "widgetId": "first", "size": Object{}}})
+	created, err := app.Call(ctx, "liveWidget.create", Object{"boardId": board, "widgetId": "first"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	placement := object(jsonValueForSchema(created))["liveWidgetId"]
+	placement := object(jsonValueForSchema(created))["id"]
 	configure := func(metadata Object) error {
-		_, err := app.Call(ctx, "actions.execute", Object{"name": "liveWidget.configure", "input": Object{"liveWidgetId": placement, "patch": Object{"metadata": metadata}}})
+		_, err := app.Call(ctx, "liveWidget.configure", Object{"liveWidgetId": placement, "metadata": metadata})
 		return err
 	}
 	for _, key := range []string{"type", "presentation"} {
@@ -139,7 +155,7 @@ func TestPrivateFeedNetworkAndCacheIsolation(t *testing.T) {
 		dir := filepath.Join(app.Config.Widgets, id)
 		for name, body := range map[string]string{
 			"widget.json": `{"title":"Local","loader":{"type":"custom","load":"./index.ts#load"}}`,
-			"index.ts":    `export async function load(_, {client}) {return (await client.actions.feed.load({feedId:"local"})).result.items}`,
+			"index.ts":    `export async function load(_, {client}) {return (await client.feed.load({feedId:"local"})).content.items}`,
 			"source.json": `{"title":"Local","color":"blue","feeds":[{"id":"local","network":[{"host":"example.org"}],"loader":{"type":"json","url":"https://example.org/items","fields":{"title":"name","url":"link"}}}]}`,
 		} {
 			if err := writePrivateBytes(filepath.Join(dir, name), []byte(body)); err != nil {
@@ -155,6 +171,15 @@ func TestPrivateFeedNetworkAndCacheIsolation(t *testing.T) {
 	if requests.Load() != 2 {
 		t.Fatalf("expected one independent fetch per Widget, got %d", requests.Load())
 	}
+	for range 2 {
+		result, err := app.dispatch(ctx, "widget.debug", Object{"widgetId": "one"})
+		if err != nil || len(object(result)["fetches"].([]Object)) != 1 {
+			t.Fatalf("Missing private Feed request: %v %v", result, err)
+		}
+	}
+	if requests.Load() != 4 {
+		t.Fatalf("Debug reused a cached private Feed: %d requests", requests.Load())
+	}
 }
 
 func TestPrivateFeedDoesNotInheritWidgetNetwork(t *testing.T) {
@@ -166,7 +191,7 @@ func TestPrivateFeedDoesNotInheritWidgetNetwork(t *testing.T) {
 	dir := filepath.Join(app.Config.Widgets, "isolated")
 	for name, body := range map[string]string{
 		"widget.json": `{"title":"Isolated","network":[{"host":"example.org"}],"loader":{"type":"custom","load":"./index.js#load"}}`,
-		"index.js":    `export async function load(_, {client}) {return client.actions.feed.load({feedId:"local"})}`,
+		"index.js":    `export async function load(_, {client}) {return client.feed.load({feedId:"local"})}`,
 		"source.json": `{"title":"Local","color":"blue","feeds":[{"id":"local","network":[],"loader":{"type":"custom","load":"./items.js#load"}}]}`,
 		"items.js":    `export async function load(_, ctx){return ctx.fetch("https://example.org/items",{retry:0}).json()}`,
 	} {

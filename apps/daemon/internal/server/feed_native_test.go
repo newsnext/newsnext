@@ -180,19 +180,19 @@ func TestDeveloperFeedNativeParams(t *testing.T) {
 		{Object{}, Object{"count": 2, "owner": "default"}, "number:2:default", "default 2"},
 		{Object{"count": " 3 ", "owner": " Alice "}, Object{"count": 3, "owner": "Alice"}, "number:3:Alice", "Alice 3"},
 	} {
-		value, err := service.developerRun(ctx, Object{"feedId": "example:feed", "params": test.params})
+		value, err := service.debugFeed(ctx, Object{"feedId": "example:feed", "params": test.params})
 		if err != nil {
 			t.Fatal(err)
 		}
 		result := jsonValue(value)
-		if canonical(object(result["execution"])["params"]) != canonical(test.expected) || canonical(object(array(result["data"])[0])["title"]) != canonical([]any{test.title}) || canonical(result["metadata"]) != canonical(Object{"title": []any{test.metadata}, "description": "Loaded"}) {
+		if canonical(object(result["execution"])["params"]) != canonical(test.expected) || canonical(object(array(result["items"])[0])["title"]) != canonical([]any{test.title}) || canonical(result["metadata"]) != canonical(Object{"title": []any{test.metadata}, "description": "Loaded"}) {
 			t.Fatalf("Developer Feed parameters or metadata changed: %s", raw(result))
 		}
-		if canonical(object(array(result["data"])[0])["content"]) != canonical(Object{"markdown": "Body [link](/link)"}) {
+		if canonical(object(array(result["items"])[0])["content"]) != canonical(Object{"markdown": "Body [link](/link)"}) {
 			t.Fatalf("Collected HTML normalization changed: %s", raw(result))
 		}
 	}
-	_, err = service.developerRun(ctx, Object{"feedId": "example:feed", "params": Object{"count": 0}})
+	_, err = service.debugFeed(ctx, Object{"feedId": "example:feed", "params": Object{"count": 0}})
 	if err == nil || errorValue(err).Code != "INVALID_PARAMS" {
 		t.Fatalf("Developer Feed accepted invalid parameters: %v", err)
 	}
@@ -406,17 +406,17 @@ func TestSourceNativeTransport(t *testing.T) {
 			}
 			feed := Object{"id": "feed", "network": testNetwork(upstream.URL, networkDirect), "loader": loader}
 			source := Object{"title": "Example", "color": "blue", "feeds": []any{feed}}
-			value, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed", "debug": true})
+			value, err := service.debugFeed(context.Background(), Object{"feedId": writePreviewManifest(t, source) + ":feed"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			result := jsonValue(value)
 			fetches := array(result["fetches"])
-			if len(array(result["data"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["browserConnectionId"] != nil || object(fetches[0])["complete"] != true {
+			if len(array(result["items"])) != 1 || len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["browserConnectionId"] != nil || object(fetches[0])["complete"] != true {
 				t.Fatalf("Native Source did not complete without a browser: %s", raw(result))
 			}
 			feed["network"] = testNetwork(upstream.URL, networkExtensionFetch)
-			if _, err := service.developerRun(context.Background(), Object{"sourceId": "example", "source": source, "feedId": "feed"}); err == nil {
+			if _, err := service.debugFeed(context.Background(), Object{"feedId": writePreviewManifest(t, source) + ":feed"}); err == nil {
 				t.Fatal("Browser transport unexpectedly succeeded without a browser")
 			}
 		})

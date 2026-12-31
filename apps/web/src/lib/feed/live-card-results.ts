@@ -4,13 +4,13 @@ import { isLiveCardPresentationCurrent, matchesLiveCardResult, setLiveCardPresen
 import { getFeedQueryKey } from "./query-target"
 
 export function isLiveCardReadResult(data: FeedLoadResponse | LiveCardReadResult | undefined): data is LiveCardReadResult {
-  return data !== undefined && "content" in data
+  return data !== undefined && "definitionStatus" in data
 }
 export function isLiveCardDefinitionMissing(data: FeedLoadResponse | LiveCardReadResult | undefined): boolean {
   return isLiveCardReadResult(data) && data.definitionStatus === "missing"
 }
 export function setLiveCardResult(client: QueryClient, result: LiveCardReadResult): LiveCardReadResult {
-  const key = getFeedQueryKey({ cardId: result.cardId })
+  const key = getFeedQueryKey({ cardId: result.id })
   const current = client.getQueryData<LiveCardReadResult>(key)
   const next = shareLiveCardResult(current, result)
   if (next !== current)
@@ -22,7 +22,7 @@ export function setLiveCardResult(client: QueryClient, result: LiveCardReadResul
 export function applyLiveCardResult(client: QueryClient, card: StoredLiveCard, result: LiveCardReadResult): void {
   if (!matchesLiveCardResult(card, result) || !isLiveCardPresentationCurrent(client, result))
     return
-  if (client.getQueryState(getFeedQueryKey({ cardId: result.cardId })))
+  if (client.getQueryState(getFeedQueryKey({ cardId: result.id })))
     setLiveCardResult(client, result)
   else
     setLiveCardPresentation(client, result)

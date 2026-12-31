@@ -25,7 +25,6 @@ type pluginRegistry struct {
 type pluginCatalog struct {
 	byID     map[string]*plugin // A nil entry marks a Plugin that failed discovery.
 	byName   map[string]*pluginAction
-	ordered  []*pluginAction
 	bindings map[string]script.PluginAction
 }
 type plugin struct {
@@ -36,16 +35,10 @@ type plugin struct {
 }
 type pluginAction struct {
 	owner         *plugin
-	descriptor    ActionDescriptor
+	descriptor    methodDescriptor
 	input, output *jsonschema.Schema
 }
 
-func (r *pluginRegistry) actions() []*pluginAction {
-	if catalog := r.current.Load(); catalog != nil {
-		return catalog.ordered
-	}
-	return nil
-}
 func (catalog *pluginCatalog) find(name string) *pluginAction {
 	if catalog != nil {
 		return catalog.byName[name]
@@ -83,7 +76,6 @@ func (s *Server) refreshPlugins(ctx context.Context) error {
 		next.byID[id] = installed
 		for _, action := range installed.actions {
 			next.byName[action.descriptor.Name] = action
-			next.ordered = append(next.ordered, action)
 			next.bindings[action.descriptor.Name] = script.PluginAction{
 				Entry: installed.entry,
 				Begin: func(ctx context.Context, input Object) (script.PluginCall, error) {
@@ -100,7 +92,7 @@ func (s *Server) refreshPlugins(ctx context.Context) error {
 }
 
 func (s *Server) discoverPlugin(ctx context.Context, id string, previous *plugin) (*plugin, error) {
-	if slices.Contains([]string{"list", "has", "execute", "then", "constructor", "prototype", "__proto__"}, id) {
+	if slices.Contains([]string{"then", "constructor", "prototype", "__proto__"}, id) {
 		return nil, fmt.Errorf("reserved Action namespace %q", id)
 	}
 	if builtinActionDomain(id) {
@@ -138,7 +130,7 @@ func (s *Server) discoverPlugin(ctx context.Context, id string, previous *plugin
 	}
 	var registration struct {
 		Network []any              `json:"network"`
-		Actions []ActionDescriptor `json:"actions"`
+		Actions []methodDescriptor `json:"actions"`
 	}
 	if err := json.Unmarshal(result.Value, &registration); err != nil {
 		return nil, err
@@ -160,7 +152,6 @@ func (s *Server) discoverPlugin(ctx context.Context, id string, previous *plugin
 			return nil, fmt.Errorf("invalid or duplicate Action %q", descriptor.Name)
 		}
 		seen[descriptor.Name] = true
-		descriptor.PluginID = id
 		descriptor.Name = id + "." + descriptor.Name
 		descriptor.Kind = "command"
 		input, err := compileContract(descriptor.Name+".input", descriptor.Input)
@@ -214,11 +205,8 @@ func (s *Server) beginPluginAction(ctx context.Context, action *pluginAction, in
 }
 
 // Direct requests (e.g. IPC) lack a caller VM. The request itself owns one.
-func (s *Server) runPluginAction(ctx context.Context, action *pluginAction, input Object, timeout int64) (any, error) {
-	if timeout == 0 {
-		timeout = 60000
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Millisecond)
+func (s *Server) runPluginAction(ctx context.Context, action *pluginAction, input Object) (any, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	call, err := s.beginPluginAction(ctx, action, input)
 	if err != nil {

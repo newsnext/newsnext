@@ -7,18 +7,18 @@ import type { FeedTitle } from "./text.js"
 
 export type LiveCardDefaults = Omit<FeedMetadata, "type">
 
-export interface LiveCard {
+export interface LiveCard extends LiveCardPatch {
   /** Saved browser connection for extension requests. Omit to follow the default. */
   browserConnectionId?: string
-  cardId: string
+  id: string
+  boardId: string
   /** Stable history namespace, independent of the selected browser. */
   historyScopeId: string
   feedId: string
   /** Immutable source presentation captured when the LiveCard is created. */
   source: SourceIdentity
-  /** Card-specific Feed defaults from Radar or OPML. User edits live in patch.metadata. */
-  metadata?: LiveCardDefaults
-  patch: LiveCardPatch
+  /** Card-specific defaults from Radar or OPML, separate from user overrides. */
+  defaultMetadata?: LiveCardDefaults
   createdAt: number
 }
 

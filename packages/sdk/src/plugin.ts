@@ -1,5 +1,5 @@
 import type { Static, TObject, TSchema } from "typebox"
-import type { CallOptions, JsonObject } from "./client/types.js"
+import type { CallOptions } from "./client/types.js"
 import type { FetchInstance } from "./fetch.js"
 import type { FeedNetworkRule } from "./models/feed.js"
 
@@ -8,14 +8,14 @@ export interface PluginActionContext {
   signal: AbortSignal
 }
 
-export interface PluginActionOptions {
+export interface PluginActionContract {
   description?: string
-  inputSchema?: JsonObject | TSchema
-  outputSchema?: JsonObject | TSchema
+  inputSchema: TSchema
+  outputSchema: TSchema
 }
 
 export type PluginHandler<Input extends object> = ((input: Input, context: PluginActionContext) => unknown) & {
-  readonly contract?: PluginActionOptions
+  readonly contract?: PluginActionContract
 }
 
 type ClientMethod<Handler extends PluginHandler<never>> = (
@@ -49,11 +49,6 @@ export interface PluginSetup {
   registerActions: <Inputs extends Record<string, unknown>>(actions: {
     [Key in keyof Inputs]: PluginHandler<Inputs[Key] & object>
   }) => void
-  registerAction: <Input extends object = JsonObject>(
-    name: string,
-    handler: PluginHandler<Input>,
-    options?: PluginActionOptions,
-  ) => void
 }
 
 export interface PluginDefinition {

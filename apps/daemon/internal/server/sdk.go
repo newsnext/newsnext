@@ -4,13 +4,21 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 )
 
 // Export only needs timestamps to drive its pull-based, filtered get calls.
 type historyExportPageKey struct{}
 
+// A Widget frame inherits the placement's browser. The SDK only takes definition inputs.
+type widgetFrameIDKey struct{}
+
 func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error) error {
+	method := text(request["method"])
+	if !callerActionScope(ctx).allowsMethod(method) {
+		return fail("FORBIDDEN", "SDK method unavailable: "+method+". See client.help()")
+	}
 	if number(request["version"]) != 1 {
 		return invalid("Unsupported SDK protocol version")
 	}
@@ -26,7 +34,6 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 		defer cancel()
 		return s.Call(ctx, method, params)
 	}
-	method := text(request["method"])
 	if method == "history.export" {
 		pageCtx := context.WithValue(ctx, historyExportPageKey{}, true)
 		query := Object{"type": "observations", "datasetId": request["datasetId"], "limit": 250}
@@ -78,11 +85,24 @@ func (s *Server) SDK(ctx context.Context, request Object, yield func(any) error)
 	delete(params, "method")
 	delete(params, "version")
 	delete(params, "timeoutMs")
-	if method == "actions.execute" {
-		params["timeoutMs"] = timeout
+	if callerActionScope(ctx) == widgetViewActions && (method == "widget.load" || method == "widget.readSnapshot") {
+		if id, ok := params["liveWidgetId"].(string); ok && id != "" {
+			ctx = context.WithValue(ctx, widgetFrameIDKey{}, id)
+			delete(params, "liveWidgetId")
+		}
+	}
+	if strings.HasPrefix(method, "plugins.") {
+		input, ok := params["input"].(Object)
+		if !ok || len(params) != 1 {
+			return invalid("Expected Plugin input")
+		}
+		params = input
 	}
 	value, err := call(ctx, method, params)
 	if err != nil {
+		if failure, ok := err.(*Error); ok && failure.Code == "INVALID_PARAMS" && builtinMethods[method] != nil {
+			return invalid(fmt.Sprintf("%s\nSee client.help({ path: %q, schema: true })", failure.Message, method))
+		}
 		return err
 	}
 	return yield(value)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -323,18 +324,32 @@ func validateData(data ApplicationData) error {
 	if err := validatePlacements(ApplicationData{}, data, nil); err != nil {
 		return err
 	}
-	return validateBoards(data)
-}
-
-// Only storage and application.replace supply complete Boards. Ordinary
-// mutations already validate their fields at the Action boundary.
-func validateBoards(data ApplicationData) error {
+	// Check stored patch keys before flattening them into the public Board schema.
+	for _, card := range data.LiveCards {
+		if !validPatchKeys(card.Patch) {
+			return fail("WORKSPACE_INVALID_DATA", "Invalid LiveCard patch")
+		}
+	}
+	for _, widget := range data.LiveWidgets {
+		if !validPatchKeys(widget.Patch) {
+			return fail("WORKSPACE_INVALID_DATA", "Invalid Widget patch")
+		}
+	}
 	for id := range data.Boards {
 		if err := validate("workspace.board", boardValue(data, id)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func validPatchKeys(patch Object) bool {
+	for key := range patch {
+		if key != "params" && key != "metadata" {
+			return false
+		}
+	}
+	return true
 }
 
 func validatePlacements(previous, data ApplicationData, connections *browserSelection) error {
@@ -378,39 +393,55 @@ func validatePlacements(previous, data ApplicationData, connections *browserSele
 	}
 	return nil
 }
-func cardValue(id string, card Card) Object { out := jsonValue(card); out["cardId"] = id; return out }
-func widgetValue(boardID, id string, widget Widget) Object {
-	out := jsonValue(widget)
-	out["liveWidgetId"] = id
-	if boardID != "" {
-		out["boardId"] = boardID
+
+// Project stored defaults and overrides without changing the workspace format.
+func placementValue(boardID, id string, out Object) Object {
+	out["id"], out["boardId"] = id, boardID
+	if defaults, ok := out["metadata"]; ok {
+		out["defaultMetadata"] = defaults
+		delete(out, "metadata")
+	}
+	if patch, ok := out["patch"].(Object); ok {
+		maps.Copy(out, patch)
+		delete(out, "patch")
 	}
 	return out
 }
-func boardCards(data ApplicationData, board Board) []any {
-	cards := make([]any, len(board.Now.LiveCards))
-	for i, cardID := range board.Now.LiveCards {
-		cards[i] = cardValue(cardID, data.LiveCards[cardID])
+
+func cardValue(boardID, id string, card Card) Object {
+	return placementValue(boardID, id, jsonValue(card))
+}
+
+func widgetValue(boardID, id string, widget Widget) Object {
+	return placementValue(boardID, id, jsonValue(widget))
+}
+
+func boardCards(data ApplicationData, boardID string) []any {
+	ids := data.Boards[boardID].Now.LiveCards
+	cards := make([]any, len(ids))
+	for i, id := range ids {
+		cards[i] = cardValue(boardID, id, data.LiveCards[id])
 	}
 	return cards
 }
 
-func boardWidgets(data ApplicationData, ids []string, owner string) []any {
+func boardWidgets(data ApplicationData, boardID string) []any {
+	ids := data.Boards[boardID].Next.LiveWidgets
 	widgets := make([]any, len(ids))
-	for i, widgetID := range ids {
-		widgets[i] = widgetValue(owner, widgetID, data.LiveWidgets[widgetID])
+	for i, id := range ids {
+		widgets[i] = widgetValue(boardID, id, data.LiveWidgets[id])
 	}
 	return widgets
 }
 
 func boardValue(data ApplicationData, id string) Object {
-	board := data.Boards[id]
-	out := jsonValue(board)
+	out := jsonValue(data.Boards[id])
 	out["id"] = id
-	out["nowLayer"] = Object{"liveCards": boardCards(data, board)}
-	out["nextLayer"] = Object{"liveWidgets": boardWidgets(data, board.Next.LiveWidgets, "")}
+	out["nowLayer"] = Object{"liveCards": boardCards(data, id)}
+	out["nextLayer"] = Object{"liveWidgets": boardWidgets(data, id)}
 	return out
 }
+
 func requireBoard(data ApplicationData, id string) (Board, error) {
 	board, ok := data.Boards[id]
 	if !ok {

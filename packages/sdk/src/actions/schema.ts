@@ -8,7 +8,7 @@ export const RecordValue = Type.Record(Type.String(), Type.Unknown())
 
 // Described identifiers for Action inputs. Validation is identical to
 // Identifier; the description flows into the generated reference (like
-// ego-browser's per-option docs) and into actions.list() schemas.
+// ego-browser's per-option docs) and into client.help() schemas.
 function describedId(description: string) {
   return Type.String({ minLength: 1, description })
 }

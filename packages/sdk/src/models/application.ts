@@ -1,5 +1,5 @@
-import type { Board, LiveWidget } from "./board.js"
-import type { LiveCard } from "./live-card.js"
+import type { Board, LiveWidget, WidgetPatch } from "./board.js"
+import type { LiveCard, LiveCardDefaults, LiveCardPatch } from "./live-card.js"
 
 export const APPLICATION_DATA_VERSION = 15 as const
 
@@ -8,11 +8,16 @@ export interface StoredBoard extends Omit<Board, "id" | "nowLayer" | "nextLayer"
   nextLayer: { liveWidgets: string[] }
 }
 
-export type StoredLiveCard = Omit<LiveCard, "cardId">
+export interface StoredLiveCard extends Omit<LiveCard, "id" | "boardId" | "defaultMetadata" | "params" | "metadata"> {
+  metadata?: LiveCardDefaults
+  patch: LiveCardPatch
+}
 
-export type StoredLiveWidget = Omit<LiveWidget, "liveWidgetId">
+export interface StoredLiveWidget extends Omit<LiveWidget, "id" | "boardId" | "params" | "metadata"> {
+  patch?: WidgetPatch
+}
 
-/** Public application snapshot accepted by application.replace; not the database schema. */
+/** Workspace snapshot published with state events. */
 export interface ApplicationData {
   version: typeof APPLICATION_DATA_VERSION
   boardOrder: string[]
@@ -21,16 +26,6 @@ export interface ApplicationData {
   liveWidgets: Record<string, StoredLiveWidget>
 }
 
-export interface ApplicationNowLayerLiveCard {
-  boardId: string
-  cardId: string
-  feedId: string
-}
-
-export interface ApplicationNextLayerLiveWidget extends LiveWidget {
-  boardId: string
-}
-
 export type BoardDeleteInput =
-  | { boardId: string, deleteLiveCards: true, targetBoardId?: never }
-  | { boardId: string, deleteLiveCards?: never, targetBoardId: string }
+  | { boardId: string, deleteContents: true, targetBoardId?: never }
+  | { boardId: string, deleteContents?: never, targetBoardId: string }

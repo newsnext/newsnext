@@ -13,8 +13,8 @@ type DefinitionFor<
   Definitions extends readonly ActionShape[],
   Name extends string,
 > = Extract<Definitions[number], { name: Name }>
-type Method<Definition extends ActionShape, Options> = keyof ActionParamsOf<Definition> extends never
-  ? (params?: Record<string, never>, options?: Options) => Promise<ActionResultOf<Definition>>
+type Method<Definition extends ActionShape, Options> = Record<never, never> extends ActionParamsOf<Definition>
+  ? (params?: keyof ActionParamsOf<Definition> extends never ? Record<string, never> : ActionParamsOf<Definition>, options?: Options) => Promise<ActionResultOf<Definition>>
   : (params: ActionParamsOf<Definition>, options?: Options) => Promise<ActionResultOf<Definition>>
 
 export type ActionsClient<Definitions extends readonly ActionShape[], Options = never> = {
@@ -31,14 +31,13 @@ export function createActionsClient<Definitions extends readonly ActionShape[], 
 ): ActionsClient<Definitions, Options> {
   const domains = new Map<string, object>()
   return new Proxy({}, {
-    get(target, domainProperty) {
-      if (Object.hasOwn(target, domainProperty)) return Reflect.get(target, domainProperty)
-      if (typeof domainProperty !== "string") return undefined
+    get(_target, domainProperty) {
+      if (typeof domainProperty !== "string" || domainProperty === "then") return undefined
       const existing = domains.get(domainProperty)
       if (existing) return existing
       const domain = new Proxy({}, {
         get(_domainTarget, verbProperty) {
-          if (typeof verbProperty !== "string") return undefined
+          if (typeof verbProperty !== "string" || verbProperty === "then") return undefined
           return (value: unknown = {}, options?: Options) => execute(`${domainProperty}.${verbProperty}`, value, options)
         },
       })

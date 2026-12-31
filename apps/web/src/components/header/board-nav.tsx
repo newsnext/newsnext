@@ -235,7 +235,7 @@ export function BoardNav(props: BoardNavProps) {
       return
     setIsImporting(true)
     try {
-      const { boardId } = await actions.board.importOpml({ xml: await file.text() })
+      const { id: boardId } = await actions.board.importOpml({ xml: await file.text() })
       openBoard(boardId)
     } catch (error) {
       props.onNotify({

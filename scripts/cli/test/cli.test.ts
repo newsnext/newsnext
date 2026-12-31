@@ -1,3 +1,4 @@
+import type { LiveCard } from "@newsnext/sdk/models"
 import { Buffer } from "node:buffer"
 import { spawn } from "node:child_process"
 import { cp, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink } from "node:fs/promises"
@@ -97,7 +98,9 @@ it("publishes standalone built-in Action schemas identical to the SDK", async ()
       outputSchema: result,
     }))
     // Compare the public JSON, excluding TypeBox's non-JSON type annotations.
-    expect(await rpcCall(endpoint, "actions.list")).toEqual(JSON.parse(JSON.stringify(expected)))
+    for (const entry of expected) {
+      expect(await rpcCall(endpoint, "help", { path: entry.name, schema: true })).toMatchObject(JSON.parse(JSON.stringify(entry)))
+    }
   })
 })
 
@@ -113,7 +116,7 @@ it("CLI operations connect to explicitly started isolated development daemons", 
   const two = join(temporary, "two")
   await mkdir(two)
   await write(join(one, "plugins/greeting/index.ts"), `import { definePlugin } from "@newsnext/sdk"
-    export default definePlugin({setup(ctx){ctx.registerAction("hello", ({name}) => "Hello " + name)}})`)
+    export default definePlugin({setup(ctx){ctx.registerActions({hello: ({name}) => "Hello " + name})}})`)
   await write(join(one, "sources/login/source.json"), { title: "Login", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "custom", load: "./loaders.js#loadFeed" } }] })
   await write(join(one, "sources/login/loaders.js"), `import { FeedLoginRequiredError } from '@newsnext/sdk/source'; export async function loadFeed() { throw new FeedLoginRequiredError('https://example.com/login'); }`)
 
@@ -121,20 +124,33 @@ it("CLI operations connect to explicitly started isolated development daemons", 
     await developmentDaemon(one)
     const status = await cli<{ paths: { config: string, sources: string } }>(one, ["status", "--json"])
     expect(status.paths).toMatchObject({ config: one, sources: join(one, "sources"), plugins: join(one, "plugins") })
-    expect(await cli(one, ["eval", "return await client.actions.has('greeting.hello')"])).toBe(true)
-    expect(await cli(one, ["eval", "return await client.actions.greeting.hello({name:'NewsNext'})"])).toBe("Hello NewsNext")
-    expect(await cli(one, ["eval", "return await client.actions.list({prefix:'greeting.'})"])).toMatchObject([{ name: "greeting.hello", pluginId: "greeting" }])
+    expect(await cli(one, ["eval", "return !!(await client.help({ path: 'plugins.greeting.hello' }))"])).toBe(true)
+    expect(await cli(one, ["eval", "return await client.plugins.greeting.hello({name:'NewsNext'})"])).toBe("Hello NewsNext")
+    expect(await cli(one, ["eval", "return await client.help({ path: 'plugins.greeting' })"])).toMatchObject([{ name: "plugins.greeting.hello" }])
     expect(status).not.toHaveProperty("workspace")
     expect(status).not.toHaveProperty("localSources")
     expect(await cli(one, ["eval", "return (await client.status()).paths"])).toEqual(status.paths)
-    const loginError = await cli(one, ["eval", "try { await client.actions.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
+    const loginError = await cli(one, ["eval", "try { await client.feed.load({feedId:'login:feed'}) } catch(error) { return {name:error.name,code:error.code,loginUrl:error.loginUrl} }"])
     expect(loginError).toMatchObject({ name: "NewsNextError", code: "FEED_LOGIN_REQUIRED", loginUrl: "https://example.com/login" })
-    expect(await cli(one, ["eval", "try { await client.actions.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
-    expect((await cli<{ name: string }[]>(one, ["eval", "return await client.actions.list({name:'board.list'})"])).map((action: { name: string }) => action.name)).toStrictEqual(["board.list"])
+    expect(await cli(one, ["eval", "try { await client.feed.get({feedId:'login:missing'}) } catch(error) { return error.code }"])).toBe("FEED_NOT_FOUND")
+    const modules = await cli<string[]>(one, ["eval", "return await client.help()"])
+    expect(modules).toContain("board")
+    expect(modules).toContain("plugins")
+    expect(modules).not.toContain("daemon")
+    const invalid = await cli<string>(one, ["eval", "return await client.board.update({boardId:'missing'})"], { success: false })
+    expect(invalid).toContain("client.help({ path: \"board.update\", schema: true })")
+    const help = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'help' })"])
+    expect(await cli(one, ["eval", help.example])).toMatchObject({ name: "liveCard.load" })
+    const cache = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'cache.getOrComputeMany' })"])
+    expect(await cli(one, ["eval", cache.example])).toEqual({ item: 1 })
+    const latest = await cli<{ example: string }>(one, ["eval", "return await client.help({ path: 'history.latest' })"])
+    expect(await cli(one, ["eval", latest.example])).toEqual({ items: [], hasMore: false })
+    expect(await cli(one, ["eval", "return await client.history.datasets({cardIds:[]})"])).toEqual([])
+    expect(await cli(one, ["eval", "return (await client.help({ path: 'board.list' })).name"])).toBe("board.list")
     await cli(one, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"one\"}]}); return true"])
     await developmentDaemon(two)
-    expect(await cli(two, ["eval", "return await client.actions.has('greeting.hello')"])).toBe(false)
-    expect(await cli(two, ["eval", "return await client.actions.list({prefix:'greeting.'})"])).toEqual([])
+    expect(await cli(two, ["eval", "return !!(await client.help({ path: 'plugins.greeting.hello' }))"])).toBe(false)
+    expect(await cli(two, ["eval", "return await client.help({ path: 'plugins.greeting' })"])).toBeNull()
     await cli(two, ["eval", "await client.cache.putMany({namespace:\"scope\",entries:[{key:\"key\",value:\"two\"}]}); return true"])
     const read = "return (await client.cache.getMany({namespace:\"scope\",keys:[\"key\"]})).key.value"
     expect(await cli(one, ["eval", read])).toBe("one")
@@ -160,12 +176,12 @@ it("ignores synchronized registries while preserving local Sources and Widgets",
   await write(join(root, "widgets/sample/source.json"), { title: "Private", color: "blue", feeds: [{ id: "local", network: [], loader: { type: "custom", load: "./data.js#load" } }] })
   try {
     await developmentDaemon(root)
-    let sources = await cli<{ id: string, title: string }[]>(root, ["eval", "return await client.actions.source.list()"])
+    let sources = await cli<{ id: string, title: string }[]>(root, ["eval", "return await client.source.list()"])
     expect(sources.find(source => source.id === "shared")).toBeUndefined()
     const endpoint = endpointPath(scopedIpcName(join(root, "data", "newsnext.history.db"), root))
     await write(join(root, "sources/shared.json"), { title: "Private", color: "slate", feeds: [{ id: "feed", network: [], loader: { type: "rss", url: "https://example.com/private" } }] })
     await rpcCall(endpoint, "catalog.reload")
-    sources = await cli(root, ["eval", "return await client.actions.source.list()"])
+    sources = await cli(root, ["eval", "return await client.source.list()"])
     expect(sources.find(source => source.id === "shared")?.title).toBe("Private")
     expect(sources.find(source => source.id === "sample")).toBeUndefined()
     expect(await cli(root, ["widget", "list"])).toMatchObject([{ id: "sample" }])
@@ -192,7 +208,7 @@ it("uses the server default when widget create omits --preset", async () => {
     const manifest = await Bun.file(join(root, "widgets/digest/widget.json")).json()
     expect(manifest.view.preset).toBe("live-card")
     expect(manifest.on).toBeUndefined()
-    const triggers = await cli(root, ["--ipc-name", basename(endpoint), "eval", "return (await client.actions.daemon.getWidgets()).find(widget => widget.id === 'digest').on"])
+    const triggers = await cli(root, ["--ipc-name", basename(endpoint), "eval", "return (await client.widget.list()).find(widget => widget.id === 'digest').on"])
     expect(triggers).toEqual({ visible: { interval: "5m" } })
     await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "manual", "--preset", "data-only"], { text: true })
     expect((await Bun.file(join(root, "widgets/manual/widget.json")).json()).on).toEqual({})
@@ -205,14 +221,80 @@ it("uses the built-in SDK through eval", async () => {
   })
 })
 
+it("debugs and inspects a temporary Source without installing it or replacing a matching Feed", async () => {
+  const temporary = await mkdtemp(join(tmpdir(), "newsnext preview-"))
+  onTestFinished(() => rm(temporary, { recursive: true, force: true }))
+  await fixture(async ({ root, endpoint }) => {
+    const directory = join(temporary, "example")
+    const manifest = {
+      title: "Draft",
+      color: "blue",
+      feeds: [{ id: "latest", network: [], loader: { type: "custom", load: "./load.ts#load" } }],
+    }
+    await write(join(directory, "source.json"), manifest)
+    await write(join(directory, "load.ts"), `import { title } from "./title.js"
+      export function load() { return { items: [{ title, url: "https://example.org/post" }] } }`)
+    await write(join(directory, "title.js"), "export const title = \"First\"")
+    const run = (script: string) => cli(root, ["--ipc-name", basename(endpoint), "eval", script])
+    const draft = JSON.stringify({ feedId: `${directory}:latest` })
+    expect(await run(`
+      const target = ${draft}
+      const inspected = await client.feed.inspect(target)
+      const result = await client.feed.debug(target)
+      return [inspected.feedId, result.execution.feedId, result.items[0].title, result.fetches,
+        (await client.source.list()).some(s => s.id === "example")]
+    `)).toEqual(["example:latest", "example:latest", ["First"], [], false])
+
+    const installed = join(root, "sources/example")
+    await write(join(installed, "source.json"), { ...manifest, title: "Installed" })
+    await write(join(installed, "load.ts"), "export function load() { return { items: [{ title: \"Installed\", url: \"https://example.org/post\" }] } }")
+    await rpcCall(endpoint, "catalog.reload")
+    await write(join(directory, "title.js"), "export const title = \"Edited\"")
+    expect(await run(`
+      const local = await client.feed.debug({ feedId: ${JSON.stringify(`${join(directory, "source.json")}:latest`)} })
+      const saved = await client.feed.debug({ feedId: "example:latest" })
+      return [local.items[0].title, saved.items[0].title]
+    `)).toEqual([["Edited"], ["Installed"]])
+  })
+})
+
+it("keeps LiveCard defaults separate from user overrides across SDK calls", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    const result = await cli<{ boardId: string, targetBoardId: string, card: LiveCard, reset: LiveCard, moved: LiveCard, stored: LiveCard }>(root, ["--ipc-name", basename(endpoint), "eval", `
+      const { board, liveCard } = client
+      const [{ id: targetBoardId }] = await board.list()
+      const created = await board.create({
+        name: "RSS",
+        autoCollection: { enabled: false, intervalMs: 60000 },
+        liveCards: [{
+          feedId: "rss:feed", params: { url: "https://example.org/rss" },
+          defaultMetadata: { title: ["Original"] }, metadata: { title: ["Custom"] },
+        }],
+      })
+      const [card] = created.nowLayer.liveCards
+      const cardId = card.id
+      const reset = await liveCard.configure({ cardId, metadata: null })
+      const moved = await liveCard.move({ cardId, targetBoardId })
+      return { boardId: created.id, targetBoardId, card, reset, moved, stored: await liveCard.get({ cardId }) }
+    `])
+    const { card, reset, moved, stored, boardId, targetBoardId } = result
+    expect(card).toMatchObject({ boardId, metadata: { title: ["Custom"] }, params: { url: "https://example.org/rss" } })
+    expect(reset).not.toHaveProperty("metadata")
+    expect(reset.defaultMetadata?.title).toEqual(["Original"])
+    expect(moved).toEqual({ ...reset, boardId: targetBoardId })
+    expect(stored).toEqual(moved)
+    expect(stored).not.toHaveProperty("patch")
+  })
+})
+
 it("keeps CLI cards following the default unless the caller specifies a browser", async () => {
   await fixture(async ({ root, endpoint }) => {
     const { peer } = await browser(endpoint, "first")
     try {
       const result = await cli<{ defaultId: string, bindings: (string | null)[] }>(root, ["--ipc-name", basename(endpoint), "eval", `
-        const { board, liveCard } = client.actions
-        const { boardId } = await board.create({ name: "RSS", autoCollection: { enabled: false, intervalMs: 60000 } })
-        const input = { boardId, feedId: "rss:feed", patch: {} }
+        const { board, liveCard } = client
+        const { id: boardId } = await board.create({ name: "RSS", autoCollection: { enabled: false, intervalMs: 60000 } })
+        const input = { boardId, feedId: "rss:feed" }
         await liveCard.create(input)
         const { defaultBrowserConnectionId } = await client.status()
         await liveCard.create({ ...input, browserConnectionId: defaultBrowserConnectionId })
@@ -224,6 +306,36 @@ it("keeps CLI cards following the default unless the caller specifies a browser"
     } finally {
       peer.destroy()
     }
+  })
+})
+
+it("debugs a draft Widget and its private Feed without installing it", async () => {
+  await fixture(async ({ root, endpoint }) => {
+    const directory = join(root, "drafts/notes")
+    const manifest = join(directory, "widget.json")
+    await write(manifest, {
+      title: "Draft",
+      loader: { type: "custom", load: "./data.ts#load" },
+      view: { preset: "live-card", query: "latest" },
+    })
+    await write(join(directory, "source.json"), {
+      title: "Private",
+      color: "blue",
+      feeds: [{ id: "recent", network: [], loader: { type: "custom", load: "./items.js#load" } }],
+    })
+    await write(join(directory, "items.js"), "export function load() { return { items: [{ title: 'Draft', url: 'https://example.org' }] } }")
+    await write(join(directory, "data.ts"), `export async function load(_, { client }) {
+      const latest = (await client.feed.load({ feedId: "recent" })).content
+      return { latest, extra: "first" }
+    }`)
+    const debug = (path: string) => cli(root, ["--ipc-name", basename(endpoint), "eval", `
+      const { data, execution, fetches } = await client.widget.debug({ widgetId: ${JSON.stringify(path)} })
+      return [data.latest.items[0].value.title, data.extra, execution.widgetId, execution.cardIds, fetches,
+        (await client.widget.list()).some(widget => widget.id === "notes")]
+    `])
+    expect(await debug(directory)).toEqual([["Draft"], "first", "notes", [], [], false])
+    await write(join(directory, "data.ts"), "export function load(){return { latest: { items: [{ value: { title: ['Edited'] } }] }, extra: 'second' }}")
+    expect(await debug(manifest)).toEqual([["Edited"], "second", "notes", [], [], false])
   })
 })
 
@@ -243,34 +355,41 @@ it("loads placed Widgets through the embedded SDK with the current Board and sav
     await write(join(directory, "view.js"), "export {}")
     await rpcCall(endpoint, "catalog.reload")
     const result = await cli(root, ["--ipc-name", basename(endpoint), "eval", `
-      const { board, liveCard, liveWidget } = client.actions
+      const { board, liveCard, liveWidget } = client
       const [{ id: boardId }] = await board.list()
-      const { cardId } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
-      const { liveWidgetId } = await liveWidget.create({ boardId, widgetId: "notes", size: { width: 2, height: 2 } })
+      const { id: cardId } = await liveCard.create({ boardId, feedId: "rss:feed" })
+      const { id: liveWidgetId } = await liveWidget.create({
+        boardId, widgetId: "notes", params: { count: 3 }, metadata: { title: "Today" },
+      })
       const placement = { liveWidgetId }
+      const debug = await client.widget.debug({ widgetId: "notes", cardIds: [cardId], params: { count: 3 } })
       const before = await liveWidget.readSnapshot(placement)
       const first = await liveWidget.load(placement)
-      const matching = await client.widgets.readSnapshot({ widgetId: "notes", cardIds: [cardId] })
-      await liveWidget.configure({ liveWidgetId, patch: { params: { count: 4 } } })
+      const matching = await client.widget.readSnapshot({ widgetId: "notes", cardIds: [cardId], params: { count: 3 } })
+      await liveWidget.configure({ liveWidgetId, params: { count: 4 } })
       const afterEdit = await liveWidget.readSnapshot(placement)
       const edited = await liveWidget.load({ ...placement, trigger: "visible" })
-      const { boardId: other } = await board.create({ name: "Empty" })
-      await liveWidget.move({ liveWidgetId, boardId: other })
+      const { id: other } = await board.create({ name: "Empty" })
+      const saved = await liveWidget.move({ liveWidgetId, targetBoardId: other })
       const afterMove = await liveWidget.readSnapshot(placement)
-      const moved = await client.actions.execute("liveWidget.load", placement)
+      const moved = await client.liveWidget.load(placement)
       return {
-        before, afterEdit, afterMove,
+        debug: [debug.data.count, debug.data.trigger, debug.execution.cardIds[0] === cardId, debug.fetches],
+        before, afterEdit, afterMove, title: saved.metadata.title, owner: saved.boardId === other,
         matches: first.refreshedAt === matching?.refreshedAt && first.data.cards[0] === cardId,
         first: first.data.count, trigger: first.data.trigger, edited: edited.data.count,
         visible: edited.data.trigger, moved: moved.data,
       }
     `])
     expect(result).toEqual({
+      debug: [3, "manual", true, []],
       before: null,
       afterEdit: null,
       afterMove: null,
       matches: true,
-      first: 2,
+      title: "Today",
+      owner: true,
+      first: 3,
       trigger: "manual",
       edited: 4,
       visible: "visible",
@@ -283,21 +402,21 @@ it("merges placement moves and partial resizes through the embedded SDK", async 
   await fixture(async ({ root, endpoint }) => {
     await cli(root, ["--ipc-name", basename(endpoint), "widget", "create", "custom", "--preset", "custom"], { text: true })
     const result = await cli(root, ["--ipc-name", basename(endpoint), "eval", `
-      const { board, liveCard, liveWidget, nowLayer, nextLayer } = client.actions
+      const { board, liveCard, liveWidget } = client
       const [{ id: boardId }] = await board.list()
-      const { cardId: firstCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
-      const { cardId: secondCard } = await liveCard.create({ boardId, feedId: "rss:feed", patch: {} })
-      await nowLayer.moveCard({ boardId, cardId: firstCard, beforeId: secondCard })
-      const placement = { boardId, widgetId: "custom", size: { width: 2, height: 2 } }
-      const { liveWidgetId: first } = await liveWidget.create(placement)
-      const { liveWidgetId: second } = await liveWidget.create(placement)
+      const { id: firstCard } = await liveCard.create({ boardId, feedId: "rss:feed" })
+      const { id: secondCard } = await liveCard.create({ boardId, feedId: "rss:feed" })
+      await liveCard.reorder({ boardId, cardId: firstCard, beforeId: secondCard })
+      const placement = { boardId, widgetId: "custom", width: 2, height: 2 }
+      const { id: first } = await liveWidget.create(placement)
+      const { id: second } = await liveWidget.create(placement)
       await liveWidget.resize({ boardId, liveWidgetId: second, height: 7 })
-      await nextLayer.moveWidget({ boardId, liveWidgetId: first, beforeId: second })
+      await liveWidget.reorder({ boardId, liveWidgetId: first, beforeId: second })
       await liveWidget.resize({ boardId, liveWidgetId: second, width: 3 })
       const stored = await board.get({ boardId })
       return {
-        cards: stored.nowLayer.liveCards.map(card => card.cardId).join() === [firstCard, secondCard].join(),
-        widgets: stored.nextLayer.liveWidgets.map(widget => widget.liveWidgetId).join() === [first, second].join(),
+        cards: stored.nowLayer.liveCards.map(card => card.id).join() === [firstCard, secondCard].join(),
+        widgets: stored.nextLayer.liveWidgets.map(widget => widget.id).join() === [first, second].join(),
         size: stored.nextLayer.liveWidgets[1].layout,
       }
     `])
@@ -423,7 +542,7 @@ it("streams JSON Lines only when log follow is requested and detaches on cancell
       await new Promise(resolve => setTimeout(resolve, 200))
       await write(join(root, "sources/invalid.json"), { title: "Invalid" })
       await rpcCall(endpoint, "catalog.reload")
-      await expect(rpcCall(endpoint, "actions.execute", { name: "source.get", input: { sourceId: "invalid" } })).rejects.toThrow("Source is unavailable")
+      await expect(rpcCall(endpoint, "source.get", { sourceId: "invalid" })).rejects.toThrow("Source is unavailable")
       await eventually(() => stdout.endsWith("\n"))
       const lines = stdout.trim().split("\n")
       expect(lines.length).toBeGreaterThan(0)

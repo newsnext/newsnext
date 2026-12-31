@@ -1,6 +1,7 @@
 package server
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
@@ -90,5 +91,69 @@ func TestHistoryTitleSearchIncludesEntityNames(t *testing.T) {
 		if err != nil || len(array(result["items"])) != expected {
 			t.Fatalf("keyword %q expected %d items, got %v: %v", keyword, expected, result, err)
 		}
+	}
+}
+
+func TestHistoryDatasetsByPlacementAndCollectionTime(t *testing.T) {
+	s := builtinRSSTestServer(t)
+	ctx := t.Context()
+	data := validationWorkspace(3, 0)
+	data.LiveCards["card-1"].Patch["params"] = Object{"limit": 10}
+	data.LiveCards["card-2"].Patch["params"] = Object{"limit": 20}
+	if _, err := s.workspace.Mutate(ctx, func(state *State) (any, error) { state.Data = data; return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, sample := range []struct{ version, limit, at int }{{1, 10, 100}, {1, 10, 400}, {2, 10, 200}, {2, 20, 300}} {
+		load := Load{Params: Object{"limit": sample.limit}, FetchedAt: int64(sample.at), Result: FeedResult{
+			Feed:  Object{"id": "test:feed", "version": sample.version},
+			Items: []json.RawMessage{raw(Object{"title": []any{"News"}, "url": "https://example.org/news"})},
+		}}
+		if _, err := s.database.Retain("history", load); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The saved request on card-0 resolves to the same stream as card-1.
+	request := requestKey("history", "test:feed", Object{})
+	stream := fingerprint("stream", []any{"history", "test:feed", 2, Object{"limit": 10}})
+	if _, err := s.database.history.Exec("INSERT INTO collection_bindings VALUES(?,?)", request, stream); err != nil {
+		t.Fatal(err)
+	}
+	page := func(input Object) ([]Dataset, string) {
+		t.Helper()
+		input["type"] = "datasets"
+		result, err := s.dispatch(ctx, "history.query", input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cursor := text(object(result)["nextCursor"])
+		if (cursor != "") != boolean(object(result)["hasMore"]) {
+			t.Fatal(result)
+		}
+		return object(result)["datasets"].([]Dataset), cursor
+	}
+	ids := []string{"card-0", "card-1"}
+	first, cursor := page(Object{"cardIds": ids, "limit": 1})
+	if len(first) != 1 || !slices.Equal(first[0].CardIDs, ids) || first[0].FeedVersion != 1 || cursor == "" {
+		t.Fatal(first, cursor)
+	}
+	second, last := page(Object{"cardIds": ids, "limit": 1, "cursor": cursor})
+	if len(second) != 1 || !slices.Equal(second[0].CardIDs, ids) || second[0].FeedVersion != 2 || last != "" {
+		t.Fatal(second, last)
+	}
+	if _, err := s.dispatch(ctx, "history.query", Object{"type": "datasets", "cardIds": []string{"missing"}}); err == nil {
+		t.Fatal("unknown card scope accepted")
+	}
+	window, _ := page(Object{"cardIds": []string{"card-0"}, "from": 100, "to": 200})
+	if len(window) != 2 || !slices.Equal(window[0].CardIDs, []string{"card-0"}) || window[0].LastObservedAt != 400 {
+		t.Fatal(window)
+	}
+	for _, input := range []Object{{"cardIds": []string{}}, {"cardIds": ids, "from": 201, "to": 399}, {"from": 101, "to": 199}} {
+		if datasets, _ := page(input); len(datasets) != 0 {
+			t.Fatal(input, datasets)
+		}
+	}
+	all, _ := page(Object{})
+	if len(all) != 3 || all[0].CardIDs != nil {
+		t.Fatal(all)
 	}
 }

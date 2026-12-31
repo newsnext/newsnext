@@ -208,7 +208,7 @@ func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
 		board.Now.LiveCards = []string{"saved-card"}
 		state.Data.Boards[boardID] = board
 		state.Data.LiveCards["saved-card"] = Card{CreatedAt: now(), FeedID: "rss:feed", HistoryScopeID: "saved-history", Source: Object{"title": "RSS", "color": "orange"}, Patch: Object{"params": Object{"url": "https://example.com/feed"}}, Metadata: Object{"description": "Saved metadata"}}
-		return mutateData(&state.Data, "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "size": Object{"width": 2, "height": 1}}, nil)
+		return mutateData(&state.Data, "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "width": 2, "height": 1}, nil)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestStorageRecordsSurviveReopeningAndDeletion(t *testing.T) {
 		t.Fatal("persisted records or order changed")
 	}
 	if _, err := w.Mutate(t.Context(), func(state *State) (any, error) {
-		return mutateData(&state.Data, "board.delete", Object{"boardId": state.Data.BoardOrder[0], "deleteLiveCards": true}, nil)
+		return mutateData(&state.Data, "board.delete", Object{"boardId": state.Data.BoardOrder[0], "deleteContents": true}, nil)
 	}); err != nil {
 		t.Fatal(err)
 	}

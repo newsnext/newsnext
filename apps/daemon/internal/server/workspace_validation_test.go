@@ -34,7 +34,18 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 	if err := validateData(data); err != nil {
 		t.Fatal(err)
 	}
+	missing := clone(data)
+	missing.BoardOrder = nil
+	if validateData(missing) == nil {
+		t.Fatal("accepted workspace with no Board")
+	}
 	for name, edit := range map[string]func(ApplicationData){
+		"card patch shadowing id": func(data ApplicationData) { data.LiveCards["card-0"].Patch["id"] = "other" },
+		"widget patch shadowing layout": func(data ApplicationData) {
+			widget := data.LiveWidgets["widget-0"]
+			widget.Patch = Object{"layout": Object{"height": 1, "width": 3}}
+			data.LiveWidgets["widget-0"] = widget
+		},
 		"card type patch": func(data ApplicationData) { data.LiveCards["card-0"].Patch["metadata"] = Object{"type": "ranking"} },
 		"card type default": func(data ApplicationData) {
 			card := data.LiveCards["card-0"]
@@ -64,14 +75,6 @@ func TestWorkspaceValidationCoversNestedEntities(t *testing.T) {
 			edit(current)
 			if validateData(current) == nil {
 				t.Fatalf("accepted %s during load", name)
-			}
-			app := workspaceTestServer(t)
-			before := app.workspace.Read()
-			if _, err := app.Action(t.Context(), "application.replace", jsonValue(current)); err == nil {
-				t.Fatalf("accepted %s during replacement", name)
-			}
-			if canonical(app.workspace.Read()) != canonical(before) {
-				t.Fatal("invalid replacement changed the workspace")
 			}
 		})
 	}
@@ -114,12 +117,12 @@ func TestWorkspaceActionProjections(t *testing.T) {
 		name  string
 		input Object
 	}{
-		{"board.list", Object{}}, {"board.get", board}, {"board.listLiveCards", board}, {"board.listLiveWidgets", board},
-		{"nowLayer.getLiveCards", board}, {"liveCard.list", Object{}}, {"liveCard.get", Object{"cardId": "card-1"}},
+		{"board.list", Object{}}, {"board.get", board}, {"liveCard.list", board}, {"liveWidget.list", board},
+		{"liveCard.list", Object{}}, {"liveCard.get", Object{"cardId": "card-1"}},
 		{"liveWidget.list", Object{}}, {"liveWidget.get", Object{"liveWidgetId": "widget-1"}},
 	} {
 		t.Run(query.name, func(t *testing.T) {
-			result, err := app.Action(t.Context(), query.name, query.input)
+			result, err := app.dispatch(t.Context(), query.name, query.input)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,20 +175,6 @@ func TestWorkspaceSummaryCards(t *testing.T) {
 	array(cards["card-0"].Metadata["title"])[0] = "changed"
 	if canonical(data) != before {
 		t.Fatal("summary shares mutable overrides with the workspace")
-	}
-}
-
-func TestWorkspaceReplacementRejectsMissingBoardBeforeCommit(t *testing.T) {
-	app := workspaceTestServer(t)
-	w := app.workspace
-	before := w.Read()
-	broken := clone(before.Data)
-	broken.BoardOrder = []string{}
-	if _, err := app.Action(t.Context(), "application.replace", jsonValue(broken)); err == nil {
-		t.Fatal("accepted workspace with no Board")
-	}
-	if canonical(w.Read()) != canonical(before) {
-		t.Fatal("invalid replacement changed the workspace")
 	}
 }
 

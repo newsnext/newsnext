@@ -1,78 +1,70 @@
-import type { WidgetDataResult } from "../client/types.js"
-import type { FeedFetchResult, FeedInspection, InspectDeveloperFeedInput, RunDeveloperFeedInput } from "../models/index.js"
+import type { JsonValue, WidgetDataResult } from "../client/types.js"
+import type { FeedFetchResult, FeedInspection, InspectFeedInput, DebugFeedInput } from "../models/index.js"
 import * as Type from "typebox"
-import { logEntrySchema, logsSetLevelParamsSchema, widgetCatalogEntrySchema } from "../models/service"
+import { widgetCatalogEntrySchema } from "../models/service"
 import { feedLoadResponseSchema, liveCardReadResultSchema, liveCardSummarySchema, newsItemSchema } from "../schemas/collection.js"
 import { strictObject } from "../schemas/common.js"
 import { feedMetadataDefinition } from "../schemas/source-metadata.js"
 import { defineActionContract } from "./definition.js"
-import { CardIdInput, CardIdParam, EmptyObject, Identifier, LiveWidgetIdInput, LiveWidgetIdParam, RecordValue, stringEnum } from "./schema.js"
+import { CardIdInput, CardIdParam, EmptyObject, Identifier, LiveWidgetIdInput, LiveWidgetIdParam, RecordValue, stringEnum, WidgetIdParam } from "./schema.js"
 
-const DeveloperRunFeedParams = Type.Unsafe<RunDeveloperFeedInput>(Type.Union([
-  Type.Object({
-    debug: Type.Boolean(),
-    params: Type.Optional(RecordValue),
-    feedId: Identifier,
-  }, { additionalProperties: false }),
-  Type.Object({
-    debug: Type.Boolean(),
-    params: Type.Optional(RecordValue),
-    source: RecordValue,
-    sourceId: Identifier,
-    feedId: Identifier,
-    useSourceSecrets: Type.Optional(Type.Boolean()),
-  }, { additionalProperties: false }),
-]))
+const FeedTarget = {
+  feedId: Type.String({ minLength: 1, description: "Installed Feed ID (github:issues) or absolute Source directory or JSON manifest followed by the Feed key (/tmp/github:issues)." }),
+}
 
-// The developer sees normalized items before collection ordering and wrapping.
-const DeveloperRunFeedResult = strictObject({
-  data: Type.Array(newsItemSchema),
+const DebugExecution = {
+  durationMs: Type.Number(),
+  loadedAt: Type.Number(),
+  params: RecordValue,
+}
+const DebugFetches = Type.Array(Type.Unsafe<FeedFetchResult>(RecordValue))
+
+const FeedDebugResult = strictObject({
+  items: Type.Array(newsItemSchema),
   metadata: Type.Optional(feedMetadataDefinition),
   execution: strictObject({
-    durationMs: Type.Number(),
-    loadedAt: Type.Number(),
-    params: RecordValue,
+    ...DebugExecution,
     sourceId: Type.String(),
     feedId: Type.String(),
     feedVersion: Type.Number(),
   }),
-  fetches: Type.Optional(Type.Array(Type.Unsafe<FeedFetchResult>(RecordValue))),
+  fetches: DebugFetches,
 })
 
-const developerRunFeedAction = defineActionContract({
-  name: "developer.runFeed",
+const feedDebugAction = defineActionContract({
+  name: "feed.debug",
   kind: "command",
-  description: "Run a registered or supplied Feed and inspect its results.",
-  params: DeveloperRunFeedParams,
-  result: DeveloperRunFeedResult,
+  description: "Debug a Feed (github:issues or /tmp/github:issues) without using its saved result. Returns normalized NewsItems before collection ordering and request traces in fetches.",
+  params: Type.Unsafe<DebugFeedInput>(strictObject({
+    ...FeedTarget,
+    params: Type.Optional(RecordValue),
+  })),
+  result: FeedDebugResult,
 })
 
-const developerInspectFeedAction = defineActionContract({
-  name: "developer.inspectFeed",
+const feedInspectAction = defineActionContract({
+  name: "feed.inspect",
   kind: "query",
-  description: "Inspect expanded Feed authoring configuration, field origins and omissions without executing loaders.",
-  params: Type.Unsafe<InspectDeveloperFeedInput>(Type.Union([
-    Type.Object({ feedId: Identifier }, { additionalProperties: false }),
-    Type.Object({ sourceId: Identifier, source: RecordValue, feedId: Identifier }, { additionalProperties: false }),
-  ])),
-  result: Type.Unsafe<FeedInspection>(Type.Object({
+  description: "Inspect expanded configuration, field origins and omissions without executing loaders. Use github:issues for an installed Feed or /tmp/github:issues for a local Source.",
+  params: Type.Unsafe<InspectFeedInput>(strictObject(FeedTarget)),
+  result: Type.Unsafe<FeedInspection>(strictObject({
     feedId: Identifier,
     config: RecordValue,
     origins: Type.Record(Type.String(), Type.String()),
     omitted: Type.Array(Type.String()),
-  }, { additionalProperties: false })),
+  })),
 })
 
 const feedLoadAction = defineActionContract({
   name: "feed.load",
   kind: "command",
-  description: "Load one configured Feed through the daemon Feed runtime.",
-  params: Type.Object({
+  description: "Load a configured Feed and return its collection with item positions and blocking applied.",
+  params: strictObject({
     params: Type.Optional(RecordValue),
     requestId: Type.Optional(Identifier),
     browserConnectionId: Type.Optional(Identifier),
     feedId: Identifier,
-  }, { additionalProperties: false }),
+  }),
   result: feedLoadResponseSchema,
 })
 
@@ -80,37 +72,21 @@ const feedCancelAction = defineActionContract({
   name: "feed.cancel",
   kind: "command",
   description: "Cancel an active daemon Feed load.",
-  params: Type.Object({ requestId: Identifier }, { additionalProperties: false }),
+  params: strictObject({ requestId: Identifier }),
   result: EmptyObject,
 })
 
-const daemonGetWidgetsAction = defineActionContract({
-  name: "daemon.getWidgets",
+const widgetListAction = defineActionContract({
+  name: "widget.list",
   kind: "query",
   description: "List Widget definitions, including data-only definitions and root-relative view entry paths.",
   params: EmptyObject,
   result: Type.Array(widgetCatalogEntrySchema),
 })
 
-const daemonGetLogsAction = defineActionContract({
-  name: "daemon.getLogs",
-  kind: "query",
-  description: "Get recent NewsNext daemon logs.",
-  params: EmptyObject,
-  result: Type.Array(logEntrySchema),
-})
-
-const daemonSetLogLevelAction = defineActionContract({
-  name: "daemon.setLogLevel",
-  kind: "mutation",
-  description: "Set the NewsNext daemon log level (off disables logging entirely).",
-  params: logsSetLevelParamsSchema,
-  result: EmptyObject,
-})
-
 const liveCardLoadAction = defineActionContract({
   name: "liveCard.load",
-  kind: "query",
+  kind: "command",
   description: "Refresh a LiveCard and return its resolved presentation and content; unavailable definitions retain readable cached content.",
   params: CardIdInput,
   result: liveCardReadResultSchema,
@@ -132,41 +108,86 @@ const liveCardReadSummariesAction = defineActionContract({
   result: Type.Array(liveCardSummarySchema),
 })
 
-const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(Type.Object({
+const WidgetInputs = {
+  cardIds: Type.Optional(Type.Array(CardIdParam)),
+  params: Type.Optional(RecordValue),
+}
+const WidgetTarget = { widgetId: WidgetIdParam, ...WidgetInputs }
+const WidgetTrigger = Type.Optional(stringEnum(["manual", "visible"] as const))
+
+const widgetDebugAction = defineActionContract({
+  name: "widget.debug",
+  kind: "command",
+  description: "Debug a Widget loader by installed ID or absolute path (/tmp/notes). Returns data before view selection and request traces in fetches. Skips Widget snapshot reads and writes.",
+  params: strictObject({
+    widgetId: Type.String({ minLength: 1, description: "Installed Widget ID or absolute path to a Widget directory (/tmp/notes) or its widget.json." }),
+    ...WidgetInputs,
+  }),
+  result: strictObject({
+    data: Type.Unsafe<JsonValue>(Type.Unknown()),
+    execution: strictObject({
+      ...DebugExecution,
+      widgetId: Type.String(),
+      cardIds: Type.Array(CardIdParam),
+    }),
+    fetches: DebugFetches,
+  }),
+})
+
+const WidgetDataResultSchema = Type.Unsafe<WidgetDataResult>(strictObject({
   data: Type.Unknown(),
   liveCardQuery: Type.Optional(Type.String()),
   blockedCount: Type.Optional(Type.Integer({ minimum: 1 })),
   refreshedAt: Type.Number(),
   errors: Type.Array(Type.Unknown()),
-}, { additionalProperties: false }))
+}))
+
+const WidgetSnapshot = Type.Union([WidgetDataResultSchema, Type.Null()])
+
+const widgetReadSnapshotAction = defineActionContract({
+  name: "widget.readSnapshot",
+  kind: "query",
+  description: "Read the saved Widget snapshot for the supplied inputs without running the loader. Returns null when no snapshot exists.",
+  params: strictObject(WidgetTarget),
+  result: WidgetSnapshot,
+})
+
+const widgetLoadAction = defineActionContract({
+  name: "widget.load",
+  kind: "command",
+  description: "Refresh a Widget definition with optional cardIds and params. Defaults to manual refresh. Use liveWidget.load for a saved placement.",
+  params: strictObject({ ...WidgetTarget, trigger: WidgetTrigger }),
+  result: WidgetDataResultSchema,
+})
 
 const liveWidgetReadSnapshotAction = defineActionContract({
   name: "liveWidget.readSnapshot",
   kind: "query",
   description: "Read the saved result for a LiveWidget's current Board and parameters without running its loader. Returns null when no snapshot exists.",
   params: LiveWidgetIdInput,
-  result: Type.Union([WidgetDataResultSchema, Type.Null()]),
+  result: WidgetSnapshot,
 })
 
 const liveWidgetLoadAction = defineActionContract({
   name: "liveWidget.load",
-  kind: "query",
+  kind: "command",
   description: "Refresh a LiveWidget using its saved parameters and Board scope. Defaults to manual refresh. Visible refresh follows the Widget's visibility policy.",
-  params: Type.Object({
+  params: strictObject({
     liveWidgetId: LiveWidgetIdParam,
-    trigger: Type.Optional(stringEnum(["manual", "visible"] as const)),
-  }, { additionalProperties: false }),
+    trigger: WidgetTrigger,
+  }),
   result: WidgetDataResultSchema,
 })
 
 export const daemonActionContracts = [
-  developerRunFeedAction,
-  developerInspectFeedAction,
+  feedInspectAction,
+  feedDebugAction,
   feedLoadAction,
   feedCancelAction,
-  daemonGetWidgetsAction,
-  daemonGetLogsAction,
-  daemonSetLogLevelAction,
+  widgetListAction,
+  widgetDebugAction,
+  widgetLoadAction,
+  widgetReadSnapshotAction,
   liveCardLoadAction,
   liveCardReadSnapshotAction,
   liveCardReadSummariesAction,

@@ -192,3 +192,34 @@ export interface FeedDescriptor<TParams extends FeedParamSchemaMap = FeedParamSc
   exec?: readonly FeedExecRule[]
   radar?: FeedRadarRule[]
 }
+
+export interface FeedFetchResult {
+  transport: FeedNetworkTransport
+  browserConnectionId?: string
+  stage: "connection" | "queue" | "request" | "body" | "complete" | "closed" | "error"
+  queueMs?: number
+  durationMs: number
+  headersMs?: number
+  bytes: number
+  complete: boolean
+  error?: { code: string, message: string }
+  request: { method: string, url: string }
+  response?: { status: number, url: string, headers: [string, string][] }
+}
+
+export interface InspectFeedInput {
+  /** Installed Feed ID (github:issues) or absolute Source path plus Feed key (/tmp/github:issues). */
+  feedId: string
+}
+
+export interface DebugFeedInput extends InspectFeedInput {
+  params?: Record<string, unknown>
+}
+
+/** Expanded authoring configuration; origin keys and omissions use JSON Pointer paths. */
+export interface FeedInspection {
+  feedId: string
+  config: Record<string, unknown>
+  origins: Record<string, string>
+  omitted: string[]
+}

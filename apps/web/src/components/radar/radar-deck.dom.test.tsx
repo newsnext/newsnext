@@ -3,13 +3,15 @@ import type { ResolvedRadarSuggestion } from "@/lib/radar"
 import { render } from "@solidjs/web"
 import { flush, resolve } from "solid-js"
 import { beforeEach, expect, it, vi } from "bun:test"
-import { createLiveCard } from "@/store/board"
+import { actions } from "@/lib/actions"
 import { RadarDeck } from "./radar-deck"
 
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/store/settings", () => ({ recentBoardId: () => "board" }))
-vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", name: "Reading", color: "blue", nowLayer: { liveCards: [] } }], createLiveCard: vi.fn() }))
+vi.mock("@/store/board", () => ({ boards: () => [{ id: "board", name: "Reading", color: "blue", nowLayer: { liveCards: [] } }] }))
+vi.mock("@/lib/actions", () => ({ actions: { liveCard: { create: vi.fn() } } }))
+const createLiveCard = actions.liveCard.create
 
 const suggestion: ResolvedRadarSuggestion = {
   id: "rss:example",
@@ -20,8 +22,12 @@ const suggestion: ResolvedRadarSuggestion = {
   feed: { id: "rss:feed", version: 1, source: { title: "RSS", color: "orange" }, metadata: {}, network: [] },
 }
 const created: Awaited<ReturnType<typeof createLiveCard>> = {
-  cardId: "card",
-  liveCard: { cardId: "card", historyScopeId: "daemon", feedId: "rss:feed", source: suggestion.feed.source, patch: {}, createdAt: 1 },
+  id: "card",
+  boardId: "board",
+  historyScopeId: "daemon",
+  feedId: "rss:feed",
+  source: suggestion.feed.source,
+  createdAt: 1,
 }
 
 async function settle() {
@@ -56,7 +62,7 @@ it("dismisses only after saving and prevents duplicates", async () => {
     dragCard(root)
     dragCard(root)
     await settle()
-    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "board", feedId: "rss:feed", patch: { params: { url: "https://example.com/rss" } } })
+    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "board", feedId: "rss:feed", params: { url: "https://example.com/rss" } })
     expect(onCreated).not.toHaveBeenCalled()
     saved.resolve(created)
     await settle()
@@ -117,7 +123,7 @@ it("keeps only front content interactive and creates a selected side card", asyn
     expect(cards.map(card => (card.firstElementChild as HTMLElement).inert)).toEqual([true, true, false])
     dragCard(root)
     await settle()
-    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patch: { params: { url: "https://example.com/2/rss" } } }))
+    expect(createLiveCard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ params: { url: "https://example.com/2/rss" } }))
     expect(onCreated).toHaveBeenCalledOnce()
   } finally {
     dispose()

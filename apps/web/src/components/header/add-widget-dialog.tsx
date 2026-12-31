@@ -126,7 +126,7 @@ export function AddWidgetDialog(props: {
     const size = { width: widget.width, height: widget.height }
     await create.run(async () => {
       setAddingId(widget.id)
-      const { liveWidgetId } = await actions.liveWidget.create({ boardId, widgetId: widget.id, size })
+      const { id: liveWidgetId } = await actions.liveWidget.create({ boardId, widgetId: widget.id, ...size })
       await props.onCreated({ boardId, kind: "widget", id: liveWidgetId, preview })
     })
   }

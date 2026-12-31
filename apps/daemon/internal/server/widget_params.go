@@ -127,10 +127,3 @@ func resolveWidgetInputs(ctx context.Context, manifest, overrides Object, cards 
 	}
 	return scope, params, ctx.Err()
 }
-
-// The general History SDK treats an omitted scope as global. An explicitly
-// empty Widget selection must never broaden to the whole workspace.
-func emptyWidgetSearch(request Object) bool {
-	return request["method"] == "history.search" && request["cardIds"] != nil && len(stringArray(request["cardIds"])) == 0
-}
-func emptyWidgetPage() Object { return Object{"items": []any{}, "hasMore": false} }

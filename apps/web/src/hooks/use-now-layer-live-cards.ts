@@ -17,8 +17,8 @@ export function useNowLayerLiveCards(boardId: Accessor<string>) {
       return ids()
     },
     feed(id: string) {
-      const card = toLiveCard(id, applicationData().liveCards[id]!)
-      return createLiveCard(card, boardId(), summaries.byId().get(id))
+      const card = toLiveCard(boardId(), id, applicationData().liveCards[id]!)
+      return createLiveCard(card, summaries.byId().get(id))
     },
   }
 }

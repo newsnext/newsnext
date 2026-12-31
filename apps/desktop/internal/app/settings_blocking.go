@@ -64,8 +64,8 @@ func (settings *nativeSettings) blockCardTitles(requested *ui.Signal[bool]) *ui.
 			ID       string               `json:"cardId"`
 			Metadata settingsCardMetadata `json:"metadata"`
 		}
-		params := settingsObject{"name": "liveCard.readSummaries", "input": settingsObject{"cardIds": req.ids}}
-		if err := req.rpc.call(ctx, "app.action", params, &result); err != nil {
+		params := settingsObject{"cardIds": req.ids}
+		if err := req.rpc.call(ctx, "liveCard.readSummaries", params, &result); err != nil {
 			// Saved names and Board positions still identify cards when offline.
 			return nil, nil
 		}

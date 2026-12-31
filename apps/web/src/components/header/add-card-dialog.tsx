@@ -14,7 +14,7 @@ import { useI18n } from "@/hooks/use-i18n"
 import { daemonCall } from "@/lib/daemon"
 import { displayQuery } from "@/lib/display-query"
 import { applyLiveCardPatch } from "@/lib/feed/live-cards"
-import { createLiveCard } from "@/store/board"
+import { actions } from "@/lib/actions"
 
 export function AddCardDialog(props: {
   board: Pick<Board, "id" | "name">
@@ -52,7 +52,7 @@ export function AddCardDialog(props: {
     const preview = previewNode
     const patch = drafts().get(feedId) ?? {}
     await create.run(async () => {
-      const { cardId } = await createLiveCard({ boardId, feedId, patch })
+      const { id: cardId } = await actions.liveCard.create({ boardId, feedId, ...patch })
       await props.onCreated({ boardId, kind: "card", id: cardId, preview })
     })
   }

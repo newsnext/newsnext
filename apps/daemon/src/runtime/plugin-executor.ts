@@ -1,4 +1,4 @@
-import type { CallOptions, PluginActionOptions, PluginDefinition, PluginHandler, PluginSetup } from "@newsnext/sdk"
+import type { CallOptions, PluginActionContract, PluginDefinition, PluginHandler } from "@newsnext/sdk"
 import { NewsNextError } from "@newsnext/sdk"
 import { installPluginInvoker, pluginFetch, scriptContext } from "@newsnext/sdk/internal/host"
 
@@ -16,23 +16,22 @@ async function register(module: string, discover = false) {
   const definition: PluginDefinition = (await import(module)).default
   if (typeof definition?.setup !== "function") throw new TypeError("Expected a default Plugin with setup()")
   let registering = true
-  const actions: Array<PluginActionOptions & { name: string }> = []
-  const registerAction: PluginSetup["registerAction"] = (key, handler, options) => {
-    if (!registering) throw new Error("Plugin registration is closed")
-    if (typeof key !== "string" || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) || key === "then" || Object.hasOwn(Object.prototype, key))
-      throw new TypeError(`Invalid Plugin Action name: ${key}`)
-    if (typeof handler !== "function" || handlers.has(key)) throw new TypeError(`Invalid or duplicate Plugin Action: ${key}`)
-    if (handlers.size >= 64) throw new RangeError("Too many Plugin Actions")
-    handlers.set(key, handler as PluginHandler<object>)
-    if (!discover) return
-    const { description = key, inputSchema = { type: "object" }, outputSchema = {} } = { ...handler.contract, ...options }
-    actions.push({ name: key, description, inputSchema, outputSchema })
-  }
+  const actions: Array<PluginActionContract & { name: string }> = []
   const result = definition.setup({
-    registerAction,
     registerActions(entries) {
+      if (!registering) throw new Error("Plugin registration is closed")
       if (!entries || typeof entries !== "object" || Array.isArray(entries)) throw new TypeError("Expected an object of Plugin Actions")
-      for (const [key, handler] of Object.entries(entries)) registerAction(key, handler)
+      for (const [name, handler] of Object.entries(entries)) {
+        if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) || name === "then" || Object.hasOwn(Object.prototype, name))
+          throw new TypeError(`Invalid Plugin Action name: ${name}`)
+        if (typeof handler !== "function" || handlers.has(name)) throw new TypeError(`Invalid or duplicate Plugin Action: ${name}`)
+        if (handlers.size >= 64) throw new RangeError("Too many Plugin Actions")
+        handlers.set(name, handler)
+        if (discover) {
+          const { description = name, inputSchema = { type: "object" }, outputSchema = {} } = handler.contract ?? {}
+          actions.push({ name, description, inputSchema, outputSchema })
+        }
+      }
     },
   })
   registering = false

@@ -18,8 +18,7 @@ describe("event catalog", () => {
     expect(Value.Check(schema, { widgetId: "clock", keys: ["timezone"] })).toBe(false)
   })
 
-  it("shares application and LiveCard schemas with their Action contracts", () => {
-    expect(eventPayloadSchemas.state.properties.data).toBe(actionContracts["application.replace"].params)
+  it("shares the LiveCard snapshot schema with its Action contract", () => {
     expect(eventPayloadSchemas["liveCard.changed"].properties.state).toBe(actionContracts["liveCard.readSnapshot"].result)
   })
 

@@ -44,33 +44,33 @@ const testFeeds: FeedDescriptor[] = [
 
 function createCustomLiveCard(patch: Partial<LiveCard> = {}): LiveCard {
   return {
-    cardId: "AbCdEfGh12345678",
+    id: "AbCdEfGh12345678",
     historyScopeId: "worker-a",
     feedId: "test:feed",
     source: { color: "blue", title: "Test" },
-    patch: {},
+    boardId: "reading",
     createdAt: 1,
     ...patch,
   }
 }
 
 const testSummaries: LiveCardSummary[] = [
-  { cardId: "AbCdEfGh12345678", feed: testFeeds[0]!, metadata: testFeeds[0]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
-  { cardId: "ZyXwVuTs98765432", feed: testFeeds[1]!, metadata: testFeeds[1]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
+  { id: "AbCdEfGh12345678", feed: testFeeds[0]!, metadata: testFeeds[0]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
+  { id: "ZyXwVuTs98765432", feed: testFeeds[1]!, metadata: testFeeds[1]!.metadata, revision: 1, inputKey: "test", definitionStatus: "available" },
 ]
 
 describe("createLiveCard", () => {
   it("prefers the saved source while the Feed definition is missing", () => {
     const source = { color: "purple" as const, icon: "https://example.com/saved.png", title: "Saved source" }
     const card = createCustomLiveCard({ source })
-    expect(createLiveCard(card, "board").source).toEqual(source)
-    expect(createLiveCard(card, "board", { feed: null }).source).toEqual(source)
+    expect(createLiveCard(card).source).toEqual(source)
+    expect(createLiveCard(card, { feed: null }).source).toEqual(source)
   })
 
   it("keeps placement, parameters and personal titles together", () => {
-    const card = createCustomLiveCard({ patch: { params: { topic: "custom" }, metadata: { title: ["Custom Radar Title"] } } })
-    expect(createLiveCard(card, "reading", testSummaries[0])).toMatchObject({
-      id: card.cardId,
+    const card = createCustomLiveCard({ params: { topic: "custom" }, metadata: { title: ["Custom Radar Title"] } })
+    expect(createLiveCard(card, testSummaries[0])).toMatchObject({
+      id: card.id,
       boardId: "reading",
       feedId: "test:feed",
       paramsValue: { topic: "custom" },
@@ -81,7 +81,7 @@ describe("createLiveCard", () => {
   it("applies display overrides without accepting changes to source identity", () => {
     const display = { title: ["Custom Title"], badge: "https://custom.example.com/badge.png", desc: "Custom description", home: "https://custom.example.com" }
     const patch = { metadata: { ...display, category: "forum", icon: "injected-icon", color: "red", source: { title: "Injected Source" } } }
-    const liveCard = createLiveCard(createCustomLiveCard({ patch }), "board", testSummaries[0])
+    const liveCard = createLiveCard(createCustomLiveCard(patch), testSummaries[0])
     expect(liveCard.metadata).toMatchObject(display)
     expect(liveCard.source).toEqual(testFeeds[0]!.source)
     expect(liveCard.metadata).not.toHaveProperty("color")
@@ -95,29 +95,29 @@ describe("buildCardSearchGroups", () => {
   const board = (id: string, ...liveCards: LiveCard[]) => ({ id, name: id, nowLayer: { liveCards } })
 
   it("preserves Board membership and order, skipping empty Boards and unplaced definitions", () => {
-    const first = createCustomLiveCard()
-    const latest = createCustomLiveCard({ cardId: testSummaries[1]!.cardId, feedId: "test:latest" })
-    const summaries = new Map(testSummaries.map(summary => [summary.cardId, summary]))
+    const first = createCustomLiveCard({ boardId: "news" })
+    const latest = createCustomLiveCard({ id: testSummaries[1]!.id, feedId: "test:latest" })
+    const summaries = new Map(testSummaries.map(summary => [summary.id, summary]))
     const groups = buildCardSearchGroups([board("reading", latest), board("empty"), board("news", first)], summaries)
     expect(groups.map(group => group.id)).toEqual(["reading", "news"])
     expect(groups.flatMap(group => group.items.map(item => [item.id, item.boardId]))).toEqual([
-      [latest.cardId, "reading"],
-      [first.cardId, "news"],
+      [latest.id, "reading"],
+      [first.id, "news"],
     ])
     expect(buildCardSearchGroups([board("empty")], summaries)).toEqual([])
   })
 
   it("sorts by Feed and creation time without mutating Board order or mixing up summaries", () => {
-    const first = createCustomLiveCard({ metadata: { title: ["Old Radar title"] } })
-    const second = createCustomLiveCard({ cardId: "second", createdAt: 2 })
-    const latest = createCustomLiveCard({ cardId: "latest", feedId: "test:latest" })
+    const first = createCustomLiveCard({ defaultMetadata: { title: ["Old Radar title"] } })
+    const second = createCustomLiveCard({ id: "second", createdAt: 2 })
+    const latest = createCustomLiveCard({ id: "latest", feedId: "test:latest" })
     const reading = board("reading", latest, second, first)
     const groups = buildCardSearchGroups([reading], new Map([
-      [first.cardId, { ...testSummaries[0]!, metadata: { title: ["Literal {{ feed.params.name }}"] } }],
-      [second.cardId, { ...testSummaries[0]!, cardId: second.cardId, metadata: { title: ["Second collection"] } }],
+      [first.id, { ...testSummaries[0]!, metadata: { title: ["Literal {{ feed.params.name }}"] } }],
+      [second.id, { ...testSummaries[0]!, id: second.id, metadata: { title: ["Second collection"] } }],
     ]))
     const items = groups[0]!.items
-    expect(items.map(item => item.id)).toEqual([first.cardId, second.cardId, latest.cardId])
+    expect(items.map(item => item.id)).toEqual([first.id, second.id, latest.id])
     expect(items[0]?.metadata.title).toEqual(["Literal {{ feed.params.name }}"])
     expect(items[1]?.metadata.title).toEqual(["Second collection"])
     expect(reading.nowLayer.liveCards).toEqual([latest, second, first])
@@ -127,14 +127,14 @@ describe("buildCardSearchGroups", () => {
 describe("metadata updates and explicit overrides", () => {
   it("keeps Radar defaults until the loader supplies a field", () => {
     const cardDefaults = { title: [{ id: "test:user:1", name: "Radar owner", url: "https://radar.example.com" }], id: "test:user:1", description: "Radar description", url: "https://radar.example.com" }
-    const base = createLiveCard(createCustomLiveCard({ metadata: cardDefaults }), "reading", { ...testSummaries[0]!, metadata: { ...testFeeds[0]!.metadata, ...cardDefaults } })
+    const base = createLiveCard(createCustomLiveCard({ defaultMetadata: cardDefaults }), { ...testSummaries[0]!, metadata: { ...testFeeds[0]!.metadata, ...cardDefaults } })
     const loaded = applyFeedDescriptor(base, testFeeds[0]!, resolveFeedLoadMetadata({ metadata: { title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" } }, base.cardDefaults))
     expect(loaded.feedMetadata).toEqual({ ...cardDefaults, title: [{ name: "Loaded owner", icon: "/owner" }], icon: "/owner" })
     expect(loaded.metadata).toMatchObject({ title: [{ name: "Loaded owner" }], desc: "Radar description", home: cardDefaults.url, badge: "/owner" })
     expect(loaded.cardDefaults).toEqual(cardDefaults)
   })
   it("rebases descriptor fields without feeding display labels back into metadata data", () => {
-    const base = createLiveCard(createCustomLiveCard(), "reading", testSummaries[0])
+    const base = createLiveCard(createCustomLiveCard(), testSummaries[0])
     const loaded = applyFeedDescriptor(base, testFeeds[0]!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }, "Latest"], id: "test:playlist:1", icon: "/cover" })
     const refreshed = applyFeedDescriptor(loaded, testFeeds[0]!)
     expect(feedText(refreshed.metadata.title)).toBe("Playlist · Latest")
@@ -143,7 +143,7 @@ describe("metadata updates and explicit overrides", () => {
     expect(refreshed.id).toBe(base.id)
   })
   it("preserves personal titles/images and restores automatic values on reset", () => {
-    const base = createLiveCard(createCustomLiveCard({ patch: { metadata: { title: ["Mine"], badge: "/mine" } } }), "reading", testSummaries[0])
+    const base = createLiveCard(createCustomLiveCard({ metadata: { title: ["Mine"], badge: "/mine" } }), testSummaries[0])
     const loaded = applyFeedDescriptor(base, testFeeds[0]!, { title: [{ id: "test:playlist:1", name: "Playlist", icon: "/cover" }], id: "test:playlist:1", icon: "/cover" })
     expect(loaded.metadata).toMatchObject({ title: ["Mine"], badge: "/mine" })
     expect(loaded.metadata.title).toEqual(["Mine"])
@@ -167,7 +167,7 @@ describe("mergeLiveCardPatch", () => {
 })
 
 it("uses an explicit automatic title without replacing collection identity", () => {
-  const card = createLiveCard(createCustomLiveCard(), "reading", testSummaries[0])
+  const card = createLiveCard(createCustomLiveCard(), testSummaries[0])
   const title = [{ id: "topic:ai", name: "AI" }, "Latest"]
   const loaded = applyFeedDescriptor(card, testFeeds[0]!, { title, id: "collection:1" })
   expect(loaded.metadata.title).toEqual(title)

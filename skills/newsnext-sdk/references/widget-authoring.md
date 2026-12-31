@@ -50,7 +50,7 @@ Background schedules run while the daemon runs, without replaying missed runs.
 Data changes are coalesced; omitted `cards` follows placement/history-query scope.
 Data-only background Widgets use declared parameter defaults; use explicit query
 or trigger card scopes when there is no Board placement. Their results are read
-through `client.widgets.readSnapshot(...)`. Only Widgets with a view can be placed.
+through `client.widget.readSnapshot(...)`. Only Widgets with a view can be placed.
 
 For view-only Widgets, use `"view": { "entry": "view.js" }` and omit `loader`.
 Local animations and clocks do not require daemon execution or refresh triggers.
@@ -64,24 +64,24 @@ Widget loaders and instance Actions share the Widget's `baseUrl`, `secrets`,
 [command grants](source-authoring.md#local-commands). Omit `network`
 for local computation. Put reusable logic in ordinary modules.
 Widget backends can also call [Plugin Actions](plugins.md) through the injected
-`client.actions`. The Plugin owns its network permissions. Custom views call
+`client.plugins`. The Plugin owns its network permissions. Custom views call
 their own instance Actions to invoke backend code.
 
 ### Loading Feeds
 
-Use `client.actions.feed.load` in the backend with a public `source:feed`
+Use `client.feed.load` in the backend with a public `source:feed`
 ID or a bare local Feed ID. This loads the Feed without a LiveCard or a
 history write. Pass `params` to configure the Feed. The result includes
-`result.kind`, `result.items`, `result.metadata` and cache timing. Each item is
+`content.kind`, `content.items`, `content.metadata` and cache timing. Each item is
 a `{ position, value }` entry. Read news fields from `entry.value`.
 
 ```js
 export async function load(params, { client, signal }) {
-  const { result } = await client.actions.feed.load({
+  const { content } = await client.feed.load({
     feedId: "recent",
     params: { topic: params.topic },
   }, { signal })
-  return { feedId: result.feed.id, items: result.items }
+  return { feedId: content.feed.id, items: content.items }
 }
 ```
 
@@ -91,11 +91,12 @@ are local to this Widget. Use JSON, HTML or RSS extraction there. Each Feed
 uses its own permissions. Private Feeds stay outside public discovery, Radar
 and subscriptions. A qualified ID always selects a public Feed. For example,
 `rss:feed` accepts `params: { url }` and an optional `type` parameter
-(`auto`, `timeline`, `ranking` or `list`). Widget callbacks cannot submit
-inline manifests or use `client.run()`.
+(`auto`, `timeline`, `ranking` or `list`). Widget callbacks can load public or private
+Feeds. To inspect a definition or test a draft Source, use
+[Source debugging](source-authoring.md#debug-a-source) in eval outside the Widget.
 
-Use `client.actions.liveCard.load({ cardId })` to refresh a saved subscription
-or `client.actions.liveCard.readSnapshot({ cardId })` to read it without a refresh.
+Use `client.liveCard.load({ cardId })` to refresh a saved subscription
+or `client.liveCard.readSnapshot({ cardId })` to read it without a refresh.
 For a live-card preset, omit `view.query` to render the whole result. A single
 history query is selected automatically. For multiple history queries, set
 `view.query` to the desired name.
@@ -125,7 +126,7 @@ Declare retained-history queries in `widget.json`:
 `latest` reads the placement's LiveCards, applying case-insensitive literal title
 matching, publication sorting, deduplication, and limit. `search` additionally
 supports `searchIn: "fullText"` and explicit `boardIds` / `cardIds`; omitted scope
-inherits the placement. Explicit scopes form a deduplicated union. These queries
+inherits the placement. When both filters are supplied, cards must match both. These queries
 read retained history without executing Feeds. See [history semantics](history.md).
 
 Use `window` (`Nh` or `Nd`) for a relative publication window. For `search`,
@@ -173,15 +174,15 @@ To inspect a saved LiveWidget, pass its instance ID. The daemon resolves the
 current Board and the saved parameters. An explicit refresh defaults to manual.
 
 ```js
-const saved = await client.actions.liveWidget.readSnapshot({ liveWidgetId })
-return saved ?? await client.actions.liveWidget.load({ liveWidgetId })
+const saved = await client.liveWidget.readSnapshot({ liveWidgetId })
+return saved ?? await client.liveWidget.load({ liveWidgetId })
 ```
 
 For a definition with explicit inputs, including a data-only Widget, call
-`client.widgets.readSnapshot` to read a snapshot or `client.widgets.data` to run it.
+`client.widget.readSnapshot` to read a snapshot or `client.widget.load` to run it.
 
 ```js
-return await client.widgets.data({
+return await client.widget.load({
   widgetId: "keyword-watch",
   cardIds: ["saved-card-id"],
   params: { limit: 5 },
@@ -231,7 +232,7 @@ Use the script to choose SDK query arguments or transform manifest results.
 `select` values are strings. The daemon validates types, bounds, and options.
 
 Placements store sparse overrides. Use `liveWidget.configure` with
-`patch: { params }` for business settings or `patch: { metadata }` for display
+`{ liveWidgetId, params }` for business settings or `{ liveWidgetId, metadata }` for display
 identity. Set a parameter or an entire section to `null` to restore its default.
 Display metadata supports `title`, `color`, `icon`, `badge`, `desc`, and `home`. Defaults
 come from `widget.json.title` / `color`. Metadata edits do not rerun data.
@@ -296,15 +297,37 @@ put smaller values at the top, and `.formatY=${n => "#" + n}` to format ranks.
 Set `end-label="Now"` to override the last axis label. The chart defaults to
 100 px high and follows its container width. Set the height with CSS.
 
+## Debug a Widget
+
+Use `client.widget.debug` in eval or the Console to test a loader. Pass an
+installed ID such as `"keyword-watch"` or the absolute path to a directory or
+its `widget.json` on the NewsNext host. A path always reads those files without
+registering a Widget. Edit the files and call again.
+
+```js
+return await client.widget.debug({
+  widgetId: "/tmp/keyword-watch",
+  cardIds: ["saved-card-id"],
+  params: { limit: 5 },
+})
+```
+
+Omit `cardIds` and `params` to use an empty card scope and manifest defaults.
+The loader receives a manual event. The result contains `data` before view
+selection, `execution` with resolved inputs and timing, and [request diagnostics](source-authoring.md#request-diagnostics)
+in `fetches`. This includes fresh `client.feed.load` requests for private and public
+Feeds. On failure, check `error.diagnostics`.
+
+Debug skips Widget snapshots and uses a separate SDK cache. Loader code still
+runs and can have side effects, including LiveCard refreshes. In eval, drafts
+and their private Feeds can use browser network rules. Install the Widget before
+using direct HTTP, secrets or commands.
+
 ## Validate and install
 
-Validation checks files and declarations. Run the loader separately with the
-intended scope before installing.
-
-```sh
-newsnext widget validate keyword-watch
-newsnext eval 'return await client.widgets.data({ widgetId: "keyword-watch", cardIds: ["saved-card-id"], params: { limit: 5 } })'
-```
+After placing the files in the configured Widgets directory, check declarations
+with `newsnext widget validate keyword-watch`. Use `widget.debug` with the installed
+ID to test its loader with the intended inputs.
 
 For any Widget with a view, enable Web access and open the local URL printed by
 `newsnext widget preview <id>`. Use `--json` for a response with a
@@ -324,15 +347,16 @@ For any Widget with a view, enable Web access and open the local URL printed by
 Resolve the chosen Board, then create and verify its placement.
 
 ```js
-const matches = (await client.actions.board.list()).filter(board => board.name === "<board name>")
+const matches = (await client.board.list()).filter(board => board.name === "<board name>")
 if (matches.length !== 1) throw new Error("Select a unique Board ID")
 const boardId = matches[0].id
-const { liveWidgetId, liveWidget } = await client.actions.liveWidget.create({
+const liveWidget = await client.liveWidget.create({
   boardId,
-  size: { height: 1, width: 3 },
+  height: 1,
+  width: 3,
   widgetId: "keyword-watch",
 })
-if (liveWidget.liveWidgetId !== liveWidgetId || liveWidget.boardId !== boardId) {
+if (!liveWidget.id || liveWidget.boardId !== boardId) {
   throw new Error("LiveWidget placement verification failed")
 }
 return liveWidget
@@ -341,7 +365,7 @@ return liveWidget
 New instances prepend to its Next Layer.
 Sizes use half-LiveCard units; placement bounds come from the `liveWidget.create`
 input schema. Omitted dimensions default to 2; definition defaults are available
-from `client.actions.daemon.getWidgets()`.
+from `client.widget.list()`.
 
 Use `liveWidgetId` for instance configuration, movement, removal, and layout;
 use `widgetId` for standalone data. Multiple instances can share one definition
@@ -427,10 +451,10 @@ Read the latest state before retrying. External side effects cannot roll back.
 Widget instance Actions are scoped to one placement. Call them with
 `widget.actions.execute()` from the view. They stay outside the shared catalog.
 
-Widget backend code can use permitted built-in queries, `feed.load`,
+Widget backend code can use permitted built-in queries, `feed.load`, `liveCard.load`,
 history and a cache shared by instances of the same Widget. Workspace
-mutations are unavailable. The view's SDK client can only discover and
-execute permitted built-in queries. Keep helper modules inside the Widget.
+mutations are unavailable. Views can refresh a LiveCard or their own Widget and
+read permitted queries. Keep helper modules inside the Widget.
 
 ## Lit views
 
@@ -508,8 +532,8 @@ system color scheme. Light and dark modes follow `color-scheme`.
 For active SDK calls inside the iframe, bundle
 `import { createClient } from "@newsnext/sdk/widget"`. The client inherits its
 connection. Options are `timeoutMs` and `signal`. The iframe can read history,
-discover Actions and call the available built-in queries. Its
-`client.widgets.readSnapshot()` and `client.widgets.data()` use the frame's own
+discover and call the available methods. Its
+`client.widget.readSnapshot()` and `client.widget.load()` use the frame's own
 definition. Pass `params` and `cardIds` for explicit inputs. Use `widget.refresh()`
 for the displayed placement and declared Widget Actions for instance writes.
 The host owns `liveWidget.load` and `liveWidget.readSnapshot`. Backend cache

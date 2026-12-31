@@ -3,8 +3,8 @@ import { actions } from "@/lib/actions"
 
 export function moveBoardItem(item: BoardItemTarget, boardId: string) {
   return item.kind === "card"
-    ? actions.liveCard.move({ cardId: item.id, boardId })
-    : actions.liveWidget.move({ liveWidgetId: item.id, boardId })
+    ? actions.liveCard.move({ cardId: item.id, targetBoardId: boardId })
+    : actions.liveWidget.move({ liveWidgetId: item.id, targetBoardId: boardId })
 }
 
 export function deleteBoardItem(item: BoardItemTarget) {

@@ -1,4 +1,4 @@
-import type { FeedFetchResult } from "../../models/developer.js"
+import type { FeedFetchResult } from "../../models/feed.js"
 import type { SdkTransport } from "../index.js"
 import type { CallOptions, ScriptExec } from "../types.js"
 import { createFetch } from "../fetch.js"
@@ -73,8 +73,8 @@ export const transport: SdkTransport = async function* (request, { signal, timeo
   }
   const { serialized } = prepareRequest(request, timeoutMs)
   const method = Reflect.get(request, "method")
-  if (method === "actions.execute" && invoke) {
-    const local = invoke(Reflect.get(request, "name"), serialized, { signal, timeoutMs })
+  if (typeof method === "string" && method.startsWith("plugins.") && invoke) {
+    const local = invoke(method.slice("plugins.".length), serialized, { signal, timeoutMs })
     if (local) {
       yield await local
       return

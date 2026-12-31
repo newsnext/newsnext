@@ -32,7 +32,8 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
       chunks.push(Buffer.from(chunk))
     const body = JSON.parse(Buffer.concat(chunks).toString())
     const isImage = incoming.url === "/api/image"
-    const { name, input: { cardId } } = isImage ? { name: "image", input: { cardId: new URL(body.url).pathname.slice(1) } } : body.params
+    const name = isImage ? "image" : body.method
+    const cardId = isImage ? new URL(body.url).pathname.slice(1) : body.params.cardId
     if ((slowRequest === "refresh" && name === "liveCard.load") || isImage) {
       refreshing.add(cardId)
       response.on("close", () => aborted.add(cardId))
@@ -40,7 +41,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
     }
     response.setHeader("Content-Type", "application/json")
     response.end(JSON.stringify({ result: {
-      cardId,
+      id: cardId,
       inputKey: JSON.stringify([{ feedId: feed.id, params: {} }]),
       revision: 100,
       definitionStatus: "available",
@@ -74,7 +75,7 @@ it.each(["refresh", "image"])("fills a newly visible card from cache while aband
   disposers.push(() => client.clear())
   const [visible, setVisible] = createSignal("top")
   function Card(props: { id: string }) {
-    const card = createLiveCard({ cardId: props.id, historyScopeId: "history", feedId: feed.id, source, patch: {}, createdAt: 1 }, "board", { feed, metadata: feed.metadata })
+    const card = createLiveCard({ boardId: "board", id: props.id, historyScopeId: "history", feedId: feed.id, source, createdAt: 1 }, { feed, metadata: feed.metadata })
     const query = useFeedQuery({ feed: card, cardId: props.id, get active() {
       return visible() === (props.id === "bottom" ? "bottom" : "top")
     } })

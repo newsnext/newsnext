@@ -72,7 +72,7 @@ func socketCall(method string, params Object) Object {
 }
 
 func socketAction(name string, input Object) Object {
-	return socketCall("app.action", Object{"name": name, "input": input})
+	return socketCall(name, input)
 }
 
 func (c testCardSocket) call(name, cardID, knownItems string) Object {
@@ -83,7 +83,7 @@ func (c testCardSocket) call(name, cardID, knownItems string) Object {
 	}
 	c.send(request)
 	reply := c.read()
-	if reply["id"] != request["id"] || object(reply["result"])["cardId"] != cardID || reply["error"] != nil {
+	if reply["id"] != request["id"] || object(reply["result"])["id"] != cardID || reply["error"] != nil {
 		c.t.Fatalf("expected reply to %s, got %s", name, raw(reply))
 	}
 	return reply
@@ -208,14 +208,14 @@ func socketRSSCard(t *testing.T, s *Server, handler http.HandlerFunc) string {
 	upstream := httptest.NewServer(handler)
 	t.Cleanup(upstream.Close)
 	boardID := s.workspace.Read().Data.BoardOrder[0]
-	if _, err := s.Action(t.Context(), "board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": false, "intervalMs": 60000}}); err != nil {
+	if _, err := s.dispatch(t.Context(), "board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": false, "intervalMs": 60000}}); err != nil {
 		t.Fatal(err)
 	}
-	created, err := s.Action(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := s.dispatch(t.Context(), "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return text(object(created)["cardId"])
+	return text(object(created)["id"])
 }
 
 const socketRSS = `<rss><channel><title>Example</title><item><title>Post</title><link>https://example.test/post</link></item></channel></rss>`
@@ -257,7 +257,7 @@ func TestCardSocketSnapshotWhileLoadingAndCancel(t *testing.T) {
 		t.Fatal("snapshot did not retain the saved content during refresh")
 	}
 	summaries := client.batch(socketAction("liveCard.readSummaries", Object{"cardIds": []string{cardID}}))
-	if len(summaries) != 1 || object(summaries[0])["cardId"] != cardID {
+	if len(summaries) != 1 || object(summaries[0])["id"] != cardID {
 		t.Fatalf("missing summary during refresh: %v", summaries)
 	}
 	if _, present := object(summaries[0])["content"]; present {

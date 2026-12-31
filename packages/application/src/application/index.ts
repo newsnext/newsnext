@@ -30,22 +30,22 @@ function toBoard(data: ApplicationData, boardId: string, board: StoredBoard): Bo
     nowLayer: {
       liveCards: board.nowLayer.liveCards.flatMap((cardId) => {
         const card = data.liveCards[cardId]
-        return card ? [toLiveCard(cardId, card)] : []
+        return card ? [toLiveCard(boardId, cardId, card)] : []
       }),
     },
     nextLayer: {
       liveWidgets: board.nextLayer.liveWidgets.flatMap((liveWidgetId) => {
         const widget = data.liveWidgets[liveWidgetId]
-        return widget ? [toLiveWidget(liveWidgetId, widget)] : []
+        return widget ? [toLiveWidget(boardId, liveWidgetId, widget)] : []
       }),
     },
   }
 }
 
-export function toLiveCard(cardId: string, card: StoredLiveCard): LiveCard {
-  return { cardId, ...card }
+export function toLiveCard(boardId: string, id: string, { patch, metadata, ...card }: StoredLiveCard): LiveCard {
+  return { boardId, id, ...card, defaultMetadata: metadata, ...patch }
 }
 
-function toLiveWidget(liveWidgetId: string, widget: StoredLiveWidget): LiveWidget {
-  return { liveWidgetId, ...widget }
+function toLiveWidget(boardId: string, id: string, { patch, ...widget }: StoredLiveWidget): LiveWidget {
+  return { boardId, id, ...widget, ...patch }
 }

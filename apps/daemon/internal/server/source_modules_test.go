@@ -72,7 +72,7 @@ func TestSourceManifestCatalogDoesNotEvaluateModulesAndTracksChanges(t *testing.
 		t.Fatal("execution dependencies were not recorded")
 	}
 	service := &Server{Config: cat.config, engine: engine, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
-	value, err := service.developerRun(context.Background(), Object{"feedId": "example:latest"})
+	value, err := service.debugFeed(context.Background(), Object{"feedId": "example:latest"})
 	if err != nil || !strings.Contains(string(raw(value)), "Hello Alice") {
 		t.Fatal("registered manifest callback did not execute through the server", err, string(raw(value)))
 	}
@@ -147,7 +147,7 @@ func TestSourceReplacesRemovedFeedDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := &Server{Config: cat.config, engine: testSourceEngine(t, cat), catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: &http.Client{Transport: http.DefaultTransport}}
-	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:latest"}); err != nil {
+	if _, err := service.debugFeed(t.Context(), Object{"feedId": "example:latest"}); err != nil {
 		t.Fatal(err)
 	}
 	resolvedHelper, _ := filepath.EvalSymlinks(helper)
@@ -160,7 +160,7 @@ func TestSourceReplacesRemovedFeedDependencies(t *testing.T) {
 	if err := os.Remove(helper); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:latest"}); err != nil {
+	if _, err := service.debugFeed(t.Context(), Object{"feedId": "example:latest"}); err != nil {
 		t.Fatal(err)
 	}
 	current := cat.Source("example")

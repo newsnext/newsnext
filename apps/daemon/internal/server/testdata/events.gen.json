@@ -126,14 +126,10 @@
     "additionalProperties": false
   },
   "itemsRead.cleared": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "collection.changed": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "collection.failed": {
     "type": "object",
@@ -223,24 +219,16 @@
     "additionalProperties": false
   },
   "browser.selectionChanged": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "browser.changed": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "browser.offline": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "daemon.statusChanged": {
-    "type": "object",
-    "properties": {},
-    "additionalProperties": false
+    "$ref": "urn:newsnext:shared#/$defs/empty"
   },
   "source.catalogChanged": {
     "type": "object",

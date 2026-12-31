@@ -20,7 +20,7 @@ export function NowLayer(props: BoardLayoutProps) {
           viewport={viewport}
           cards={boardCards}
           active={props.active}
-          onMoveCard={(cardId, beforeId) => actions.nowLayer.moveCard({ boardId: props.boardId, cardId, beforeId })}
+          onMoveCard={(cardId, beforeId) => actions.liveCard.reorder({ boardId: props.boardId, cardId, beforeId })}
         />
       )}
     </LayerViewport>

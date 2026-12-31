@@ -20,8 +20,8 @@ it("reads a fresh destination before each discovery and releases the preview on 
       return Response.json({ result: { revision: calls.length, data, settings: createDefaultPersistedSettings() } })
     }
     const feed = { id: "rss:feed", version: 1, source: { title: "RSS", color: "orange" }, metadata: {}, network: [] }
-    if (body.method === "app.action") {
-      expect(body.params).toEqual({ name: "feed.get", input: { feedId: "rss:feed" } })
+    if (body.method === "feed.get") {
+      expect(body.params).toEqual({ feedId: "rss:feed" })
       return Response.json({ result: feed })
     }
     const connection = { id: "work", browser: "chrome", name: "Work", extensionVersion: "1" }
@@ -60,7 +60,7 @@ it("reads a fresh destination before each discovery and releases the preview on 
     expect(location.href).not.toContain("example.com")
     expect(document.body.textContent).not.toContain("Chrome · Work")
     await dismissPreview()
-    expect(calls).toEqual(["app.state", "/api/radar", "app.state", "/api/radar", "app.state", "app.action"])
+    expect(calls).toEqual(["app.state", "/api/radar", "app.state", "/api/radar", "app.state", "feed.get"])
   } finally {
     vi.unstubAllGlobals()
     root.remove()

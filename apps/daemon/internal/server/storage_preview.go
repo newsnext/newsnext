@@ -22,7 +22,7 @@ func (s *Server) storageCardTitles(ctx context.Context, tx *sql.Tx, datasets []h
 	if err != nil || len(cards) == 0 {
 		return titles, err
 	}
-	keys, err := logicalKeys(ctx, tx, datasets, cards)
+	keys, err := resolveCardKeys(ctx, tx, datasets, cards, false)
 	if err != nil {
 		return nil, err
 	}

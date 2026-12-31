@@ -8,7 +8,7 @@ const { load, readSnapshot } = vi.hoisted(() => {
   vi.stubGlobal("window", {})
   return { load: vi.fn(), readSnapshot: vi.fn(async (): Promise<WidgetDataResult | null> => null) }
 })
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { data: load, readSnapshot } }))
+vi.mock("@/lib/actions", () => ({ actions: { widget: { load, readSnapshot } } }))
 const input = { widgetId: "gold", cardIds: [], params: {}, dataRevision: "1" }
 const snapshot = { data: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
 

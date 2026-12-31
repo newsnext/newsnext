@@ -73,7 +73,7 @@ func TestSourceGetMatchesListAndKeepsDescriptorsPrivate(t *testing.T) {
 	}
 	get := func() Object {
 		t.Helper()
-		result, err := app.Action(ctx, "source.get", Object{"sourceId": "example"})
+		result, err := app.dispatch(ctx, "source.get", Object{"sourceId": "example"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,7 +84,7 @@ func TestSourceGetMatchesListAndKeepsDescriptorsPrivate(t *testing.T) {
 	if cat.Source("other").Feeds != nil || len(feeds) != 2 || object(feeds[0])["id"] != "example:a" || object(feeds[1])["id"] != "example:z" {
 		t.Fatalf("Unexpected resolution or ordering: %s", raw(source))
 	}
-	list, err := app.Action(ctx, "source.list", Object{})
+	list, err := app.dispatch(ctx, "source.list", Object{})
 	if err != nil || len(array(list)) != 2 || canonical(source) != canonical(array(list)[0]) {
 		t.Fatalf("Source differs from catalog: %s, %v", raw(list), err)
 	}
@@ -101,7 +101,7 @@ func TestCatalogListContractsAndReload(t *testing.T) {
 	path := filepath.Join(cat.config.Sources, "example.json")
 	read := func(name string) json.RawMessage {
 		t.Helper()
-		result, err := app.Action(ctx, name, Object{})
+		result, err := app.dispatch(ctx, name, Object{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -359,7 +359,7 @@ func TestWorkspaceMutationsOnlyReadReferencedFeedDefinitions(t *testing.T) {
 	// Changing an existing Board must work independently of catalog discovery.
 	app := workspaceTestServer(t)
 	boardID := app.workspace.Read().Data.BoardOrder[0]
-	if _, err := app.Action(t.Context(), "board.update", Object{"boardId": boardID, "name": "Renamed"}); err != nil {
+	if _, err := app.dispatch(t.Context(), "board.update", Object{"boardId": boardID, "name": "Renamed"}); err != nil {
 		t.Fatal(err)
 	}
 	app.catalog = &catalog{feeds: map[string]Object{

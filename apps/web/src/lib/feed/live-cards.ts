@@ -38,20 +38,20 @@ export function applyFeedDescriptor(liveCard: LiveCardViewModel, descriptor: Fee
   }
 }
 // Keep the saved source visible even when its definition is unavailable.
-export function createLiveCard(card: LiveCard, boardId: string, summary?: Pick<LiveCardSummary, "feed" | "metadata">) {
+export function createLiveCard(card: LiveCard, summary?: Pick<LiveCardSummary, "feed" | "metadata">) {
   return applyLiveCardPatch({
     source: card.source,
     version: 0,
     network: [],
     ...summary?.feed,
     metadata: summary?.metadata ?? {},
-    id: card.cardId,
+    id: card.id,
     feedId: card.feedId,
     browserConnectionId: card.browserConnectionId,
-    boardId,
+    boardId: card.boardId,
     createdAt: card.createdAt,
-    cardDefaults: card.metadata,
-  }, card.patch, summary?.metadata)
+    cardDefaults: card.defaultMetadata,
+  }, card, summary?.metadata)
 }
 
 export function buildCardSearchGroups(boards: readonly Pick<Board, "id" | "name" | "nowLayer">[], summaries: ReadonlyMap<string, LiveCardSummary>) {
@@ -59,7 +59,7 @@ export function buildCardSearchGroups(boards: readonly Pick<Board, "id" | "name"
     if (!nowLayer.liveCards.length) return []
     const items = [...nowLayer.liveCards]
       .sort((a, b) => a.feedId.localeCompare(b.feedId) || a.createdAt - b.createdAt)
-      .map(card => createLiveCard(card, id, summaries.get(card.cardId)))
+      .map(card => createLiveCard(card, summaries.get(card.id)))
     return [{ id, name, items }]
   })
 }

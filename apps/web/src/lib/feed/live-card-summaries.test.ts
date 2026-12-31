@@ -1,4 +1,4 @@
-import type { LiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
+import type { StoredLiveCard, LiveCardReadResult, LiveCardSummary } from "@newsnext/sdk/models"
 import { QueryClient, QueryObserver } from "@tanstack/solid-query"
 import { afterEach, describe, expect, it, vi } from "bun:test"
 import { getFeedQueryOptions } from "@/hooks/feed-query"
@@ -10,12 +10,13 @@ import { applyLiveCardSummary, getLiveCardSummariesQueryOptions } from "./live-c
 const { readSummaries, readSnapshot, load } = vi.hoisted(() => ({ readSummaries: vi.fn(), readSnapshot: vi.fn(), load: vi.fn() }))
 vi.mock("@/lib/actions", () => ({ actions: { liveCard: { readSummaries, readSnapshot, load } } }))
 
-const a: LiveCard = { cardId: "a", feedId: "test:feed", historyScopeId: "daemon", source: { title: "Test", color: "blue" }, patch: {}, createdAt: 1 }
-const b: LiveCard = { ...a, cardId: "b", feedId: "other:feed" }
+type StoredCard = StoredLiveCard & { id: string }
+const a: StoredCard = { id: "a", feedId: "test:feed", historyScopeId: "daemon", source: { title: "Test", color: "blue" }, patch: {}, createdAt: 1 }
+const b: StoredCard = { ...a, id: "b", feedId: "other:feed" }
 
-function state(card: LiveCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardReadResult {
+function state(card: StoredCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardReadResult {
   return {
-    cardId: card.cardId,
+    id: card.id,
     inputKey: getLiveCardInputKey(card),
     revision,
     metadata: { title: [title] },
@@ -24,7 +25,7 @@ function state(card: LiveCard, loadedAt: number, title = "Loaded", available = t
     content: { params: card.patch.params ?? {}, fetchedAt: loadedAt, feedVersion: 1, kind: "list", items: [{ position: 1, value: { title: [`Item ${loadedAt}`], url: "https://example.com/item" } }] },
   }
 }
-function summary(card: LiveCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardSummary {
+function summary(card: StoredCard, loadedAt: number, title = "Loaded", available = true, revision = loadedAt): LiveCardSummary {
   const { content: _content, ...view } = state(card, loadedAt, title, available, revision)
   return view
 }
@@ -62,7 +63,7 @@ describe("liveCard summaries", () => {
     const cache = client()
     const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
     cache.setQueryData(key, [summary(a, 100)])
-    const options = getFeedQueryOptions({ cardId: a.cardId }, cache)
+    const options = getFeedQueryOptions({ cardId: a.id }, cache)
     const saved = setLiveCardResult(cache, state(a, 100))
     const observer = new QueryObserver(cache, { ...options, enabled: false })
     const stop = observer.subscribe(() => {})
@@ -91,7 +92,7 @@ describe("liveCard summaries", () => {
     const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
     cache.setQueryData(key, [summary(a, 100)])
     setLiveCardResult(cache, state(a, 100))
-    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.cardId }, cache))
+    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.id }, cache))
     const stop = observer.subscribe(() => {})
     try {
       expect(observer.getCurrentResult().fetchStatus).toBe("idle")
@@ -116,7 +117,7 @@ describe("liveCard summaries", () => {
     const refresh = Promise.withResolvers<LiveCardReadResult>()
     readSnapshot.mockResolvedValueOnce(state(a, 100)).mockResolvedValueOnce(state(a, 350))
     load.mockReturnValueOnce(refresh.promise).mockResolvedValueOnce(state(a, 400))
-    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.cardId }, cache))
+    const observer = new QueryObserver(cache, getFeedQueryOptions({ cardId: a.id }, cache))
     const stop = observer.subscribe(() => {})
     try {
       await vi.waitFor(() => expect(load).toHaveBeenCalledOnce())
@@ -137,7 +138,7 @@ describe("liveCard summaries", () => {
 
   it("keeps the snapshot stale without retrying a failed refresh after a newer summary", async () => {
     const cache = client()
-    const options = getFeedQueryOptions({ cardId: a.cardId }, cache)
+    const options = getFeedQueryOptions({ cardId: a.id }, cache)
     const refresh = Promise.withResolvers<LiveCardReadResult>()
     readSnapshot.mockResolvedValue(state(a, 100))
     load.mockReturnValue(refresh.promise)
@@ -197,7 +198,7 @@ describe("liveCard summaries", () => {
     const updated = cache.getQueryData(key)!
     expect(updated[0]!.metadata?.title).toEqual(["Updated"])
     expect(updated[1]).toBe(initialB)
-    expect(cache.getQueryData(["card", a.cardId])).toBeUndefined()
+    expect(cache.getQueryData(["card", a.id])).toBeUndefined()
     applyLiveCardResult(cache, a, state(a, 300, "Updated"))
     expect(cache.getQueryData(key)![0]!.metadata).toBe(updated[0]!.metadata)
     expect(readSummaries).not.toHaveBeenCalled()
@@ -207,9 +208,9 @@ describe("liveCard summaries", () => {
     const cache = client()
     setLiveCardResult(cache, state(a, 100))
     applyLiveCardResult(cache, a, state(a, 200, "Updated"))
-    expect(cache.getQueryData<LiveCardReadResult>(["card", a.cardId])?.content?.fetchedAt).toBe(200)
+    expect(cache.getQueryData<LiveCardReadResult>(["card", a.id])?.content?.fetchedAt).toBe(200)
     applyLiveCardResult(cache, b, state(b, 200))
-    expect(cache.getQueryData(["card", b.cardId])).toBeUndefined()
+    expect(cache.getQueryData(["card", b.id])).toBeUndefined()
   })
 
   it("merges background data arriving during the first summary read", async () => {
@@ -240,7 +241,7 @@ describe("liveCard summaries", () => {
       await cache.invalidateQueries(filter)
       delayed.resolve([summary(a, 100), summary(b, 100)])
       await vi.waitFor(() => expect(observer.getCurrentResult().data?.[0]!.definitionStatus).toBe("missing"))
-      expect(cache.getQueryData(options.queryKey)?.[1]?.cardId).toBe(b.cardId)
+      expect(cache.getQueryData(options.queryKey)?.[1]?.id).toBe(b.id)
       expect(readSummaries).toHaveBeenCalledTimes(2)
       expect(cache.getQueryCache().getAll().map(query => query.queryKey)).toEqual([options.queryKey])
     } finally {
@@ -271,16 +272,16 @@ describe("liveCard summaries", () => {
     const key = getLiveCardSummariesQueryOptions([a], cache).queryKey
     cache.setQueryData(key, [summary(a, 100, "Loaded", false, 300)])
     applyLiveCardResult(cache, a, state(a, 200))
-    expect(cache.getQueryData(["card", a.cardId])).toBeUndefined()
+    expect(cache.getQueryData(["card", a.id])).toBeUndefined()
     expect(cache.getQueryData(key)![0]!.definitionStatus).toBe("missing")
   })
 })
 
 it("invalidates only cards and draft Feeds belonging to the changed Source", () => {
   const { predicate } = feedCatalogQueryFilter([a.feedId], [a, b])
-  expect(predicate({ queryKey: ["card", a.cardId] })).toBe(true)
+  expect(predicate({ queryKey: ["card", a.id] })).toBe(true)
   expect(predicate({ queryKey: ["feed", a.feedId, 1, {}] })).toBe(true)
-  expect(predicate({ queryKey: ["card", b.cardId] })).toBe(false)
+  expect(predicate({ queryKey: ["card", b.id] })).toBe(false)
   expect(predicate({ queryKey: ["feed", b.feedId, 1, {}] })).toBe(false)
   expect(predicate({ queryKey: ["feed-definition", a.feedId] })).toBe(true)
   expect(predicate({ queryKey: ["feed-definition", b.feedId] })).toBe(false)

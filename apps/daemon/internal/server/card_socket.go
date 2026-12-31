@@ -171,18 +171,18 @@ type cardSocketReply struct {
 func (s *Server) callCardSocket(ctx context.Context, input Object, streamID string) cardSocketReply {
 	reply := cardSocketReply{ID: text(input["id"])}
 	// The reader validates the entire frame against cardSocket.input. Reuse
-	// the handlers without validating the same RPC and Action fields again.
+	// the handlers without validating the same RPC fields again.
 	result, err := s.withRequest(ctx, func(ctx context.Context) (any, error) {
 		params := object(input["params"])
 		switch input["method"] {
 		case "app.readItems":
 			return s.applicationCall(ctx, "app.readItems", params)
-		case "app.action":
-			name := text(params["name"])
+		case "liveCard.readSnapshot", "liveCard.load", "liveCard.readSummaries":
+			name := text(input["method"])
 			if name == "liveCard.load" {
 				ctx = context.WithValue(ctx, cardLoadStreamKey{}, streamID)
 			}
-			return s.runCardAction(ctx, name, object(params["input"]))
+			return s.runCardAction(ctx, name, params)
 		}
 		return nil, fail("FORBIDDEN", "Method unavailable on the card socket")
 	})

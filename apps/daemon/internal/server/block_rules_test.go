@@ -124,14 +124,14 @@ func TestNewsBlockCardSnapshotLoadPushAndFeed(t *testing.T) {
 	defer upstream.Close()
 	ctx := t.Context()
 	params := Object{"url": upstream.URL}
-	created, err := s.Action(ctx, "liveCard.create", Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+	created, err := s.dispatch(ctx, "liveCard.create", Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "params": params})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := text(object(created)["cardId"])
+	id := text(object(created)["id"])
 	call := func(name string, input Object) Object {
 		t.Helper()
-		result, err := s.Action(ctx, name, input)
+		result, err := s.dispatch(ctx, name, input)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -168,7 +168,7 @@ func TestNewsBlockCardSnapshotLoadPushAndFeed(t *testing.T) {
 		t.Fatal("card rule missing from its history", history, err)
 	}
 	feed := func() Object {
-		return object(call("feed.load", Object{"feedId": rssFeedID, "params": params})["result"])
+		return object(call("feed.load", Object{"feedId": rssFeedID, "params": params})["content"])
 	}
 	if len(array(feed()["items"])) != 3 {
 		t.Fatal("card rule leaked into standalone feed")
@@ -230,13 +230,13 @@ func TestNewsBlockRankingLoaderAndCache(t *testing.T) {
 	}
 	call := func(name string, input Object) Object {
 		t.Helper()
-		v, err := s.Action(ctx, name, input)
+		v, err := s.dispatch(ctx, name, input)
 		if err != nil {
 			t.Fatal(name, err)
 		}
 		return jsonValue(v)
 	}
-	feed := func() Object { return object(call("feed.load", Object{"feedId": feedID})["result"]) }
+	feed := func() Object { return object(call("feed.load", Object{"feedId": feedID})["content"]) }
 	check(feed(), "A1C3E5")
 	cached, err := s.loadFeed(ctx, feedID, Object{}, "", nil)
 	if err != nil || !cached.FetchProtected {
@@ -247,8 +247,8 @@ func TestNewsBlockRankingLoaderAndCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(jsonValue(unfiltered), "A1B2C3D4E5")
-	created := call("liveCard.create", Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": feedID, "patch": Object{}})
-	request := Object{"cardId": created["cardId"]}
+	created := call("liveCard.create", Object{"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": feedID})
+	request := Object{"cardId": created["id"]}
 	check(object(call("liveCard.load", request)["content"]), "A1C3E5")
 	check(object(call("liveCard.readSnapshot", request)["content"]), "A1C3E5")
 	setNewsRules(t, s)
@@ -456,7 +456,7 @@ func TestNewsBlockPluginAndSDKCache(t *testing.T) {
 		}
 		return v
 	}
-	action := func() any { return call("actions.execute", Object{"name": "sample.list", "input": Object{}}) }
+	action := func() any { return call("plugins.sample.list", Object{}) }
 	call("cache.putMany", Object{"namespace": "test", "entries": []any{Object{"key": "news", "value": action()}}})
 	cached := func() any {
 		v := jsonValue(call("cache.getMany", Object{"namespace": "test", "keys": []any{"news"}}))
@@ -468,7 +468,7 @@ func TestNewsBlockPluginAndSDKCache(t *testing.T) {
 			t.Fatal(v)
 		}
 	}
-	out := call("javascript.eval", Object{"script": "return (await client.actions.sample.list()).map(item=>item.title[0]).join(',')"})
+	out := call("javascript.eval", Object{"script": "return (await client.plugins.sample.list()).map(item=>item.title[0]).join(',')"})
 	if strings.TrimSpace(text(object(out)["stdout"])) != `"Public"` {
 		t.Fatal(out)
 	}

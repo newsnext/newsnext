@@ -38,17 +38,16 @@ const list = {
 } satisfies WidgetCatalogEntry
 const pipeline = { ...list, id: "hidden", view: undefined }
 const getWidgets = vi.fn(async (): Promise<WidgetCatalogEntry[]> => [pipeline, list, clock])
-const create = vi.fn(async () => ({ liveWidgetId: "added" }))
+const create = vi.fn(async () => ({ id: "added" }))
 const readSnapshot = vi.fn(async () => ({ refreshedAt: 10, errors: [], data: { items: [{ position: 1, value: { title: ["Today in the news"], url: "https://example.com/article" } }] } }))
 const data = vi.fn()
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: { readSnapshot, data } }))
 let layer = "now"
 const navigate = vi.fn(async (options: { search: { layer: string } }) => {
   layer = options.search.layer
 })
 vi.mock("./add-card-dialog", () => ({ AddCardDialog: () => <div data-card-creator={layer} /> }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getWidgets },
+  widget: { list: getWidgets, readSnapshot, load: data },
   liveWidget: { create },
 } }))
 vi.mock("@tanstack/solid-router", () => ({
@@ -63,7 +62,7 @@ vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string, options?
 vi.mock("@/store/settings", () => ({ shortcutSettings: () => ({ toggleNextLayer: "Space" }) }))
 vi.mock("@/store/board", () => ({
   applicationData: () => ({ boards: { main: { layer: "now" } }, liveCards: { remote: { feedId: "example:news" } } }),
-  boards: () => [{ id: "main", name: "Main", layer: "now", nowLayer: { liveCards: [{ cardId: "local", source: { title: "Test" } }] } }],
+  boards: () => [{ id: "main", name: "Main", layer: "now", nowLayer: { liveCards: [{ id: "local", source: { title: "Test" } }] } }],
 }))
 const { BoardNav } = await import("./board-nav")
 const { ItemPreviewProvider } = await import("@/components/preview/item-preview-provider")
@@ -205,7 +204,7 @@ it("opens Next before browsing and adds the clicked preview once without confirm
   search("world-time")
   await vi.waitFor(() => expect(tile("world-time")).toBeTruthy())
   expect(create).not.toHaveBeenCalled()
-  const saved = Promise.withResolvers<{ liveWidgetId: string }>()
+  const saved = Promise.withResolvers<{ id: string }>()
   create.mockReturnValueOnce(saved.promise)
   const key = "newsnext:board-scroll:[\"main\",\"next\"]"
   sessionStorage.setItem(key, "[400,560]")
@@ -214,9 +213,9 @@ it("opens Next before browsing and adds the clicked preview once without confirm
   tile("world-time")!.click()
   await vi.waitFor(() => expect(tile("world-time")!.disabled).toBe(true))
   expect(tile("world-time")!.getAttribute("aria-busy")).toBe("true")
-  expect(create).toHaveBeenCalledExactlyOnceWith({ boardId: "main", widgetId: "world-time", size: { width: 3, height: 1 } })
+  expect(create).toHaveBeenCalledExactlyOnceWith({ boardId: "main", widgetId: "world-time", width: 3, height: 1 })
   expect(navigate).toHaveBeenCalledOnce()
-  saved.resolve({ liveWidgetId: "added" })
+  saved.resolve({ id: "added" })
   await vi.waitFor(() => expect(dialog()).toBeNull())
   expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/board/$boardId", params: { boardId: "main" }, search: { layer: "next" }, replace: true })
   expect(sessionStorage.getItem(key)).toBeNull()

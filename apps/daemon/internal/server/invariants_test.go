@@ -440,7 +440,7 @@ func TestWidgetSnapshotAndReload(t *testing.T) {
 	if err != nil || canonical(first) != canonical(same) {
 		t.Fatalf("Widget protection changed result: %v %s %s", err, raw(first), raw(same))
 	}
-	for _, method := range []string{"widgets.readSnapshot", "widgets.data"} {
+	for _, method := range []string{"widget.readSnapshot", "widget.load"} {
 		value, err := app.widgetCall(context.Background(), Object{"version": 1, "method": method, "widgetId": "example", "cardIds": []string{}, "params": Object{}})
 		if err != nil || len(array(value)) != 1 || !strings.Contains(string(raw(value)), "First") {
 			t.Fatalf("Widget SDK %s failed: %v %s", method, err, raw(value))

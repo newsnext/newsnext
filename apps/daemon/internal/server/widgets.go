@@ -224,7 +224,7 @@ func widgetDataFiles(manifest Object) []string {
 }
 
 func (i *widgets) inputs(ctx context.Context, directory string, files []string) (map[string]string, error) {
-	source, err := i.privateSource(ctx, directory)
+	source, err := i.privateSource(ctx, directory, false)
 	if err != nil {
 		return nil, err
 	}
@@ -438,7 +438,7 @@ func (i *widgets) ViewFile(id, name string) (string, error) {
 func (i *widgets) inspect(id, directory string) Object {
 	def, err := i.readDefinition(directory)
 	if err == nil {
-		_, err = i.privateSource(i.app.ctx, directory)
+		_, err = i.privateSource(i.app.ctx, directory, false)
 	}
 	if err == nil {
 		// Inspection checks paths without reading and hashing whole query files.
@@ -630,13 +630,60 @@ func widgetCacheKey(data ApplicationData, id, connectionID string, manifest Obje
 		}
 		values := []any{}
 		for _, card := range scopes[name] {
-			values = append(values, cardValue(card.ID, card.Card))
+			value := jsonValue(card.Card)
+			value["cardId"] = card.ID
+			values = append(values, value)
 		}
 		scopeValues[name] = values
 	}
 	scope := []any{scopeValues, cardIDs, params, connectionID}
 	key := id + ":" + fingerprint("widget-data", widgetDataIdentity(manifest)) + ":" + fingerprint("widget-scope", scope)
 	return key, scopes, nil
+}
+
+func (i *widgets) widgetQueries(ctx context.Context, directory string, loader Object, scopes map[string][]scopedCard, out newsOutput) (Object, error) {
+	queries := Object{}
+	for name, value := range object(loader["queries"]) {
+		q := object(value)
+		if q["type"] == "file" {
+			path, err := safeFile(directory, text(q["path"]))
+			if err != nil {
+				return nil, err
+			}
+			value, err := readJSON(path)
+			if err != nil {
+				return nil, err
+			}
+			// File envelopes belong to the query, independent of the selected view.
+			if err := prepareWidgetItems(ctx, value, widgetFileItems); err != nil {
+				return nil, err
+			}
+			queries[name] = value
+		} else {
+			search := maps.Clone(q)
+			if search["limit"] == nil {
+				search["limit"] = 80
+			}
+			search["descending"] = q["direction"] != "asc"
+			search["fullText"] = q["searchIn"] == "fullText"
+			if q["type"] == "search" && search["deduplicateBy"] == nil {
+				search["deduplicateBy"] = "identity"
+			}
+			if window := text(q["window"]); window != "" {
+				duration, err := windowMilliseconds(window)
+				if err != nil {
+					return nil, err
+				}
+				search["from"] = max(int64(0), now()-duration)
+			}
+			page, err := i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
+			if err != nil {
+				return nil, err
+			}
+			queries[name] = page
+		}
+	}
+	return queries, nil
 }
 
 type widgetDataRequest struct {
@@ -647,6 +694,7 @@ type widgetDataRequest struct {
 	cardIDs      []string
 	params       Object
 	snapshot     bool
+	debug        *widgetDebug
 	trigger      string
 }
 
@@ -673,6 +721,16 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		}
 	}
 	directory := i.directory(id)
+	debug := request.debug
+	if debug != nil && filepath.IsAbs(id) {
+		debug.preview = true
+		var err error
+		directory, err = widgetPreviewDirectory(id)
+		if err != nil {
+			return nil, err
+		}
+		id = widgetDirectoryID(directory)
+	}
 	def, err := i.readDefinition(directory)
 	if err != nil {
 		return nil, err
@@ -706,6 +764,43 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 	out, err := i.app.newsOutput(ctx, rules, workspace)
 	if err != nil {
 		return nil, err
+	}
+	loader := object(manifest["loader"])
+	var lease *BrowserLease
+	if !request.snapshot && loader["type"] == "custom" {
+		lease = i.app.browsers.Capture(connectionID)
+	}
+	load := func(ctx context.Context) (any, script.Result, error) {
+		queries, err := i.widgetQueries(ctx, directory, loader, scopes, out)
+		if err != nil {
+			return nil, script.Result{}, err
+		}
+		if loader["type"] != "custom" {
+			return queries, script.Result{Value: raw(queries)}, nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
+		defer cancel()
+		scope := Object{"queries": out.project(queries), "widgetId": id, "event": Object{"name": trigger}}
+		result, err := i.loadWidget(ctx, directory, manifest, params, scope, lease, debug)
+		if err != nil {
+			return nil, script.Result{}, err
+		}
+		var data any
+		err = json.Unmarshal(result.Value, &data)
+		return data, result, err
+	}
+	if debug != nil {
+		data, _, err := load(ctx)
+		if err != nil {
+			return nil, debug.traces.failure(err)
+		}
+		return Object{
+			"data": out.project(data), "fetches": debug.traces.snapshot(),
+			"execution": Object{
+				"widgetId": id, "params": params, "cardIds": cardIDs,
+				"durationMs": time.Since(debug.started).Milliseconds(), "loadedAt": now(),
+			},
+		}, nil
 	}
 	cache, err := i.app.database.GetCache(ctx, "widget-snapshot:", []string{key, key + ":inputs", key + ":failure", key + ":scope"}, true)
 	if err != nil {
@@ -745,11 +840,6 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 			errors = append(errors, "WIDGET_REFRESH_FAILED")
 		}
 		return readSnapshot(errors)
-	}
-	loader := object(manifest["loader"])
-	var lease *BrowserLease
-	if loader["type"] == "custom" {
-		lease = i.app.browsers.Capture(connectionID)
 	}
 	currentSession := previousScope.BrowserRevision == "" || (lease != nil && previousScope.BrowserRevision == lease.Revision && i.app.browsers.Assert(lease) == nil)
 	previous := map[string]string{}
@@ -793,67 +883,11 @@ func (i *widgets) execute(ctx context.Context, request widgetDataRequest) (any, 
 		if keepBranches {
 			inputs = current
 		}
-		queries := Object{}
-		for name, value := range object(loader["queries"]) {
-			q := object(value)
-			if q["type"] == "file" {
-				path, err := safeFile(directory, text(q["path"]))
-				if err != nil {
-					return nil, err
-				}
-				value, err := readJSON(path)
-				if err != nil {
-					return nil, err
-				}
-				// File envelopes belong to the query, independent of the selected view.
-				if err := prepareWidgetItems(ctx, value, widgetFileItems); err != nil {
-					return nil, err
-				}
-				queries[name] = value
-			} else {
-				search := maps.Clone(q)
-				if search["limit"] == nil {
-					search["limit"] = 80
-				}
-				search["descending"] = q["direction"] != "asc"
-				search["fullText"] = q["searchIn"] == "fullText"
-				if q["type"] == "search" && search["deduplicateBy"] == nil {
-					search["deduplicateBy"] = "identity"
-				}
-				if window := text(q["window"]); window != "" {
-					duration, err := windowMilliseconds(window)
-					if err != nil {
-						return nil, err
-					}
-					search["from"] = max(int64(0), now()-duration)
-				}
-				page, err := i.app.database.search(ctx, scopes[name], search, out.searchFilters(scopes[name]))
-				if err != nil {
-					return nil, err
-				}
-				queries[name] = page
-			}
+		data, result, err := load(ctx)
+		if err != nil {
+			return nil, err
 		}
-		var data any = queries
-		var encoded json.RawMessage
-		var loaded map[string]string
-		if loader["type"] == "custom" {
-			queries = object(out.project(queries))
-			execution, cancel := context.WithTimeout(ctx, 55*time.Second)
-			defer cancel()
-			result, err := i.loadWidget(execution, directory, manifest, params, Object{"queries": queries, "widgetId": id, "event": Object{"name": trigger}}, lease)
-			if err != nil {
-				return nil, err
-			}
-			loaded = result.Dependencies
-			encoded = result.Value
-			data = nil
-			if err := json.Unmarshal(encoded, &data); err != nil {
-				return nil, err
-			}
-		} else {
-			encoded = raw(data)
-		}
+		loaded, encoded := result.Dependencies, result.Value
 		refreshedAt := now()
 		if err := prepareWidgetOutput(ctx, view, data); err != nil {
 			return nil, err

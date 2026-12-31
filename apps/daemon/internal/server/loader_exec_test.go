@@ -201,11 +201,11 @@ func TestLoaderExecSourceAndWidget(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := &Server{Config: cat.config, engine: testSourceEngine(t, cat), catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
-	got, err := service.developerRun(t.Context(), Object{"feedId": "example:allowed"})
+	got, err := service.debugFeed(t.Context(), Object{"feedId": "example:allowed"})
 	if err != nil || !strings.Contains(string(raw(got)), `"ran"`) {
 		t.Fatal(got, err)
 	}
-	if _, err := service.developerRun(t.Context(), Object{"feedId": "example:denied"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
+	if _, err := service.debugFeed(t.Context(), Object{"feedId": "example:denied"}); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal(err)
 	}
 	app, widgetDir := widgetTestServer(t, dataWidget(Object{}))
@@ -215,12 +215,12 @@ func TestLoaderExecSourceAndWidget(t *testing.T) {
 		t.Fatal(err)
 	}
 	widget := Object{"title": "Example", "color": "blue", "loader": loader, "exec": rule}
-	result, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture(""))
+	result, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture(""), nil)
 	if err != nil || !strings.Contains(string(result.Value), `"ran"`) {
 		t.Fatal(string(result.Value), err)
 	}
 	delete(widget, "exec")
-	if _, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture("")); err == nil || errorValue(err).Code != "FORBIDDEN" {
+	if _, err := app.widgets.loadWidget(t.Context(), widgetDir, widget, Object{}, Object{}, app.browsers.Capture(""), nil); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal(err)
 	}
 }
@@ -292,7 +292,7 @@ func TestStructuredCommandLoaders(t *testing.T) {
 	}
 	service := &Server{Config: cat.config, catalog: cat, workspace: &Workspace{}, browsers: &browsers{}, httpClient: http.DefaultClient}
 	for _, key := range []string{"html", "embedded", "rss", "failed"} {
-		got, err := service.developerRun(t.Context(), Object{"feedId": "example:" + key})
+		got, err := service.debugFeed(t.Context(), Object{"feedId": "example:" + key})
 		if key == "failed" {
 			if err == nil || errorValue(err).Code != "EXEC_FAILED" || !strings.Contains(err.Error(), "exited with code 7") {
 				t.Fatal(err)

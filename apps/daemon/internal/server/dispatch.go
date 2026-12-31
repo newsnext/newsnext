@@ -16,9 +16,20 @@ import (
 )
 
 func (s *Server) dispatch(ctx context.Context, method string, params Object) (any, error) {
+	if name, ok := strings.CutPrefix(method, "plugins."); ok {
+		plugins := s.plugins.current.Load()
+		if action := plugins.find(name); action != nil {
+			return s.runPluginAction(ctx, action, object(schemaInput(params)))
+		}
+		id, verb, _ := strings.Cut(name, ".")
+		return nil, plugins.unavailable(id, verb)
+	}
 	input, err := validateRequest(method, params)
 	if err != nil {
 		return nil, err
+	}
+	if descriptor := builtinMethods[method]; descriptor != nil {
+		return s.runMethod(ctx, descriptor, input)
 	}
 	if strings.HasPrefix(method, "app.") {
 		return s.applicationCall(ctx, method, input)
@@ -26,7 +37,6 @@ func (s *Server) dispatch(ctx context.Context, method string, params Object) (an
 	switch method {
 	case "status":
 		status := s.browsers.status()
-		status["capabilities"] = []string{"actions", "history", "historySearch", "rankingHistory", "collectionStatus", "collectionStatusPush", "logsPush", "widgetServer", "widgetData", "localSources"}
 		status["daemonVersion"] = contracts.Version
 		status["pid"] = os.Getpid()
 		status["protocolVersion"] = contracts.ProtocolVersion
@@ -39,28 +49,19 @@ func (s *Server) dispatch(ctx context.Context, method string, params Object) (an
 		return s.commandDiagnostics(ctx)
 	case "stop":
 		return nil, nil
-	case "actions.list":
-		return s.listActions(ctx, input), nil
-	case "actions.execute":
-		name := text(input["name"])
-		plugins := s.plugins.current.Load()
-		if registered := plugins.find(name); registered != nil {
-			if !callerActionScope(ctx).allows(registered.descriptor) {
-				return nil, fail("FORBIDDEN", "Action unavailable to Widgets")
-			}
-			return s.runPluginAction(ctx, registered, object(input["input"]), int64(number(input["timeoutMs"])))
-		}
-		action, err := callerActionScope(ctx).resolve(name, plugins)
-		if err != nil {
-			return nil, err
-		}
-		return s.action(ctx, action, object(input["input"]))
+	case "help":
+		return s.methodHelp(callerActionScope(ctx), text(input["path"]), boolean(input["schema"])), nil
 	case "collection.status":
 		return s.collection.Status(ctx)
 	case "history.query":
 		return s.queryHistory(ctx, input)
 	case "history.search":
-		cards, err := scopedCards(s.workspace.readData(), stringArray(input["boardIds"]), stringArray(input["cardIds"]))
+		// Omission selects all. An empty selection must never broaden a query.
+		boardIDs, cardIDs := stringArray(input["boardIds"]), stringArray(input["cardIds"])
+		if (input["cardIds"] != nil && len(cardIDs) == 0) || (input["boardIds"] != nil && len(boardIDs) == 0) {
+			return Object{"items": []any{}, "hasMore": false}, nil
+		}
+		cards, err := scopedCards(s.workspace.readData(), boardIDs, cardIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -143,11 +144,6 @@ func (s *Server) dispatch(ctx context.Context, method string, params Object) (an
 			output.Stdout += string(b) + "\n"
 		}
 		return Object{"stdout": output.Stdout, "stderr": output.Stderr}, nil
-	case "widgets.data", "widgets.readSnapshot":
-		return s.widgets.execute(ctx, widgetDataRequest{
-			widgetID: text(input["widgetId"]), liveWidgetID: text(input["liveWidgetId"]), cardIDs: stringArray(input["cardIds"]), params: object(input["params"]),
-			snapshot: method == "widgets.readSnapshot", trigger: text(input["trigger"]),
-		})
 	case "widgets.list":
 		return s.widgets.List(), nil
 	case "widgets.preview":
@@ -191,15 +187,8 @@ type evalPreviewKey struct{}
 // Both unary and streaming requests pass through this check.
 func (s *Server) evalHost() script.Host {
 	sdk := func(ctx context.Context, request Object, yield func(any) error) error {
-		switch request["method"] {
-		case "status", "actions.list", "history.query", "history.search", "history.export",
-			"cache.getMany", "cache.putMany", "widgets.data", "widgets.readSnapshot":
-		case "actions.execute":
-			if request["name"] == "developer.runFeed" {
-				ctx = context.WithValue(ctx, evalPreviewKey{}, true)
-			}
-		default:
-			return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable in eval"))
+		if request["method"] == "feed.debug" || request["method"] == "widget.debug" {
+			ctx = context.WithValue(ctx, evalPreviewKey{}, true)
 		}
 		return scriptHostError(s.SDK(ctx, request, yield))
 	}
@@ -253,8 +242,6 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 		return Object{}, err
 	case "app.readItems":
 		return s.database.queryReadItems(ctx, text(input["feedId"]), array(input["itemIds"]))
-	case "app.action":
-		return s.Action(ctx, text(input["name"]), object(input["input"]))
 	case "app.feedCatalog":
 		return s.liveCardCatalog(ctx)
 	case "app.storageUsage":
@@ -297,28 +284,28 @@ func (s *Server) applicationCall(ctx context.Context, method string, input Objec
 	}
 }
 
-func (s *Server) Action(ctx context.Context, name string, input Object) (any, error) {
-	// Application clients use built-in contracts only, never installed code.
-	descriptor := builtinAction(name)
-	if descriptor == nil {
-		return nil, fail("ACTION_NOT_AVAILABLE", "Unknown Action '"+name+"'")
-	}
-	return s.action(ctx, *descriptor, input)
-}
-
-func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input Object) (any, error) {
+func (s *Server) runMethod(ctx context.Context, descriptor *methodDescriptor, input Object) (any, error) {
 	name := descriptor.Name
-	if err := validate(name+".input", input); err != nil {
-		return nil, err
-	}
 	switch name {
 	case "feed.load":
 		return s.runFeedLoad(ctx, input)
-	case "developer.runFeed":
-		return s.developerRun(ctx, input)
+	case "feed.inspect":
+		return s.inspectFeed(ctx, input)
+	case "feed.debug":
+		return s.debugFeed(ctx, input)
 	case "feed.list", "source.list":
 		return s.catalog.list(ctx, name)
-	case "daemon.getWidgets":
+	case "widget.load", "widget.readSnapshot", "widget.debug":
+		instance, _ := ctx.Value(widgetFrameIDKey{}).(string)
+		request := widgetDataRequest{
+			widgetID: text(input["widgetId"]), cardIDs: stringArray(input["cardIds"]), params: object(input["params"]),
+			liveWidgetID: instance, snapshot: name == "widget.readSnapshot", trigger: text(input["trigger"]),
+		}
+		if name == "widget.debug" {
+			request.debug = &widgetDebug{started: time.Now()}
+		}
+		return s.widgets.execute(ctx, request)
+	case "widget.list":
 		// Discovery validates each Widget before adding its public descriptor.
 		return s.widgets.Entries(), nil
 	case "liveCard.load", "liveCard.readSnapshot", "liveCard.readSummaries":
@@ -336,13 +323,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 		if cancel != nil {
 			cancel.cancel()
 		}
-		return Object{}, nil
-	case "daemon.getLogs":
-		return s.logs.list(500), nil
-	case "daemon.setLogLevel":
-		s.logs.mu.Lock()
-		s.logs.level = text(input["level"])
-		s.logs.mu.Unlock()
 		return Object{}, nil
 	case "feed.get":
 		feed, err := s.resolveFeed(ctx, text(input["feedId"]))
@@ -368,8 +348,6 @@ func (s *Server) action(ctx context.Context, descriptor ActionDescriptor, input 
 			return nil, fail("SOURCE_NOT_FOUND", "Source is unavailable")
 		}
 		return clone(source.descriptor()), nil
-	case "developer.inspectFeed":
-		return s.developerInspect(ctx, input)
 	case "board.importOpml":
 		return s.importOPML(ctx, text(input["xml"]))
 	default:

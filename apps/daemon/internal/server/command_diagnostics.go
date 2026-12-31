@@ -33,7 +33,7 @@ func (s *Server) commandDiagnostics(ctx context.Context) ([]Object, error) {
 		}
 		if manifest, err := s.widgets.manifest(directory); err == nil {
 			add("widget:"+id, array(manifest["exec"]))
-			if source, err := s.widgets.privateSource(ctx, directory); err == nil && source != nil {
+			if source, err := s.widgets.privateSource(ctx, directory, false); err == nil && source != nil {
 				for feedID, plan := range source.Feeds {
 					add("feed:"+feedID, array(plan.descriptor["exec"]))
 				}

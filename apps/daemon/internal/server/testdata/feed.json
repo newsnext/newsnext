@@ -5256,7 +5256,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5396,7 +5396,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -5426,7 +5426,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5500,7 +5500,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -5536,7 +5536,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5623,7 +5623,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -5652,7 +5652,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5673,7 +5673,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": null,
       "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\" Alice \",\"sort\":\"hot\"}}]",
       "revision": 2000,
@@ -5685,7 +5685,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5825,7 +5825,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 3,
@@ -5861,7 +5861,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -5997,7 +5997,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -6033,7 +6033,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -6169,7 +6169,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -6205,7 +6205,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -6345,7 +6345,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -6381,7 +6381,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -6464,7 +6464,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": null,
       "inputKey": "[{\"feedId\":\"example:feed\",\"metadata\":{\"description\":\"Initial description\",\"title\":[\"Initial\"]},\"params\":{\"owner\":\"Bob\"}}]",
       "revision": 2000,
@@ -6476,7 +6476,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -6613,7 +6613,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,
@@ -6649,7 +6649,7 @@
     "operation": "summary",
     "input": {
       "card": {
-        "cardId": "card",
+        "id": "card",
         "feedId": "example:feed",
         "metadata": {
           "title": ["Initial"],
@@ -6789,7 +6789,7 @@
       "revision": 2000
     },
     "expected": {
-      "cardId": "card",
+      "id": "card",
       "feed": {
         "id": "example:feed",
         "version": 2,

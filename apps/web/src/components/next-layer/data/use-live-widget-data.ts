@@ -7,7 +7,6 @@ import { createMemo } from "solid-js"
 import { useDaemonEvent } from "@/hooks/use-daemon-event"
 import { liveDataQueryOptions, useLiveData } from "@/hooks/use-live-data"
 import { actions } from "@/lib/actions"
-import { widgets } from "@/lib/widget/sdk-client"
 
 interface WidgetDataInput {
   params: Record<string, unknown>
@@ -55,11 +54,11 @@ export function getWidgetDataQueryOptions(input: WidgetDataInput, client: QueryC
       entering = false
       return liveWidgetId
         ? actions.liveWidget.readSnapshot({ liveWidgetId }, { signal })
-        : widgets.readSnapshot(request, { signal })
+        : actions.widget.readSnapshot(request, { signal })
     },
     load: (signal, _, trigger) => liveWidgetId
       ? actions.liveWidget.load({ liveWidgetId, trigger }, { signal })
-      : widgets.data({ ...request, trigger }, { signal }),
+      : actions.widget.load({ ...request, trigger }, { signal }),
     share: newestWidgetData,
   })
 }

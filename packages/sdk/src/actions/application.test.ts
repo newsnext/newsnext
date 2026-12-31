@@ -45,15 +45,18 @@ const getBoard = applicationActionContracts.find(contract => contract.name === "
 if (!getBoard) throw new Error("board.get contract is missing")
 
 const card = {
-  cardId: "card",
+  id: "card",
+  boardId: "board",
   createdAt: 1,
   feedId: "test:feed",
   historyScopeId: "daemon",
-  patch: { params: { custom: { value: 1 } }, metadata: { desc: "Custom" } },
+  params: { custom: { value: 1 } },
+  metadata: { desc: "Custom" },
   source: { title: "Test", color: "blue" },
 }
 const widget = {
-  liveWidgetId: "widget",
+  id: "widget",
+  boardId: "board",
   widgetId: "test",
   createdAt: 1,
   layout: { width: 2, height: 2 },
@@ -79,8 +82,8 @@ describe("application results", () => {
       { ...board, nowLayer: { ...board.nowLayer, workerId: "old" } },
       { ...board, nowLayer: { liveCards: [{ ...card, workerId: "old" }] } },
       { ...board, nowLayer: { liveCards: [{ ...card, source: { ...card.source, workerId: "old" } }] } },
-      { ...board, nowLayer: { liveCards: [{ ...card, patch: { ...card.patch, metadata: { annotation: "old" } } }] } },
-      { ...board, nextLayer: { liveWidgets: [{ ...widget, boardId: "redundant" }] } },
+      { ...board, nowLayer: { liveCards: [{ ...card, metadata: { annotation: "old" } }] } },
+      { ...board, nextLayer: { liveWidgets: [{ ...widget, liveWidgetId: "redundant" }] } },
       { ...board, nextLayer: { liveWidgets: [{ ...widget, layout: { ...widget.layout, x: 0 } }] } },
     ]) {
       expect(Value.Check(getBoard.result, value)).toBe(false)

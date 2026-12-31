@@ -7,7 +7,26 @@ import (
 	"testing"
 )
 
-func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
+func writePreviewManifest(t *testing.T, source Object) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "example.json")
+	if err := writePrivate(path, source); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestSplitFeedTarget(t *testing.T) {
+	if path, id := splitFeedTarget("github:issues"); path != "" || id != "github:issues" {
+		t.Fatalf("Installed ID changed: %q %q", path, id)
+	}
+	dir := filepath.Join(t.TempDir(), "draft:github")
+	if path, id := splitFeedTarget(dir + ":issues"); path != dir || id != "issues" {
+		t.Fatalf("Split the wrong colon: %q %q", path, id)
+	}
+}
+
+func TestFeedInspectDoesNotExecuteCallbacks(t *testing.T) {
 	cat := testCatalog(t)
 	service := &Server{Config: cat.config, catalog: cat, workspace: &Workspace{}}
 	directory := filepath.Join(cat.config.Sources, "example")
@@ -33,15 +52,12 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 	}
 	before := canonical(source)
 	var registered any
-	for _, input := range []Object{
-		{"feedId": "example:feed"},
-		{"sourceId": "example", "source": source, "feedId": "feed"},
-	} {
-		value, err := service.Action(context.Background(), "developer.inspectFeed", input)
+	for _, id := range []string{"example:feed", directory + ":feed", writePreviewManifest(t, source) + ":feed"} {
+		value, err := service.dispatch(t.Context(), "feed.inspect", Object{"feedId": id})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := validateOutput("developer.inspectFeed", jsonValueForSchema(value)); err != nil {
+		if err := validateOutput("feed.inspect", jsonValueForSchema(value)); err != nil {
 			t.Fatal(err)
 		}
 		result := object(value)
@@ -54,16 +70,18 @@ func TestDeveloperInspectFeedDoesNotExecuteCallbacks(t *testing.T) {
 		if registered == nil {
 			registered = value
 		} else if canonical(value) != canonical(registered) {
-			t.Fatal("Registered and supplied inspection differ")
+			t.Fatal("Registered and local inspection differ")
 		}
 	}
 	if canonical(source) != before {
 		t.Fatal("Inspection mutated the supplied definition")
 	}
-	if _, err := service.Action(context.Background(), "developer.inspectFeed", Object{"feedId": "example:missing"}); err == nil {
+	if _, err := service.dispatch(context.Background(), "feed.inspect", Object{"feedId": "example:missing"}); err == nil {
 		t.Fatal("Missing Feed accepted")
 	}
-	if _, err := service.Action(context.Background(), "developer.inspectFeed", Object{"sourceId": "example", "feedId": "feed"}); err == nil {
-		t.Fatal("Incomplete supplied-source input accepted")
+	for _, id := range []string{"relative/source.json:feed", directory, directory + ":", filepath.Join(directory, "missing.json") + ":feed"} {
+		if _, err := service.dispatch(t.Context(), "feed.inspect", Object{"feedId": id}); err == nil {
+			t.Fatalf("Accepted invalid Source preview: %v", id)
+		}
 	}
 }

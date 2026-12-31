@@ -37,7 +37,7 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     const current = target()
     if ("cardId" in current) return
     const response = query.data
-    return response && !isLiveCardReadResult(response) ? response.result : findFeedSnapshot(queryClient, current)
+    return response && !isLiveCardReadResult(response) ? response.content : findFeedSnapshot(queryClient, current)
   })
   const descriptor = createMemo(() => {
     const state = cardState()
@@ -70,7 +70,7 @@ export function useFeedQuery(options: UseFeedQueryOptions) {
     get rankingHistory() {
       const state = cardState()
       if (state?.content?.kind === "ranking")
-        return { cardId: state.cardId, feedVersion: state.content.feedVersion, params: state.content.params }
+        return { cardId: state.id, feedVersion: state.content.feedVersion, params: state.content.params }
     },
     refetch: query.refetch,
     get isFetching() {

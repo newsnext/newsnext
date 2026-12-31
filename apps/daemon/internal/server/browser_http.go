@@ -431,8 +431,10 @@ func (s *Server) browserRPC(ctx context.Context, method string, client *browserC
 		}
 		return Object{"url": s.web.loopbackURLLocked()}, nil
 	}
-	if err := checkFields(params, requestFields{"tabId url", "title"}); err != nil {
-		return nil, err
+	for key := range params {
+		if key != "tabId" && key != "url" && key != "title" {
+			return nil, invalid("Unknown request field: " + key)
+		}
 	}
 	if err := checkInteger(params["tabId"], 0, 9007199254740991); err != nil {
 		return nil, err

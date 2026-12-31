@@ -3,8 +3,8 @@
 The SDK is built into NewsNext. Run scripts with `newsnext eval` or use it in
 Sources, Widgets and [Plugins](plugins.md). The host supplies the SDK.
 
-History has its own [reference](history.md); Feed requests belong to the
-[Feed workflow](source-authoring.md#test-requests).
+For saved news, see [History](history.md). For current content, see
+[Loading data](#loading-data).
 
 ## Execution
 
@@ -24,9 +24,8 @@ Feed and Widget uses its own network and command grants.
 
 Eval can import `@newsnext/sdk`, its `/analytics`, `/fetch`, `/plugin` and `/source`
 entry points, and `node:buffer`. It has no `ctx`, global `fetch` or HTTP
-transport. Importing `createFetch` does not grant network access. To test
-website requests, [run a Feed](source-authoring.md#test-requests) with
-`client.run()`. Filesystem access, local module imports, and arbitrary daemon RPC are unavailable.
+transport. Importing `createFetch` does not grant network access. Filesystem
+access, local module imports, and arbitrary daemon RPC are unavailable.
 
 The client inherits the current daemon connection. Batch independent
 requests in one script and return only the required fields. `status()` reports
@@ -163,46 +162,66 @@ retained history for the same Feed version. Set `timeline`, `ranking`
 or `list` explicitly to override it. Each explicit mode has separate history
 and can share the same URL fetch.
 
-## Actions
+## Methods
 
-Call `client.actions.<domain>.<method>(input, options)`. Common reads:
+Use `client.module.method({ ...input }, { signal, timeoutMs })`. The second
+object is optional. For a call with no input, use `client.status()` or
+`client.status({}, { timeoutMs: 5000 })`. A question mark in a signature marks
+an optional field. Omit the question mark in the actual call.
 
-| Need                            | Call                                              |
-| ------------------------------- | ------------------------------------------------- |
-| List Boards                     | `client.actions.board.list()`                     |
-| List a Board's LiveCards        | `client.actions.board.listLiveCards({ boardId })` |
-| Read a LiveCard's configuration | `client.actions.liveCard.get({ cardId })`         |
-| Find available Feeds            | `client.actions.feed.list()`                      |
+Call known methods directly. Use `client.help()` when the method or input is
+unclear. It lists the modules and top-level calls available in this context.
 
-Call known Actions directly. To check an optional dependency, use
-`await client.actions.has("words.count")`. The client builds method proxies
-on demand, so checking for a property cannot tell you whether it is installed.
-Filter discovery by Action name prefix before returning schemas:
+| Need                                       | Call                                                                         |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| Discover methods, kinds and descriptions   | `client.help({ path: "liveCard" })`                                          |
+| Check a signature and an eval example      | `client.help({ path: "liveCard.configure" })`                                |
+| Inspect available input and output schemas | `client.help({ path: "liveCard.configure", schema: true })`                  |
+| List Boards                                | `client.board.list()`                                                        |
+| List a Board's LiveCards or LiveWidgets    | `client.liveCard.list({ boardId })` or `client.liveWidget.list({ boardId })` |
+| Read a LiveCard's configuration            | `client.liveCard.get({ cardId })`                                            |
+| Find available Feeds or Widgets            | `client.feed.list()` or `client.widget.list()`                               |
+| Read the latest retained items             | `client.history.latest({ boardIds: [boardId], limit: 10 })`                  |
 
-```js
-return (await client.actions.list({ prefix: "liveCard." })).map(({ name, description, kind }) => ({ name, description, kind }))
-```
-
-Then inspect only the selected Action's `inputSchema` and `outputSchema`:
-
-```js
-return (await client.actions.list({ name: "liveCard.configure" }))[0]
-```
-
-Discovery returns built-in and [Plugin Actions](plugins.md) available to the caller.
-Plugin descriptors include `pluginId`. Filter by
-`name` or `prefix`. Unmatched filters return an empty list.
-`client.actions.board.list()` calls the same operation as
-`client.actions.execute("board.list")`. Custom Widget views can also call
-[instance Actions](widget-authoring.md#livewidget-state-and-actions) through
+An unknown or unavailable method returns `null` from help. Replace placeholders
+such as `"<cardId>"` with IDs from a read. Check `kind` before executing an
+example. A mutation changes data and a command can trigger external requests.
+Discover [Plugins](plugins.md) with `client.help({ path: "plugins" })`. Custom Widget views
+call [instance Actions](widget-authoring.md#livewidget-state-and-actions) through
 `widget.actions.execute()`.
+
+Created and updated entities are returned directly. Use `id` for the entity
+itself and named IDs for references. For example, pass a Feed's `id` as
+`feedId` and a LiveCard's `id` as `cardId`.
+
+```js
+const card = await client.liveCard.create({
+  boardId,
+  feedId: "rss:feed",
+  params: { url: "https://example.com/feed.xml" },
+})
+return await client.liveCard.configure({ cardId: card.id, metadata: { title: ["News"] } })
+```
+
+Omit `boardId` in either placement list to include all Boards. Each instance
+has a `boardId`. Use `move({ cardId, targetBoardId })` or
+`move({ liveWidgetId, targetBoardId })` to change Boards. Use `reorder` within
+a Board (`beforeId: null` moves it to the end). For a complete order, use
+`liveCard.setOrder` or `liveWidget.setLayouts`. When deleting a Board, specify
+`targetBoardId` to transfer all LiveCards and LiveWidgets or `deleteContents: true`
+to delete both.
+
+Pass `params` and `metadata` directly to `create` or `configure`. On updates,
+omitted fields stay unchanged. Use `null` to reset `params`, `metadata`,
+`browserConnectionId` or an individual parameter. Widget creation and resizing
+accept `width` and `height` directly.
 
 For example, update one Board field and verify the returned entity:
 
 ```js
-const matches = (await client.actions.board.list()).filter(board => board.name === "AI")
+const matches = (await client.board.list()).filter(board => board.name === "AI")
 if (matches.length !== 1) throw new Error("Select a unique Board ID")
-const updated = await client.actions.board.update({ boardId: matches[0].id, color: "blue" })
+const updated = await client.board.update({ boardId: matches[0].id, color: "blue" })
 if (updated.color !== "blue") throw new Error("Board color verification failed")
 return { id: updated.id, name: updated.name, color: updated.color }
 ```
@@ -214,41 +233,48 @@ Inspect `NewsNextError.code` before retrying. `FEED_LOGIN_REQUIRED` carries
 `loginUrl`; `FEED_NOT_FOUND` indicates an unavailable Feed. Transport failures
 can also be process or stream errors.
 
-## LiveCard and LiveWidget data
+## Loading data
 
-Choose a read that matches the task:
+Use `readSnapshot` when you only need saved data. Use `load` when a refresh is
+appropriate. A load can reuse cached data or make network requests.
 
-| Need                                              | Call                                                         |
-| ------------------------------------------------- | ------------------------------------------------------------ |
-| Saved LiveCard data without a refresh             | `client.actions.liveCard.readSnapshot({ cardId })`           |
-| Refresh a LiveCard                                | `client.actions.liveCard.load({ cardId })`                   |
-| Read a saved LiveWidget's snapshot                | `client.actions.liveWidget.readSnapshot({ liveWidgetId })`   |
-| Refresh a saved LiveWidget                        | `client.actions.liveWidget.load({ liveWidgetId })`           |
-| Run a Widget without installing it                | `client.widgets.data({ widgetId, cardIds, params })`         |
-| Read a Widget's saved result without executing it | `client.widgets.readSnapshot({ widgetId, cardIds, params })` |
+| Target                | Load or refresh                                     | Read without refreshing                                     |
+| --------------------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| LiveCard on a Board   | `client.liveCard.load({ cardId })`                  | `client.liveCard.readSnapshot({ cardId })`                  |
+| LiveWidget on a Board | `client.liveWidget.load({ liveWidgetId })`          | `client.liveWidget.readSnapshot({ liveWidgetId })`          |
+| Standalone Feed       | `client.feed.load({ feedId, params })`              | —                                                           |
+| Standalone Widget     | `client.widget.load({ widgetId, cardIds, params })` | `client.widget.readSnapshot({ widgetId, cardIds, params })` |
+
+Use the instance ID to apply a Board item's saved settings. To preview a Feed
+or supply different inputs without creating a Board item, use the standalone
+call. `feed.load` leaves card history untouched. A LiveCard refresh can update
+its snapshot and history. Widget results carry the loader output in `data`.
+
+To test a loader with request traces, call [`client.feed.debug({ feedId, params })`](source-authoring.md#debug-a-source)
+or [`client.widget.debug({ widgetId, cardIds, params })`](widget-authoring.md#debug-a-widget).
+Both accept installed IDs or absolute paths on the host. Use `client.feed.inspect({ feedId })`
+to inspect the expanded definition without running a Feed.
 
 LiveCard data returns the same presentation as `readSummaries`, plus `content`.
-Presentation contains `cardId`, `inputKey`, `revision`, `definitionStatus`, a small
+Presentation contains `id`, `inputKey`, `revision`, `definitionStatus`, a small
 `feed` identity (`id`, `version`, `source`), and daemon-resolved automatic `metadata`.
 `definitionStatus` is `pending`, `available`, or `missing`; full definitions and
-parameter schemas are obtained through `client.actions.feed.list()` / `feed.get()`.
+parameter schemas are obtained through `client.feed.list()` / `feed.get()`.
 `content` contains `kind`, `items`, normalized `params`, `feedVersion`, and `fetchedAt`,
 or is `null` before a compatible successful load. Missing definitions
 can retain compatible saved content. Compare daemon `revision` values to reject
 out-of-order updates; `inputKey` describes the stored inputs, not normalized content
 parameters.
 
-For `liveCard.load` and `liveCard.readSnapshot`, read `content.items`. For
-`feed.load`, read `result.items`. Each entry has `{ position, value }`. Access
+For `liveCard.load`, `liveCard.readSnapshot` and `feed.load`, read
+`content.items` when content is available. Each entry has `{ position, value }`. Access
 news fields through `entry.value`. Positions start at one and may have gaps
 after blocking. Only `kind === "ranking"` describes source ranks. The other
-kinds are `list` and `timeline`. Use `content.kind` or `result.kind` directly.
+kinds are `list` and `timeline`. Use `content.kind` directly.
 Timelines show the newest posts first, with undated entries last. A timeline
 card merges up to 50 posts across refreshes by stable ID or URL. Lists and
 rankings keep the latest collection in source order. `blockedCount` is present
 when the host hid entries.
-`client.run()` inspects normalized Source output, so `data` contains NewsItems
-directly.
 
 `status.browsers` lists saved connections, including offline profiles. Each
 entry has a stable `id`, a browser, a `connected` flag and an optional `name`.
@@ -256,15 +282,15 @@ Use the entry ID for `browserConnectionId` on a LiveCard or LiveWidget.
 `status.defaultBrowserConnectionId` identifies the default connection.
 Radar uses the connection that opened the panel. Omission during creation
 follows the default. Omission during configuration keeps the current choice.
-Use `client.actions.liveCard.configure({ cardId, browserConnectionId, patch: {} })` or
-`client.actions.liveWidget.configure({ liveWidgetId, browserConnectionId, patch: {} })`.
+Use `client.liveCard.configure({ cardId, browserConnectionId })` or
+`client.liveWidget.configure({ liveWidgetId, browserConnectionId })`.
 Set `browserConnectionId` to `null` to follow the default again. Switching keeps the
 card's history. An offline connection stays bound. After reinstalling the
 extension, relink it in desktop Settings to keep its original connection ID.
 Only extension-backed operations use this choice. Direct HTTP remains direct.
 
-LiveCard `metadata` stores defaults from Radar or OPML. Explicit edits belong
-in `patch.metadata`. Each field resolves from explicit edits, loader facts,
+LiveCard `defaultMetadata` stores defaults from Radar or OPML. Explicit edits
+belong in `metadata`. Each field resolves from explicit edits, loader facts,
 card defaults, then Feed defaults for the current parameters. Resetting
 edits preserves defaults. Changing or resetting parameters clears card
 defaults tied to the previous selection.
@@ -284,10 +310,12 @@ The daemon retains JSON values by `namespace` and `key`. Omit `ttlMs` to keep
 entries until overwritten; `getMany` omits expired entries.
 
 ```js
-const values = await client.cache.getOrComputeMany(
-  { namespace: "widget:example:translations", keys: ["content-hash"], ttlMs: 86_400_000 },
-  async missingKeys => Object.fromEntries(missingKeys.map(key => [key, { title: "Translated" }])),
-)
+const values = await client.cache.getOrComputeMany({
+  namespace: "widget:example:translations",
+  keys: ["content-hash"],
+  ttlMs: 86_400_000,
+  compute: async missingKeys => Object.fromEntries(missingKeys.map(key => [key, { title: "Translated" }])),
+})
 return values["content-hash"]
 ```
 
@@ -304,24 +332,16 @@ to keep subscription URLs out of the command line.
 
 ```sh
 node -e 'const xml = require("node:fs").readFileSync(0, "utf8")
-console.log("return await client.actions.board.importOpml(" + JSON.stringify({xml}) + ")")' < subscriptions.opml | newsnext eval
+console.log("return await client.board.importOpml(" + JSON.stringify({xml}) + ")")' < subscriptions.opml | newsnext eval
 ```
 
 For XML already in the script, pass it directly.
 
 ```js
 const xml = '<opml><body><outline text="News" xmlUrl="https://example.com/rss"/></body></opml>'
-return await client.actions.board.importOpml({ xml })
+return await client.board.importOpml({ xml })
 ```
 
 The daemon validates OPML, deduplicates feed URLs, and atomically creates a Board
-with the [built-in RSS Feed](source-authoring.md#rss-subscriptions). The result includes
-`boardId` and `board`. Invalid input or a read-only workspace leaves existing Boards unchanged.
-
-## Request diagnostics
-
-`client.run({ feedId: "example:feed", debug: true })` returns `fetches` with stage,
-browser ID, queue/header/total durations, status and consumed bytes. Failed runs
-expose `error.diagnostics`. Bodies, credentials and query values are omitted.
-The local browser HTTP transport carries binary bodies directly; Native Messaging
-only authenticates its session.
+with the [built-in RSS Feed](source-authoring.md#rss-subscriptions). The result is the
+created Board with its own `id`. Invalid input or a read-only workspace leaves existing Boards unchanged.

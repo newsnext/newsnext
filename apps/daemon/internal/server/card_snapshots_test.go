@@ -29,11 +29,11 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 	defer upstream.Close()
 	ctx := t.Context()
 	board := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(ctx, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := app.dispatch(ctx, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := text(object(created)["cardId"])
+	id := text(object(created)["id"])
 	first, _, err := app.refreshCard(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -95,23 +95,13 @@ func TestRefreshCommitsObservationAndProjectionTogether(t *testing.T) {
 func TestLiveCardRejectsInvalidDefaultsBeforePublishing(t *testing.T) {
 	app := builtinRSSTestServer(t)
 	board := app.workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(t.Context(), "liveCard.create", Object{
-		"boardId": board, "feedId": rssFeedID, "patch": Object{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := text(object(created)["cardId"])
-	// Reject corrupt defaults at the replacement boundary, before an
-	// invalid card can reach a refresh or a state subscriber.
 	before := app.workspace.Read()
-	data := clone(before.Data)
-	card := data.LiveCards[id]
-	card.Metadata = Object{"info": false}
-	data.LiveCards[id] = card
 	events, cancel := app.Subscribe()
 	defer cancel()
-	if _, err := app.Action(t.Context(), "application.replace", jsonValue(data)); err == nil || !strings.Contains(err.Error(), "/metadata/info") {
+	_, err := app.dispatch(t.Context(), "liveCard.create", Object{
+		"boardId": board, "feedId": rssFeedID, "defaultMetadata": Object{"info": false},
+	})
+	if err == nil || !strings.Contains(err.Error(), "/defaultMetadata/info") {
 		t.Fatalf("missing contract failure: %v", err)
 	}
 	if canonical(app.workspace.Read()) != canonical(before) {
@@ -146,7 +136,7 @@ func TestLiveCardStoredItemBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A summary must never decode the item array, even on a cold read.
-	summaries, err := app.Action(ctx, "liveCard.readSummaries", Object{"cardIds": []any{"card"}})
+	summaries, err := app.dispatch(ctx, "liveCard.readSummaries", Object{"cardIds": []any{"card"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +156,7 @@ func TestLiveCardStoredItemBoundary(t *testing.T) {
 	if _, err := app.database.history.ExecContext(ctx, `UPDATE card_snapshots SET snapshot_json=json_set(snapshot_json,'$.result.items[0].title','Post')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.Action(ctx, "liveCard.readSnapshot", Object{"cardId": "card"}); err == nil || !strings.Contains(err.Error(), "items[0]") {
+	if _, err := app.dispatch(ctx, "liveCard.readSnapshot", Object{"cardId": "card"}); err == nil || !strings.Contains(err.Error(), "items[0]") {
 		t.Fatalf("corrupted article reached the output filter: %v", err)
 	}
 	if _, err := app.cardSummaries(ctx, []string{"card"}); err != nil {

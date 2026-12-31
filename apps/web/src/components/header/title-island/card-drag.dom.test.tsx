@@ -11,8 +11,8 @@ const deleteLiveCard = vi.fn()
 const moveWidget = vi.fn()
 const deleteWidget = vi.fn()
 const boards = [
-  { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ cardId: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "widget", widgetId: "prices", patch: { metadata: { color: "green" } }, layout: { width: 3, height: 1 } }] } },
-  { id: "to", color: "blue", name: "Target", nowLayer: { liveCards: [{ cardId: "two", source: { color: "teal" } }] }, nextLayer: { liveWidgets: [{ liveWidgetId: "wide", widgetId: "prices", patch: { metadata: { color: "pink" } }, layout: { width: 4, height: 2 } }, { liveWidgetId: "small", widgetId: "prices", layout: { width: 2, height: 1 } }] } },
+  { id: "from", color: "red", name: "Source", nowLayer: { liveCards: [{ id: "one", source: { color: "orange" } }] }, nextLayer: { liveWidgets: [{ id: "widget", widgetId: "prices", metadata: { color: "green" }, layout: { width: 3, height: 1 } }] } },
+  { id: "to", color: "blue", name: "Target", nowLayer: { liveCards: [{ id: "two", source: { color: "teal" } }] }, nextLayer: { liveWidgets: [{ id: "wide", widgetId: "prices", metadata: { color: "pink" }, layout: { width: 4, height: 2 } }, { id: "small", widgetId: "prices", layout: { width: 2, height: 1 } }] } },
 ]
 let monitor: {
   onDragStart: (event: { source: { data: ReturnType<typeof getSortableData> } }) => void
@@ -121,7 +121,7 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(preview.isConnected).toBe(false)
     expect(folder.querySelector("[data-landing]")).toBeNull()
     expect(root.contains(folder)).toBe(false)
-    expect(moveLiveCard).toHaveBeenCalledWith({ cardId: "one", boardId: "to" })
+    expect(moveLiveCard).toHaveBeenCalledWith({ cardId: "one", targetBoardId: "to" })
     await Promise.resolve()
     expect(notify).not.toHaveBeenCalled()
     expect(deleteLiveCard).not.toHaveBeenCalled()
@@ -156,7 +156,7 @@ it("shows other Boards, keeps trash outside the scroller and routes move and del
     expect(sizes()).toEqual([["65.92px", "40px"], ["32px", "19.04px"]])
     monitor.onDrop(over(widgetFolder, { kind: "board", boardId: "to" }))
     flush()
-    expect(moveWidget).toHaveBeenCalledWith({ liveWidgetId: "widget", boardId: "to" })
+    expect(moveWidget).toHaveBeenCalledWith({ liveWidgetId: "widget", targetBoardId: "to" })
     expect(deleteWidget).not.toHaveBeenCalled()
     expect(root.contains(widgetFolder)).toBe(false)
     monitor.onDragStart(widget)

@@ -38,7 +38,7 @@ type feedLoadResponse struct {
 	FetchedAt      int64          `json:"fetchedAt"`
 	LoadedAt       int64          `json:"loadedAt"`
 	Params         Object         `json:"params"`
-	Result         feedLoadResult `json:"result"`
+	Content        feedLoadResult `json:"content"`
 }
 
 func (load Load) feedType() any {

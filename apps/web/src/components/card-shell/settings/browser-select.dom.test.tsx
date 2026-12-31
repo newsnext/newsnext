@@ -102,8 +102,8 @@ it.each(["card", "widget"] as const)("switches only the current %s and distingui
     await settle()
     expect(details.open).toBe(true)
     expect(mocks[kind]).toHaveBeenCalledWith(kind === "card"
-      ? { cardId: "card", patch: {}, browserConnectionId: "work" }
-      : { liveWidgetId: "widget", patch: {}, browserConnectionId: null })
+      ? { cardId: "card", browserConnectionId: "work" }
+      : { liveWidgetId: "widget", browserConnectionId: null })
   } finally {
     dispose()
     root.remove()

@@ -32,7 +32,7 @@ func TestApplicationMutations(t *testing.T) {
 	for index, fixture := range suite.Fixtures {
 		t.Run(fmt.Sprintf("%s/%d", fixture.Name, index), func(t *testing.T) {
 			data := clone(suite.Initial)
-			err := validate(fixture.Name+".input", fixture.Input)
+			err := validate("rpc."+fixture.Name, fixture.Input)
 			if err == nil {
 				_, err = mutateData(&data, fixture.Name, fixture.Input, nil)
 			}
@@ -56,7 +56,7 @@ func TestApplicationMutations(t *testing.T) {
 }
 
 func TestPlacementIntentsMergeAgainstCurrentBoard(t *testing.T) {
-	for _, layer := range []struct{ action, key string }{{"nowLayer.moveCard", "cardId"}, {"nextLayer.moveWidget", "liveWidgetId"}} {
+	for _, layer := range []struct{ action, key string }{{"liveCard.reorder", "cardId"}, {"liveWidget.reorder", "liveWidgetId"}} {
 		t.Run(layer.action, func(t *testing.T) {
 			data := newApplicationData("One")
 			boardID := data.BoardOrder[0]
@@ -128,7 +128,7 @@ func TestBoardItemPlacement(t *testing.T) {
 				t.Helper()
 				input := Object{item.key: "shared"}
 				if boardID != "" {
-					input["boardId"] = boardID
+					input["targetBoardId"] = boardID
 				}
 				before := canonical(data)
 				_, err := mutateData(&data, item.action+"."+action, input, nil)

@@ -15,11 +15,28 @@ import (
 	"time"
 )
 
+func TestPluginNamespaceIsolation(t *testing.T) {
+	app := browserTestApp(t)
+	for _, id := range []string{"list", "has", "execute"} {
+		if err := writePrivateBytes(filepath.Join(app.Config.Plugins, id, "index.js"), []byte(`export default {setup(ctx){ctx.registerActions({ping:()=>"pong"})}}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.refreshPlugins(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	result, err := app.Call(t.Context(), "javascript.eval", Object{"script": `const ids = await client.help({ path: "plugins" })
+ return await Promise.all(ids.map(id => client.plugins[id.split(".")[1]].ping()))`})
+	if err != nil || strings.TrimSpace(text(object(result)["stdout"])) != `["pong","pong","pong"]` {
+		t.Fatal(result, err)
+	}
+}
+
 func TestPluginEntryExtensions(t *testing.T) {
 	app := browserTestApp(t)
 	for _, name := range []string{"index.mjs", "index.mts", "index.js", "index.ts"} {
 		path := filepath.Join(app.Config.Plugins, "sample", name)
-		if err := writePrivateBytes(path, []byte(`export default {setup(ctx){ctx.registerAction("read",()=>1)}}`)); err != nil {
+		if err := writePrivateBytes(path, []byte(`export default {setup(ctx){ctx.registerActions({read:()=>1})}}`)); err != nil {
 			t.Fatal(err)
 		}
 		p, err := app.discoverPlugin(t.Context(), "sample", nil)
@@ -56,7 +73,7 @@ func TestPluginActionRegistration(t *testing.T) {
 		}
 	}
 	call := func(name string, input Object) (any, error) {
-		return app.Call(ctx, "actions.execute", Object{"name": name, "input": input})
+		return app.Call(ctx, "plugins."+name, input)
 	}
 	write("tools/label.ts", `export const label = "first"`)
 	write("tools/probe.ts", `import * as sdk from "@newsnext/sdk"
@@ -75,31 +92,31 @@ func TestPluginActionRegistration(t *testing.T) {
  })
  export default definePlugin({
   setup(ctx) {
-    ctx.registerActions({echo, wrong: defineAction({params:Type.Object({}),result:Type.String(),run:()=>42})})
-    ctx.registerAction("probe",probe)
+    ctx.registerActions({echo, probe, wrong: defineAction({params:Type.Object({}),result:Type.String(),run:()=>42})})
   }
  })`)
-	for _, id := range []string{"board", "list", "has", "execute", "__proto__", "then"} {
-		write(id+"/index.js", `export default {setup(ctx){ctx.registerAction("blocked",()=>1)}}`)
+	for _, id := range []string{"board", "__proto__", "then"} {
+		write(id+"/index.js", `export default {setup(ctx){ctx.registerActions({blocked:()=>1})}}`)
 	}
-	write("duplicates/index.js", `export default {setup(ctx){ctx.registerAction("echo",()=>1);ctx.registerActions({echo:()=>2})}}`)
-	write("broken/index.js", `export default {setup(ctx){ctx.registerAction("echo",()=>1);throw Error("setup failed")}}`)
-	write("remote/index.js", `export default {setup(ctx){ctx.registerAction("echo",()=>1,{inputSchema:{$ref:"file:///nonexistent"}})}}`)
+	write("duplicates/index.js", `export default {setup(ctx){ctx.registerActions({echo:()=>1});ctx.registerActions({echo:()=>2})}}`)
+	write("broken/index.js", `export default {setup(ctx){ctx.registerActions({echo:()=>1});throw Error("setup failed")}}`)
+	write("remote/index.js", `import {defineAction} from "@newsnext/sdk";export default {setup(ctx){ctx.registerActions({echo:defineAction({params:{$ref:"file:///nonexistent"},result:{},run:()=>1})})}}`)
 	reload()
-	listed, err := app.Call(ctx, "actions.list", Object{"prefix": "tools."})
+	listed, err := app.Call(ctx, "help", Object{"path": "plugins.tools"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	actions := listed.([]ActionDescriptor)
-	if len(app.plugins.actions()) != 3 || len(actions) != 3 || actions[0].PluginID != "tools" || actions[0].Name != "tools.echo" || actions[0].Description != "Echo text" {
-		t.Fatal(listed, app.plugins.actions())
+	actions := listed.([]Object)
+	if len(app.plugins.current.Load().byName) != 3 || len(actions) != 3 || actions[0]["name"] != "plugins.tools.echo" || actions[0]["description"] != "Echo text" {
+		t.Fatal(listed)
 	}
 	for name, want := range map[string]string{
 		"broken.echo":     `Plugin "broken" failed to load`,
+		"remote.echo":     `Plugin "remote" failed to load`,
 		"duplicates.echo": `Plugin "duplicates" failed to load`,
 		"absent.echo":     `Plugin "absent" is not installed`,
 		"tools.typo":      `Plugin "tools" has no Action "typo"`,
-		"board.typo":      `Unknown Action 'board.typo'`,
+		"board.typo":      `Plugin "board" failed to load`,
 	} {
 		if _, err := call(name, Object{}); err == nil || errorValue(err).Code != "ACTION_NOT_AVAILABLE" || !strings.Contains(err.Error(), want) {
 			t.Fatal(name, err)
@@ -121,32 +138,32 @@ func TestPluginActionRegistration(t *testing.T) {
 	if result, err := call("tools.probe", Object{}); err != nil || result != "undefined,undefined,undefined,undefined" {
 		t.Fatal(err)
 	}
-	if _, err := app.Action(ctx, "tools.echo", Object{"text": "ok"}); err == nil {
+	if _, err := app.webCall(ctx, "plugins.tools.echo", Object{"text": "ok"}, ""); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal("native application selected a plugin")
 	}
-	if _, err := app.widgetCall(ctx, Object{"version": 1, "method": "actions.execute", "name": "tools.echo", "input": Object{"text": "hi"}}); err == nil || errorValue(err).Code != "FORBIDDEN" {
+	if _, err := app.widgetCall(ctx, Object{"version": 1, "method": "plugins.tools.echo", "input": Object{"text": "hi"}}); err == nil || errorValue(err).Code != "FORBIDDEN" {
 		t.Fatal(err)
 	}
-	list, err := app.widgetCall(ctx, Object{"version": 1, "method": "actions.list", "prefix": "tools."})
-	if err != nil || len(list.([]any)[0].([]ActionDescriptor)) != 0 {
+	list, err := app.widgetCall(ctx, Object{"version": 1, "method": "help", "path": "plugins.tools"})
+	if err != nil || list.([]any)[0] != nil {
 		t.Fatal(list, err)
 	}
 	eval, err := app.Call(ctx, "javascript.eval", Object{"script": `
- if (!await client.actions.has("tools.echo") || await client.actions.has("tools.typo") || !await client.actions.has("board.list")) throw Error("discovery failed")
- const {tools} = client.actions
+ if (!await client.help({ path: "plugins.tools.echo" }) || await client.help({ path: "plugins.tools.typo" }) || !await client.help({ path: "board.list" })) throw Error("discovery failed")
+ const {tools} = client.plugins
  if (await tools.probe()!=="undefined,undefined,undefined,undefined") throw Error("Plugin inherited the host")
  if (await tools.echo({text:"first"}) !== "first:first:1") throw Error("stale state")
  for (const run of [()=>tools.echo({text:false}),()=>tools.wrong()]) {
    try {await run(); throw Error("expected schema rejection")}catch(error){if(!error.code)throw error}
  }
- return await client.actions.execute("tools.echo",{text:"eval"})`})
+ return await client.plugins.tools.echo({text:"eval"})`})
 	if err != nil || !strings.Contains(text(object(eval)["stdout"]), "first:eval:2") {
 		t.Fatal(eval, err)
 	}
 	dir := filepath.Join(app.Config.Widgets, "example")
 	for file, body := range map[string]string{
 		"widget.json": `{"title":"Example","loader":{"type":"custom","load":"./data.js#load"}}`,
-		"data.js":     `export async function load(_, {client}){if (!await client.actions.has("tools.echo")) throw Error("no tools");await client.actions.tools.echo({text:"one"});return client.actions.tools.echo({text:"widget"})}`,
+		"data.js":     `export async function load(_, {client}){if (!await client.help({ path: "plugins.tools.echo" })) throw Error("no tools");await client.plugins.tools.echo({text:"one"});return client.plugins.tools.echo({text:"widget"})}`,
 	} {
 		if err := writePrivateBytes(filepath.Join(dir, file), []byte(body)); err != nil {
 			t.Fatal(err)
@@ -196,7 +213,7 @@ func TestPluginActionDependencies(t *testing.T) {
 	}
 	entry := filepath.Join(dir, "sample", "index.js")
 	extra := filepath.Join(dir, "sample", "extra.js")
-	write(entry, `export default {setup(ctx){ctx.registerAction("read",async ({path})=>(await import(path)).default)}}`)
+	write(entry, `export default {setup(ctx){ctx.registerActions({read:async ({path})=>(await import(path)).default})}}`)
 	write(extra, "export default 1")
 	write(filepath.Join(dir, "sample", "node_modules", "fixture", "index.js"), "export default 2")
 	if err := app.refreshPlugins(ctx); err != nil {
@@ -208,7 +225,7 @@ func TestPluginActionDependencies(t *testing.T) {
 	}
 	write(filepath.Join(app.Config.Widgets, "caller", "widget.json"), `{"title":"Caller","loader":{"type":"custom","load":"./data.js#load"}}`)
 	write(filepath.Join(app.Config.Widgets, "caller", "data.js"), `export function load(_, {client}) {
-  return client.actions.sample.read({path:"./node_modules/fixture/index.js"})
+  return client.plugins.sample.read({path:"./node_modules/fixture/index.js"})
 }`)
 	if _, err := app.widgets.execute(ctx, widgetDataRequest{widgetID: "caller"}); err == nil || !strings.Contains(err.Error(), "node_modules") {
 		t.Fatal("a Plugin in the caller VM must reject node_modules", err)
@@ -232,7 +249,7 @@ func TestPluginActionDependencies(t *testing.T) {
 	}
 	loaded := map[string]string{}
 	widgetCtx := context.WithValue(ctx, widgetFeedsKey{}, &widgetFeeds{dependencies: loaded})
-	out, err := app.Call(widgetCtx, "javascript.eval", Object{"script": `return await client.actions.sample.read({path:"./extra.js"})`})
+	out, err := app.Call(widgetCtx, "javascript.eval", Object{"script": `return await client.plugins.sample.read({path:"./extra.js"})`})
 	if err != nil || loaded[entry] != fileHash(entry) || loaded[extra] != fileHash(extra) {
 		t.Fatal("missing Widget dependency", loaded, out, err)
 	}
@@ -252,28 +269,30 @@ func TestPluginActionJSONSnapshots(t *testing.T) {
 	app := browserTestApp(t)
 	ctx := t.Context()
 	if err := writePrivateBytes(filepath.Join(app.Config.Plugins, "sample", "index.js"), []byte(`
+ import {defineAction,Type} from "@newsnext/sdk/plugin"
  export default {setup(ctx){
    let saved, writes=0
-   ctx.registerAction("edit", input => {
-     input.items.push("二")
-     saved = input
-     return {toJSON(){writes++;return saved}}
-   }, {
-     inputSchema:{type:"object",properties:{items:{type:"array",items:{type:"string"},maxItems:1}}},
-     outputSchema:{type:"object",properties:{items:{type:"array",items:{type:"string"},minItems:2}}}
+   const edit=defineAction({
+     params:Type.Object({items:Type.Array(Type.String(),{maxItems:1})}),
+     result:Type.Object({items:Type.Array(Type.String(),{minItems:2})}),
+     run(input) {
+       input.items.push("二")
+       saved = input
+       return {toJSON(){writes++;return saved}}
+     }
    })
-   ctx.registerActions({saved:()=>[saved.items,writes],empty:()=>undefined,bad:()=>()=>{}})
+   ctx.registerActions({edit,saved:()=>[saved.items,writes],empty:()=>undefined,bad:()=>()=>{}})
  }}`)); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.refreshPlugins(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.Call(ctx, "actions.execute", Object{"name": "sample.edit", "input": Object{"items": []string{"one"}}}); err != nil {
+	if _, err := app.Call(ctx, "plugins.sample.edit", Object{"items": []string{"one"}}); err != nil {
 		t.Fatal(err)
 	}
 	out, err := app.Call(ctx, "javascript.eval", Object{"script": `
- const {sample}=client.actions
+ const {sample}=client.plugins
  let reads=0
  const items=["一"]
  const result=await sample.edit({toJSON(){reads++;return {z:1,items,a:1.5,omitted:undefined}}})
@@ -326,7 +345,7 @@ func TestPluginConcurrentCallers(t *testing.T) {
 		workers.Go(func() {
 			_, err := app.engine.Run(ctx, "evaluate", Object{"script": `
  await client.status()
- const {sample}=client.actions
+ const {sample}=client.plugins
  if (await sample.ping()!==1 || await sample.ping()!==2) throw Error("unexpected Plugin state")`}, "", host)
 			if err != nil {
 				t.Error(err)
@@ -334,7 +353,7 @@ func TestPluginConcurrentCallers(t *testing.T) {
 		})
 	}
 	workers.Wait()
-	result, err := app.Call(ctx, "actions.execute", Object{"name": "sample.ping", "input": Object{}})
+	result, err := app.Call(ctx, "plugins.sample.ping", Object{})
 	if err != nil || number(result) != 1 {
 		t.Fatal("unexpected shared Plugin state", result, err)
 	}
@@ -353,7 +372,9 @@ func TestPluginRecoversAfterBlockedHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := func(name string) (any, error) {
-		return app.Call(t.Context(), "actions.execute", Object{"name": "sample." + name, "input": Object{}, "timeoutMs": 100})
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		return app.Call(ctx, "plugins.sample."+name, Object{})
 	}
 
 	if result, err := call("ping"); err != nil || number(result) != 1 {
@@ -362,7 +383,7 @@ func TestPluginRecoversAfterBlockedHandler(t *testing.T) {
 	if _, err := call("hang"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(err)
 	}
-	if _, err := app.Call(t.Context(), "javascript.eval", Object{"script": `return await client.actions.sample.hang({},{timeoutMs:50})`}); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := app.Call(t.Context(), "javascript.eval", Object{"script": `return await client.plugins.sample.hang({},{timeoutMs:50})`}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("unresponsive inline plugin", err)
 	}
 	if result, err := call("ping"); err != nil || number(result) != 1 {
@@ -384,7 +405,7 @@ func TestPluginNetwork(t *testing.T) {
  import {definePlugin} from "@newsnext/sdk"
  export default definePlugin({network:[{host:"example.org",path:"/test"}],setup(ctx){
   if (globalThis.fetch || ctx.fetch || ctx.client) throw new Error("discovery has I/O")
-  ctx.registerAction("get",async ({url},{fetch,signal})=>(await fetch(url,{signal,retry:0})).text())
+  ctx.registerActions({get:async ({url},{fetch,signal})=>(await fetch(url,{signal,retry:0})).text()})
  }})`)); err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +413,7 @@ func TestPluginNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	get := func(path string) (any, error) {
-		return app.Call(t.Context(), "actions.execute", Object{"name": "demo.get", "input": Object{"url": "https://example.org/" + path}})
+		return app.Call(t.Context(), "plugins.demo.get", Object{"url": "https://example.org/" + path})
 	}
 	if _, err := get("denied"); err == nil || !strings.Contains(err.Error(), "network rule") {
 		t.Fatal(err)
@@ -429,7 +450,7 @@ func BenchmarkPluginAction(b *testing.B) {
 		b.Run(tc.name, func(b *testing.B) {
 			input := Object{"script": fmt.Sprintf(`
  const x="中".repeat(%d)
- for(let i=0;i<%d;i++) if(await client.actions.sample.echo({x})!==x) throw Error("bad echo")
+ for(let i=0;i<%d;i++) if(await client.plugins.sample.echo({x})!==x) throw Error("bad echo")
  return true`, tc.size, tc.calls)}
 			b.ReportAllocs()
 			for b.Loop() {

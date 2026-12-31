@@ -9,11 +9,11 @@ type Connection struct {
 }
 
 // ProtocolVersion changes only when the desktop/server contract becomes incompatible.
-const ProtocolVersion = 3
+const ProtocolVersion = 4
 
 // CLIProtocolVersion changes when a local CLI business request or response
 // becomes incompatible.
-const CLIProtocolVersion = 9
+const CLIProtocolVersion = 10
 
 // These lifecycle calls and the Info fields used for ownership checks remain
 // compatible across application protocol versions.

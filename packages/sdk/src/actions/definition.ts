@@ -3,15 +3,6 @@ import type { SchemaValue } from "../schemas/common"
 
 type ActionKind = "mutation" | "query" | "command"
 
-export interface ActionDescriptor {
-  pluginId?: string
-  name: string
-  description: string
-  inputSchema: TSchema
-  outputSchema: TSchema
-  kind: ActionKind
-}
-
 interface ActionContract<
   Name extends string = string,
   Params extends TSchema = TSchema,

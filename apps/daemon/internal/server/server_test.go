@@ -21,7 +21,7 @@ func TestContracts(t *testing.T) {
 	if err := initializeContracts(); err != nil {
 		t.Fatal(err)
 	}
-	if err := validate("board.create.input", Object{"name": "Test", "typo": true}); err == nil {
+	if err := validate("rpc.board.create", Object{"name": "Test", "typo": true}); err == nil {
 		t.Fatal("Unknown input field accepted")
 	}
 }
@@ -53,10 +53,10 @@ func TestSharedActionContracts(t *testing.T) {
 		}
 	}
 	for _, pair := range [][2]string{
-		{"rpc.app.state", "board.list.input"},
-		{"board.get.input", "board.listLiveCards.input"},
-		{"liveCard.get.input", "liveCard.load.input"},
-		{"liveWidget.get.input", "liveWidget.readSnapshot.input"},
+		{"rpc.app.state", "rpc.board.list"},
+		{"rpc.liveCard.list", "rpc.liveWidget.list"},
+		{"rpc.liveCard.get", "rpc.liveCard.load"},
+		{"rpc.liveWidget.get", "rpc.liveWidget.readSnapshot"},
 		{"rpc.app.selectBrowser", "rpc.app.removeBrowserConnection"},
 	} {
 		if schemas[pair[0]] == nil || schemas[pair[0]] != schemas[pair[1]] {
@@ -246,7 +246,7 @@ func TestNativeServer(t *testing.T) {
 	if number(object(status)["sourceCount"]) != 1 {
 		t.Fatalf("Source not discovered: %s; logs: %s", raw(status), raw(service.logs.list(50)))
 	}
-	boards, err := service.Action(ctx, "board.list", Object{})
+	boards, err := service.dispatch(ctx, "board.list", Object{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,14 +254,14 @@ func TestNativeServer(t *testing.T) {
 	if boardID == "" {
 		boardID = text(object(array(boards)[0])["boardId"])
 	}
-	created, err := service.Action(ctx, "liveCard.create", Object{"boardId": boardID, "feedId": "local:feed", "patch": Object{"params": Object{"page": "02"}}})
+	created, err := service.dispatch(ctx, "liveCard.create", Object{"boardId": boardID, "feedId": "local:feed", "params": Object{"page": "02"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cardID := text(object(created)["cardId"])
+	cardID := text(object(created)["id"])
 	read := func(name string) *liveCardReadResult {
 		t.Helper()
-		value, err := service.Action(ctx, name, Object{"cardId": cardID})
+		value, err := service.dispatch(ctx, name, Object{"cardId": cardID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,7 +281,7 @@ func TestNativeServer(t *testing.T) {
 	if loaded.InputKey != canonical([]any{Object{"feedId": "local:feed", "params": Object{"page": "02"}}}) {
 		t.Fatalf("Load result did not identify the stored request: %s", raw(loaded))
 	}
-	if _, err := service.Action(ctx, "liveCard.configure", Object{"cardId": cardID, "patch": Object{"params": Object{"page": "2"}}}); err != nil {
+	if _, err := service.dispatch(ctx, "liveCard.configure", Object{"cardId": cardID, "params": Object{"page": "2"}}); err != nil {
 		t.Fatal(err)
 	}
 	saved := read("liveCard.readSnapshot")
@@ -291,7 +291,7 @@ func TestNativeServer(t *testing.T) {
 	if saved.Content == nil || number(saved.Content.Params["page"]) != 2 || feedText(saved.Metadata["title"]) != "Page 2" {
 		t.Fatalf("Equivalent raw params did not retain the normalized snapshot: %s", raw(saved))
 	}
-	output, err := service.Call(ctx, "javascript.eval", Object{"script": "return (await client.actions.board.list()).length"})
+	output, err := service.Call(ctx, "javascript.eval", Object{"script": "return (await client.board.list()).length"})
 	if err != nil {
 		t.Fatal(err)
 	}

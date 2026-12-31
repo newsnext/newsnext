@@ -23,8 +23,7 @@ export default definePlugin({
 })
 ```
 
-The key `count` registers `words.count`. Use `ctx.registerAction("count", count)`
-for a single explicit name. Plain functions accept an object and return a JSON
+The key `count` registers `client.plugins.words.count`. Plain functions accept an object and return a JSON
 value or a promise for one.
 
 ## Add validation
@@ -48,19 +47,18 @@ const count = defineAction({
 The daemon checks `params` and `result` at the Action boundary. Keep schemas
 self-contained. Inside another handler call `count({ text }, ctx)` directly.
 This uses the same VM and context and skips a second SDK request and validation.
-For existing JSON Schema contracts, `registerAction` also accepts a third
-argument with `description`, `inputSchema` and `outputSchema`.
 
 ## Call
 
 ```js
-const { words } = client.actions
+const { words } = client.plugins
 return await words.count({ text: "Hello world" })
 ```
 
-For a dynamic name, call `client.actions.execute("words.count", { text: "Hello world" })`.
-Only check `await client.actions.has("words.count")` when the operation is optional.
-Use `await client.actions.list({ prefix: "words." })` for descriptions and schemas.
+Call `client.plugins[id][method](input)` for dynamic names. Discover Plugins
+with `client.help({ path: "plugins" })` and list their methods with `client.help({ path: "plugins.words" })`.
+For an optional dependency, check `await client.help({ path: "plugins.words.count" })`.
+Use `client.help({ path: "plugins.words.count", schema: true })` to inspect its schemas.
 Method properties are created on demand even when the Plugin is missing.
 
 In TypeScript, use the same object for registration and client types. Include the
@@ -84,8 +82,7 @@ Plugin Actions. Source loaders and HTML frames cannot.
 
 Use exactly one entry, `index.js` or `index.ts`. Follow the
 [script import rules](sdk.md#script-imports) for setup and all Actions.
-Choose a namespace outside the
-built-in domains and avoid `list`, `has`, `execute`, `then` and prototype names.
+Choose a namespace outside the built-in domains and avoid `then` and prototype names.
 Declare 1–64 unique Action names using letters, digits and underscores,
 starting with a letter or underscore. Failed registration excludes the entire
 Plugin. Check the server log for diagnostics.

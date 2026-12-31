@@ -186,15 +186,15 @@ export function useCardDragFeature(onNotify: (notification: HeaderNotification) 
       const others = boards.filter(board => board.id !== target.boardId)
       setRowHeight(folderRowHeight)
       if (target.kind === "card") {
-        const incoming = source?.nowLayer.liveCards.find(card => card.cardId === target.id)?.source.color
+        const incoming = source?.nowLayer.liveCards.find(card => card.id === target.id)?.source.color
         setDrag({ target, incoming: incoming ?? "slate", folders: others.map(liveCardFolder) })
       } else {
         const appearances = readWidgetAppearanceSnapshots()
         const widgetThumbnail = (item: LiveWidget | undefined, boardColor: Board["color"] = "slate") => ({
-          color: item?.patch?.metadata?.color ?? (item && appearances[item.widgetId]?.color) ?? boardColor,
+          color: item?.metadata?.color ?? (item && appearances[item.widgetId]?.color) ?? boardColor,
           layout: item?.layout ?? { width: 2, height: 2 },
         })
-        const widget = source?.nextLayer.liveWidgets.find(item => item.liveWidgetId === target.id)
+        const widget = source?.nextLayer.liveWidgets.find(item => item.id === target.id)
         const incoming = widgetThumbnail(widget, source?.color)
         const folders = others.map(({ id, name, color, nextLayer }) => ({
           id,

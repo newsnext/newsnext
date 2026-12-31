@@ -104,7 +104,7 @@ func TestProxyAddressValidation(t *testing.T) {
 }
 
 func TestNetworkResetLogOmitsRequestURL(t *testing.T) {
-	s := &Server{logs: &logger{level: "info"}}
+	s := &Server{logs: &logger{}}
 	op := &net.OpError{Op: "read", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1080}, Err: syscall.ECONNRESET}
 	s.logConnectionReset(&url.Error{Op: "Get", URL: "https://example.org/?token=secret", Err: op})
 	entries := s.logs.list(10)

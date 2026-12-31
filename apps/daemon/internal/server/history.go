@@ -16,6 +16,7 @@ import (
 )
 
 type Dataset struct {
+	CardIDs          []string        `json:"cardIds,omitempty"`
 	ID               string          `json:"id"`
 	HistoryScopeID   string          `json:"historyScopeId"`
 	FeedID           string          `json:"feedId"`
@@ -44,6 +45,43 @@ func (d *Database) dataset(ctx context.Context, id string) (*Dataset, error) {
 }
 func completeness() Object { return Object{"complete": true, "warnings": []string{}} }
 
+// A card can span Feed versions. Multiple cards can also share one stream.
+// Resolve bindings and saved parameters once per page, before applying the limit.
+func (s *Server) datasetCards(ctx context.Context, ids []string) (map[string][]string, error) {
+	if len(ids) == 0 {
+		return map[string][]string{}, nil
+	}
+	selected := s.workspace.readSummaryCards(ids)
+	cards := make([]scopedCard, len(ids))
+	for i, id := range ids {
+		card, ok := selected[id]
+		if !ok {
+			return nil, invalid("Unknown LiveCard scope")
+		}
+		cards[i] = scopedCard{id, card}
+	}
+	reader := s.database.history
+	datasets, err := readHistoryDatasets(ctx, reader, cards...)
+	if err != nil || len(datasets) == 0 {
+		return nil, err
+	}
+	keys, err := resolveCardKeys(ctx, reader, datasets, cards, true)
+	if err != nil {
+		return nil, err
+	}
+	matched := map[string][]string{}
+	for i, key := range keys {
+		matched[key] = append(matched[key], cards[i].ID)
+	}
+	owners := map[string][]string{}
+	for _, dataset := range datasets {
+		if group := matched[dataset.logicalKey()]; len(group) > 0 {
+			owners[dataset.id] = group
+		}
+	}
+	return owners, nil
+}
+
 func (s *Server) queryHistory(ctx context.Context, input Object) (Object, error) {
 	d := s.database
 	limit := 50
@@ -69,6 +107,30 @@ func (s *Server) queryHistory(ctx context.Context, input Object) (Object, error)
 	switch input["type"] {
 	case "datasets":
 		conditions, args := []string{}, []any{}
+		var owners map[string][]string
+		if ids, ok := input["cardIds"]; ok {
+			var err error
+			owners, err = s.datasetCards(ctx, stringArray(ids))
+			if err != nil {
+				return nil, err
+			}
+			if len(owners) == 0 {
+				return Object{"datasets": []Dataset{}, "hasMore": false}, nil
+			}
+			conditions = append(conditions, "id IN (SELECT key FROM json_each(?))")
+			args = append(args, string(raw(owners)))
+		}
+		if input["from"] != nil || input["to"] != nil {
+			start, end := int64(0), int64(1<<53-1)
+			if input["from"] != nil {
+				start = int64(number(input["from"]))
+			}
+			if input["to"] != nil {
+				end = int64(number(input["to"]))
+			}
+			conditions = append(conditions, "EXISTS (SELECT 1 FROM history_observations WHERE dataset_id=history_datasets.dataset_key AND observed_at BETWEEN ? AND ?)")
+			args = append(args, start, end)
+		}
 		for _, pair := range [][2]string{{"historyScopeId", "worker_id"}, {"sourceId", "source_id"}, {"feedId", "feed_id"}, {"feedVersion", "feed_version"}} {
 			if value, ok := input[pair[0]]; ok {
 				conditions = append(conditions, pair[1]+"=?")
@@ -102,6 +164,7 @@ func (s *Server) queryHistory(ctx context.Context, input Object) (Object, error)
 			if err != nil {
 				return nil, err
 			}
+			item.CardIDs = owners[item.ID]
 			datasets = append(datasets, item)
 		}
 		if err := rows.Err(); err != nil {

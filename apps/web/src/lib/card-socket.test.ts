@@ -86,17 +86,17 @@ it("serves independent reads out of order, reuses only matching items and keeps 
   const slow = actions.liveCard.load({ cardId: "first" })
   const cached = actions.liveCard.readSnapshot({ cardId: "second" })
   const itemsHash = "a".repeat(64)
-  socket.receive({ id: socket.call(2).id, itemsHash, result: { cardId: "second", content: { kind: "list", items: [{ position: 1, value: { title: ["缓存"], url: "https://example.com" } }] } } })
+  socket.receive({ id: socket.call(2).id, itemsHash, result: { id: "second", content: { kind: "list", items: [{ position: 1, value: { title: ["缓存"], url: "https://example.com" } }] } } })
   const previousItems = (await cached).content!.items
   const refresh = actions.liveCard.load({ cardId: "second" }, { previousItems })
   expect(socket.call(3)).toMatchObject({ knownItems: itemsHash })
-  socket.receive({ id: socket.call(3).id, itemsHash, result: { cardId: "second", content: { kind: "ranking", fetchedAt: 123 } } })
+  socket.receive({ id: socket.call(3).id, itemsHash, result: { id: "second", content: { kind: "ranking", fetchedAt: 123 } } })
   const updated = await refresh
   expect(updated.content?.items).toBe(previousItems)
   expect(updated.content?.kind).toBe("ranking")
   expect(updated.content?.fetchedAt).toBe(123)
   const changed = actions.liveCard.load({ cardId: "second" }, { previousItems })
-  socket.receive({ id: socket.call(4).id, itemsHash: "b".repeat(64), result: { cardId: "second", content: {} } })
+  socket.receive({ id: socket.call(4).id, itemsHash: "b".repeat(64), result: { id: "second", content: {} } })
   await expect(changed).rejects.toThrow("Missing LiveCard items")
   socket.receive({ id: socket.call(1).id, error: { message: "Login required", code: "AUTH", loginUrl: "https://example.com" } })
   await expect(slow).rejects.toMatchObject({ code: "AUTH", loginUrl: "https://example.com" })
@@ -105,48 +105,46 @@ it("serves independent reads out of order, reuses only matching items and keeps 
   expect(http).toHaveBeenCalledOnce()
 })
 
-it("routes direct app.action reads and the Actions client through the same socket", async () => {
+it("routes direct RPC reads and the Actions client through the same socket", async () => {
   const socket = openSocket()
   const input = { cardId: "one" }
   const batch = { cardIds: ["one", "two"] }
-  const snapshot = daemonCall("app.action", { name: "liveCard.readSnapshot", input })
-  const load = daemonCall("app.action", { name: "liveCard.load", input })
-  const summaries = daemonCall("app.action", { name: "liveCard.readSummaries", input: batch })
+  const snapshot = daemonCall("liveCard.readSnapshot", input)
+  const load = daemonCall("liveCard.load", input)
+  const summaries = daemonCall("liveCard.readSummaries", batch)
   const sdk = actions.liveCard.readSnapshot({ cardId: "two" })
   expect(socket.sent).toMatchObject([
-    { type: "call", method: "app.action", params: { name: "liveCard.readSnapshot", input } },
-    { type: "call", method: "app.action", params: { name: "liveCard.load", input } },
-    { type: "call", method: "app.action", params: { name: "liveCard.readSummaries", input: batch } },
-    { type: "call", method: "app.action", params: { name: "liveCard.readSnapshot", input: { cardId: "two" } } },
+    { type: "call", method: "liveCard.readSnapshot", params: input },
+    { type: "call", method: "liveCard.load", params: input },
+    { type: "call", method: "liveCard.readSummaries", params: batch },
+    { type: "call", method: "liveCard.readSnapshot", params: { cardId: "two" } },
   ])
-  const results = [{ ...input, content: null }, { ...input, content: { items: [] } }, [input], { cardId: "two", content: null }]
+  const results = [{ id: input.cardId, content: null }, { id: input.cardId, content: { items: [] } }, [{ id: input.cardId }], { id: "two", content: null }]
   for (let i = results.length - 1; i >= 0; i--)
     socket.receive({ id: socket.call(i).id, result: results[i] })
   expect(await Promise.all([snapshot, load, summaries, sdk])).toEqual<typeof results>(results)
   expect(http).not.toHaveBeenCalled()
 })
 
-it("keeps actions.execute, other queries and mutations on HTTP even with a matching card ID", async () => {
+it("keeps other queries and mutations on HTTP even with a matching card ID", async () => {
   const socket = openSocket()
   const input = { cardId: "one" }
-  await daemonCall("actions.execute", { name: "liveCard.load", input })
   await actions.liveCard.get(input)
-  await actions.liveCard.resetMetadata(input)
+  await actions.liveCard.configure({ ...input, metadata: null })
   expect(socket.sent).toEqual([])
   expect(http.mock.calls.map(([, init]) => JSON.parse(String(init.body)))).toEqual([
-    { method: "actions.execute", params: { name: "liveCard.load", input } },
-    { method: "app.action", params: { name: "liveCard.get", input } },
-    { method: "app.action", params: { name: "liveCard.resetMetadata", input } },
+    { method: "liveCard.get", params: input },
+    { method: "liveCard.configure", params: { ...input, metadata: null } },
   ])
 })
 
 it("preserves daemon error details across transports and keeps item reuse out of HTTP bodies", async () => {
   const socket = openSocket()
   const input = { cardId: "one" }
-  const params = { name: "liveCard.load", input }
+  const params = input
   const snapshot = actions.liveCard.readSnapshot(input)
   const itemsHash = "a".repeat(64)
-  socket.receive({ id: socket.call(0).id, itemsHash, result: { ...input, content: { kind: "list", items: [{ position: 1, value: { title: ["Cached"], url: "https://example.com" } }] } } })
+  socket.receive({ id: socket.call(0).id, itemsHash, result: { id: input.cardId, content: { kind: "list", items: [{ position: 1, value: { title: ["Cached"], url: "https://example.com" } }] } } })
   const options = { signal: new AbortController().signal, previousItems: (await snapshot).content!.items }
   const error = {
     code: "AUTH",
@@ -161,8 +159,8 @@ it("preserves daemon error details across transports and keeps item reuse out of
       request: { method: "GET", url: "https://example.com/feed" },
     }],
   }
-  const pending = daemonCall("app.action", params, options)
-  expect(socket.call(1)).toMatchObject({ method: "app.action", params, knownItems: itemsHash })
+  const pending = daemonCall("liveCard.load", params, options)
+  expect(socket.call(1)).toMatchObject({ method: "liveCard.load", params, knownItems: itemsHash })
   socket.receive({ id: socket.call(1).id, error })
   await expect(pending).rejects.toMatchObject(error)
   expect(http).not.toHaveBeenCalled()
@@ -175,8 +173,8 @@ it("preserves daemon error details across transports and keeps item reuse out of
   expect(url).toBe("/api/rpc")
   expect(init.signal).toBe(options.signal)
   expect(JSON.parse(String(init.body))).toEqual({
-    method: "app.action",
-    params: { name: "liveCard.load", input: { cardId: "one" } },
+    method: "liveCard.load",
+    params: { cardId: "one" },
   })
 })
 
@@ -187,16 +185,16 @@ it("delivers read batches and summaries independently while another card is refr
   const feed = (feedId: string) => daemonCall<string[]>("app.readItems", { feedId, itemIds: ["same"] })
   const first = feed("first")
   const second = feed("second")
-  expect(socket.call(1)).toMatchObject({ method: "app.action", params: { name: "liveCard.readSummaries", input: { cardIds: ["one", "two"] } } })
+  expect(socket.call(1)).toMatchObject({ method: "liveCard.readSummaries", params: { cardIds: ["one", "two"] } })
   expect(socket.call(2)).toMatchObject({ method: "app.readItems", params: { feedId: "first", itemIds: ["same"] } })
   expect(socket.call(3)).toMatchObject({ method: "app.readItems", params: { feedId: "second", itemIds: ["same"] } })
   socket.receive({ id: socket.call(3).id, result: ["same"] })
   expect(await second).toEqual(["same"])
-  socket.receive({ id: socket.call(1).id, result: [{ cardId: "two" }] })
-  expect(await summaries).toEqual<{ cardId: string }[]>([{ cardId: "two" }])
+  socket.receive({ id: socket.call(1).id, result: [{ id: "two" }] })
+  expect(await summaries).toEqual<{ id: string }[]>([{ id: "two" }])
   socket.receive({ id: socket.call(2).id, result: [] })
   expect(await first).toEqual([])
-  socket.receive({ id: socket.call(0).id, result: { cardId: "one", content: null } })
+  socket.receive({ id: socket.call(0).id, result: { id: "one", content: null } })
   expect((await pending).content).toBeNull()
   expect(http).not.toHaveBeenCalled()
 })
@@ -204,8 +202,8 @@ it("delivers read batches and summaries independently while another card is refr
 it("distinguishes batch replies without scanning or copying their rows", () => {
   const ids = ["one", "two"]
   const read = socketRead("app.readItems", { feedId: "feed", itemIds: ids })!
-  const summaries = socketRead("app.action", { name: "liveCard.readSummaries", input: { cardIds: ids } })!
-  const rows = ids.map(cardId => ({ cardId, feed: null, inputKey: "", revision: 1, definitionStatus: "pending" as const }))
+  const summaries = socketRead("liveCard.readSummaries", { cardIds: ids })!
+  const rows = ids.map(id => ({ id, feed: null, inputKey: "", revision: 1, definitionStatus: "pending" as const }))
   for (const [call, result] of [[read, ids.slice()], [summaries, rows]] as const) {
     Object.defineProperty(result, 1, { get() {
       throw new Error("Unexpected batch scan")
@@ -217,7 +215,7 @@ it("distinguishes batch replies without scanning or copying their rows", () => {
 it("rejects a different card even when the request ID matches", async () => {
   const socket = openSocket()
   const pending = actions.liveCard.readSnapshot({ cardId: "one" })
-  socket.receive({ id: socket.call(0).id, result: { cardId: "other", content: null } })
+  socket.receive({ id: socket.call(0).id, result: { id: "other", content: null } })
   await expect(pending).rejects.toThrow("Mismatched LiveCard response")
 })
 
@@ -230,14 +228,14 @@ it("keeps invalid and oversized batches off the socket, and keeps serving other 
   const sparseIds: string[] = []
   sparseIds[1] = "two"
   await actions.liveCard.readSummaries({ cardIds: sparseIds })
-  await daemonCall("app.action", { name: "liveCard.load", input: { cardId: "one", extra: true } })
+  await daemonCall("liveCard.load", { cardId: "one", extra: true })
   expect(http).toHaveBeenCalledTimes(6)
   expect(http.mock.calls[2]?.[1].priority).toBe("low")
   const summaries = actions.liveCard.readSummaries({ cardIds: ["one"] })
   socket.receive({ id: socket.call(0).id, result: ["item"] })
   await expect(summaries).rejects.toThrow("Invalid LiveCard summaries")
   const read = daemonCall("app.readItems", { feedId: "feed", itemIds: ["item"] })
-  socket.receive({ id: socket.call(1).id, result: [{ cardId: "two" }] })
+  socket.receive({ id: socket.call(1).id, result: [{ id: "two" }] })
   await expect(read).rejects.toThrow("Invalid read status response")
   const latest = actions.liveCard.readSummaries({ cardIds: [] })
   socket.receive({ id: socket.call(2).id, result: [] })
@@ -269,9 +267,9 @@ it("cancels one request and drops late replies without interrupting other cards"
   await expect(first).rejects.toBe(controller.signal.reason)
   expect(socket.sent[2]).toEqual({ type: "cancel", id: socket.call(0).id })
   socket.receive({ id: socket.call(0).id, result: {} })
-  socket.receive({ id: socket.call(1).id, result: { cardId: "second", content: null } })
+  socket.receive({ id: socket.call(1).id, result: { id: "second", content: null } })
   expect((await second).content).toBeNull()
-  const cancelled = daemonCall("app.action", { name: "liveCard.load", input: { cardId: "third" } }, { signal: controller.signal })
+  const cancelled = daemonCall("liveCard.load", { cardId: "third" }, { signal: controller.signal })
   await expect(cancelled).rejects.toBe(controller.signal.reason)
   expect(socket.sent).toHaveLength(3)
   expect(http).not.toHaveBeenCalled()
@@ -289,8 +287,8 @@ it("counts cancelled calls until their workers acknowledge cancellation", async 
   expect(http).toHaveBeenCalledOnce()
   socket.receive({ id: socket.call(0).id, error: { message: "Cancelled", code: "ABORTED" } })
   const next = actions.liveCard.readSnapshot({ cardId: "next" })
-  socket.receive({ id: socket.call(socket.sent.length - 1).id, result: { cardId: "next", content: null } })
-  expect((await next).cardId).toBe("next")
+  socket.receive({ id: socket.call(socket.sent.length - 1).id, result: { id: "next", content: null } })
+  expect((await next).id).toBe("next")
   expect(http).toHaveBeenCalledOnce()
 })
 

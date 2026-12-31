@@ -175,7 +175,7 @@ func TestTimelineSelectionAndSourceOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		entries := page.Result.Items
+		entries := page.Content.Items
 		if object(entries[0].Value)["url"] != first || object(entries[49].Value)["url"] != last || (kind == "timeline" && entries[0].Position != 50) {
 			t.Fatalf("%s: incorrect preview order or position", kind)
 		}

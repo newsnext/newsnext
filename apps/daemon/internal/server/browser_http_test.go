@@ -443,14 +443,31 @@ func TestDeveloperFailureDiagnostics(t *testing.T) {
 	connectTestBrowser(t, app, "one", func(context.Context, string, Object) (any, error) {
 		return testHTTPResponse("https://example.test/feed", 200, []byte("invalid JSON")), nil
 	})
-	script := `try{await client.run({sourceId:'example',feedId:'feed',debug:true,source:{title:'Example',color:'blue',feeds:[{id:'feed',network:[{host:'example.test',transport:'extension.fetch'}],loader:{type:'json',url:'https://example.test/feed',items:'rows',fields:{title:'title',url:'url'}}}]}})}catch(error){return {code:error.code,diagnostics:error.diagnostics}}`
-	result, err := app.Call(context.Background(), "javascript.eval", Object{"script": script})
-	if err != nil {
+	source := Object{"title": "Example", "color": "blue", "feeds": []any{Object{
+		"id": "feed", "network": testNetwork("https://example.test", networkExtensionFetch),
+		"loader": Object{"type": "json", "url": "https://example.test/feed", "items": "rows", "fields": Object{"title": "title", "url": "url"}},
+	}}}
+	directory := t.TempDir()
+	widget := Object{"title": "Test", "network": testNetwork("https://example.test", networkExtensionFetch), "loader": Object{"type": "custom", "load": "./data.js#load"}}
+	if err := writePrivate(filepath.Join(directory, "widget.json"), widget); err != nil {
 		t.Fatal(err)
 	}
-	var value Object
-	if json.Unmarshal([]byte(text(object(result)["stdout"])), &value) != nil || len(array(value["diagnostics"])) != 1 {
-		t.Fatalf("Failure lost diagnostics: %s", raw(result))
+	if err := writePrivateBytes(filepath.Join(directory, "data.js"), []byte(`export function load(_, ctx){return ctx.fetch("https://example.test/feed", {retry:0}).json()}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []string{
+		"client.feed.debug({feedId:" + string(raw(writePreviewManifest(t, source)+":feed")) + "})",
+		"client.widget.debug({widgetId:" + string(raw(directory)) + "})",
+	} {
+		script := `try{await ` + call + `}catch(error){return {code:error.code,diagnostics:error.diagnostics}}`
+		result, err := app.Call(t.Context(), "javascript.eval", Object{"script": script})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var value Object
+		if json.Unmarshal([]byte(text(object(result)["stdout"])), &value) != nil || len(array(value["diagnostics"])) != 1 {
+			t.Fatalf("Failure lost diagnostics for %s: %s", call, raw(result))
+		}
 	}
 }
 

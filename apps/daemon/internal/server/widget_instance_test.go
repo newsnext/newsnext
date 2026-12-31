@@ -27,7 +27,7 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
  return [ctx.widgetId,ctx.liveWidgetId,ctx.params.cards,await ctx.storage.get("note")]
  }
  export async function abort(_,ctx){await ctx.storage.delete("note");throw new Error("abort")}
- export async function blocked(_,ctx){return ctx.client.actions.board.create({name:"forbidden"})}
+ export async function blocked(_,ctx){return ctx.client.board.create({name:"forbidden"})}
  `} {
 		if err := writePrivateBytes(filepath.Join(dir, file), []byte(body)); err != nil {
 			t.Fatal(err)
@@ -46,7 +46,7 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 		}
 		return object(value)
 	}
-	create := func() string { return text(mutate("liveWidget.create", Object{"widgetId": "example"})["liveWidgetId"]) }
+	create := func() string { return text(mutate("liveWidget.create", Object{"widgetId": "example"})["id"]) }
 	a, b := create(), create()
 	if current := app.workspace.Read().Data.LiveWidgets[a]; current.CreatedAt == 0 {
 		t.Fatal(current)
@@ -55,9 +55,6 @@ func TestWidgetInstanceActionsStorageAndIsolation(t *testing.T) {
 		if _, err := app.widgetCall(t.Context(), Object{"method": "instance.set", "widgetId": "example", "liveWidgetId": a, "key": key, "value": 1}); err == nil {
 			t.Fatal("invalid storage key", key)
 		}
-	}
-	if !emptyWidgetSearch(Object{"method": "history.search", "cardIds": []any{}}) || emptyWidgetSearch(Object{"method": "history.search"}) {
-		t.Fatal("empty selection must be distinct from global search")
 	}
 	call := func(instance, method, name string) (any, error) {
 		return app.widgetInstanceCall(t.Context(), Object{"widgetId": "example", "liveWidgetId": instance, "method": "instance." + method, "key": "note", "name": name, "input": "hello"})
@@ -205,32 +202,32 @@ func TestWidgetCrossBoardSelection(t *testing.T) {
 	}
 	key := check("a", "c")
 	input := Object{"liveWidgetId": "instance"}
-	loaded, err := app.Action(ctx, "liveWidget.load", input)
+	loaded, err := app.dispatch(ctx, "liveWidget.load", input)
 	if err != nil || loaded == nil {
 		t.Fatal(loaded, err)
 	}
-	mutate("liveWidget.move", Object{"liveWidgetId": "instance", "boardId": "other"})
+	mutate("liveWidget.move", Object{"liveWidgetId": "instance", "targetBoardId": "other"})
 	if check("a", "c") != key {
 		t.Fatal("Moving a Widget changed its fixed inputs")
 	}
-	mutate("liveCard.move", Object{"cardId": "c", "boardId": home})
+	mutate("liveCard.move", Object{"cardId": "c", "targetBoardId": home})
 	if check("a", "c") != key {
 		t.Fatal("Moving a selected card changed its fixed inputs")
 	}
-	if saved, err := app.Action(ctx, "liveWidget.readSnapshot", input); err != nil || canonical(saved) != canonical(loaded) {
+	if saved, err := app.dispatch(ctx, "liveWidget.readSnapshot", input); err != nil || canonical(saved) != canonical(loaded) {
 		t.Fatalf("Lost cross-board snapshot: %v %v", saved, err)
 	}
-	mutate("liveCard.move", Object{"cardId": "b", "boardId": "other"})
+	mutate("liveCard.move", Object{"cardId": "b", "targetBoardId": "other"})
 	check("a", "c")
 	mutate("liveCard.delete", Object{"cardId": "a"})
 	check("c")
 	mutate("liveCard.delete", Object{"cardId": "c"})
 	check()
-	mutate("liveWidget.configure", Object{"liveWidgetId": "instance", "patch": Object{"params": Object{"cards": Object{"type": "board"}}}})
+	mutate("liveWidget.configure", Object{"liveWidgetId": "instance", "params": Object{"cards": Object{"type": "board"}}})
 	check("b")
-	mutate("liveWidget.move", Object{"liveWidgetId": "instance", "boardId": home})
+	mutate("liveWidget.move", Object{"liveWidgetId": "instance", "targetBoardId": home})
 	check()
-	mutate("liveCard.move", Object{"cardId": "b", "boardId": home})
+	mutate("liveCard.move", Object{"cardId": "b", "targetBoardId": home})
 	check("b")
 }
 
@@ -238,7 +235,7 @@ func TestWidgetParamResetPreservesCardSelection(t *testing.T) {
 	data := ApplicationData{LiveWidgets: map[string]Widget{"placement": {WidgetID: "example"}}}
 	selection := Object{"type": "cards", "cardIds": []any{"one"}}
 	for _, patch := range []Object{{"cards": selection, "language": "en", "limit": 5}, {"language": nil, "limit": nil}} {
-		if _, err := mutateData(&data, "liveWidget.configure", Object{"liveWidgetId": "placement", "patch": Object{"params": patch}}, nil); err != nil {
+		if _, err := mutateData(&data, "liveWidget.configure", Object{"liveWidgetId": "placement", "params": patch}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -272,7 +269,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	}}
 	read := func(id string) any {
 		t.Helper()
-		value, err := app.Action(ctx, "liveWidget.readSnapshot", Object{"liveWidgetId": id})
+		value, err := app.dispatch(ctx, "liveWidget.readSnapshot", Object{"liveWidgetId": id})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -286,7 +283,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	}
 	events, unsubscribe := app.events.subscribe()
 	defer unsubscribe()
-	loaded, err := app.Action(ctx, "liveWidget.load", Object{"liveWidgetId": "one"})
+	loaded, err := app.dispatch(ctx, "liveWidget.load", Object{"liveWidgetId": "one"})
 	if err != nil || loaded == nil || canonical(read("two")) != canonical(loaded) {
 		t.Fatalf("Equivalent placements should share a snapshot: %v %v", loaded, err)
 	}
@@ -302,7 +299,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	default:
 		t.Fatal("Missing Widget update")
 	}
-	standalone, err := app.dispatch(ctx, "widgets.readSnapshot", Object{"widgetId": "example", "cardIds": []string{"a", "b", "a"}})
+	standalone, err := app.dispatch(ctx, "widget.readSnapshot", Object{"widgetId": "example", "cardIds": []string{"a", "b", "a"}})
 	if err != nil || canonical(standalone) != canonical(loaded) {
 		t.Fatalf("Definition and placement keys differ: %v %v", standalone, err)
 	}
@@ -314,7 +311,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 		{"liveWidgetId": "one", "params": Object{}},
 		{"liveWidgetId": "one", "widgetId": "example"},
 	} {
-		if _, err := app.Action(ctx, "liveWidget.load", input); err == nil {
+		if _, err := app.dispatch(ctx, "liveWidget.load", input); err == nil {
 			t.Fatalf("Unexpected load for %v", input)
 		}
 	}
@@ -331,7 +328,7 @@ func TestLiveWidgetDataUsesSavedInputs(t *testing.T) {
 	if value := read("one"); value != nil {
 		t.Fatalf("Board membership change reused a snapshot: %v", value)
 	}
-	if _, err := app.Action(ctx, "liveWidget.readSnapshot", Object{"liveWidgetId": "missing"}); err == nil {
+	if _, err := app.dispatch(ctx, "liveWidget.readSnapshot", Object{"liveWidgetId": "missing"}); err == nil {
 		t.Fatal("Missing placement returned a cache miss")
 	}
 }

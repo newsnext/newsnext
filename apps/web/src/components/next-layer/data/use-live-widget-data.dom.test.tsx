@@ -8,10 +8,9 @@ import { afterEach, expect, it, vi } from "bun:test"
 import { daemonEvents } from "@/lib/daemon"
 import { getWidgetDataQueryOptions, useWidgetData, widgetInputKey } from "./use-live-widget-data"
 
-const mocks = vi.hoisted(() => ({ data: vi.fn(), readSnapshot: vi.fn() }))
-vi.mock("@/lib/widget/sdk-client", () => ({ widgets: mocks }))
+const mocks = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn() }))
 const placed = vi.hoisted(() => ({ load: vi.fn(), readSnapshot: vi.fn() }))
-vi.mock("@/lib/actions", () => ({ actions: { liveWidget: placed } }))
+vi.mock("@/lib/actions", () => ({ actions: { widget: mocks, liveWidget: placed } }))
 
 const input = { widgetId: "gold", cardIds: [] as string[], params: {}, dataRevision: "1" }
 const saved: WidgetDataResult = { data: { gold: { latest: 862 } }, errors: [], refreshedAt: 1000 }
@@ -37,7 +36,7 @@ it("renders a persisted Widget snapshot when activated before its refresh settle
   const refresh = Promise.withResolvers<WidgetDataResult>()
   const [active, setActive] = createSignal(false)
   mocks.readSnapshot.mockResolvedValue(saved)
-  mocks.data.mockReturnValue(refresh.promise)
+  mocks.load.mockReturnValue(refresh.promise)
   function Panel() {
     const query = useWidgetData(() => input, active)
     return <output>{query.data?.refreshedAt ?? "Loading"}</output>
@@ -47,7 +46,7 @@ it("renders a persisted Widget snapshot when activated before its refresh settle
   expect(mocks.readSnapshot).not.toHaveBeenCalled()
   setActive(true)
   flush()
-  await vi.waitFor(() => expect(mocks.data).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
   refresh.reject(new Error("Offline"))
   await vi.waitFor(() => expect(client.getQueryCache().find({ queryKey: ["live-widget"], exact: false })?.state.status).toBe("error"))
@@ -63,7 +62,7 @@ it.each<typeof input>([
   const refresh = Promise.withResolvers<WidgetDataResult>()
   const [current, setCurrent] = createSignal(input)
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockResolvedValue(null)
-  mocks.data.mockResolvedValueOnce(saved).mockReturnValue(refresh.promise)
+  mocks.load.mockResolvedValueOnce(saved).mockReturnValue(refresh.promise)
   function Panel() {
     const query = useWidgetData(current, () => true)
     return (
@@ -76,7 +75,7 @@ it.each<typeof input>([
   const root = mountPanel(client, () => <Panel />)
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
   setCurrent(next)
-  await vi.waitFor(() => expect(mocks.data).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2))
   expect(root.textContent).toBe("1000")
   refresh.reject(new Error("Offline"))
   await vi.waitFor(() => expect(root.textContent).toBe("1000 Offline"))
@@ -87,14 +86,14 @@ it("prefers a newer persisted snapshot over an older in-memory result during ref
   client.setQueryData(getWidgetDataQueryOptions(input, client).queryKey, saved, { updatedAt: 1 })
   const refresh = Promise.withResolvers<WidgetDataResult>()
   mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 2000 })
-  mocks.data.mockReturnValue(refresh.promise)
+  mocks.load.mockReturnValue(refresh.promise)
   function Panel() {
     const query = useWidgetData(() => input, () => true)
     return <output>{query.data?.refreshedAt ?? "Loading"}</output>
   }
   const root = mountPanel(client, () => <Panel />)
   try {
-    await vi.waitFor(() => expect(mocks.data).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
     await vi.waitFor(() => expect(root.textContent).toBe("2000"))
   } finally {
     refresh.resolve({ ...saved, refreshedAt: 3000 })
@@ -105,7 +104,7 @@ it("does not retain data from a different Widget definition", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const [current, setCurrent] = createSignal(input)
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockResolvedValue(null)
-  mocks.data.mockResolvedValueOnce(saved).mockRejectedValue(new Error("Offline"))
+  mocks.load.mockResolvedValueOnce(saved).mockRejectedValue(new Error("Offline"))
   function Panel() {
     const query = useWidgetData(current, () => true)
     return (
@@ -138,7 +137,7 @@ it("reads background snapshots without executing data on mount and follows resul
   const root = mountPanel(client, () => <Panel />)
   flush()
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 2000 })
   notifyWidget()
   await vi.waitFor(() => expect(root.textContent).toBe("2000"))
@@ -158,13 +157,13 @@ it("reads background snapshots without executing data on mount and follows resul
   mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 3000 })
   notifyWidget()
   await vi.waitFor(() => expect(root.textContent).toBe("3000"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
 })
 
 it("manually executes a Widget without visible refresh and retains its result on failure", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mocks.readSnapshot.mockResolvedValue(saved)
-  mocks.data.mockResolvedValue({ ...saved, refreshedAt: 2000 })
+  mocks.load.mockResolvedValue({ ...saved, refreshedAt: 2000 })
   function Panel() {
     const query = useWidgetData(() => ({ ...input, on: {} }), () => true)
     return (
@@ -180,11 +179,11 @@ it("manually executes a Widget without visible refresh and retains its result on
   const root = mountPanel(client, () => <Panel />)
   flush()
   await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("1000"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   root.querySelector("button")!.click()
   await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("2000"))
-  expect(mocks.data).toHaveBeenCalledWith(expect.objectContaining({ trigger: "manual" }), expect.anything())
-  mocks.data.mockRejectedValue(new Error("Offline"))
+  expect(mocks.load).toHaveBeenCalledWith(expect.objectContaining({ trigger: "manual" }), expect.anything())
+  mocks.load.mockRejectedValue(new Error("Offline"))
   root.querySelector("button")!.click()
   await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("2000Offline"))
   // A notification can belong to another instance of the same definition.
@@ -195,7 +194,7 @@ it("manually executes a Widget without visible refresh and retains its result on
   mocks.readSnapshot.mockResolvedValue({ ...saved, refreshedAt: 3000 })
   notifyWidget()
   await vi.waitFor(() => expect(root.querySelector("output")?.textContent).toBe("3000"))
-  expect(mocks.data).toHaveBeenCalledTimes(2)
+  expect(mocks.load).toHaveBeenCalledTimes(2)
 })
 
 it("reads a newer background snapshot after remounting with an existing query cache", async () => {
@@ -217,7 +216,7 @@ it("reads a newer background snapshot after remounting with an existing query ca
   disposers.push(mount())
   flush()
   await vi.waitFor(() => expect(root.textContent).toBe("2000"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
 })
 
 it.each([{}, undefined])("retains a cached snapshot immediately after remounting with a new code revision (on: %j)", async (on) => {
@@ -225,7 +224,7 @@ it.each([{}, undefined])("retains a cached snapshot immediately after remounting
   const [revision, setRevision] = createSignal("1")
   const pending = Promise.withResolvers<WidgetDataResult | null>()
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
-  mocks.data.mockResolvedValue(saved)
+  mocks.load.mockResolvedValue(saved)
   function Panel() {
     const query = useWidgetData(() => ({ ...input, dataRevision: revision(), on }), () => true)
     return <output>{query.data?.refreshedAt ?? "Empty"}</output>
@@ -245,7 +244,7 @@ it.each([{}, undefined])("retains a cached snapshot immediately after remounting
   pending.reject(new Error("Offline"))
   const key = getWidgetDataQueryOptions({ ...input, dataRevision: "2" }, client).queryKey
   await vi.waitFor(() => expect(client.getQueryState(key)?.status).toBe(on ? "error" : "success"))
-  expect(mocks.data).toHaveBeenCalledTimes(on ? 0 : 2)
+  expect(mocks.load).toHaveBeenCalledTimes(on ? 0 : 2)
   expect(root.textContent).toBe("1000")
 })
 
@@ -254,7 +253,7 @@ it("retains the latest manual result across code revisions and ignores an older 
   const [revision, setRevision] = createSignal("1")
   const pending = Promise.withResolvers<WidgetDataResult | null>()
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockReturnValue(pending.promise)
-  mocks.data.mockResolvedValue({ ...saved, refreshedAt: 3000 })
+  mocks.load.mockResolvedValue({ ...saved, refreshedAt: 3000 })
   function Panel() {
     const query = useWidgetData(() => ({ ...input, dataRevision: revision(), on: {} }), () => true)
     return (
@@ -309,7 +308,7 @@ it.each<typeof input>([
   expect(root.textContent).toBe("Loading")
   pending.resolve(null)
   await vi.waitFor(() => expect(root.textContent).toBe("Empty"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
 })
 
 it("keeps the saved result if a code revision has no persisted snapshot yet", async () => {
@@ -336,7 +335,7 @@ it("keeps the saved result if a code revision has no persisted snapshot yet", as
   pending.resolve(null)
   await vi.waitFor(() => expect(client.isFetching({ queryKey: ["live-widget"] })).toBe(0))
   expect(root.textContent).toBe("1000")
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
 })
 
 it("observes a single Widget query and cancels its snapshot only after the last view leaves", async () => {
@@ -356,7 +355,7 @@ it("observes a single Widget query and cancels its snapshot only after the last 
   ))
   await vi.waitFor(() => expect(mocks.readSnapshot).toHaveBeenCalledOnce())
   expect(client.getQueryCache().findAll({ type: "active" })).toHaveLength(1)
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   const signal = mocks.readSnapshot.mock.calls[0]![1].signal as AbortSignal
   setCount(1)
   flush()
@@ -368,7 +367,7 @@ it("observes a single Widget query and cancels its snapshot only after the last 
   await snapshot.promise
   flush()
   expect(root.textContent).toBe("EmptyEmpty")
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   expect(client.getQueryCache().getAll().every(query => query.state.data === undefined)).toBe(true)
 })
 
@@ -405,7 +404,7 @@ it("updates only matching inputs and shares a placed snapshot across equivalent 
   root.querySelectorAll("button")[1]!.click()
   await vi.waitFor(() => expect(root.textContent).toBe("20002000--"))
   expect(placed.load).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "second", trigger: "manual" }, { signal: expect.any(AbortSignal) })
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   expect(mocks.readSnapshot).not.toHaveBeenCalled()
 })
 
@@ -413,7 +412,7 @@ it("coalesces notifications during a visible refresh and catches up without anot
   const client = new QueryClient()
   const refresh = Promise.withResolvers<WidgetDataResult>()
   mocks.readSnapshot.mockResolvedValueOnce(saved).mockResolvedValue({ ...saved, refreshedAt: 3000 })
-  mocks.data.mockReturnValue(refresh.promise)
+  mocks.load.mockReturnValue(refresh.promise)
   function Panel() {
     const query = useWidgetData(() => input, () => true)
     return <output>{query.data?.refreshedAt}</output>
@@ -425,14 +424,14 @@ it("coalesces notifications during a visible refresh and catches up without anot
     </>
   ))
   await vi.waitFor(() => expect(root.textContent).toBe("10001000"))
-  expect(mocks.data).toHaveBeenCalledOnce()
-  expect(mocks.data).toHaveBeenCalledWith(expect.objectContaining({ trigger: "visible" }), expect.anything())
+  expect(mocks.load).toHaveBeenCalledOnce()
+  expect(mocks.load).toHaveBeenCalledWith(expect.objectContaining({ trigger: "visible" }), expect.anything())
   for (let index = 0; index < 2; index++)
     notifyWidget()
-  expect(mocks.data.mock.calls[0]![1].signal.aborted).toBe(false)
+  expect(mocks.load.mock.calls[0]![1].signal.aborted).toBe(false)
   refresh.resolve({ ...saved, refreshedAt: 2000 })
   await vi.waitFor(() => expect(root.textContent).toBe("30003000"))
-  expect(mocks.data).toHaveBeenCalledOnce()
+  expect(mocks.load).toHaveBeenCalledOnce()
   expect(mocks.readSnapshot).toHaveBeenCalledTimes(2)
   expect(client.getQueryCache().findAll({ type: "active" })).toHaveLength(1)
 })
@@ -440,7 +439,7 @@ it("coalesces notifications during a visible refresh and catches up without anot
 it("keeps a manual refresh local to that invocation and resumes visible refreshes on reconnect", async () => {
   const client = new QueryClient()
   mocks.readSnapshot.mockResolvedValue(saved)
-  mocks.data.mockResolvedValueOnce(saved).mockResolvedValueOnce({ ...saved, refreshedAt: 2000 }).mockResolvedValueOnce({ ...saved, refreshedAt: 3000 })
+  mocks.load.mockResolvedValueOnce(saved).mockResolvedValueOnce({ ...saved, refreshedAt: 2000 }).mockResolvedValueOnce({ ...saved, refreshedAt: 3000 })
   function Panel() {
     const query = useWidgetData(() => input, () => true)
     return <button onClick={() => void query.refetch()}>{query.data?.refreshedAt}</button>
@@ -451,7 +450,7 @@ it("keeps a manual refresh local to that invocation and resumes visible refreshe
   await vi.waitFor(() => expect(root.textContent).toBe("2000"))
   await client.invalidateQueries()
   await vi.waitFor(() => expect(root.textContent).toBe("3000"))
-  expect(mocks.data.mock.calls.map(([input]) => input.trigger)).toEqual(["visible", "manual", "visible"])
+  expect(mocks.load.mock.calls.map(([input]) => input.trigger)).toEqual(["visible", "manual", "visible"])
   expect(mocks.readSnapshot).toHaveBeenCalledTimes(2)
 })
 
@@ -460,14 +459,14 @@ it("resumes an interrupted execution on re-entry without dropping the hydrated s
   const [active, setActive] = createSignal(true)
   const refresh = Promise.withResolvers<WidgetDataResult>()
   mocks.readSnapshot.mockResolvedValue(saved)
-  mocks.data.mockReturnValueOnce(refresh.promise).mockResolvedValue({ ...saved, refreshedAt: 3000 })
+  mocks.load.mockReturnValueOnce(refresh.promise).mockResolvedValue({ ...saved, refreshedAt: 3000 })
   function Panel() {
     const query = useWidgetData(() => input, active)
     return <output>{query.data?.refreshedAt}</output>
   }
   const root = mountPanel(client, () => <Panel />)
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
-  const signal = mocks.data.mock.calls[0]![1].signal as AbortSignal
+  const signal = mocks.load.mock.calls[0]![1].signal as AbortSignal
   expect(signal).toBe(mocks.readSnapshot.mock.calls[0]![1].signal)
   setActive(false)
   flush()
@@ -479,7 +478,7 @@ it("resumes an interrupted execution on re-entry without dropping the hydrated s
   flush()
   await vi.waitFor(() => expect(root.textContent).toBe("3000"))
   expect(mocks.readSnapshot).toHaveBeenCalledOnce()
-  expect(mocks.data).toHaveBeenCalledTimes(2)
+  expect(mocks.load).toHaveBeenCalledTimes(2)
 })
 
 it("applies a visible trigger change without requiring a new Widget data revision", async () => {
@@ -487,21 +486,21 @@ it("applies a visible trigger change without requiring a new Widget data revisio
   const [visible, setVisible] = createSignal(false)
   const refresh = Promise.withResolvers<WidgetDataResult>()
   mocks.readSnapshot.mockResolvedValue(saved)
-  mocks.data.mockReturnValue(refresh.promise)
+  mocks.load.mockReturnValue(refresh.promise)
   function Panel() {
     const query = useWidgetData(() => ({ ...input, on: visible() ? undefined : {} }), () => true)
     return <output>{query.data?.refreshedAt}</output>
   }
   const root = mountPanel(client, () => <Panel />)
   await vi.waitFor(() => expect(root.textContent).toBe("1000"))
-  expect(mocks.data).not.toHaveBeenCalled()
+  expect(mocks.load).not.toHaveBeenCalled()
   setVisible(true)
-  await vi.waitFor(() => expect(mocks.data).toHaveBeenCalledOnce())
-  const signal = mocks.data.mock.calls[0]![1].signal as AbortSignal
+  await vi.waitFor(() => expect(mocks.load).toHaveBeenCalledOnce())
+  const signal = mocks.load.mock.calls[0]![1].signal as AbortSignal
   setVisible(false)
   await vi.waitFor(() => expect(signal.aborted).toBe(true))
   refresh.resolve({ ...saved, refreshedAt: 2000 })
   await vi.waitFor(() => expect(client.isFetching()).toBe(0))
   expect(root.textContent).toBe("1000")
-  expect(mocks.data).toHaveBeenCalledOnce()
+  expect(mocks.load).toHaveBeenCalledOnce()
 })

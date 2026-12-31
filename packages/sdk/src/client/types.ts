@@ -1,3 +1,4 @@
+import type { ActionInput } from "../actions/index.js"
 import type { NewsItem } from "../models/items.js"
 import type { FeedType } from "../models/feed.js"
 import type { FeedEntry } from "../models/load-result.js"
@@ -15,6 +16,10 @@ export interface CacheEntry<T extends JsonValue = JsonValue> {
   expiresAt: number | null
 }
 export interface CacheGetQuery { namespace: string, keys: string[] }
+export interface CacheComputeQuery<T extends JsonValue = JsonValue> extends CacheGetQuery {
+  ttlMs?: number
+  compute: (missingKeys: string[]) => Promise<Record<string, T>>
+}
 export interface CachePutQuery<T extends JsonValue = JsonValue> {
   namespace: string
   entries: { key: string, value: T }[]
@@ -31,6 +36,8 @@ export interface CallOptions {
 }
 
 export interface Dataset {
+  /** Matching placements when the dataset request specified cardIds. */
+  cardIds?: string[]
   id: string
   lastObservedAt: number
   historyScopeId: string
@@ -42,6 +49,9 @@ export interface Dataset {
 }
 
 export interface DatasetQuery {
+  cardIds?: string[]
+  from?: HistoryTime
+  to?: HistoryTime
   cursor?: string
   limit?: number
   historyScopeId?: string
@@ -81,6 +91,7 @@ export interface ObservationPage {
   observations: ObservationSummary[]
 }
 export interface ObservationQuery { datasetId: string, cursor?: HistoryTime, from?: HistoryTime, to?: HistoryTime, limit?: number }
+export interface ObservationGetQuery { datasetId: string, observedAt: HistoryTime }
 export interface ExportQuery { datasetId: string, from?: HistoryTime, to?: HistoryTime }
 export interface CompareQuery { datasetId: string, before: HistoryTime, after: HistoryTime }
 export interface HistorySearchQuery {
@@ -122,9 +133,8 @@ export interface Comparison {
   }
 }
 export interface Status {
-  capabilities: string[]
-  daemonVersion: string | null
-  protocolVersion: number | null
+  daemonVersion: string
+  protocolVersion: number
   pid: number
   startedAt: number
   browsers: BrowserConnectionsStatus["browsers"]
@@ -144,15 +154,24 @@ export interface Status {
   webUrl: string
 }
 
-export interface ActionListOptions extends CallOptions {
-  /** Exact Action name. */
-  name?: string
-  /** Action name prefix, such as "liveCard.". */
-  prefix?: string
+export interface HelpQuery {
+  path?: string
+  /** Include available JSON schemas for an exact method. */
+  schema?: boolean
 }
 
-/** Data-only execution against the definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
-export interface WidgetDataQuery { trigger?: "manual" | "visible", widgetId: string, cardIds?: string[], params?: Record<string, unknown> }
+export interface MethodHelp {
+  name: string
+  kind: "command" | "query" | "mutation"
+  signature?: string
+  description: string
+  example?: string
+  inputSchema?: object
+  outputSchema?: object
+}
+
+/** Inputs for a Widget definition. `cardIds` sets standalone scope; installed views use their placement's scope. */
+export type WidgetDataQuery = ActionInput<"widget.load">
 /** Raw loader result and refresh status. */
 export interface WidgetDataResult {
   /** Page normalized by the daemon for the live-card preset. Empty string selects the root. */

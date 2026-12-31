@@ -41,7 +41,7 @@ describe("findFeedSnapshot", () => {
     const client = new QueryClient()
     const work = { ...draft, browserConnectionId: "work" }
     const result = { feed, kind: "list" as const, items: [] }
-    client.setQueryData(getFeedQueryKey(work), { result })
+    client.setQueryData(getFeedQueryKey(work), { content: result })
     expect(findFeedSnapshot(client, work)).toEqual(result)
     expect(findFeedSnapshot(client, { ...draft, browserConnectionId: "personal" })).toBeUndefined()
     expect(findFeedSnapshot(client, draft)).toBeUndefined()
@@ -57,7 +57,7 @@ describe("findFeedSnapshot", () => {
         queryKey: getFeedQueryKey({ ...draft, version: 2 }),
       }),
     )
-    queryClient.setQueryData(getFeedQueryKey(draft), { result })
+    queryClient.setQueryData(getFeedQueryKey(draft), { content: result })
 
     expect(findFeedSnapshot(queryClient, draft)).toEqual<typeof result>(result)
     expect(findFeedSnapshot(queryClient, { ...draft, feedId: "other:feed" })).toBeUndefined()
@@ -65,7 +65,7 @@ describe("findFeedSnapshot", () => {
 
   it("ignores invalid snapshot results that have no Feed snapshot", () => {
     const queryClient = new QueryClient()
-    queryClient.setQueryData(getFeedQueryKey(draft), { result: { items: [] } })
+    queryClient.setQueryData(getFeedQueryKey(draft), { content: { items: [] } })
 
     expect(findFeedSnapshot(queryClient, draft)).toBeUndefined()
   })
@@ -75,7 +75,7 @@ describe("findFeedSnapshot", () => {
     const params = { page: "02" }
     const result = { kind: "list" as const, items: [], feed }
     const target = { ...draft, params }
-    queryClient.setQueryData(getFeedQueryKey(target), { result, params: { page: 2 } })
+    queryClient.setQueryData(getFeedQueryKey(target), { content: result, params: { page: 2 } })
 
     expect(findFeedSnapshot(queryClient, target)).toEqual<typeof result>(result)
     expect(findFeedSnapshot(queryClient, { ...draft, params: { page: 2 } })).toBeUndefined()

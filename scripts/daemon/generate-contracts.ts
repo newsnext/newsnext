@@ -8,9 +8,9 @@ import { eventPayloadSchemas } from "@newsnext/internal-contracts/events"
 import { browserOperationSchema, browserRegisterSchema, PROTOCOL_VERSION } from "@newsnext/internal-contracts/native-protocol"
 import { cardSocketInputSchema, rpcInputSchemas, widgetCreatePresets } from "@newsnext/internal-contracts/rpc"
 import { MAX_PENDING_WEB_CALLS, MAX_READ_ITEM_BATCH, MAX_WEB_INPUT_BYTES } from "@newsnext/internal-contracts/web-limits"
-import { actionContracts, BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput, widgetQueryActions } from "@newsnext/sdk/actions"
+import { actionContracts, BoardIdInput, CardIdInput, EmptyObject, LiveWidgetIdInput, widgetClientActions } from "@newsnext/sdk/actions"
 import { loaderMetadataSchema, networkRules, newsItemSchema, portableJsonSchemas, rssConfigDefinition } from "@newsnext/sdk/schemas"
-import { consoleCompletionsGo } from "../console-completions"
+import { consoleCompletionsGo, sdkMethods } from "../console-completions"
 import metadata from "../../apps/daemon/package.json"
 
 const daemon = resolve(import.meta.dirname, "../../apps/daemon")
@@ -24,10 +24,11 @@ const appearancePatchSchema = {
 // Only the daemon bundle shares schema resources. Match TypeBox objects by
 // identity so independent schemas with similar shapes keep their own scope.
 const feed = actionContracts["feed.list"].result.items
-const loaded = actionContracts["feed.load"].result.properties.result.properties
+const loaded = actionContracts["feed.load"].result.properties.content.properties
 const shared = {
   ...actionContracts["feed.get"].result.$defs,
   empty: EmptyObject,
+  placementFilter: actionContracts["liveCard.list"].params,
   boardIdInput: BoardIdInput,
   cardIdInput: CardIdInput,
   liveWidgetIdInput: LiveWidgetIdInput,
@@ -40,6 +41,8 @@ const shared = {
   sourceIdentity: feed.properties.source,
   board: actionContracts["board.get"].result,
   liveWidget: actionContracts["liveWidget.get"].result,
+  widgetData: actionContracts["widget.load"].result,
+  widgetSnapshot: actionContracts["widget.readSnapshot"].result,
   liveCard: actionContracts["liveCard.get"].result,
   liveCardSummary: actionContracts["liveCard.readSummaries"].result.items,
   liveCardSnapshot: actionContracts["liveCard.readSnapshot"].result,
@@ -55,9 +58,9 @@ const contracts = {
   protocolVersion: PROTOCOL_VERSION,
   environments: { development: appEnvironment(false), production: appEnvironment(true) },
   defaults: createDefaultPersistedSettings(),
-  widgetQueries: widgetQueryActions.map(action => action.name),
+  widgetActions: widgetClientActions.map(action => action.name),
   $defs: shared,
-  actions: Object.values(actionContracts).map(({ name, kind, description, params, result }) => ({ name, kind, description, inputSchema: params, outputSchema: result })),
+  sdk: sdkMethods,
   schemas: {
     "source": portableJsonSchemas.source,
     "feed": portableJsonSchemas.feed,

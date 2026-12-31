@@ -1,19 +1,32 @@
+import type { ApplicationData } from "@newsnext/sdk/models"
 import type { Static } from "typebox"
-import { actionContracts } from "@newsnext/sdk/actions"
-import { logEntrySchema } from "@newsnext/sdk/models"
+import { actionContracts, EmptyObject } from "@newsnext/sdk/actions"
 import * as Type from "typebox"
 import { rpcInputSchemas } from "./rpc"
 
-const EmptyObject = Type.Object({}, { additionalProperties: false })
-const Revision = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
+const applicationData = Type.Unsafe<ApplicationData>(Type.Object({
+  boardOrder: Type.Array(Type.String(), { uniqueItems: true }),
+  boards: Type.Record(Type.String(), Type.Unknown()),
+  liveCards: Type.Record(Type.String(), Type.Unknown()),
+  liveWidgets: Type.Record(Type.String(), Type.Unknown()),
+  version: Type.Number(),
+}, { additionalProperties: false }))
+const uint = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
+const logEntry = Type.Object({
+  id: uint,
+  timestamp: Type.String(),
+  level: Type.Union([Type.Literal("error"), Type.Literal("warn"), Type.Literal("info")]),
+  target: Type.String(),
+  message: Type.String(),
+}, { additionalProperties: false })
 const SettingsFields = {
-  revision: Revision,
+  revision: uint,
   settings: Type.Record(Type.String(), Type.Unknown()),
 }
 
 /** Go validation and TypeScript subscribers share these wire payloads. */
 export const eventPayloadSchemas = {
-  "state": Type.Object({ ...SettingsFields, data: actionContracts["application.replace"].params }, { additionalProperties: false }),
+  "state": Type.Object({ ...SettingsFields, data: applicationData }, { additionalProperties: false }),
   // Re-read app.state after a missed revision.
   "settings.changed": Type.Object(SettingsFields, { additionalProperties: false }),
   "liveCard.changed": Type.Object({ cardId: Type.String({ minLength: 1 }), state: actionContracts["liveCard.readSnapshot"].result }, { additionalProperties: false }),
@@ -27,7 +40,7 @@ export const eventPayloadSchemas = {
     feedId: Type.String({ minLength: 1 }),
   }, { additionalProperties: false }),
   "daemon.webServerChanged": Type.Object({ port: Type.Integer({ minimum: 1, maximum: 65535 }) }, { additionalProperties: false }),
-  "logsChanged": Type.Object({ entries: Type.Array(logEntrySchema) }, { additionalProperties: false }),
+  "logsChanged": Type.Object({ entries: Type.Array(logEntry) }, { additionalProperties: false }),
   "browser.selectionChanged": EmptyObject,
   "browser.changed": EmptyObject,
   "browser.offline": EmptyObject,

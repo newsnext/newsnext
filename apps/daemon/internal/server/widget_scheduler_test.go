@@ -94,6 +94,19 @@ func TestWidgetExplicitCapabilitiesAndManualRefresh(t *testing.T) {
 	if err := writePrivate(filepath.Join(directory, "data.json"), Object{"items": []any{Object{"title": "Second"}}}); err != nil {
 		t.Fatal(err)
 	}
+	debug, err := app.dispatch(t.Context(), "widget.debug", Object{"widgetId": "example"})
+	if err != nil || !strings.Contains(string(raw(debug)), "Second") {
+		t.Fatalf("Debug used stale data: %v %s", err, raw(debug))
+	}
+	select {
+	case event := <-events:
+		t.Fatalf("Unexpected debug event: %s", event.Name)
+	default:
+	}
+	after, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example", snapshot: true})
+	if err != nil || canonical(after) != canonical(saved) {
+		t.Fatalf("Debug replaced the saved snapshot: %v %s", err, raw(after))
+	}
 	result, err := app.widgets.execute(t.Context(), widgetDataRequest{widgetID: "example"})
 	if err != nil || !strings.Contains(string(raw(result)), "Second") {
 		t.Fatalf("Manual refresh: %v %s", err, raw(result))

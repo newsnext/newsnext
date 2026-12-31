@@ -4,7 +4,7 @@ import { transport } from "./client/transports/host.js"
 
 export { defineAction, definePlugin } from "./plugin.js"
 export type * from "./plugin.js"
-export type * from "./client/actions.js"
+export type { ActionInput, ActionName, ActionResult } from "./actions/index.js"
 export { NewsNextError } from "./client/protocol.js"
 export type * from "./client/types.js"
 export { createFetch } from "./fetch.js"
@@ -14,7 +14,7 @@ export interface PluginActions {}
 
 /** Client for the execution-local NewsNext host. */
 export class NewsNextClient extends BaseClient {
-  declare readonly actions: BaseClient["actions"] & PluginActions
+  declare readonly plugins: BaseClient["plugins"] & PluginActions
 
   constructor(options: CallOptions = {}) {
     super(options, transport)

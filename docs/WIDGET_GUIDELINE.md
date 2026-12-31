@@ -23,8 +23,13 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   Instance storage is keyed by `liveWidgetId`.
 - Use `liveWidget.readSnapshot` and `liveWidget.load` for saved placements.
   Resolve the Widget, Board, card scope and overrides from one Workspace read.
-  Use `widgets.readSnapshot` and `widgets.data` for explicit definition inputs.
+  Use `widget.readSnapshot` and `widget.load` for explicit definition inputs.
   Both paths share the loader, in-flight work and persisted results.
+- Use `widget.debug` for a manual loader run with explicit inputs and no
+  placement. Return filtered data before view selection. Skip shared loads,
+  snapshot reads, snapshot writes and refresh notifications. Isolate the
+  debug SDK cache by directory. Trace requests from the loader and its
+  `feed.load` calls, including private Feeds.
 - Resolve Board rules from the placement's current Board and fixed selections
   from the Workspace's LiveCard IDs. Use the resolved `cards` parameter for
   implicit History queries, snapshot keys and notifications, falling back to
@@ -36,7 +41,7 @@ The host follows the [Board design](DESIGN_GUIDELINE.md),
   of `widget.json` match. Recheck referenced modules and assets on each read.
   A missing query input prevents refresh but leaves saved snapshots readable.
   Apply edits immediately to requests, even before the next catalog refresh.
-- Publish normalized ordinary defaults in `daemon.getWidgets` so placements
+- Publish normalized ordinary defaults in `widget.list` so placements
   can reuse them. Convert saved overrides for iframe values, cache keys and
   notifications. Check constraints in the editor for feedback and in Go
   when resolving loader inputs.
@@ -129,7 +134,7 @@ update failures at the Widget root, including updates caused by local state.
 Report the failure to the host and clear it on a successful active render.
 
 Bind `/api/widget` calls to the mounted frame. Derive iframe Action types and
-daemon permissions from `widgetQueryActions`. Keep other placements' loader calls
+daemon permissions from `widgetClientActions`. Keep other placements' loader calls
 out of Widget views and backends. For
 [instance Actions](../skills/newsnext-sdk/references/widget-authoring.md#livewidget-state-and-actions),
 verify the placement and declared function. Commit storage changes only on success

@@ -9,10 +9,10 @@ export function useLiveCardSummaries() {
   const client = useQueryClient()
   const select = createLiveCardPresentationSelector()
   const query = displayQuery(() => ({
-    ...getLiveCardSummariesQueryOptions(Object.entries(applicationData().liveCards).map(([cardId, card]) => ({ ...card, cardId })), client),
+    ...getLiveCardSummariesQueryOptions(Object.entries(applicationData().liveCards).map(([cardId, card]) => ({ ...card, id: cardId })), client),
     select,
   }))
-  const byId = createMemo(() => new Map(query.data?.map(summary => [summary.cardId, summary])))
+  const byId = createMemo(() => new Map(query.data?.map(summary => [summary.id, summary])))
   return {
     byId,
     get isPending() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { historyTime, NewsNextError, parseFrameValue, prepareRequest, timeRange } from "./protocol.js"
+import { historyTime, NewsNextError, parseFrameValue, prepareRequest, singleResponse, timeRange } from "./protocol.js"
 
 describe("history time boundaries", () => {
   it("normalizes milliseconds, UTC dates and explicit offsets", () => {
@@ -16,7 +16,14 @@ describe("history time boundaries", () => {
   })
 })
 
-describe("sDK protocol frames", () => {
+describe("SDK protocol frames", () => {
+  it("requires exactly one result for unary calls", async () => {
+    for (const values of [[], [null, null]]) {
+      await expect(singleResponse((async function* () {
+        yield* values
+      })())).rejects.toMatchObject({ code: "SDK_PROTOCOL_ERROR" })
+    }
+  })
   it("preserves structured errors and unicode data", () => {
     expect(parseFrameValue({ version: 1, type: "data", data: { title: "微博" } })).toEqual({ type: "data", data: { title: "微博" } })
     expect(parseFrameValue({ version: 1, type: "error", error: { code: "HISTORY_INCOMPLETE", message: "Missing revision" } })).toEqual({ type: "error", error: { code: "HISTORY_INCOMPLETE", message: "Missing revision" } })

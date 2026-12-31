@@ -64,7 +64,7 @@ func (s *Server) widgetInstanceCall(ctx context.Context, input Object) (any, err
 		ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
 		defer cancel()
 		scope := Object{"widgetId": definition, "liveWidgetId": instance, "values": values, "input": input["input"]}
-		output, err := s.widgets.loadWidget(ctx, directory, manifest, params, scope, s.browsers.Capture(widget.BrowserConnectionID))
+		output, err := s.widgets.loadWidget(ctx, directory, manifest, params, scope, s.browsers.Capture(widget.BrowserConnectionID), nil)
 		if err != nil {
 			return nil, err
 		}

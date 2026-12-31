@@ -77,7 +77,7 @@ func TestNativeBlockRules(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if request.Method == "app.action" {
+		if request.Method == "liveCard.readSummaries" {
 			w.Write([]byte(`{"result":[{"cardId":"one","metadata":{"title":["Trending"]}}]}`))
 			return
 		}

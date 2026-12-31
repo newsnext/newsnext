@@ -19,7 +19,7 @@ describe("createRadarLiveCard", () => {
     const loaded = { title: ["Loader title"] }
     expect(applyFeedDescriptor(createRadarLiveCard(suggestion), feed, loaded).metadata.title).toEqual(loaded.title)
     const draft = { metadata: { title: ["User title"] } }
-    expect(createRadarLiveCardInput(suggestion, draft)).toEqual({ feedId: feed.id, patch: { params: undefined, ...draft } })
+    expect(createRadarLiveCardInput(suggestion, draft)).toEqual({ feedId: feed.id, params: undefined, ...draft })
     expect(applyFeedDescriptor(createRadarLiveCard(suggestion, draft), feed, loaded).metadata.title).toEqual(draft.metadata.title)
   })
 })
@@ -55,9 +55,9 @@ describe("shared collection metadata across Radar and loading", () => {
     const { suggestion } = fixture()
     const metadata = { title: ["Discovered"] }
     const match = { ...suggestion, patch: { ...suggestion.patch, metadata } }
-    expect(createRadarLiveCardInput(match).metadata).toEqual(metadata)
+    expect(createRadarLiveCardInput(match).defaultMetadata).toEqual(metadata)
     expect(createRadarLiveCard(match).metadata.title).toEqual(metadata.title)
-    expect(createRadarLiveCardInput(match, { params: { owner: "other" } })).not.toHaveProperty("metadata")
+    expect(createRadarLiveCardInput(match, { params: { owner: "other" } })).not.toHaveProperty("defaultMetadata")
     expect(createRadarLiveCard(match, { metadata: { title: ["Mine"] } }).metadata.title).toEqual(["Mine"])
   })
 
@@ -65,7 +65,7 @@ describe("shared collection metadata across Radar and loading", () => {
     const { suggestion } = fixture()
     const card = createRadarLiveCard(suggestion)
     expect(card.feedMetadata).toMatchObject({ title: [{ name: "openai/codex" }, "Issues"] })
-    expect(createRadarLiveCardInput(suggestion)).not.toHaveProperty("metadata")
+    expect(createRadarLiveCardInput(suggestion)).not.toHaveProperty("defaultMetadata")
     const updated = createRadarLiveCard({
       ...suggestion,
       feed: { ...suggestion.feed, metadata: { ...suggestion.feed.metadata, title: [...suggestion.feed.metadata.title!.slice(0, 1), "Recent"] } },

@@ -69,7 +69,6 @@ type logger struct {
 	mu       sync.Mutex
 	entries  []LogEntry
 	sequence int64
-	level    string
 	file     *os.File
 	bus      eventBus
 }
@@ -82,15 +81,10 @@ func newLogger(directory string) (*logger, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &logger{file: file, level: "info", entries: []LogEntry{}}, nil
+	return &logger{file: file}, nil
 }
 func (l *logger) write(level, target, message string) {
 	l.mu.Lock()
-	levels := map[string]int{"trace": 0, "debug": 1, "info": 2, "warn": 3, "error": 4}
-	if l.level == "off" || levels[level] < levels[l.level] {
-		l.mu.Unlock()
-		return
-	}
 	l.sequence++
 	entry := LogEntry{l.sequence, time.Now().UTC().Format(time.RFC3339Nano), level, target, message}
 	l.entries = append(l.entries, entry)

@@ -19,11 +19,11 @@ it("binds iframe SDK data calls to the frame's definition through the message ch
     const frame = createClient({ timeoutMs: 1000 })
     expect(frame).not.toHaveProperty("cache")
     expect(frame.history).not.toHaveProperty("export")
-    expect(await frame.widgets.readSnapshot()).toBeNull()
-    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widgets.readSnapshot", widgetId: "clock", liveWidgetId: "here" }, expect.anything())
+    expect(await frame.widget.readSnapshot()).toBeNull()
+    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widget.readSnapshot", widgetId: "clock", liveWidgetId: "here" }, expect.anything())
     const forged = { widgetId: "other", params: { count: 3 } }
-    await frame.widgets.data(forged)
-    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widgets.data", widgetId: "clock", liveWidgetId: "here", params: forged.params }, expect.anything())
+    await frame.widget.load(forged)
+    expect(daemonWidget).toHaveBeenLastCalledWith({ version: 1, timeoutMs: 1000, method: "widget.load", widgetId: "clock", liveWidgetId: "here", params: forged.params }, expect.anything())
   } finally {
     unbind()
     vi.unstubAllGlobals()

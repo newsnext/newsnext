@@ -21,7 +21,7 @@ vi.mock("@/lib/actions", () => ({ actions: { liveCard: mocks } }))
 const feed = { id: "test:feed", version: 1, source: { title: "Test", color: "blue" as const }, metadata: {}, network: [] }
 function result(loadedAt: number): LiveCardReadResult {
   return {
-    cardId: "card",
+    id: "card",
     inputKey: getLiveCardInputKey({ feedId: feed.id, patch: {} }),
     revision: loadedAt,
     definitionStatus: "available",
@@ -37,7 +37,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 function mountCard(client: QueryClient, active = () => true, params: () => Record<string, string> = () => ({})) {
-  const card = createLiveCard({ cardId: "card", historyScopeId: "history", feedId: feed.id, source: feed.source, patch: {}, createdAt: 1 }, "board", { feed, metadata: feed.metadata })
+  const card = createLiveCard({ boardId: "board", id: "card", historyScopeId: "history", feedId: feed.id, source: feed.source, createdAt: 1 }, { feed, metadata: feed.metadata })
   function Panel() {
     const documentVisible = useDocumentVisible()
     const query = useFeedQuery({

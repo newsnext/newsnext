@@ -87,7 +87,7 @@ func readHistoryDatasets(ctx context.Context, reader cardSnapshotReader, cards .
 
 func (d historyDataset) logicalKey() string { return requestKey(d.scope, d.feed, d.params) }
 
-func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []historyDataset, cards []scopedCard) ([]string, error) {
+func resolveCardKeys(ctx context.Context, reader cardSnapshotReader, datasets []historyDataset, cards []scopedCard, readProjections bool) ([]string, error) {
 	keys := make([]string, len(cards))
 	if len(cards) == 0 {
 		return keys, nil
@@ -115,8 +115,7 @@ func logicalKeys(ctx context.Context, reader cardSnapshotReader, datasets []hist
 	// at a newer Feed version that supplied the same default parameters.
 	// Storage already supplies the datasets and checks card projections
 	// alongside their current Feed definitions when it resolves titles.
-	readProjections := datasets == nil
-	if readProjections {
+	if datasets == nil && readProjections {
 		datasets, err = readHistoryDatasets(ctx, reader, cards...)
 		if err != nil {
 			return nil, err
@@ -197,7 +196,7 @@ func (d *Database) search(ctx context.Context, cards []scopedCard, input Object,
 	if offset < 0 {
 		return nil, invalid("Invalid search cursor")
 	}
-	keys, err := logicalKeys(ctx, d.history, nil, cards)
+	keys, err := resolveCardKeys(ctx, d.history, nil, cards, true)
 	if err != nil {
 		return nil, err
 	}

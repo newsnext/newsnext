@@ -30,8 +30,8 @@ return await client.history.search({
 keyword and supports `searchIn: "title" | "fullText"`. Full-text mode searches
 all textual values, including summary and body fields.
 
-`boardIds` selects the Boards' current Now Layer LiveCards; `cardIds` adds
-explicit cards. The union is deduplicated. Omit both to search every configured
+`boardIds` selects the Boards' current Now Layer LiveCards. `cardIds`
+narrows the selection to specific cards. With both filters, cards must match both. An empty ID array returns no items. Omit both to search every configured
 LiveCard. Bounds filter publication time and exclude undated items. Results
 default to newest first and item identity deduplication (explicit ID within a Feed stream, otherwise URL), using each item's latest retained
 value even if absent from the newest observation.
@@ -42,9 +42,14 @@ as `cursor`; a first page is not a complete count.
 
 ## Export collected observations
 
-Discover datasets with `history.datasets(filter)`. Filters are
-`historyScopeId`, `sourceId`, fully qualified `feedId`, and `feedVersion`.
-Datasets also carry `params`, `lastObservedAt`, and `observationCount`.
+Use `client.history.datasets({ cardIds, from, to })` to find datasets with
+at least one observation in the inclusive collection window. Pass the same
+bounds to `history.export`. With `cardIds`, each dataset includes the matching
+`cardIds`. Multiple cards can share a dataset and one card can span Feed versions.
+An empty `cardIds` array matches no datasets. Omit it to include all datasets.
+Other filters are `historyScopeId`, `sourceId`, fully qualified `feedId`, and
+`feedVersion`. The returned `lastObservedAt` and `observationCount` cover the
+whole dataset.
 `datasetPage(query)` provides explicit pagination when needed.
 
 For today's digest, compute totals over complete exports, then choose a sample
@@ -55,7 +60,7 @@ const to = new Date()
 const from = new Date(to)
 from.setHours(0, 0, 0, 0)
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const datasets = (await client.history.datasets()).filter(dataset => dataset.lastObservedAt >= from.getTime())
+const datasets = await client.history.datasets({ from, to })
 const byUrl = new Map()
 for (const dataset of datasets) {
   for await (const observation of client.history.export({ datasetId: dataset.id, from, to })) {
@@ -100,7 +105,7 @@ for a digest while computing totals over the complete export.
 ## Exact reads and completeness
 
 `observations({ datasetId, from?, to?, cursor?, limit? })` returns observation
-metadata with completeness diagnostics. `get(datasetId, observedAt)` returns
+metadata with completeness diagnostics. `get({ datasetId, observedAt })` returns
 `{ completeness, dataset?, observation? }`; read items from `observation.items`.
 `compare({ datasetId, before, after })` returns `{ completeness, dataset?, diff? }`
 with additions, missing items, edits, and movements.

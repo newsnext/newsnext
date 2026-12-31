@@ -239,7 +239,7 @@ func TestConsoleCompactLayout(t *testing.T) {
 	if !ok || input.H > 32 {
 		t.Fatalf("expected single line prompt: %+v", input)
 	}
-	c.input.Set(strings.Repeat("await client.actions.board.list()\n", 10))
+	c.input.Set(strings.Repeat("await client.board.list()\n", 10))
 	tester.Frame()
 	expanded, ok := tester.Find("eval")
 	if !ok || expanded.H <= input.H || expanded.H > input.H*5+5 || !tester.HasText("ready") {
@@ -286,7 +286,7 @@ func TestConsoleJSONTokens(t *testing.T) {
 func TestConsoleFilterAndHistory(t *testing.T) {
 	c := newConsole(t.Context(), "")
 	c.add("warn", "network unavailable", consoleLogHeader{"16:32:00", "feeds"})
-	c.add("input", "client.actions.board.list()")
+	c.add("input", "client.board.list()")
 	blocks := c.blocks.Peek()
 	blocks[1].output("result", `{"name":"Development","nested":[{"title":"Alert"}]}`)
 	c.add("info", "ready", consoleLogHeader{"16:32:01", "startup"})
@@ -299,7 +299,7 @@ func TestConsoleFilterAndHistory(t *testing.T) {
 	tester.Key(ui.Cmd, ui.KeyF)
 	tester.Frame()
 	tester.Type("ALERT")
-	if !tester.HasText(`"title": "Alert"`) || len(c.shown()) != 1 || c.shown()[0].kind != "input" || !tester.HasText("client.actions.board.list()") {
+	if !tester.HasText(`"title": "Alert"`) || len(c.shown()) != 1 || c.shown()[0].kind != "input" || !tester.HasText("client.board.list()") {
 		t.Fatalf("filter result %d, query %q input %q", len(c.shown()), c.query.Get(), c.input.Get())
 	}
 	if err := tester.Click(locales.ConsoleLevel()); err != nil {
@@ -327,7 +327,7 @@ func TestConsoleFilterAndHistory(t *testing.T) {
 	}
 	tester.Type("draft")
 	tester.Key(0, ui.KeyUp)
-	if c.input.Get() != "client.actions.board.list()" {
+	if c.input.Get() != "client.board.list()" {
 		t.Fatalf("recall from draft: %q", c.input.Get())
 	}
 	tester.Key(0, ui.KeyDown)
@@ -341,11 +341,11 @@ func TestConsoleFilterAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	tester.Key(0, ui.KeyUp)
-	if c.input.Get() != "client.actions.board.list()" {
+	if c.input.Get() != "client.board.list()" {
 		t.Fatalf("recall after clearing: %q", c.input.Get())
 	}
 	tester.Type(".length")
-	if c.input.Get() != "client.actions.board.list().length" {
+	if c.input.Get() != "client.board.list().length" {
 		t.Fatalf("editing history: %q", c.input.Get())
 	}
 	if issues := tester.Untracked(); len(issues) > 0 {
@@ -416,22 +416,20 @@ func TestConsoleCompletions(t *testing.T) {
 	v := ui.NewTester(c.view, 820, 520)
 	defer v.Close()
 	v.Frame()
-	v.Type("await client.ac")
-	if !v.HasText("actions.") {
+	v.Type("await client.bo")
+	if !v.HasText("board.") {
 		t.Fatal(v.Texts())
 	}
 	v.Key(0, ui.KeyTab)
-	if c.input.Get() != "await client.actions." {
+	if c.input.Get() != "await client.board." {
 		t.Fatal(c.input.Get())
 	}
-	v.Type("boa")
-	v.Key(0, ui.KeyTab)
 	v.Type("lis")
 	if !v.HasText("list") {
 		t.Fatal(v.Texts())
 	}
 	v.Key(0, ui.KeyTab)
-	if c.input.Get() != "await client.actions.board.list()" || c.pending.Get() != 0 {
+	if c.input.Get() != "await client.board.list()" || c.pending.Get() != 0 {
 		t.Fatal(c.input.Get())
 	}
 	v.Type("; client.history.sea")
@@ -519,7 +517,7 @@ func TestConsoleCompletionNavigation(t *testing.T) {
 	}
 	v.Type("client.")
 	v.Key(0, ui.KeyEscape)
-	if v.HasText("actions.") || c.pending.Get() != 0 {
+	if v.HasText("board.") || c.pending.Get() != 0 {
 		t.Fatal("escape did not dismiss suggestions")
 	}
 	if issues := v.Untracked(); len(issues) > 0 {

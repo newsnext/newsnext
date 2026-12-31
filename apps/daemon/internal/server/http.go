@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -263,19 +264,14 @@ func requiresDesktopRPC(method string, params Object) bool {
 		"app.selectBrowser", "app.renameBrowserConnection", "app.removeBrowserConnection", "app.relinkBrowserConnection",
 		"app.webAccess", "app.updateProxy", "app.checkWebPort", "app.updateWebAccess":
 		return true
-	case "app.action":
-		// An inline definition includes its own network and command grants.
-		// Only a trusted local caller may supply one. Installed Feeds keep
-		// using the permissions in the host's catalog.
-		name := text(params["name"])
-		return desktopDiagnosticAction(name) || name == "developer.runFeed" && object(params["input"])["source"] != nil
+	case "widget.debug":
+		return filepath.IsAbs(text(params["widgetId"]))
+	case "feed.debug", "feed.inspect":
+		path, _ := splitFeedTarget(text(params["feedId"]))
+		return path != ""
 	default:
 		return false
 	}
-}
-
-func desktopDiagnosticAction(name string) bool {
-	return name == "daemon.getLogs" || name == "daemon.setLogLevel"
 }
 
 func (w *webServer) rejectDesktopRPC(response http.ResponseWriter) {
@@ -565,19 +561,16 @@ func (w *webServer) eventStream(response http.ResponseWriter, request *http.Requ
 	}
 }
 func (s *Server) webCall(ctx context.Context, method string, input Object, streamID string) (any, error) {
-	if !strings.HasPrefix(method, "app.") {
+	if !strings.HasPrefix(method, "app.") && builtinMethods[method] == nil {
 		return nil, fail("FORBIDDEN", "Method unavailable to application clients")
 	}
-	if method == "app.action" && text(input["name"]) == "liveCard.load" && streamID != "" {
+	if method == "liveCard.load" && streamID != "" {
 		ctx = context.WithValue(ctx, cardLoadStreamKey{}, streamID)
 	}
 	return s.Call(ctx, method, input)
 }
 
 func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
-	if emptyWidgetSearch(input) {
-		return []any{emptyWidgetPage()}, nil
-	}
 	if strings.HasPrefix(text(input["method"]), "instance.") {
 		value, err := s.widgetInstanceCall(ctx, input)
 		if err != nil {
@@ -585,14 +578,7 @@ func (s *Server) widgetCall(ctx context.Context, input Object) (any, error) {
 		}
 		return []any{value}, nil
 	}
-	allowed := map[string]bool{"history.query": true, "history.search": true, "widgets.data": true, "widgets.readSnapshot": true, "actions.list": true, "actions.execute": true}
-	method := text(input["method"])
-	if !allowed[method] {
-		return nil, fail("FORBIDDEN", "Widget SDK method is not permitted")
-	}
-	if method == "actions.list" || method == "actions.execute" {
-		ctx = context.WithValue(ctx, actionScopeKey{}, widgetViewActions)
-	}
+	ctx = context.WithValue(ctx, actionScopeKey{}, widgetViewActions)
 	values := []any{}
 	err := s.SDK(ctx, input, func(value any) error { values = append(values, value); return nil })
 	return values, err

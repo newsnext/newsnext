@@ -1,4 +1,4 @@
-import type { LiveCard, LiveCardReadResult, LiveCardSummary, StoredLiveCard } from "@newsnext/sdk/models"
+import type { LiveCardReadResult, LiveCardSummary, StoredLiveCard } from "@newsnext/sdk/models"
 import type { QueryClient } from "@tanstack/solid-query"
 import { queryOptions } from "@tanstack/solid-query"
 import { actions } from "@/lib/actions"
@@ -9,7 +9,7 @@ import { getFeedQueryKey } from "./query-target"
 export function applyLiveCardSummary(client: QueryClient, card: StoredLiveCard, summary: LiveCardSummary): void {
   if (!matchesLiveCardResult(card, summary) || !isLiveCardPresentationCurrent(client, summary))
     return
-  const queryKey = getFeedQueryKey({ cardId: summary.cardId })
+  const queryKey = getFeedQueryKey({ cardId: summary.id })
   const state = client.getQueryState<LiveCardReadResult>(queryKey)
   if (state?.data && state.data.revision >= summary.revision)
     return
@@ -32,20 +32,20 @@ export function applyLiveCardSummary(client: QueryClient, card: StoredLiveCard, 
 }
 
 /** Board and search share one presentation cache; full content stays per card. */
-export function getLiveCardSummariesQueryOptions(cards: readonly LiveCard[], client: QueryClient) {
+export function getLiveCardSummariesQueryOptions(cards: readonly (StoredLiveCard & { id: string })[], client: QueryClient) {
   return queryOptions({
     queryKey: LIVE_CARD_SUMMARIES_QUERY_KEY,
     queryFn: async ({ signal }) => {
       const summaries = cards.length
-        ? await actions.liveCard.readSummaries({ cardIds: cards.map(card => card.cardId).sort() }, { signal })
+        ? await actions.liveCard.readSummaries({ cardIds: cards.map(card => card.id).sort() }, { signal })
         : []
       signal.throwIfAborted()
-      const current = new Map(client.getQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY)?.map(summary => [summary.cardId, summary]))
-      const inputs = new Map(cards.map(card => [card.cardId, card]))
+      const current = new Map(client.getQueryData<LiveCardSummary[]>(LIVE_CARD_SUMMARIES_QUERY_KEY)?.map(summary => [summary.id, summary]))
+      const inputs = new Map(cards.map(card => [card.id, card]))
       return summaries.flatMap((summary) => {
-        const card = inputs.get(summary.cardId)
+        const card = inputs.get(summary.id)
         return card && matchesLiveCardResult(card, summary)
-          ? [shareLiveCardResult(current.get(card.cardId), summary)]
+          ? [shareLiveCardResult(current.get(card.id), summary)]
           : []
       })
     },

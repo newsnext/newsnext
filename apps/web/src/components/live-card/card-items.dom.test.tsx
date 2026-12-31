@@ -23,7 +23,7 @@ vi.mock("@/components/preview/item-preview", () => ({
 
 it("updates mounted rankings and preview navigation from daemon projections without renumbering or marking hidden items read", async () => {
   const items = ["First", "Hidden", "Third"].map((id, index) => ({ position: index + 1, value: { title: [id], id, url: `https://example.org/${id}` } }))
-  const feed = createLiveCard({ cardId: "one", feedId: "news:hot", historyScopeId: "test", createdAt: 1, patch: {}, source: { title: "News", color: "red" } }, "board")
+  const feed = createLiveCard({ boardId: "board", id: "one", feedId: "news:hot", historyScopeId: "test", createdAt: 1, source: { title: "News", color: "red" } })
   const settings = createDefaultPersistedSettings()
   settings.shortcuts.toggleNextLayer = null
   daemonState.receive({ ...daemonState.snapshot, revision: 0, settings })

@@ -1,11 +1,15 @@
 import * as Value from "typebox/value"
 import { describe, expect, it } from "bun:test"
-import { daemonActionContracts } from "./daemon.js"
+import { createClient as createWidgetClient } from "../widget.js"
 import { actionContracts } from "./index.js"
+
+it("keeps loader debugging outside Widget frames", () => {
+  expect(Object.keys(createWidgetClient().widget).sort()).toEqual(["list", "load", "readSnapshot"])
+})
 
 describe("collected Feed results", () => {
   const feed = { id: "demo:feed", version: 1, source: { color: "slate", title: "Demo" } }
-  const summary = { cardId: "card", inputKey: "", revision: 1, definitionStatus: "available", feed }
+  const summary = { id: "card", inputKey: "", revision: 1, definitionStatus: "available", feed }
   const item = { title: ["A", { name: "Alice" }], url: "https://example.test" }
 
   function checkItem(value: unknown, valid: boolean) {
@@ -16,11 +20,12 @@ describe("collected Feed results", () => {
       fetchedAt: 1,
       loadedAt: 1,
       fetchProtected: false,
-      result: { ...collection, feed: { ...feed, network: [], metadata: {} }, defaultedFields: ["title"] },
+      content: { ...collection, feed: { ...feed, network: [], metadata: {} }, defaultedFields: ["title"] },
     }
     expect(Value.Check(actionContracts["feed.load"].result, load)).toBe(valid)
-    expect(Value.Check(actionContracts["developer.runFeed"].result, {
-      data: [value],
+    expect(Value.Check(actionContracts["feed.debug"].result, {
+      items: [value],
+      fetches: [],
       execution: { durationMs: 1, loadedAt: 1, params: {}, sourceId: "demo", feedId: feed.id, feedVersion: 1 },
     })).toBe(valid)
     expect(Value.Check(actionContracts["liveCard.load"].result, snapshot)).toBe(valid)
@@ -73,8 +78,7 @@ describe("collected Feed results", () => {
   })
 })
 
-const getWidgets = daemonActionContracts.find(contract => contract.name === "daemon.getWidgets")
-if (!getWidgets) throw new Error("daemon.getWidgets contract is missing")
+const widgetList = actionContracts["widget.list"].result
 
 const entry = {
   color: "slate",
@@ -91,16 +95,16 @@ const entry = {
   width: 2,
 }
 
-describe("daemon.getWidgets result", () => {
+describe("widget.list result", () => {
   it("accepts custom entries without a view and built-in entries with a preset", () => {
-    expect(() => Value.Parse(getWidgets.result, [{ ...entry, hasData: false }])).not.toThrow()
+    expect(() => Value.Parse(widgetList, [{ ...entry, hasData: false }])).not.toThrow()
     const { url: _url, ...builtin } = entry
-    expect(() => Value.Parse(getWidgets.result, [{ ...builtin, view: { preset: "live-card", query: "feed" } }])).not.toThrow()
+    expect(() => Value.Parse(widgetList, [{ ...builtin, view: { preset: "live-card", query: "feed" } }])).not.toThrow()
   })
 
   it("rejects catalog entries without the data flag and view revision", () => {
     const { hasData: _hasData, viewRevision: _viewRevision, ...stripped } = entry
-    expect(() => Value.Parse(getWidgets.result, [stripped])).toThrow()
+    expect(() => Value.Parse(widgetList, [stripped])).toThrow()
   })
 
   it("uses the manifest constraints for resolved Widget catalog fields", () => {
@@ -113,8 +117,8 @@ describe("daemon.getWidgets result", () => {
       { view: { preset: "unknown" } },
       { view: { preset: "live-card", type: "auto" } },
       { params: { count: { type: "number", title: "Count", default: "10" } } },
-    ]) expect(Value.Check(getWidgets.result, [{ ...entry, ...patch }])).toBe(false)
+    ]) expect(Value.Check(widgetList, [{ ...entry, ...patch }])).toBe(false)
     const { url: _url, ...dataOnly } = entry
-    expect(Value.Check(getWidgets.result, [dataOnly])).toBe(true)
+    expect(Value.Check(widgetList, [dataOnly])).toBe(true)
   })
 })

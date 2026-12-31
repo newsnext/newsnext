@@ -3,7 +3,7 @@ import type { feedCollectionSchema, feedLoadResponseSchema } from "../schemas/co
 import type { SchemaValue } from "../schemas/common.js"
 
 type LoadResponse = SchemaValue<typeof feedLoadResponseSchema>
-type LoadResult = LoadResponse["result"]
+type LoadResult = LoadResponse["content"]
 
 export type LoadedFeedDescriptor = Pick<FeedDescriptor, keyof LoadResult["feed"]>
 
@@ -15,6 +15,6 @@ export interface FeedLoadResult extends Omit<LoadResult, "feed"> {
   feed: LoadedFeedDescriptor
 }
 
-export interface FeedLoadResponse extends Omit<LoadResponse, "result"> {
-  result: FeedLoadResult
+export interface FeedLoadResponse extends Omit<LoadResponse, "content"> {
+  content: FeedLoadResult
 }

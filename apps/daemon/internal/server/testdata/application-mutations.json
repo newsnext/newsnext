@@ -188,7 +188,9 @@
     },
     {
       "name": "board.update",
-      "input": { "boardId": "reading" },
+      "input": {
+        "boardId": "reading"
+      },
       "invalid": true
     },
     {
@@ -287,7 +289,7 @@
       "name": "board.delete",
       "input": {
         "boardId": "reading",
-        "deleteLiveCards": true
+        "deleteContents": true
       },
       "expected": {
         "version": 15,
@@ -319,10 +321,10 @@
       "invalid": true
     },
     {
-      "name": "nowLayer.setManualOrder",
+      "name": "liveCard.setOrder",
       "input": {
         "boardId": "reading",
-        "liveCards": ["two", "one"]
+        "cardIds": ["two", "one"]
       },
       "expected": {
         "version": 15,
@@ -415,18 +417,25 @@
       }
     },
     {
-      "name": "nowLayer.setManualOrder",
+      "name": "liveCard.setOrder",
       "input": {
         "boardId": "reading",
-        "liveCards": ["one", "one"]
+        "cardIds": ["one", "one"]
       },
       "invalid": true
     },
     {
-      "name": "nextLayer.setManualOrder",
+      "name": "liveWidget.setLayouts",
       "input": {
         "boardId": "reading",
-        "liveWidgetIds": ["second", "first"]
+        "liveWidgets": [
+          {
+            "liveWidgetId": "second"
+          },
+          {
+            "liveWidgetId": "first"
+          }
+        ]
       },
       "expected": {
         "version": 15,
@@ -522,10 +531,8 @@
       "name": "liveCard.configure",
       "input": {
         "cardId": "one",
-        "patch": {
-          "params": {
-            "name": "bob"
-          }
+        "params": {
+          "name": "bob"
         }
       },
       "expected": {
@@ -619,10 +626,8 @@
       "name": "liveCard.configure",
       "input": {
         "cardId": "one",
-        "patch": {
-          "params": {
-            "name": "alice"
-          }
+        "params": {
+          "name": "alice"
         }
       },
       "expected": {
@@ -719,10 +724,8 @@
       "name": "liveCard.configure",
       "input": {
         "cardId": "one",
-        "patch": {
-          "params": {
-            "name": null
-          }
+        "params": {
+          "name": null
         }
       },
       "expected": {
@@ -759,15 +762,11 @@
             "createdAt": 1,
             "patch": {
               "params": {
-                "name": "alice",
                 "limit": 10
               },
               "metadata": {
                 "desc": "Custom"
               }
-            },
-            "metadata": {
-              "title": ["Alice"]
             },
             "source": {
               "color": "blue",
@@ -819,17 +818,16 @@
       "name": "liveCard.configure",
       "input": {
         "cardId": "one",
-        "patch": {
-          "metadata": null,
-          "params": null
-        }
+        "metadata": null,
+        "params": false
       },
       "invalid": true
     },
     {
-      "name": "liveCard.resetMetadata",
+      "name": "liveCard.configure",
       "input": {
-        "cardId": "one"
+        "cardId": "one",
+        "metadata": null
       },
       "expected": {
         "version": 15,
@@ -867,8 +865,7 @@
               "params": {
                 "name": "alice",
                 "limit": 10
-              },
-              "metadata": {}
+              }
             },
             "metadata": {
               "title": ["Alice"]
@@ -920,9 +917,10 @@
       }
     },
     {
-      "name": "liveCard.resetParams",
+      "name": "liveCard.configure",
       "input": {
-        "cardId": "one"
+        "cardId": "one",
+        "params": null
       },
       "expected": {
         "version": 15,
@@ -957,7 +955,6 @@
           "one": {
             "createdAt": 1,
             "patch": {
-              "params": {},
               "metadata": {
                 "desc": "Custom"
               }
@@ -1012,7 +1009,7 @@
       "name": "liveCard.move",
       "input": {
         "cardId": "one",
-        "boardId": "target"
+        "targetBoardId": "target"
       },
       "expected": {
         "version": 15,
@@ -1182,13 +1179,11 @@
       "name": "liveWidget.configure",
       "input": {
         "liveWidgetId": "first",
-        "patch": {
-          "metadata": {
-            "title": " New "
-          },
-          "params": {
-            "limit": 5
-          }
+        "metadata": {
+          "title": " New "
+        },
+        "params": {
+          "limit": 5
         }
       },
       "expected": {
@@ -1285,10 +1280,8 @@
       "name": "liveWidget.configure",
       "input": {
         "liveWidgetId": "first",
-        "patch": {
-          "metadata": {
-            "title": " "
-          }
+        "metadata": {
+          "title": " "
         }
       },
       "expected": {
@@ -1383,10 +1376,8 @@
       "name": "liveWidget.configure",
       "input": {
         "liveWidgetId": "first",
-        "patch": {
-          "metadata": null,
-          "params": null
-        }
+        "metadata": null,
+        "params": null
       },
       "expected": {
         "version": 15,
@@ -1472,9 +1463,10 @@
       }
     },
     {
-      "name": "liveWidget.resetMetadata",
+      "name": "liveWidget.configure",
       "input": {
-        "liveWidgetId": "first"
+        "liveWidgetId": "first",
+        "metadata": null
       },
       "expected": {
         "version": 15,
@@ -1547,7 +1539,6 @@
               "height": 2
             },
             "patch": {
-              "metadata": {},
               "params": {
                 "limit": 10
               }
@@ -1565,9 +1556,10 @@
       }
     },
     {
-      "name": "liveWidget.resetParams",
+      "name": "liveWidget.configure",
       "input": {
-        "liveWidgetId": "first"
+        "liveWidgetId": "first",
+        "params": null
       },
       "expected": {
         "version": 15,
@@ -1642,8 +1634,7 @@
             "patch": {
               "metadata": {
                 "title": "Original"
-              },
-              "params": {}
+              }
             }
           },
           "second": {
@@ -1661,7 +1652,7 @@
       "name": "liveWidget.move",
       "input": {
         "liveWidgetId": "first",
-        "boardId": "target"
+        "targetBoardId": "target"
       },
       "expected": {
         "version": 15,

@@ -76,7 +76,7 @@ export function RadarFixture() {
   }
   const createCard: RadarDeckViewProps["onCreate"] = async (input) => {
     const suggestion = suggestions.find(suggestion => suggestion.feedId === input.feedId)!
-    const title = input.patch.metadata?.title?.join(" ") ?? suggestion.feed.source.title
+    const title = input.metadata?.title?.join(" ") ?? suggestion.feed.source.title
     setCreated(`Created ${title} in ${sampleBoards.find(board => board.id === input.boardId)!.name}`)
   }
   return (

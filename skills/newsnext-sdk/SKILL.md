@@ -5,15 +5,35 @@ description: Query NewsNext history, manage Boards and LiveCards, and develop So
 
 # NewsNext SDK
 
-Run trusted JavaScript with `newsnext eval`. Use the injected `client` to
-access NewsNext. To [test website requests](references/source-authoring.md#test-requests),
-run a Feed with `client.run()`. Eval has no `ctx` or global `fetch`.
-Eval can change NewsNext data and run Feeds, Widgets and Plugin Actions. For file input,
-read the file outside eval and pass its content as data.
+Run trusted JavaScript with `newsnext eval`. The injected `client` can read and
+change NewsNext data and run Feeds, Widgets and Plugin Actions. Eval has no
+`ctx`, global `fetch` or filesystem access. Read files outside eval and pass
+their content as data.
+
+For recent news, start with `client.history.latest()`. For a specific LiveCard
+or LiveWidget, use `readSnapshot` to read saved data or `load` to refresh it.
+To [load data without adding anything to a Board](references/sdk.md#loading-data),
+pass the definition ID and inputs to `client.feed.load` or `client.widget.load`.
+To test a loader with request diagnostics, use [`client.feed.debug`](references/source-authoring.md#debug-a-source)
+or [`client.widget.debug`](references/widget-authoring.md#debug-a-widget). Both accept installed IDs and absolute draft paths.
 
 ```sh
-newsnext eval 'return await client.actions.board.list()'
+newsnext eval 'return await client.help()'
+newsnext eval 'return await client.help({ path: "liveCard" })'
+newsnext eval 'return await client.help({ path: "liveCard.configure", schema: true })'
+newsnext eval 'return await client.history.latest({ limit: 10 })'
 ```
+
+Pass inputs as one object. Omit it for calls without inputs. Only `signal`
+and `timeoutMs` go in the optional second object, as in
+`client.liveCard.load({ cardId }, { timeoutMs: 30000 })`.
+
+Use the returned entity’s `id` in named inputs such as `boardId`, `cardId` or
+`liveWidgetId`. Creation and configuration return the entity directly.
+
+Call known methods directly. For an unfamiliar task, discover the relevant
+module, then request one method's example. Ask for schemas only when needed.
+Check the method kind before running examples and resolve IDs with read calls.
 
 Use `newsnext <command> --help` for options and `newsnext status` / `newsnext doctor`
 for connections. Read local `paths` from `newsnext status --json` or `client.status()`.
@@ -26,10 +46,11 @@ search schemas for the needed field.
 
 | Task                                              | Reference                                                                                   |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Board, LiveCard, or LiveWidget operations         | [Common Actions and discovery](references/sdk.md#actions)                                   |
-| History search, daily digests, or ranking changes | [History](references/history.md): publication time versus collection time                   |
-| SDK execution, snapshots, caching, or OPML import | [SDK](references/sdk.md)                                                                    |
+| Board, LiveCard, or LiveWidget operations         | [Methods and discovery](references/sdk.md#methods)                                          |
+| History search, daily digests, or ranking changes | [History](references/history.md)                                                            |
+| SDK execution, caching, or OPML import            | [SDK](references/sdk.md)                                                                    |
 | Discover a Feed from a website or author a Source | [Feed workflow](references/source-authoring.md)                                             |
+| Inspect a Source or test website requests         | [Source debugging](references/source-authoring.md#debug-a-source)                           |
 | Create, validate, preview or install a Widget     | [Widget workflow](references/widget-authoring.md)                                           |
 | Add an interactive Widget Action                  | [LiveWidget state and Actions](references/widget-authoring.md#livewidget-state-and-actions) |
 | Register an Action for use across Widgets         | [Plugin workflow](references/plugins.md)                                                    |

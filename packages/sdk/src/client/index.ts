@@ -1,19 +1,12 @@
 import type { AllActionContract } from "../actions/index.js"
-import type { ActionDescriptor, ActionInput, ActionName, ActionResult, RunInput, RunResult } from "./actions.js"
-import type { ActionListOptions, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, HistoryTime, JsonObject, JsonValue, Observation, ObservationPage, ObservationQuery, ObservationResult, Status } from "./types.js"
+import type { HelpQuery, MethodHelp, CacheComputeQuery, CacheEntry, CacheGetQuery, CachePutQuery, CallOptions, CompareQuery, Comparison, Dataset, DatasetPage, DatasetQuery, ExportQuery, HistoryLatestQuery, HistorySearchPage, HistorySearchQuery, JsonObject, JsonValue, Observation, ObservationGetQuery, ObservationPage, ObservationQuery, ObservationResult, Status } from "./types.js"
 import { createActionsClient } from "../actions/client.js"
 import { historyTime, NewsNextError, singleResponse, timeRange } from "./protocol.js"
-import { createWidgetMethods } from "./widgets.js"
 
 export type SdkTransport = (request: object, options: CallOptions) => AsyncGenerator<unknown>
 
-type QualifiedAction = `${string}.${string}`
-type ExecuteArgs<Name extends QualifiedAction> = Name extends ActionName
-  ? keyof ActionInput<Name> extends never
-    ? [input?: Record<string, never>, options?: CallOptions]
-    : [input: ActionInput<Name>, options?: CallOptions]
-  : [input?: JsonObject, options?: CallOptions]
-export type ExecuteAction<Allowed extends QualifiedAction> = <Name extends Allowed>(name: Name, ...args: ExecuteArgs<NoInfer<Name>>) => Promise<Name extends ActionName ? ActionResult<Name> : JsonValue>
+type ModuleName = Exclude<keyof NewsNextClient, "status" | "help" | "plugins">
+type PluginNamespaces = Record<string, Record<string, (input?: JsonObject, options?: CallOptions) => Promise<JsonValue>>>
 
 export class NewsNextClient {
   private readonly options: CallOptions
@@ -35,17 +28,35 @@ export class NewsNextClient {
     return singleResponse<T>(this.stream(request, options))
   }
 
-  status(options?: CallOptions): Promise<Status> {
-    return this.call({ method: "status" }, options)
+  private invoke<T>(method: string, input: unknown, options?: CallOptions): Promise<T> {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      return Promise.reject(new NewsNextError("INVALID_PARAMS", `Expected an object. See client.help({ path: "${method}" })`))
+    }
+    return this.call({ ...input, method }, options)
   }
 
-  private executeAction<T>(name: string, input: unknown, options: CallOptions): Promise<T> {
-    return this.call({
-      method: "actions.execute",
-      name,
-      input,
-    }, options)
+  status(input: Record<string, never> = {}, options?: CallOptions): Promise<Status> {
+    return this.invoke("status", input, options)
   }
+
+  /** Discover available modules, list a module's methods or inspect one call. */
+  help(query?: HelpQuery & { path?: "" | "plugins" }, options?: CallOptions): Promise<string[]>
+  help(query: HelpQuery & { path: "status" | "help" | `${ModuleName}.${string}` | `plugins.${string}.${string}` }, options?: CallOptions): Promise<MethodHelp | null>
+  help(query: HelpQuery & { path: ModuleName | `plugins.${string}` }, options?: CallOptions): Promise<MethodHelp[] | null>
+  help(query?: HelpQuery, options?: CallOptions): Promise<string[] | MethodHelp[] | MethodHelp | null>
+  help(query: HelpQuery = {}, options?: CallOptions): Promise<string[] | MethodHelp[] | MethodHelp | null> {
+    return this.invoke("help", query, options)
+  }
+
+  private readonly methods = createActionsClient<readonly AllActionContract[], CallOptions>(this.invoke.bind(this))
+  readonly board = this.methods.board
+  readonly source = this.methods.source
+  readonly feed = this.methods.feed
+  readonly liveCard = this.methods.liveCard
+  readonly liveWidget = this.methods.liveWidget
+  readonly widget = this.methods.widget
+  readonly plugins = createActionsClient((name, input, options?: CallOptions) =>
+    this.call({ method: `plugins.${name}`, input }, options)) as PluginNamespaces
 
   private queryHistory<T>(query: object, options?: CallOptions): Promise<T> {
     return this.call({ ...query, method: "history.query" }, options)
@@ -53,31 +64,21 @@ export class NewsNextClient {
 
   private searchHistory(query: HistorySearchQuery, options?: CallOptions): Promise<HistorySearchPage> {
     return this.call({
-      method: "history.search",
       ...query,
+      method: "history.search",
       ...timeRange(query.from, query.to),
     }, options)
   }
 
-  run(input: RunInput, options: CallOptions = {}): Promise<RunResult> {
-    return this.executeAction("developer.runFeed", { ...input, debug: input.debug ?? false }, options)
-  }
-
-  readonly widgets = createWidgetMethods(this.call.bind(this))
-
   /** Durable JSON cache stored by the NewsNext daemon, separate from history. */
   readonly cache = {
     getMany: async <T extends JsonValue>(query: CacheGetQuery, options?: CallOptions): Promise<Record<string, CacheEntry<T>>> => {
-      const result = await this.call<{ entries: Record<string, CacheEntry<T>> }>({ method: "cache.getMany", ...query }, options)
+      const result = await this.invoke<{ entries: Record<string, CacheEntry<T>> }>("cache.getMany", query, options)
       return result.entries
     },
     putMany: (query: CachePutQuery, options?: CallOptions): Promise<{ stored: number }> =>
-      this.call({ method: "cache.putMany", ...query }, options),
-    getOrComputeMany: async <T extends JsonValue>(
-      query: CacheGetQuery & { ttlMs?: number },
-      compute: (missingKeys: string[]) => Promise<Record<string, T>>,
-      options?: CallOptions,
-    ): Promise<Record<string, T>> => {
+      this.invoke("cache.putMany", query, options),
+    getOrComputeMany: async <T extends JsonValue>(query: CacheComputeQuery<T>, options?: CallOptions): Promise<Record<string, T>> => {
       const keys = [...new Set(query.keys)]
       const cached = await this.cache.getMany<T>({ namespace: query.namespace, keys }, options)
       const missing = keys.filter(key => !Object.hasOwn(cached, key))
@@ -86,7 +87,7 @@ export class NewsNextClient {
         if (Object.hasOwn(cached, key)) values[key] = cached[key]!.value
       }
       if (missing.length) {
-        const computed = await compute(missing)
+        const computed = await query.compute(missing)
         for (const key of missing) {
           if (!Object.hasOwn(computed, key) || computed[key] === undefined) throw new Error(`Cache computation omitted key: ${key}`)
           values[key] = computed[key]!
@@ -112,7 +113,7 @@ export class NewsNextClient {
     },
     /** One metadata page; use datasets() to collect all pages. */
     datasetPage: (query: DatasetQuery = {}, options?: CallOptions): Promise<DatasetPage> => {
-      return this.queryHistory({ ...query, type: "datasets" }, options)
+      return this.queryHistory({ ...query, ...timeRange(query.from, query.to), type: "datasets" }, options)
     },
     datasets: async (query: Omit<DatasetQuery, "cursor" | "limit"> = {}, options?: CallOptions): Promise<Dataset[]> => {
       const datasets: Dataset[] = []
@@ -135,45 +136,19 @@ export class NewsNextClient {
       const cursor = query.cursor === undefined ? undefined : historyTime(query.cursor)
       return this.queryHistory({ ...query, ...timeRange(query.from, query.to), cursor, type: "observations" }, options)
     },
-    get: (datasetId: string, observedAt: HistoryTime, options?: CallOptions): Promise<ObservationResult> => {
-      return this.queryHistory({ type: "get", datasetId, observedAt: historyTime(observedAt) }, options)
+    get: (query: ObservationGetQuery, options?: CallOptions): Promise<ObservationResult> => {
+      return this.queryHistory({ ...query, type: "get", observedAt: historyTime(query.observedAt) }, options)
     },
     compare: (query: CompareQuery, options?: CallOptions): Promise<Comparison> => {
       const { from: before, to: after } = timeRange(query.before, query.after)
       return this.queryHistory({ type: "compare", datasetId: query.datasetId, before, after }, options)
     },
     /**
-     * Full observations in ascending time order, inclusive bounds, one CLI process.
-     * Pins the upper timestamp on the first page; not a transactional database snapshot.
-     * Throws on incomplete history. Early iterator return terminates the CLI process.
+     * Stream full observations in ascending time order with inclusive bounds.
+     * The first page fixes the upper timestamp. Incomplete history throws.
      */
     export: (query: ExportQuery, options?: CallOptions): AsyncGenerator<Observation> => {
       return this.stream({ method: "history.export", datasetId: query.datasetId, ...timeRange(query.from, query.to) }, options)
     },
   }
-
-  readonly actions = Object.assign(
-    createActionsClient<readonly AllActionContract[], CallOptions>((name, input, options = {}) => (
-      this.executeAction(name, input, options)
-    )),
-    {
-      /** Discover Actions available to this caller. */
-      list: (options: ActionListOptions = {}): Promise<ActionDescriptor[]> => {
-        const { name, prefix, ...callOptions } = options
-        return this.call({
-          method: "actions.list",
-          ...(name === undefined ? {} : { name }),
-          ...(prefix === undefined ? {} : { prefix }),
-        }, callOptions)
-      },
-      /** Check an exact Action name within this caller's scope. */
-      has: async (name: string, options: CallOptions = {}): Promise<boolean> => {
-        const actions = await this.actions.list({ ...options, name })
-        return actions.some(action => action.name === name)
-      },
-      execute: ((name, ...[input, options]) => {
-        return this.executeAction(name, input === undefined ? {} : input, options ?? {})
-      }) satisfies ExecuteAction<QualifiedAction>,
-    },
-  )
 }

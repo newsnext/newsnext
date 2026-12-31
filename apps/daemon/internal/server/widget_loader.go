@@ -4,9 +4,39 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"newsnext/server/internal/script"
 )
+
+type widgetDebug struct {
+	started time.Time
+	preview bool
+	traces  fetchDiagnostics
+}
+
+// Draft directory names may contain spaces or other characters invalid in Feed IDs.
+func widgetDirectoryID(directory string) string {
+	if name := filepath.Base(directory); validPackageID(name) {
+		return name
+	}
+	return "preview"
+}
+
+func widgetPreviewDirectory(path string) (string, error) {
+	path = filepath.Clean(path)
+	if filepath.Base(path) == "widget.json" {
+		path = filepath.Dir(path)
+	}
+	directory, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if script.InNodeModules(path) || script.InNodeModules(directory) {
+		return "", invalid("Widgets in node_modules are unavailable")
+	}
+	return directory, nil
+}
 
 func widgetLoaderConfig(manifest Object, ref string) Object {
 	feed := Object{"network": []any{}}
@@ -33,7 +63,7 @@ func widgetSource(ctx context.Context, directory string, manifest Object, ref st
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	name := filepath.Base(directory)
+	name := widgetDirectoryID(directory)
 	id := "widget-" + name
 	feed := widgetLoaderConfig(manifest, ref)
 	base, err := sourceBaseURL(manifest)
@@ -56,19 +86,31 @@ func widgetSource(ctx context.Context, directory string, manifest Object, ref st
 	return source, nil
 }
 
-func (i *widgets) loadWidget(ctx context.Context, directory string, manifest, params, scopeInput Object, lease *BrowserLease) (script.Result, error) {
+func (i *widgets) loadWidget(ctx context.Context, directory string, manifest, params, scopeInput Object, lease *BrowserLease, debug *widgetDebug) (script.Result, error) {
 	source, err := widgetSource(ctx, directory, manifest, text(object(manifest["loader"])["load"]))
 	if err != nil {
 		return script.Result{}, err
 	}
-	defer func() {
-		if lease != nil && lease.Used.Load() {
-			i.noteBrowserUse(text(scopeInput["widgetId"]))
+	execution := source.execution("data")
+	var traces *fetchDiagnostics
+	if debug != nil {
+		traces = &debug.traces
+		if debug.preview {
+			source.SecretID = "preview:" + fingerprint("widget-path", directory)
+			if err := checkPreviewGrants(ctx, execution); err != nil {
+				return script.Result{}, err
+			}
 		}
-	}()
-	scope := &widgetFeeds{directory: directory, lease: lease, dependencies: map[string]string{}}
+	} else if lease != nil {
+		defer func() {
+			if lease.Used.Load() {
+				i.noteBrowserUse(text(scopeInput["widgetId"]))
+			}
+		}()
+	}
+	scope := &widgetFeeds{directory: directory, lease: lease, debug: debug, dependencies: map[string]string{}}
 	ctx = context.WithValue(ctx, widgetFeedsKey{}, scope)
-	return runSourceLoader(i.app, ctx, source.execution("data"), params, lease, nil, scopeInput, func(output script.Result) (script.Result, error) {
+	return runSourceLoader(i.app, ctx, execution, params, lease, traces, scopeInput, func(output script.Result) (script.Result, error) {
 		scope.mu.Lock()
 		defer scope.mu.Unlock()
 		mergeDependencies(output.Dependencies, scope.dependencies)

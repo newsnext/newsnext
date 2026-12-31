@@ -24,7 +24,7 @@ export function NextLayer(props: BoardLayoutProps) {
   // Only Widgets with a Board dependency read the Now layer.
   const cards = createMemo(() => board()?.nowLayer.liveCards.flatMap((cardId) => {
     const card = applicationData().liveCards[cardId]
-    return card ? [toLiveCard(cardId, card)] : []
+    return card ? [toLiveCard(props.boardId, cardId, card)] : []
   }) ?? [], { lazy: true })
   const appearanceSnapshots = createMemo(() => {
     void catalog.widgets
@@ -102,7 +102,7 @@ export function NextLayer(props: BoardLayoutProps) {
             viewport={viewport}
             nodes={nodes()}
             label={i18n.t("nextLayerWidgets")}
-            onMove={(liveWidgetId, beforeId) => actions.nextLayer.moveWidget({ boardId: props.boardId, liveWidgetId, beforeId })}
+            onMove={(liveWidgetId, beforeId) => actions.liveWidget.reorder({ boardId: props.boardId, liveWidgetId, beforeId })}
             onResize={size => actions.liveWidget.resize({ boardId: props.boardId, ...size })}
             renderItem={renderItem}
           />

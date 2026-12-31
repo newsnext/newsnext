@@ -32,18 +32,18 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
   const pendingSnapshot = Promise.withResolvers<Response>()
   const refreshRequested = Promise.withResolvers<AbortSignal>()
   const rpc = vi.fn(async (_path: string, init: RequestInit) => {
-    const request = JSON.parse(String(init.body)) as { method: string, params: { name?: string, input?: { cardId: string } } }
+    const request = JSON.parse(String(init.body)) as { method: string, params: { cardId?: string } }
     if (request.method === "app.state")
       return Response.json({ result: initial })
-    if (request.params.name === "liveCard.delete")
+    if (request.method === "liveCard.delete")
       return Response.json({ result: {}, state: updated })
-    if (request.params.name === "liveCard.readSummaries")
+    if (request.method === "liveCard.readSummaries")
       return Response.json({ result: [] })
-    if (request.params.name === "liveCard.readSnapshot" && request.params.input?.cardId === "removed") {
+    if (request.method === "liveCard.readSnapshot" && request.params.cardId === "removed") {
       snapshotRequested.resolve()
       return pendingSnapshot.promise
     }
-    if (request.params.name === "liveCard.load" && request.params.input?.cardId === "removed") {
+    if (request.method === "liveCard.load" && request.params.cardId === "removed") {
       const signal = init.signal!
       refreshRequested.resolve(signal)
       return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))
@@ -118,7 +118,7 @@ it("cancels the departing card's refresh and applies confirmed deletion before t
     expect(root.querySelector("[data-board-item-id=retained]")).toBe(retained)
     const requests = rpc.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as { method: string, params: unknown })
     expect(requests.filter(request => request.method === "app.state")).toHaveLength(1)
-    expect(requests).toContainEqual({ method: "app.action", params: { name: "liveCard.delete", input: { cardId: "removed" } } })
+    expect(requests).toContainEqual({ method: "liveCard.delete", params: { cardId: "removed" } })
 
     // A Board can disappear before this Now layer is disposed by navigation.
     const replacement = { ...updated, revision: 2, data: createApplicationDataFixture({ boardId: "other" }) }

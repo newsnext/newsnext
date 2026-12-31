@@ -13,7 +13,7 @@ import (
 
 func liveCardOutputFixture() Object {
 	return Object{
-		"cardId": "card", "inputKey": "", "revision": int64(1), "definitionStatus": "available",
+		"id": "card", "inputKey": "", "revision": int64(1), "definitionStatus": "available",
 		"feed":     Object{"id": "example:feed", "source": Object{"title": "Example", "color": "slate"}, "version": float64(2)},
 		"metadata": Object{"title": []any{"Example", Object{"name": "Alice"}}},
 		"content": Object{
@@ -137,7 +137,7 @@ func TestFeedLoadOutputParity(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := jsonValue(response)
-	if response.Result.Kind != "list" || len(response.Result.Items) != 1 || response.Result.Items[0].Position != 1 {
+	if response.Content.Kind != "list" || len(response.Content.Items) != 1 || response.Content.Items[0].Position != 1 {
 		t.Fatalf("incorrect typed Feed result: %s", raw(response))
 	}
 	check := func(valid bool) {
@@ -145,7 +145,7 @@ func TestFeedLoadOutputParity(t *testing.T) {
 		assertOutputParity(t, "feed.load", result, valid)
 	}
 	check(true)
-	body := object(result["result"])
+	body := object(result["content"])
 	body["blockedCount"], body["metadata"], body["defaultedFields"] = 1, Object{}, []string{"title"}
 	check(true)
 	for _, obj := range []Object{result, body} {
@@ -184,7 +184,7 @@ func TestFeedLoadDynamicFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateOutput("feed.load", jsonValue(response)); err != nil || response.Result.Items == nil {
+	if err := validateOutput("feed.load", jsonValue(response)); err != nil || response.Content.Items == nil {
 		t.Fatalf("empty result must retain an array: %s, %v", raw(response), err)
 	}
 	for _, change := range []func(*Load){
@@ -212,12 +212,12 @@ func TestFeedLoadCacheBoundary(t *testing.T) {
 	ctx := t.Context()
 	input := Object{"feedId": rssFeedID, "params": Object{"url": upstream.URL, "type": "list"}}
 	for _, cached := range []bool{false, true, true} {
-		result, err := s.Action(ctx, "feed.load", input)
+		result, err := s.dispatch(ctx, "feed.load", input)
 		if err != nil {
 			t.Fatal(err)
 		}
 		response, ok := result.(*feedLoadResponse)
-		if !ok || response.FetchProtected != cached || len(response.Result.Items) != 1 {
+		if !ok || response.FetchProtected != cached || len(response.Content.Items) != 1 {
 			t.Fatalf("unexpected Feed response: %s", raw(result))
 		}
 		if err := validateOutput("feed.load", jsonValue(result)); err != nil {
@@ -228,13 +228,13 @@ func TestFeedLoadCacheBoundary(t *testing.T) {
 		if _, err := s.database.cache.ExecContext(ctx, "UPDATE cache_entries SET value_json=json_set(value_json,?,json(?)) WHERE namespace='app-feed'", "$.load.result."+path, value); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Action(ctx, "feed.load", input); err == nil {
+		if _, err := s.dispatch(ctx, "feed.load", input); err == nil {
 			t.Fatalf("accepted corrupt cached %s", path)
 		}
 		if _, err := s.database.cache.ExecContext(ctx, "DELETE FROM cache_entries WHERE namespace='app-feed'"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Action(ctx, "feed.load", input); err != nil {
+		if _, err := s.dispatch(ctx, "feed.load", input); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -244,7 +244,7 @@ func TestFeedLoadCacheBoundary(t *testing.T) {
 	if _, err := s.database.cache.ExecContext(ctx, "UPDATE cache_entries SET value_json=json_set(value_json,'$.load.result.items[0].title','Post') WHERE namespace='app-feed'"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Action(ctx, "feed.load", input); err == nil || !strings.Contains(err.Error(), "items[0]") {
+	if _, err := s.dispatch(ctx, "feed.load", input); err == nil || !strings.Contains(err.Error(), "items[0]") {
 		t.Fatalf("changed cache bytes escaped validation: %v", err)
 	}
 }

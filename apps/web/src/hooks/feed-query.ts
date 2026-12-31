@@ -14,7 +14,7 @@ type Result = FeedLoadResponse | LiveCardReadResult
 export function findFeedSnapshot(client: QueryClient, target: DraftFeedQueryTarget): FeedLoadResult | undefined {
   const { feedId, browserConnectionId } = target
   for (const [key, response] of client.getQueriesData<FeedLoadResponse>({ queryKey: [...FEED_QUERY_KEY, feedId, browserConnectionId] })) {
-    const result = response?.result
+    const result = response?.content
     if (result?.feed?.id !== feedId) continue
     // Match the submitted parameters, which can differ from the normalized response.
     if (hashKey(key) === hashKey(getFeedQueryKey({ ...target, version: result.feed.version }))) return result

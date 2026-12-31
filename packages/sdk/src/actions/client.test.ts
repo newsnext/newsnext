@@ -4,7 +4,7 @@ import { createActionsClient } from "./client.js"
 
 describe("actions Client", () => {
   it("maps nested domain methods to canonical Action names", async () => {
-    const execute = vi.fn(async () => ({ boardId: "reading" }))
+    const execute = vi.fn(async () => ({ id: "reading" }))
     const actions = createActionsClient<readonly AllActionContract[]>(execute)
 
     await actions.board.create({ name: "Reading" })

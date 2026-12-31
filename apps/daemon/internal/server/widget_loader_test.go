@@ -20,12 +20,12 @@ func TestWidgetCatalogValidatesParametersBeforePublication(t *testing.T) {
 		"topic": Object{"title": "Topic", "type": "text", "default": "  news  ", "validate": Object{"regex": "^[a-z]+$"}},
 	}
 	app, dir := widgetTestServer(t, manifest)
-	entries, err := app.Action(t.Context(), "daemon.getWidgets", Object{})
+	entries, err := app.dispatch(t.Context(), "widget.list", Object{})
 	catalog, ok := entries.([]Object)
 	if err != nil || !ok || len(catalog) != 1 {
 		t.Fatal(entries, err)
 	}
-	if err := validateOutput("daemon.getWidgets", jsonValueForSchema(entries)); err != nil {
+	if err := validateOutput("widget.list", jsonValueForSchema(entries)); err != nil {
 		t.Fatal(err)
 	}
 	entry := catalog[0]
@@ -204,7 +204,7 @@ func TestWidgetModuleChangeDuringExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	instance := text(object(created)["liveWidgetId"])
+	instance := text(object(created)["id"])
 	body := `export const load = (_,ctx) => ctx.fetch("https://example.org/data",{retry:0}).json()
 export async function save(_,ctx) { await ctx.storage.set("note","changed"); return load(null,ctx) }`
 	if err := writePrivateBytes(module, []byte(body)); err != nil {
@@ -233,6 +233,35 @@ export async function save(_,ctx) { await ctx.storage.set("note","changed"); ret
 	}
 }
 
+func TestWidgetDebugCacheIsolation(t *testing.T) {
+	app := browserTestApp(t)
+	draft := filepath.Join(t.TempDir(), "notes")
+	for _, dir := range []string{filepath.Join(app.Config.Widgets, "notes"), draft} {
+		if err := writePrivate(filepath.Join(dir, "widget.json"), Object{"title": "Test", "loader": Object{"type": "custom", "load": "./data.js#load"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := writePrivateBytes(filepath.Join(dir, "data.js"), []byte(`export async function load(_, {client}) {
+            const cache = await client.cache.getMany({namespace:"example", keys:["count"]})
+            const count = (cache.count?.value ?? 0) + 1
+            await client.cache.putMany({namespace:"example", entries:[{key:"count", value:count}]})
+            return count
+        }`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(method, id string, count float64) {
+		t.Helper()
+		result, err := app.dispatch(t.Context(), method, Object{"widgetId": id})
+		if err != nil || number(object(result)["data"]) != count {
+			t.Fatalf("Unexpected counter for %s in %s: %v %v", method, id, result, err)
+		}
+	}
+	check("widget.load", "notes", 1)
+	check("widget.debug", draft, 1)
+	check("widget.debug", "notes", 1)
+	check("widget.load", "notes", 2)
+}
+
 func TestWidgetRawResultsAndPresets(t *testing.T) {
 	app, dir := widgetTestServer(t, dataWidget(Object{}))
 	resources, err := filepath.Abs("../../dist")
@@ -252,6 +281,13 @@ func TestWidgetRawResultsAndPresets(t *testing.T) {
 			want = Object{"items": []any{Object{"position": 1, "value": Object{"title": []any{"Entry"}, "url": "https://example.org"}}}}
 		}
 		if err := writePrivate(filepath.Join(dir, "widget.json"), manifest); err != nil {
+			t.Fatal(err)
+		}
+		debug, err := app.dispatch(t.Context(), "widget.debug", Object{"widgetId": "example"})
+		if err != nil || canonical(object(debug)["data"]) != canonical(value) {
+			t.Fatalf("Debug should return the original loader data: %v %v", debug, err)
+		}
+		if err := validateOutput("widget.debug", jsonValue(debug)); err != nil {
 			t.Fatal(err)
 		}
 		for _, snapshot := range []bool{false, true} {

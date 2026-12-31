@@ -8,11 +8,11 @@ import { expect, it, onTestFinished, vi } from "bun:test"
 const allFeed = { id: "demo:all", name: "All items", source: { title: "Demo" }, metadata: { title: ["All"] } }
 const localFeed = { id: "demo:local", source: { title: "Demo" }, metadata: { title: ["Local"], description: "Neighborhood" } }
 const fetchCatalog = vi.fn(async () => [allFeed, localFeed])
-const createLiveCard = vi.fn(async () => ({ cardId: "new-card" }))
+const createLiveCard = vi.fn(async () => ({ id: "new-card" }))
 vi.mock("@/hooks/use-feed-icon", () => ({ useFeedIcon: () => () => undefined }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock("@/lib/daemon", () => ({ daemonCall: fetchCatalog }))
-vi.mock("@/store/board", () => ({ createLiveCard }))
+vi.mock("@/lib/actions", () => ({ actions: { liveCard: { create: createLiveCard } } }))
 vi.mock("@/components/live-card", () => ({
   LiveCard: (props: LiveCardProps) => (
     <button
@@ -122,7 +122,7 @@ it("previews a feed and keeps edits per feed until explicit creation", async () 
   add.click()
   await vi.waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
   expect(onCreated.mock.calls[0]![0]).toEqual({ boardId: "main", kind: "card", id: "new-card", preview: preview() })
-  expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "main", feedId: "demo:local", patch: { metadata: { title: ["Edited"], desc: "Custom" }, params: { limit: 5 } } })
+  expect(createLiveCard).toHaveBeenCalledExactlyOnceWith({ boardId: "main", feedId: "demo:local", metadata: { title: ["Edited"], desc: "Custom" }, params: { limit: 5 } })
 })
 
 it("keeps the edited preview on failure and starts one placement on retry", async () => {

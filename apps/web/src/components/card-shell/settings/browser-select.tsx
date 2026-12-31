@@ -38,9 +38,9 @@ export function CardBrowserSelect(props: { target: BoardItemTarget }) {
     const browserConnectionId = value || null
     void action.run(async () => {
       if (kind === "card")
-        await actions.liveCard.configure({ cardId: id, browserConnectionId, patch: {} })
+        await actions.liveCard.configure({ cardId: id, browserConnectionId })
       else
-        await actions.liveWidget.configure({ liveWidgetId: id, browserConnectionId, patch: {} })
+        await actions.liveWidget.configure({ liveWidgetId: id, browserConnectionId })
     })
   }
   return (

@@ -48,7 +48,7 @@ func connectAccount(t *testing.T, app *Server, id, account string) *BrowserLease
 
 func bindingAction(t *testing.T, app *Server, name string, input Object) Object {
 	t.Helper()
-	result, err := app.Action(t.Context(), name, input)
+	result, err := app.dispatch(t.Context(), name, input)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
@@ -70,14 +70,14 @@ func TestRadarBrowserBindingAndCollection(t *testing.T) {
 		if item["browserConnectionId"] != browser {
 			t.Fatalf("Radar lost source browser: %v", item)
 		}
-		response := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": item["feedId"], "patch": item["patch"], "browserConnectionId": item["browserConnectionId"]})
-		if object(response["liveCard"])["browserConnectionId"] != browser {
+		response := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": item["feedId"], "params": object(item["patch"])["params"], "browserConnectionId": item["browserConnectionId"]})
+		if response["browserConnectionId"] != browser {
 			t.Fatal(response)
 		}
-		return text(response["cardId"])
+		return text(response["id"])
 	}
 	a, b := create("first"), create("second")
-	preview, err := app.Action(ctx, "feed.load", Object{"feedId": "accounts:home", "browserConnectionId": "second"})
+	preview, err := app.dispatch(ctx, "feed.load", Object{"feedId": "accounts:home", "browserConnectionId": "second"})
 	if err != nil || !strings.Contains(string(raw(preview)), "https://example.test/work") {
 		t.Fatal(preview, err)
 	}
@@ -149,7 +149,7 @@ func TestCardBrowserSwitchReusesOnlyMatchingSnapshots(t *testing.T) {
 	connectAccount(t, app, "first", "personal")
 	connectAccount(t, app, "second", "work")
 	create := func() string {
-		return text(bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "patch": Object{}, "browserConnectionId": "first"})["cardId"])
+		return text(bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "browserConnectionId": "first"})["id"])
 	}
 	card, other := create(), create()
 	load := func(want string) {
@@ -160,14 +160,14 @@ func TestCardBrowserSwitchReusesOnlyMatchingSnapshots(t *testing.T) {
 		}
 	}
 	load("personal")
-	bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": "second", "patch": Object{}})
+	bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": "second"})
 	load("work")
 	status, err := app.collection.Status(t.Context())
 	if err != nil || len(array(object(status)["streams"])) != 2 {
 		t.Fatalf("cards %s and %s share history but need separate collection: %v %s", card, other, err, raw(status))
 	}
 	// The first browser's cached response predates the second browser's projection.
-	bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": "first", "patch": Object{}})
+	bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": "first"})
 	load("personal")
 }
 
@@ -184,8 +184,8 @@ func TestCardBrowserSwitchRejectsOldLoad(t *testing.T) {
 		}
 		return testHTTPResponse(text(input["url"]), 200, []byte(`[{"title":"Stale","url":"https://example.test/stale"}]`)), nil
 	})
-	created := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "patch": Object{}, "browserConnectionId": "second"})
-	card := text(created["cardId"])
+	created := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": "accounts:home", "browserConnectionId": "second"})
+	card := text(created["id"])
 	done := make(chan error, 1)
 	go func() { _, err := app.loadCard(t.Context(), card); done <- err }()
 	select {
@@ -193,12 +193,12 @@ func TestCardBrowserSwitchRejectsOldLoad(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("load not started")
 	}
-	changed := bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": nil, "patch": Object{}})
+	changed := bindingAction(t, app, "liveCard.configure", Object{"cardId": card, "browserConnectionId": nil})
 	close(release)
 	if err := <-done; err == nil || errorValue(err).Code != "ABORTED" {
 		t.Fatal("stale browser result committed", err)
 	}
-	if changed["browserConnectionId"] != nil || changed["historyScopeId"] != object(created["liveCard"])["historyScopeId"] {
+	if changed["browserConnectionId"] != nil || changed["historyScopeId"] != created["historyScopeId"] {
 		t.Fatal(changed)
 	}
 	if state := bindingAction(t, app, "liveCard.load", Object{"cardId": card}); !strings.Contains(string(raw(state)), "https://example.test/personal") {
@@ -221,7 +221,7 @@ func TestWidgetBrowserPermissionFromNestedFeed(t *testing.T) {
 	app, _ := browserBindingApp(t)
 	dir := writeBindingWidget(t, app, "nested",
 		`{"title":"Nested","loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"}}`,
-		`export const load = (_, {client}) => client.actions.feed.load({feedId:"accounts:home"})`)
+		`export const load = (_, {client}) => client.feed.load({feedId:"accounts:home"})`)
 	check := func(want bool) {
 		t.Helper()
 		if err := app.widgets.Refresh(t.Context()); err != nil {
@@ -248,9 +248,9 @@ func TestLiveWidgetBrowserBinding(t *testing.T) {
 	writeBindingWidget(t, app, "accounts",
 		`{"title":"Accounts","network":[{"host":"widget.test","transport":"extension.fetch"}],"params":{"label":{"type":"text","title":"Label","default":"default"}},"loader":{"type":"custom","load":"./widget.js#load"},"view":{"entry":"view.js"},"actions":{"check":"./widget.js#load"},"on":{"visible":{"interval":"5m"},"schedule":[{"cron":"0 9 * * *","timezone":"Asia/Shanghai"}]}}`,
 		`export async function load(input, {client,fetch}) {
-   const response = await client.actions.feed.load({feedId:"accounts:home",browserConnectionId:"first"})
+   const response = await client.feed.load({feedId:"accounts:home",browserConnectionId:"first"})
    const profile = await fetch("https://widget.test/profile").json()
-   if (profile[0].title !== response.result.items[0].value.title[0]) throw new Error("Different browser sessions")
+   if (profile[0].title !== response.content.items[0].value.title[0]) throw new Error("Different browser sessions")
    return {account:profile[0].title,label:input?.label}
   }`)
 	if _, err := app.Call(t.Context(), "catalog.reload", Object{}); err != nil {
@@ -259,7 +259,7 @@ func TestLiveWidgetBrowserBinding(t *testing.T) {
 	connectAccount(t, app, "first", "personal")
 	connectAccount(t, app, "second", "work")
 	create := func(browser string) string {
-		return text(bindingAction(t, app, "liveWidget.create", Object{"boardId": board, "browserConnectionId": browser, "widgetId": "accounts", "size": Object{}})["liveWidgetId"])
+		return text(bindingAction(t, app, "liveWidget.create", Object{"boardId": board, "browserConnectionId": browser, "widgetId": "accounts"})["id"])
 	}
 	a, b := create("first"), create("second")
 	if entries := app.widgets.Entries(); len(entries) != 1 || entries[0]["usesBrowser"] != true {
@@ -280,18 +280,18 @@ func TestLiveWidgetBrowserBinding(t *testing.T) {
 	if err != nil || object(value)["account"] != "work" {
 		t.Fatal(value, err)
 	}
-	for _, method := range []string{"widgets.data", "widgets.readSnapshot"} {
+	for _, method := range []string{"widget.load", "widget.readSnapshot"} {
 		frame, err := app.widgetCall(t.Context(), Object{"version": 1, "widgetId": "accounts", "liveWidgetId": b, "method": method, "params": Object{"label": "frame"}})
 		if err != nil || !strings.Contains(string(raw(frame)), "work") || !strings.Contains(string(raw(frame)), "frame") {
 			t.Fatal(method, frame, err)
 		}
-		if method == "widgets.data" {
+		if method == "widget.load" {
 			if err := app.maintainCacheEntries(t.Context(), now()+1); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	bindingAction(t, app, "liveWidget.configure", Object{"liveWidgetId": b, "browserConnectionId": nil, "patch": Object{}})
+	bindingAction(t, app, "liveWidget.configure", Object{"liveWidgetId": b, "browserConnectionId": nil})
 	load := func(want string) {
 		result := bindingAction(t, app, "liveWidget.load", Object{"liveWidgetId": b, "trigger": "visible"})
 		if object(result["data"])["account"] != want {

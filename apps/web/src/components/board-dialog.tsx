@@ -76,7 +76,7 @@ export function BoardDialog(props: BoardDialogProps) {
       if (editing) {
         await actions.board.update({ boardId: sourceBoardId, ...draft })
       } else {
-        const { boardId } = await actions.board.create(draft)
+        const { id: boardId } = await actions.board.create(draft)
         props.onCreated(boardId)
       }
     })
@@ -298,7 +298,7 @@ function BoardRemoval(props: {
           pendingLabel={i18n.t(transfer() ? "transferring" : "deleting")}
           onConfirm={() => props.onDelete(transfer()
             ? { boardId: props.board.id, targetBoardId: targetId() }
-            : { boardId: props.board.id, deleteLiveCards: true })}
+            : { boardId: props.board.id, deleteContents: true })}
         />
       </DialogFooter>
     </>

@@ -34,7 +34,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 		t.Fatal("built-in RSS appeared as an authored Source or Feed")
 	}
 	for _, name := range []string{"source.list", "feed.list"} {
-		result, err := app.Action(ctx, name, Object{})
+		result, err := app.dispatch(ctx, name, Object{})
 		if err != nil || len(array(result)) != 0 {
 			t.Fatalf("RSS appeared in %s: %s, %v", name, raw(result), err)
 		}
@@ -48,7 +48,7 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	if err != nil || defaults["url"] != rssDefaultURL || defaults["type"] != "auto" {
 		t.Fatalf("unexpected RSS picker defaults: %v, %v", defaults, err)
 	}
-	if _, err := app.Action(ctx, "source.get", Object{"sourceId": "rss"}); err == nil {
+	if _, err := app.dispatch(ctx, "source.get", Object{"sourceId": "rss"}); err == nil {
 		t.Fatal("built-in RSS must not resolve as a Source")
 	}
 	if cat.Source("rss") != nil {
@@ -60,8 +60,13 @@ func TestBuiltinRSSIsAvailableWithoutConfigurationAndHiddenFromSourceDiscovery(t
 	}
 	t.Cleanup(func() { workspace.Close() })
 	app.workspace = workspace
-	if _, err := app.importOPML(ctx, `<opml version="2.0"><body><outline title="Example" xmlUrl="https://example.test/feed"/><outline xmlUrl="https://example.test/untitled"/></body></opml>`); err != nil {
+	imported, err := app.importOPML(ctx, `<opml version="2.0"><body><outline title="Example" xmlUrl="https://example.test/feed"/><outline xmlUrl="https://example.test/untitled"/></body></opml>`)
+	if err != nil {
 		t.Fatalf("OPML import without configured Sources failed: %v", err)
+	}
+	cards := array(object(object(imported)["nowLayer"])["liveCards"])
+	if len(cards) != 2 || object(object(cards[0])["params"])["url"] != "https://example.test/untitled" || object(object(cards[1])["params"])["url"] != "https://example.test/feed" {
+		t.Fatalf("Unexpected OPML order: %s", raw(cards))
 	}
 	state := workspace.Read()
 	if len(state.Data.LiveCards) != 2 {
@@ -154,11 +159,11 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 	if err != nil || !second.FetchProtected || requests.Load() != 1 {
 		t.Fatalf("RSS cache reuse failed: %v, requests=%d", err, requests.Load())
 	}
-	created, err := service.Action(ctx, "liveCard.create", Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
+	created, err := service.dispatch(ctx, "liveCard.create", Object{"boardId": workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "params": params})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cardID := text(object(created)["cardId"])
+	cardID := text(object(created)["id"])
 	before, err := service.readCard(ctx, cardID)
 	if err != nil || before.Feed["id"] != rssFeedID {
 		t.Fatalf("RSS snapshot read tried lazy Source resolution: %v, %s", err, raw(before))
@@ -174,14 +179,14 @@ func TestBuiltinRSSLoadsAndCachesWithoutBrowserOrScriptEngine(t *testing.T) {
 	if err != nil || len(summaries) != 1 || summaries[0].DefinitionStatus != "available" {
 		t.Fatalf("RSS summary requires a Source or VM: %v, %s", err, raw(summaries))
 	}
-	result, err := service.Action(ctx, "developer.runFeed", Object{"feedId": rssFeedID, "params": params, "debug": true})
+	result, err := service.dispatch(ctx, "feed.debug", Object{"feedId": rssFeedID, "params": params})
 	if err != nil {
 		t.Fatalf("RSS developer execution requires a browser or VM: %v", err)
 	}
-	if err := validateOutput("developer.runFeed", jsonValue(result)); err != nil {
+	if err := validateOutput("feed.debug", jsonValue(result)); err != nil {
 		t.Fatal(err)
 	}
-	fetches := result.(*developerFeedResult).Fetches
+	fetches := result.(*feedDebugResult).Fetches
 	if len(fetches) != 1 || object(fetches[0])["transport"] != networkDirect || object(fetches[0])["complete"] != true || object(fetches[0])["browserConnectionId"] != nil {
 		t.Fatalf("RSS diagnostics must describe native HTTP: %s", raw(fetches))
 	}
@@ -348,8 +353,8 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 	}
 	board := app.workspace.Read().Data.BoardOrder[0]
 	bindingAction(t, app, "board.update", Object{"boardId": board, "autoCollection": Object{"enabled": false, "intervalMs": 60000}})
-	created := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "patch": Object{"params": params}})
-	card := Object{"cardId": created["cardId"]}
+	created := bindingAction(t, app, "liveCard.create", Object{"boardId": board, "feedId": rssFeedID, "params": params})
+	card := Object{"cardId": created["id"]}
 	assertSubscription := func(url string) {
 		t.Helper()
 		state := bindingAction(t, app, "liveCard.load", card)
@@ -372,7 +377,7 @@ func TestRSSNetworkWithoutSources(t *testing.T) {
 		t.Fatalf("RSS reused a different browser's cache: %s %v", raw(load), err)
 	}
 	assertSubscription("https://forum.test/other")
-	bindingAction(t, app, "liveCard.configure", Object{"cardId": created["cardId"], "browserConnectionId": "forum-browser", "patch": Object{}})
+	bindingAction(t, app, "liveCard.configure", Object{"cardId": created["id"], "browserConnectionId": "forum-browser"})
 	assertSubscription("https://forum.test/post")
 }
 
@@ -417,8 +422,8 @@ func TestRSSModeUsesOneResponseAndKeepsAutomaticChoice(t *testing.T) {
 		if mode != "" {
 			params["type"] = mode
 		}
-		card := bindingAction(t, service, "liveCard.create", Object{"boardId": service.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "patch": Object{"params": params}})
-		return text(card["cardId"])
+		card := bindingAction(t, service, "liveCard.create", Object{"boardId": service.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID, "params": params})
+		return text(card["id"])
 	}
 	check := func(id, kind, first string) {
 		t.Helper()

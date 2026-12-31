@@ -174,14 +174,14 @@ func TestApplicationStreamSkipsOnlyItsOwnCardLoad(t *testing.T) {
 	}))
 	defer upstream.Close()
 	boardID := s.workspace.Read().Data.BoardOrder[0]
-	if _, err := s.Action(ctx, "board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": false, "intervalMs": 60000}}); err != nil {
+	if _, err := s.dispatch(ctx, "board.update", Object{"boardId": boardID, "autoCollection": Object{"enabled": false, "intervalMs": 60000}}); err != nil {
 		t.Fatal(err)
 	}
-	created, err := s.Action(ctx, "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "patch": Object{"params": Object{"url": upstream.URL}}})
+	created, err := s.dispatch(ctx, "liveCard.create", Object{"boardId": boardID, "feedId": rssFeedID, "params": Object{"url": upstream.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	cardID := text(object(created)["cardId"])
+	cardID := text(object(created)["id"])
 	const origin = "https://web.newsnext.app"
 	const header = "X-NewsNext-Stream"
 	first, hosted := openApplicationStream(t, ctx, s, http.Header{"Origin": {origin}})
@@ -192,7 +192,7 @@ func TestApplicationStreamSkipsOnlyItsOwnCardLoad(t *testing.T) {
 	}
 	load := func(stream string) Object {
 		t.Helper()
-		body := raw(Object{"method": "app.action", "params": Object{"name": "liveCard.load", "input": Object{"cardId": cardID}}})
+		body := raw(Object{"method": "liveCard.load", "params": Object{"cardId": cardID}})
 		request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.URL()+"/api/rpc", strings.NewReader(string(body)))
 		if err != nil {
 			t.Fatal(err)
@@ -213,7 +213,7 @@ func TestApplicationStreamSkipsOnlyItsOwnCardLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 		result := object(frame["result"])
-		if response.StatusCode != http.StatusOK || result["cardId"] != cardID || len(array(object(result["content"])["items"])) != 1 {
+		if response.StatusCode != http.StatusOK || result["id"] != cardID || len(array(object(result["content"])["items"])) != 1 {
 			t.Fatalf("missing card in load response: %s", raw(frame))
 		}
 		return result

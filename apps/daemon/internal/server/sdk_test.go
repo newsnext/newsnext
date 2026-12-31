@@ -17,7 +17,7 @@ func TestEvalSDKPermissions(t *testing.T) {
 	if host.SaveSecrets != nil || host.Exec != nil || host.Fetch != nil {
 		t.Fatal("Eval must not expose raw daemon calls or HTTP requests")
 	}
-	for _, method := range []string{"actions.runDirectory", "javascript.eval", "app.state", "doctor.commands", "catalog.reload", "widgets.create", "unknown"} {
+	for _, method := range []string{"actions.runDirectory", "javascript.eval", "app.state", "doctor.commands", "catalog.reload", "widgets.create", "unknown", "application.replace", "daemon.setLogLevel", "daemon.getLogs", "actions.execute", "app.action"} {
 		err := host.SDK(t.Context(), Object{"method": method, "version": 1}, func(any) error {
 			t.Fatal("Denied SDK method yielded data")
 			return nil
@@ -41,11 +41,36 @@ func TestEvalSDKPermissions(t *testing.T) {
 				"title": "Example", "color": "blue", "snippets": Object{"common": options},
 				"feeds": []any{Object{"id": "feed", "use": []any{"common"}, "loader": Object{"type": "json", "url": "https://example.test/feed", "fields": Object{"title": "title", "url": "url"}}}},
 			}
-			code := fmt.Sprintf(`return await client.run({sourceId: "example", source: %s, feedId: "feed"})`, raw(source))
-			_, err := app.Call(t.Context(), "javascript.eval", Object{"script": code})
-			if err == nil || errorValue(err).Code != "FORBIDDEN" {
-				t.Fatalf("Expected restricted preview, got %v", err)
+			denied := func(code string) {
+				t.Helper()
+				_, err := app.Call(t.Context(), "javascript.eval", Object{"script": code})
+				if err == nil || errorValue(err).Code != "FORBIDDEN" {
+					t.Fatalf("Expected restricted preview for %s, got %v", code, err)
+				}
 			}
+			dir := t.TempDir()
+			if err := writePrivate(filepath.Join(dir, "source.json"), source); err != nil {
+				t.Fatal(err)
+			}
+			denied(fmt.Sprintf(`return await client.feed.debug({feedId: %s})`, raw(dir+":feed")))
+			debug := fmt.Sprintf(`return await client.widget.debug({widgetId: %s})`, raw(dir))
+			widget := Object{"title": "Test", "loader": Object{"type": "custom", "load": "./data.js#load"}}
+			writeLoader := func(body string) {
+				t.Helper()
+				if err := writePrivate(filepath.Join(dir, "widget.json"), widget); err != nil {
+					t.Fatal(err)
+				}
+				if err := writePrivateBytes(filepath.Join(dir, "data.js"), []byte(body)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeLoader(`export function load(_, {client}) { return client.feed.load({feedId:"feed"}) }`)
+			denied(debug)
+			for key, value := range options {
+				widget[key] = value
+			}
+			writeLoader(`export function load() { return 1 }`)
+			denied(debug)
 		})
 	}
 }
@@ -104,13 +129,13 @@ func TestSDKMutationOwnsNestedInput(t *testing.T) {
 	app.workspace = workspace
 	app.catalog = &catalog{feeds: map[string]Object{}}
 	boardID := workspace.Read().Data.BoardOrder[0]
-	created, err := app.Action(context.Background(), "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "size": Object{"width": 2, "height": 1}})
+	created, err := app.dispatch(context.Background(), "liveWidget.create", Object{"boardId": boardID, "widgetId": "example", "width": 2, "height": 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	widgetID := text(object(created)["liveWidgetId"])
+	widgetID := text(object(created)["id"])
 	patch := Object{"metadata": Object{"title": "  Original  "}, "params": Object{"choices": []any{"original"}}}
-	request := Object{"version": 1, "method": "actions.execute", "name": "liveWidget.configure", "input": Object{"liveWidgetId": widgetID, "patch": patch}}
+	request := Object{"version": 1, "method": "liveWidget.configure", "liveWidgetId": widgetID, "params": patch["params"], "metadata": patch["metadata"]}
 	before := string(raw(request))
 	if err := app.SDK(context.Background(), request, func(any) error { return nil }); err != nil {
 		t.Fatal(err)

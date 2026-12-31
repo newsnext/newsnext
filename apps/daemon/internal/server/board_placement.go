@@ -52,52 +52,31 @@ func (layer boardLayer) detach(data *ApplicationData, id string) error {
 	return nil
 }
 
-func (layer boardLayer) move(data *ApplicationData, id, boardID string) (any, error) {
+func (layer boardLayer) move(data *ApplicationData, id, boardID string) error {
 	target, err := requireBoard(*data, boardID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	order := layer.order(target)
 	if !slices.Contains(order, id) {
 		if err := layer.detach(data, id); err != nil {
-			return nil, err
+			return err
 		}
 		layer.setOrder(data, boardID, append([]string{id}, order...))
 	}
-	return Object{}, nil
+	return nil
 }
 
-func mutateLayerPlacement(data *ApplicationData, name string, input Object) (any, error) {
-	var layer boardLayer
-	var next []string
-	var moveKey string
-	switch name {
-	case "nowLayer.setManualOrder":
-		layer, next = nowLayer, stringArray(input["liveCards"])
-	case "nextLayer.setManualOrder":
-		layer, next = nextLayer, stringArray(input["liveWidgetIds"])
-	case "nowLayer.moveCard":
-		layer, moveKey = nowLayer, "cardId"
-	case "nextLayer.moveWidget":
-		layer, moveKey = nextLayer, "liveWidgetId"
-	default:
-		return nil, unknownMutation(name)
-	}
-	boardID := text(input["boardId"])
+func (layer boardLayer) reorder(data *ApplicationData, boardID, id, beforeID string) (any, error) {
 	board, err := requireBoard(*data, boardID)
 	if err != nil {
 		return nil, err
 	}
-	current := layer.order(board)
-	if moveKey != "" {
-		next, err = moveBefore(current, text(input[moveKey]), text(input["beforeId"]))
-	} else {
-		err = completeOrder(current, next)
-	}
+	order, err := moveBefore(layer.order(board), id, beforeID)
 	if err != nil {
 		return nil, err
 	}
-	layer.setOrder(data, boardID, next)
+	layer.setOrder(data, boardID, order)
 	return Object{}, nil
 }
 

@@ -27,8 +27,6 @@ const probe = vi.hoisted(() => ({
   move: vi.fn(),
   definition: vi.fn(),
   configureCard: vi.fn(),
-  resetParams: vi.fn(),
-  resetMetadata: vi.fn(),
 }))
 vi.mock("@tanstack/solid-router", () => ({ useNavigate: () => vi.fn() }))
 vi.mock("@/store/daemon-state", () => ({ applicationState: probe.state }))
@@ -41,15 +39,13 @@ vi.mock("@/components/card-shell/feed-icon", () => ({
   ),
 }))
 vi.mock("@/lib/actions", () => ({ actions: {
-  daemon: { getWidgets: probe.catalog },
+  widget: { list: probe.catalog },
   feed: { get: probe.definition },
   liveCard: {
     readSummaries: probe.readSummaries,
     readSnapshot: probe.readCard,
     load: probe.loadCard,
     configure: probe.configureCard,
-    resetParams: probe.resetParams,
-    resetMetadata: probe.resetMetadata,
   },
   liveWidget: { readSnapshot: probe.readWidget, load: probe.loadWidget, configure: probe.configureWidget, resize: probe.resize, delete: probe.remove, move: probe.move },
 } }))
@@ -322,7 +318,7 @@ it.each([
     expect(probe.remove).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared" })
   else expect(probe.remove).not.toHaveBeenCalled()
   if (status === "connected" && destination === "board")
-    expect(probe.move).toHaveBeenCalledExactlyOnceWith({ boardId: "other", liveWidgetId: "shared" })
+    expect(probe.move).toHaveBeenCalledExactlyOnceWith({ targetBoardId: "other", liveWidgetId: "shared" })
   else expect(probe.move).not.toHaveBeenCalled()
 })
 
@@ -381,7 +377,7 @@ it.each(["now", "next"] as const)("refreshes the saved %s item from its back wit
     const items = [{ position: 1, value: { title: [title], url: "https://example.com/1" } }]
     if (layer === "next") return { data: { items }, errors: [], refreshedAt: fetchedAt }
     return {
-      cardId: "shared",
+      id: "shared",
       inputKey: getLiveCardInputKey(storedCard),
       revision,
       definitionStatus: "available",
@@ -462,7 +458,7 @@ it("omits refresh and data details for a view-only Widget", async () => {
 
 it.each([null, 1700000000000])("keeps the saved time (%s) without offering refresh for a missing Feed", async (fetchedAt) => {
   probe.readCard.mockResolvedValueOnce({
-    cardId: "shared",
+    id: "shared",
     inputKey: getLiveCardInputKey(storedCard),
     revision: 1,
     definitionStatus: "missing",
@@ -495,7 +491,7 @@ async function widgetPickerBoard(selected: string[] = [], other?: ApplicationDat
     draft.boards.other = { ...draft.boards.board!, name: "Reading", nowLayer: { liveCards: ["daily"] }, nextLayer: { liveWidgets: [] } }
     draft.liveCards.daily = other
   })
-  probe.configureWidget.mockImplementation(({ patch }) => setData((draft) => {
+  probe.configureWidget.mockImplementation(patch => setData((draft) => {
     draft.liveWidgets.shared!.patch!.params!.watched = patch.params.watched
   }))
   flush()
@@ -532,7 +528,7 @@ it("groups LiveCards across Boards and follows the selected IDs through moves an
     draft.liveCards.shared = rssCard("first.test", "My reading")
   })
   flush()
-  probe.readSummaries.mockResolvedValueOnce([{ cardId: "daily", inputKey: getLiveCardInputKey(daily), revision: 1, feed: null, metadata: { title: ["Daily", "News"] } }])
+  probe.readSummaries.mockResolvedValueOnce([{ id: "daily", inputKey: getLiveCardInputKey(daily), revision: 1, feed: null, metadata: { title: ["Daily", "News"] } }])
   expect(probe.readSummaries).not.toHaveBeenCalled()
   const { trigger, follow, dialog, search, preview, selectedCards, countLabel, confirm, closed, options: [first, second] } = await open()
   expect(trigger.closest("[data-board-item-id]")?.contains(dialog)).toBe(false)
@@ -587,7 +583,7 @@ it("groups LiveCards across Boards and follows the selected IDs through moves an
   expect(probe.configureWidget).not.toHaveBeenCalled()
   confirm.click()
   await closed()
-  expect(probe.configureWidget).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared", patch: { params: { watched: { type: "cards", cardIds: ["daily"] } } } })
+  expect(probe.configureWidget).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared", params: { watched: { type: "cards", cardIds: ["daily"] } } })
   expect(trigger.textContent).toContain("widgetSelectedCards 1")
 })
 
@@ -709,7 +705,7 @@ it("discards the Widget Board rule on Escape and applies it only on confirmation
   flush()
   next.confirm.click()
   await next.closed()
-  expect(probe.configureWidget).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared", patch: { params: { watched: { type: "board" } } } })
+  expect(probe.configureWidget).toHaveBeenCalledExactlyOnceWith({ liveWidgetId: "shared", params: { watched: { type: "board" } } })
   expect(next.trigger.textContent).toContain("widgetFollowBoard")
 })
 
@@ -742,7 +738,7 @@ it("retains a rejected Widget card draft and saves only that field on retry", as
   confirm.click()
   await closed()
   expect(probe.configureWidget).toHaveBeenCalledTimes(2)
-  expect(probe.configureWidget).toHaveBeenLastCalledWith({ liveWidgetId: "shared", patch: { params: { watched: { type: "cards", cardIds: [] } } } })
+  expect(probe.configureWidget).toHaveBeenLastCalledWith({ liveWidgetId: "shared", params: { watched: { type: "cards", cardIds: [] } } })
   expect(trigger.textContent).toContain("widgetSelectedCards 0")
 })
 
@@ -774,7 +770,7 @@ it("retains a Widget parameter edit across flips, selection changes and failed s
   probe.configureWidget.mockRejectedValueOnce(new Error("Failed to save"))
   action("save").click()
   await vi.waitFor(() => expect(slot().querySelector("[role=alert]")?.textContent).toBe("Failed to save"))
-  expect(probe.configureWidget).toHaveBeenCalledWith({ liveWidgetId: "shared", patch: { params: { owner: "carol", tags: ["travel"] } } })
+  expect(probe.configureWidget).toHaveBeenCalledWith({ liveWidgetId: "shared", params: { owner: "carol", tags: ["travel"] } })
   expect(input.value).toBe("carol")
   action("cancel").click()
   flush()
@@ -798,13 +794,13 @@ it("retains a Widget parameter edit across flips, selection changes and failed s
   expect(owner()).toBeNull()
   action("save").click()
   await vi.waitFor(() => expect(button("editParameters")).not.toBeNull())
-  expect(probe.configureWidget).toHaveBeenLastCalledWith({ liveWidgetId: "shared", patch: { params: { owner: null, tags: null } } })
+  expect(probe.configureWidget).toHaveBeenLastCalledWith({ liveWidgetId: "shared", params: { owner: null, tags: null } })
 })
 
 it("keeps a saved LiveCard's parameter and metadata actions separate from the same-ID Widget", async () => {
   probe.definition.mockResolvedValue(feed)
   probe.readCard.mockResolvedValueOnce({
-    cardId: "shared",
+    id: "shared",
     inputKey: getLiveCardInputKey(storedCard),
     revision: 1,
     definitionStatus: "available",
@@ -830,15 +826,15 @@ it("keeps a saved LiveCard's parameter and metadata actions separate from the sa
     flush()
     button("reset")!.click()
     flush()
-    expect(section === "editParameters" ? probe.resetParams : probe.resetMetadata).not.toHaveBeenCalled()
+    expect(probe.configureCard).not.toHaveBeenCalledWith({ cardId: "shared", [section === "editParameters" ? "params" : "metadata"]: null })
     action("save").click()
     await vi.waitFor(() => expect(button(section)).not.toBeNull())
   }
   await edit("editParameters", "Owner", "carol")
-  expect(probe.configureCard).toHaveBeenLastCalledWith({ cardId: "shared", patch: { params: { owner: "carol" } } })
-  expect(probe.resetParams).toHaveBeenCalledExactlyOnceWith({ cardId: "shared" })
+  expect(probe.configureCard).toHaveBeenCalledWith({ cardId: "shared", params: { owner: "carol" } })
+  expect(probe.configureCard).toHaveBeenLastCalledWith({ cardId: "shared", params: null })
   await edit("editMetadata", "title", "Daily")
-  expect(probe.configureCard).toHaveBeenLastCalledWith({ cardId: "shared", patch: { metadata: { title: ["Daily"] } } })
-  expect(probe.resetMetadata).toHaveBeenCalledExactlyOnceWith({ cardId: "shared" })
+  expect(probe.configureCard).toHaveBeenCalledWith({ cardId: "shared", metadata: { title: ["Daily"] } })
+  expect(probe.configureCard).toHaveBeenLastCalledWith({ cardId: "shared", metadata: null })
   expect(probe.configureWidget).not.toHaveBeenCalled()
 })

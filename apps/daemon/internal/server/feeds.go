@@ -65,7 +65,7 @@ func (s *Server) outputFeed(load Load, err error) (*feedLoadResponse, error) {
 		FetchedAt:      load.FetchedAt,
 		LoadedAt:       load.LoadedAt,
 		Params:         load.Params,
-		Result: feedLoadResult{
+		Content: feedLoadResult{
 			feedCollection:  *collection,
 			Feed:            load.Result.Feed,
 			Metadata:        load.Result.Metadata,
@@ -419,21 +419,16 @@ func runSourceLoader[T any](s *Server, ctx context.Context, execution *feedExecu
 	if widget != nil {
 		host.Plugins = s.plugins.bindings()
 		host.SDK = func(ctx context.Context, request Object, yield func(any) error) error {
-			if emptyWidgetSearch(request) {
-				return yield(emptyWidgetPage())
-			}
-			switch request["method"] {
-			case "history.query", "history.search", "history.export":
-			case "actions.list", "actions.execute":
-				ctx = context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
-			case "cache.getMany", "cache.putMany":
+			ctx = context.WithValue(ctx, actionScopeKey{}, widgetLoaderActions)
+			if request["method"] == "cache.getMany" || request["method"] == "cache.putMany" {
 				scope := []any{source.ID, request["namespace"]}
+				if traces != nil {
+					scope = append(scope, "debug", source.Directory)
+				}
 				if lease != nil && lease.pinned {
 					scope = append(scope, lease.ID)
 				}
 				request["namespace"] = "widget-" + fingerprint("widget-cache", scope)
-			default:
-				return scriptHostError(fail("FORBIDDEN", "SDK operation unavailable to Widgets"))
 			}
 
 			return scriptHostError(s.SDK(ctx, request, yield))
@@ -675,7 +670,7 @@ func (s *Server) commitCardLoad(ctx context.Context, cardID string, card Card, e
 	return load, state, nil
 }
 
-type developerFeedExecution struct {
+type feedDebugExecution struct {
 	DurationMs  int64   `json:"durationMs"`
 	LoadedAt    int64   `json:"loadedAt"`
 	Params      Object  `json:"params"`
@@ -684,76 +679,83 @@ type developerFeedExecution struct {
 	FeedVersion float64 `json:"feedVersion"`
 }
 
-type developerFeedResult struct {
-	Data      []json.RawMessage      `json:"data"`
-	Metadata  Object                 `json:"metadata,omitzero"`
-	Execution developerFeedExecution `json:"execution"`
-	Fetches   []Object               `json:"fetches,omitzero"`
+type feedDebugResult struct {
+	Items     []json.RawMessage  `json:"items"`
+	Metadata  Object             `json:"metadata,omitzero"`
+	Execution feedDebugExecution `json:"execution"`
+	Fetches   []Object           `json:"fetches"`
 }
 
-func (s *Server) developerRun(ctx context.Context, input Object) (*developerFeedResult, error) {
+// Check the selected loader after expanding inherited Feed snippets.
+func checkPreviewGrants(ctx context.Context, execution *feedExecution) error {
+	if ctx.Value(evalPreviewKey{}) != true {
+		return nil
+	}
+	if len(array(execution.feed["exec"])) != 0 || len(array(execution.feed["secrets"])) != 0 {
+		return fail("FORBIDDEN", "Install the Source or Widget before using commands or secrets in eval")
+	}
+	for _, rule := range execution.plan.network {
+		if !rule.usesBrowser() {
+			return fail("FORBIDDEN", "Install the Source or Widget before using direct network rules in eval")
+		}
+	}
+	return nil
+}
+
+// Debug runs bypass shared loads and the Feed cache, including nested Widget requests.
+func (s *Server) debugResolvedFeed(ctx context.Context, execution *feedExecution, requested Object, lease *BrowserLease, traces *fetchDiagnostics) (Load, error) {
+	params, err := normalizeFeedParams(ctx, execution.feed, requested)
+	if err != nil {
+		return Load{}, err
+	}
+	load, err := s.executeFeed(ctx, execution, params, lease, traces)
+	if err == nil && execution.feed["id"] == rssFeedID {
+		return s.resolveRSS(ctx, "daemon", load, nil)
+	}
+	return load, err
+}
+
+func (s *Server) debugFeed(ctx context.Context, input Object) (*feedDebugResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	started := time.Now()
-	feedID := text(input["feedId"])
+	path, feedID := splitFeedTarget(text(input["feedId"]))
 	var execution *feedExecution
-	if sourceID := text(input["sourceId"]); sourceID != "" {
-		key := feedID
-		definition := raw(input["source"])
-		secretID := sourceID
-		if !boolean(input["useSourceSecrets"]) {
-			secretID = "developer:" + sourceID
-		}
-		source := &Source{ID: sourceID, SecretID: secretID}
-		if err := source.compile(ctx, definition); err != nil {
-			return nil, err
-		}
-		feedID = sourceID + ":" + key
-		execution = source.execution(key)
-		if execution != nil && ctx.Value(evalPreviewKey{}) == true {
-			// Check expanded rules, including inherited snippets. Installed
-			// Feeds keep the grants from their own manifests.
-			if len(array(execution.feed["exec"])) != 0 || len(array(execution.feed["secrets"])) != 0 {
-				return nil, fail("FORBIDDEN", "Install the Source before using commands or secrets in eval")
-			}
-			for _, rule := range execution.plan.network {
-				if !rule.usesBrowser() {
-					return nil, fail("FORBIDDEN", "Install the Source before using direct network rules in eval")
-				}
-			}
-		}
-	} else {
+	if path == "" {
 		var err error
 		execution, err = s.resolveLoadExecution(ctx, feedID, object(input["params"]))
 		if err != nil {
 			return nil, err
 		}
+	} else {
+		source, err := readPreviewSource(path, feedID)
+		if err != nil {
+			return nil, err
+		}
+		if err := source.compile(ctx, source.Definition); err != nil {
+			return nil, err
+		}
+		execution = source.execution(feedID)
+		feedID = source.ID + ":" + feedID
 	}
 	if execution == nil {
 		return nil, fail("FEED_NOT_FOUND", "Feed is unavailable")
 	}
-	params, err := normalizeFeedParams(ctx, execution.feed, object(input["params"]))
-	if err != nil {
-		return nil, err
+	if path != "" {
+		// Keep preview imports out of the installed Source's dependency graph.
+		execution.privateDependencies = map[string]string{}
+		if err := checkPreviewGrants(ctx, execution); err != nil {
+			return nil, err
+		}
 	}
-	var traces *fetchDiagnostics
-	if boolean(input["debug"]) {
-		traces = &fetchDiagnostics{}
-	}
+	traces := &fetchDiagnostics{}
 	var lease *BrowserLease
 	if execution.mayUseBrowser() {
 		lease = s.browsers.Capture("")
 	}
-	load, err := s.executeFeed(ctx, execution, params, lease, traces)
-	if err == nil && feedID == rssFeedID {
-		load, err = s.resolveRSS(ctx, "daemon", load, nil)
-	}
+	load, err := s.debugResolvedFeed(ctx, execution, object(input["params"]), lease, traces)
 	if err != nil {
-		failure := *errorValue(err)
-		if traces != nil {
-			failure.Diagnostics = traces.snapshot()
-		}
-		return nil, &failure
+		return nil, traces.failure(err)
 	}
 	sourceID, _, _ := strings.Cut(feedID, ":")
 	items := load.Result.Items
@@ -761,16 +763,12 @@ func (s *Server) developerRun(ctx context.Context, input Object) (*developerFeed
 	if f := s.newsRules().forFeed(load.Result); f != nil {
 		items, _ = filterItems(items, func(value json.RawMessage) bool { return f.blocks(object(value)) })
 	}
-	result := &developerFeedResult{
-		Data: items, Metadata: load.Result.Metadata,
-		Execution: developerFeedExecution{
+	return &feedDebugResult{
+		Items: items, Metadata: load.Result.Metadata, Fetches: traces.snapshot(),
+		Execution: feedDebugExecution{
 			DurationMs: time.Since(started).Milliseconds(), LoadedAt: load.LoadedAt,
 			Params: load.Params, SourceID: sourceID, FeedID: feedID,
 			FeedVersion: number(load.Result.Feed["version"]),
 		},
-	}
-	if traces != nil {
-		result.Fetches = traces.snapshot()
-	}
-	return result, nil
+	}, nil
 }

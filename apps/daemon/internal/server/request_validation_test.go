@@ -90,9 +90,12 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 	if reply := request("app.state", lanOrigin, lanPeer, "", Object{}); reply.Code != http.StatusOK {
 		t.Fatalf("Board state unavailable over LAN: %d %s", reply.Code, reply.Body)
 	}
-	if requiresDesktopRPC("app.action", Object{"name": "developer.runFeed", "input": Object{"feedId": "example:feed", "debug": false}}) {
-		t.Fatal("Registered Feed access requires no inline definition")
+	for _, method := range []string{"feed.debug", "feed.inspect"} {
+		if requiresDesktopRPC(method, Object{"feedId": "example:feed"}) {
+			t.Fatal("Registered Feed access should be available without a desktop session")
+		}
 	}
+	preview := Object{"feedId": t.TempDir() + ":feed"}
 	for _, endpoint := range []struct {
 		method string
 		params Object
@@ -108,9 +111,9 @@ func TestHTTPManagementRequiresDesktopSession(t *testing.T) {
 		{"app.updateProxy", nil},
 		{"app.checkWebPort", nil},
 		{"app.updateWebAccess", nil},
-		{"app.action", Object{"name": "daemon.getLogs"}},
-		{"app.action", Object{"name": "daemon.setLogLevel"}},
-		{"app.action", Object{"name": "developer.runFeed", "input": Object{"sourceId": "example", "source": Object{}, "feedId": "feed", "debug": false}}},
+		{"feed.debug", preview},
+		{"widget.debug", Object{"widgetId": t.TempDir()}},
+		{"feed.inspect", preview},
 	} {
 		for _, reply := range []*httptest.ResponseRecorder{
 			request(endpoint.method, localOrigin, localPeer, "", endpoint.params),
@@ -128,6 +131,11 @@ func TestRPCInputContractRejectsMalformedRequests(t *testing.T) {
 		method string
 		input  Object
 	}{
+		{"feed.debug", Object{"sourceId": "example", "source": Object{}, "feedId": "feed"}},
+		{"feed.inspect", Object{"sourceId": "example", "source": Object{}, "feedId": "feed"}},
+		{"feed.debug", Object{"feedId": "example:feed", "debug": true}},
+		{"feed.debug", Object{"sourcePath": "/tmp/example", "feedId": "feed"}},
+		{"feed.inspect", Object{"sourcePath": "/tmp/example", "feedId": "feed"}},
 		{"status", Object{"extra": true}},
 		{"stop", Object{"extra": true}},
 		{"javascript.eval", Object{"script": "1", "timeoutMs": 0}},
@@ -139,7 +147,11 @@ func TestRPCInputContractRejectsMalformedRequests(t *testing.T) {
 		{"history.search", Object{"limit": 0}},
 		{"history.search", Object{"limit": 251}},
 		{"history.search", Object{"cardIds": []any{"card", 1}}},
-		{"widgets.data", Object{"widgetId": "test", "trigger": "unknown"}},
+		{"widget.load", Object{"widgetId": "test", "trigger": "unknown"}},
+		{"widget.debug", Object{"widgetId": "test", "debug": true}},
+		{"widget.debug", Object{"liveWidgetId": "instance"}},
+		{"widget.load", Object{"widgetId": "test", "liveWidgetId": "instance"}},
+		{"widget.readSnapshot", Object{"widgetId": "test", "liveWidgetId": "instance"}},
 		{"app.state", Object{"extra": true}},
 	} {
 		t.Run(entry.method+string(raw(entry.input)), func(t *testing.T) {
@@ -161,20 +173,26 @@ func TestSDKHistorySearchAppliesTimeRange(t *testing.T) {
 	s.workspace = workspaceTestServer(t).workspace
 	s.catalog = &catalog{feeds: map[string]Object{}}
 	params := Object{"url": "https://example.test/feed"}
-	created, err := s.Action(t.Context(), "liveCard.create", Object{
+	created, err := s.dispatch(t.Context(), "liveCard.create", Object{
 		"boardId": s.workspace.Read().Data.BoardOrder[0], "feedId": rssFeedID,
-		"patch": Object{"params": params},
+		"params": params,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	card, _ := s.workspace.readCard(text(object(created)["cardId"]))
+	card, _ := s.workspace.readCard(text(object(created)["id"]))
 	load := Load{Params: params, FetchedAt: 100, Result: FeedResult{Feed: builtinRSSFeed(), Metadata: Object{"type": "ranking"}, Items: []json.RawMessage{}}}
 	for _, timestamp := range []int64{1_800_000_000_010, 1_800_000_000_020, 1_800_000_000_030} {
 		load.Result.Items = append(load.Result.Items, raw(Object{"url": "https://example.test/" + canonical(timestamp), "title": "News", "publishedAt": timestamp}))
 	}
 	if _, err := s.database.Retain(card.HistoryScopeID, load); err != nil {
 		t.Fatal(err)
+	}
+	for _, key := range []string{"cardIds", "boardIds"} {
+		empty, err := s.widgetCall(t.Context(), Object{"version": 1, "method": "history.search", key: []any{}})
+		if err != nil || canonical(empty) != `[{"hasMore":false,"items":[]}]` {
+			t.Fatalf("Empty %s selection returned %v: %v", key, empty, err)
+		}
 	}
 	responses := 0
 	err = s.SDK(t.Context(), Object{"version": 1, "method": "history.search", "from": 1_800_000_000_015, "to": 1_800_000_000_025}, func(value any) error {
@@ -204,8 +222,8 @@ func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
 	call := func(name string, input Object, status int, commits bool) Object {
 		t.Helper()
 		before := s.workspace.revision()
-		params := Object{"name": name, "input": input}
-		request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:7332/api/rpc", bytes.NewReader(raw(Object{"method": "app.action", "params": params})))
+		params := input
+		request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:7332/api/rpc", bytes.NewReader(raw(Object{"method": name, "params": params})))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("X-NewsNext-Client", "web")
 		response := httptest.NewRecorder()
@@ -240,15 +258,15 @@ func TestWorkspaceActionResponsesIncludeCommittedState(t *testing.T) {
 
 	boardID := s.workspace.Read().Data.BoardOrder[0]
 	created := call("board.importOpml", Object{"xml": `<opml version="2.0"><body><outline xmlUrl="https://example.test/feed"/></body></opml>`}, 200, true)
-	importedBoardID := text(created["boardId"])
+	importedBoardID := text(created["id"])
 	cardID := s.workspace.Read().Data.Boards[importedBoardID].Now.LiveCards[0]
-	call("liveCard.move", Object{"boardId": boardID, "cardId": cardID}, 200, true)
+	call("liveCard.move", Object{"targetBoardId": boardID, "cardId": cardID}, 200, true)
 	call("liveCard.delete", Object{"cardId": cardID}, 200, true)
 	call("liveCard.delete", Object{"cardId": cardID}, 400, false)
 	call("board.get", Object{"boardId": boardID}, 200, false)
-	widget := call("liveWidget.create", Object{"boardId": boardID, "widgetId": "fixture", "size": Object{}}, 200, true)
-	widgetID := text(widget["liveWidgetId"])
-	call("liveWidget.move", Object{"boardId": importedBoardID, "liveWidgetId": widgetID}, 200, true)
+	widget := call("liveWidget.create", Object{"boardId": boardID, "widgetId": "fixture"}, 200, true)
+	widgetID := text(widget["id"])
+	call("liveWidget.move", Object{"targetBoardId": importedBoardID, "liveWidgetId": widgetID}, 200, true)
 	call("liveWidget.delete", Object{"liveWidgetId": widgetID}, 200, true)
-	call("board.delete", Object{"boardId": importedBoardID, "deleteLiveCards": true}, 200, true)
+	call("board.delete", Object{"boardId": importedBoardID, "deleteContents": true}, 200, true)
 }

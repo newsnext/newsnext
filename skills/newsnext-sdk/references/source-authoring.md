@@ -137,7 +137,7 @@ the first matching host and path rule. Credentialed requests bypass reusable cac
 
 ## Source files
 
-Discover existing Feeds with `client.actions.feed.list()` and inspect the Source
+Discover existing Feeds with `client.feed.list()` and inspect the Source
 directory for the closest transport and parameter shape. Each Feed needs a unique
 local `id` without colons or whitespace. Its full ID is `<source-id>:<feed-id>`.
 
@@ -500,64 +500,65 @@ for loader metadata. Templates never inherit variables from parent JSON objects.
 Static `feed.params` names must be declared. `feed.paramLabels` names must refer
 to select parameters. Fallbacks do not suppress invalid parameter references.
 
-## Inspecting expansion
+## Debug a Source
 
-Use `client.actions.developer.inspectFeed({ feedId: "github:issues" })` to read a
-registered Feed's expanded authoring configuration without running its loader.
-For a supplied manifest, pass `{ sourceId, source, feedId }`, with the local Feed
-key. The result includes `config`, `origins` and `omitted`; origins and actual
-omissions use JSON Pointer paths. Origins name `snippets._`, a selected snippet,
-or `feed`. Arrays have one origin. Callback references remain strings, and no
-Source module, request or browser credential is evaluated. Inspection accepts
-incomplete manifests for diagnosis. [Run the Feed](#validate) to verify the result.
+Use `client.feed.inspect({ feedId })` to check how snippets expand.
+Use `client.feed.debug({ feedId, params })` to see the loader's items and
+[request diagnostics](#request-diagnostics) in one call.
 
-## Using Feed data in other scripts
-
-Source callbacks have no business SDK access. Keep translations, summaries and
-other Action calls in a consuming Widget or eval script. Read LiveCard snapshots
-or history to reuse collected data without executing the Feed again.
-
-## Test requests
-
-In `newsnext eval`, use `client.run()` to test the Feed's network rules and
-loader together. Pass `debug: true` for request diagnostics. For example, to
-preview an endpoint returning an `items` array through the selected browser:
+For an installed Feed, pass a qualified `feedId` such as `"github:issues"`.
+To test a draft, write the [Source files](#source-files) in a temporary
+directory outside the configured Sources. Replace the Source ID with its
+absolute path on the NewsNext host and keep the same Feed key. Both methods
+accept a directory (`/tmp/github:issues`), its `source.json`
+(`/tmp/github/source.json:issues`), or a standalone manifest (`/tmp/github.json:issues`).
 
 ```js
-return await client.run({
-  sourceId: "example",
-  feedId: "items",
-  debug: true,
-  source: {
-    title: "Example",
-    color: "blue",
-    feeds: [{
-      id: "items",
-      network: [{ host: "example.com", transport: "extension.fetch" }],
-      loader: {
-        type: "json",
-        url: "https://example.com/api/items",
-        items: "items",
-        fields: { title: "title", url: "url" },
-      },
-    }],
-  },
-})
+const feedId = "/tmp/github:issues"
+const { config, origins } = await client.feed.inspect({ feedId })
+const { items, fetches } = await client.feed.debug({ feedId })
+return { config, origins, sample: items.slice(0, 3), fetches }
 ```
+
+Relative imports resolve inside the Source directory. Edit the files and run
+again without installing the Source or reloading the catalog. Passing a path
+always selects those files, even when an installed Source shares the same ID.
+Draft runs in eval support browser network rules. Install the Source before
+testing direct HTTP, commands or secrets.
+
+### Inspecting expansion
+
+`inspect` expands the Feed configuration without running the loader. The result
+includes `config`, field `origins` and `omitted` paths. Origins and omissions use
+JSON Pointer paths. Origins name `snippets._`, a selected snippet, or `feed`.
+Arrays have one origin. Callback references remain strings. Inspection accepts
+incomplete manifests and evaluates no Source module, request or browser credential.
+
+### Test requests
+
+`debug` executes the loader directly, bypassing the shared Feed result cache.
+Read normalized NewsItems from `result.items` in Source order, before collection
+sorting. For an installed Feed's ordered collection with positions, use
+[`client.feed.load`](sdk.md#loading-data).
 
 For a feed URL, test the standard parser first:
 
 ```js
-const result = await client.run({ feedId: "rss:feed", params: { url: "https://example.com/feed.xml" } })
-return { execution: result.execution, sample: result.data.slice(0, 3) }
+const result = await client.feed.debug({ feedId: "rss:feed", params: { url: "https://example.com/feed.xml" } })
+return { execution: result.execution, sample: result.items.slice(0, 3) }
 ```
 
 Registered Feeds use their manifest permissions and stored Source secrets.
-For an in-memory preview in eval, pass `{ sourceId, source, feedId, params?, debug? }`
-to `client.run`. Use an unqualified `feedId` and a manifest object for `source`.
-Eval allows browser network rules for these previews. Install the Source before
-testing direct requests, commands, secrets or local loader modules.
 For `FEED_LOGIN_REQUIRED`, open `loginUrl` and rerun. Pass large numeric IDs as strings.
+
+### Request diagnostics
+
+Each run returns up to 100 request traces in `result.fetches`. The array is
+empty when no requests were traced. If execution fails, check
+`error.diagnostics` for any traces collected before the failure.
+Traces report stage, browser ID,
+queue, header and total durations, status and consumed bytes. They omit bodies,
+credentials and query values.
 
 The daemon checks `ctx.fetch` against the Feed's network rules before
 sending a request. Browser rules use the connection selected in Settings →
@@ -586,8 +587,8 @@ Use this with loaders that can safely run again with a replacement credential.
 Run each changed Feed with default and representative non-default parameters:
 
 ```js
-const result = await client.run({ feedId: "<source-id>:latest", params: { topic: "technology" } })
-return { execution: result.execution, itemCount: result.data.length, sample: result.data.slice(0, 3) }
+const result = await client.feed.debug({ feedId: "<source-id>:latest", params: { topic: "technology" } })
+return { execution: result.execution, itemCount: result.items.length, sample: result.items.slice(0, 3) }
 ```
 
 Check the complete result for meaningful titles/URLs, publication times, order,
@@ -597,9 +598,15 @@ failures. The daemon retains up to 50 items. Empty results fail unless explicitl
 allowed. For an inbox, use `metadata.type: "list"` and set `loader.allowEmpty`
 on a JSON or HTML loader, or return `{ items, allowEmpty: true }` from a custom
 loader. A missing array or rows that all fail extraction still fail validation.
-Use [`debug: true`](sdk.md#request-diagnostics) for bounded request
-diagnostics; keep diagnostic probes out of delivered Source files.
+Keep diagnostic probes out of delivered Source files.
 
 If Radar is present, verify matching pages and state variants in the browser.
 Report transport choice, runtime coverage, and any remaining browser/authentication
 limits; keep credentials and transient session/debug data out of delivered files.
+
+## Using Feed data in other scripts
+
+Source callbacks have no business SDK access. Keep translations, summaries and
+other Action calls in a consuming Widget or eval script. Read
+[LiveCard snapshots](sdk.md#loading-data) or [history](history.md) to reuse
+collected data without executing the Feed again.

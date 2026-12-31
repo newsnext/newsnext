@@ -20,7 +20,7 @@ export function useWidgetDefinitions() {
     queryKey: catalogKey,
     queryFn: async ({ signal }): Promise<WidgetCatalog> => {
       const origin = getDaemonBackend()
-      const entries = await actions.daemon.getWidgets(undefined, { signal })
+      const entries = await actions.widget.list(undefined, { signal })
       return { widgets: parseWidgetCatalog(entries, origin), connected: true }
     },
   }))

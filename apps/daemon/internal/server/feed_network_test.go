@@ -189,10 +189,10 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 		}
 		return testHTTPResponse(request.URL.String(), 200, []byte(`[{"title":"Native","url":"https://api.example/item"}]`)), nil
 	})
-	if _, err := app.developerRun(ctx, Object{"feedId": feedID}); err != nil {
+	if _, err := app.debugFeed(ctx, Object{"feedId": feedID}); err != nil {
 		t.Fatalf("Native request failed while browser was offline: %v", err)
 	}
-	if _, err := app.developerRun(ctx, Object{"feedId": feedID, "params": Object{"route": "private"}}); err == nil {
+	if _, err := app.debugFeed(ctx, Object{"feedId": feedID, "params": Object{"route": "private"}}); err == nil {
 		t.Fatal("Browser-specific route fell back to native")
 	}
 
@@ -217,7 +217,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 			return nil, fmt.Errorf("unexpected browser operation %s", name)
 		}
 	})
-	if _, err := app.developerRun(ctx, Object{"feedId": feedID, "params": Object{"route": "private"}}); err != nil {
+	if _, err := app.debugFeed(ctx, Object{"feedId": feedID, "params": Object{"route": "private"}}); err != nil {
 		t.Fatal(err)
 	}
 	imageURL := "https://cdn.images.example/covers/photo.png"
@@ -268,7 +268,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 			}
 		}
 	}
-	result, err := app.developerRun(ctx, Object{"feedId": feedID, "params": Object{"route": "tab"}, "debug": true})
+	result, err := app.debugFeed(ctx, Object{"feedId": feedID, "params": Object{"route": "tab"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestBrowserFeedNetworkRules(t *testing.T) {
 	if len(operations) != 0 {
 		t.Fatal("Tab fetch installed background rules")
 	}
-	rendered, err := app.developerRun(ctx, Object{"feedId": "example:render", "debug": true})
+	rendered, err := app.debugFeed(ctx, Object{"feedId": "example:render"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 type liveCardSummary struct {
-	CardID           string `json:"cardId"`
+	CardID           string `json:"id"`
 	InputKey         string `json:"inputKey"`
 	Revision         int64  `json:"revision"`
 	DefinitionStatus string `json:"definitionStatus"`

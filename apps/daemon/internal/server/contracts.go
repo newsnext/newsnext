@@ -16,26 +16,27 @@ import (
 //go:embed contracts.gen.json
 var contractJSON []byte
 
-type ActionDescriptor struct {
-	PluginID    string `json:"pluginId,omitempty"`
-	Name        string `json:"name"`
-	Kind        string `json:"kind"`
-	Description string `json:"description"`
-	Input       Object `json:"inputSchema"`
-	Output      Object `json:"outputSchema"`
+// SDK helpers only describe how to call an existing method. A built-in
+// business method also owns its RPC input and result schemas.
+type methodDescriptor struct {
+	Name, Kind, Description              string
+	Args, ViewArgs, Example, Result, RPC string
+	Input                                Object `json:"inputSchema"`
+	Output                               Object `json:"outputSchema"`
 }
 type contractSet struct {
+	SDK             []methodDescriptor `json:"sdk"`
 	Version         string             `json:"version"`
 	ProtocolVersion int                `json:"protocolVersion"`
 	Defaults        Object             `json:"defaults"`
 	Environments    map[string]Object  `json:"environments"`
-	Actions         []ActionDescriptor `json:"actions"`
-	WidgetQueries   []string           `json:"widgetQueries"`
+	WidgetActions   []string           `json:"widgetActions"`
 	Schemas         map[string]Object  `json:"schemas"`
 	Shared          Object             `json:"$defs"`
 }
 
 var contracts contractSet
+var builtinMethods = map[string]*methodDescriptor{}
 var initializeContracts = sync.OnceValue(loadContracts)
 var schemas = map[string]*jsonschema.Schema{}
 
@@ -64,8 +65,17 @@ func loadContracts() error {
 	if err := compiler.AddResource(sharedSchemaURN, Object{"$defs": contracts.Shared}); err != nil {
 		return err
 	}
-	for _, action := range contracts.Actions {
-		contracts.Schemas[action.Name+".input"] = action.Input
+	for i := range contracts.SDK {
+		method := &contracts.SDK[i]
+		if method.Input == nil {
+			continue
+		}
+		key := "rpc." + method.Name
+		if _, exists := contracts.Schemas[key]; exists {
+			return fmt.Errorf("duplicate RPC method %q", method.Name)
+		}
+		builtinMethods[method.Name] = method
+		contracts.Schemas[key] = method.Input
 	}
 	for key, value := range contracts.Schemas {
 		var schema *jsonschema.Schema
@@ -84,8 +94,7 @@ func loadContracts() error {
 	// Expose standalone schemas for discovery. Only inputs need runtime validators.
 	inlineShared(contracts.Shared, contracts.Shared)
 	checkLoaderItem = buildItemCheck("", object(contracts.Shared["newsItem"]))
-	for i := range contracts.Actions {
-		action := &contracts.Actions[i]
+	for _, action := range builtinMethods {
 		action.Input = inlineShared(action.Input, contracts.Shared).(Object)
 		action.Output = inlineShared(action.Output, contracts.Shared).(Object)
 	}

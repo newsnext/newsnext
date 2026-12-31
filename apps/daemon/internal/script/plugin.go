@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -136,11 +137,12 @@ func (s *pluginScope) install(ctx context.Context, cancel context.CancelCauseFun
 				return moejs.Undefined(), err
 			}
 			request, _ := decoded.(Object)
-			name, _ := request["name"].(string)
+			method, _ := request["method"].(string)
+			name, plugin := strings.CutPrefix(method, "plugins.")
 			input, _ := request["input"].(Object)
 			timeout, _ := request["timeoutMs"].(int64)
 			action, ok := s.actions[name]
-			if !ok || input == nil || timeout < 1 || timeout > 600000 {
+			if !plugin || !ok || input == nil || timeout < 1 || timeout > 600000 {
 				return moejs.Undefined(), errors.New("Invalid Plugin Action request")
 			}
 			call, err := action.Begin(ctx, input)

@@ -237,8 +237,6 @@ func (source *Source) compileManifest(ctx context.Context, definition []byte, ch
 	if err != nil {
 		return err
 	}
-	// Only installed Sources have a module directory. Inline definitions
-	// never gain filesystem access through their supplied Source ID.
 	var modules sourceModulePaths
 	if source.Directory != "" {
 		modules, err = sourceModules(manifest, source.Directory)

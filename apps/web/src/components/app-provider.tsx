@@ -45,7 +45,7 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
   useDaemonEvent("source.catalogChanged", (change) => {
     invalidateImages()
     const data = storeApplicationData()
-    const cards = Object.entries(data.liveCards).map(([cardId, card]) => ({ ...card, cardId }))
+    const cards = Object.entries(data.liveCards).map(([cardId, card]) => ({ ...card, id: cardId }))
     const filter = feedCatalogQueryFilter(change.feedIds, cards)
     void props.queryClient.cancelQueries(filter).then(() => props.queryClient.invalidateQueries(filter))
   })
@@ -59,13 +59,13 @@ export function AppProvider(props: ParentProps<AppProviderProps>) {
   })
   createEffect(() => props.queryClient, client => observeActiveLiveCards(client, setObservedCards))
   useDaemonEvent("liveCard.summary", (summary) => {
-    const card = storeApplicationData().liveCards[summary.cardId]
+    const card = storeApplicationData().liveCards[summary.id]
     if (card)
       applyLiveCardSummary(props.queryClient, card, summary)
   })
   useDaemonEvent("liveCard.changed", ({ cardId, state }) => {
     const card = storeApplicationData().liveCards[cardId]
-    if (card && cardId === state.cardId)
+    if (card && cardId === state.id)
       applyLiveCardResult(props.queryClient, card, state)
   })
   useDaemonEvent("reconnected", ({ initial }) => {

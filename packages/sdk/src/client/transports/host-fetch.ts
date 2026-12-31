@@ -1,4 +1,4 @@
-import type { FeedFetchResult } from "../../models/developer.js"
+import type { FeedFetchResult } from "../../models/feed.js"
 import { TimeoutError } from "../fetch-errors.js"
 import { NewsNextError } from "../protocol.js"
 
