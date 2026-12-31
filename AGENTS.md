@@ -1,6 +1,6 @@
 # Project instructions
 
-This private Go/TypeScript monorepo is independent of sibling NewsNext checkouts.
+This public Go/TypeScript monorepo is independent of sibling NewsNext checkouts.
 Run development commands from this checkout.
 
 ## Working rules
