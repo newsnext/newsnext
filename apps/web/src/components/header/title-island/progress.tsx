@@ -4,9 +4,10 @@ import { PhArrowFatUp } from "@newsnext/ui/components/icons"
 import { ThemeIcon } from "@newsnext/ui/components/theme-icon"
 import { GoToTopWordmark, NewsNowWordmarkLogo, WordmarkLogo } from "@newsnext/ui/components/wordmark-logo"
 import { animateElement } from "@newsnext/ui/lib/animate"
-import { createEffect, onSettled } from "solid-js"
+import { createEffect, createSignal, onSettled } from "solid-js"
 
 type RingProps = Pick<HeaderProgressState, "opacity" | "scrollYProgress"> & {
+  themeColor: Color
   reconnecting?: boolean
 }
 
@@ -15,57 +16,118 @@ type RingProps = Pick<HeaderProgressState, "opacity" | "scrollYProgress"> & {
 const glowStrokes = [[20, 0.025], [15, 0.055], [11, 0.085], [7, 0.1], [3, 0.065]] as const
 const outlineStroke = [[1, 1]] as const
 
+// Start on the top edge and travel clockwise. Both the Canvas dash and the
+// reconnecting SVG use this outline, including while the island changes size.
+function ringPath(width: number, height: number) {
+  const radius = Math.min(20, (width - 1) / 2, (height - 1) / 2)
+  const edge = radius + 0.5
+  const arc = `A${radius} ${radius} 0 0 1`
+  const d = [
+    `M${edge} 0.5 H${width - edge} ${arc} ${width - 0.5} ${edge}`,
+    `V${height - edge} ${arc} ${width - edge} ${height - 0.5}`,
+    `H${edge} ${arc} 0.5 ${height - edge}`,
+    `V${edge} ${arc} ${edge} 0.5 Z`,
+  ].join(" ")
+  const length = 2 * (width + height - 2 - 4 * radius) + 2 * Math.PI * radius
+  return { width, height, d, length, curve: new Path2D(d) }
+}
+
 function ProgressRing(props: RingProps & { glow?: boolean }) {
-  let ring: SVGGElement | undefined
-  createEffect(() => [props.opacity, props.scrollYProgress, props.reconnecting] as const, ([opacity, progress, reconnecting]) => {
-    const group = ring
-    if (!group) return
-    if (reconnecting) {
-      group.style.opacity = props.glow ? "0.35" : "0.8"
-      group.setAttribute("stroke-dashoffset", "0")
-      return
+  let canvas!: HTMLCanvasElement
+  const strokes = props.glow ? glowStrokes : outlineStroke
+  const padding = strokes[0][0] / 2
+  const size = `calc(100% + ${2 * padding}px)`
+  const [outline, setOutline] = createSignal<ReturnType<typeof ringPath>>()
+  onSettled(() => {
+    const container = canvas.parentElement
+    if (!container) return
+    // Observe the shell even when the scroll canvas is hidden during reconnect.
+    const resize = new ResizeObserver(([entry]) => {
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      if (width <= 1 || height <= 1) return
+      setOutline(ringPath(width, height))
+    })
+    // Moving between displays can change pixel density without a CSS resize.
+    let resolution: MediaQueryList
+    const observeSize = () => {
+      resize.observe(container)
+      resolution = window.matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
+      resolution.addEventListener("change", changeResolution, { once: true })
     }
-    const updateOpacity = (value: number) => {
-      group.style.opacity = String(value)
+    function changeResolution() {
+      resize.disconnect()
+      observeSize()
     }
-    const updateProgress = (value: number) => group.setAttribute("stroke-dashoffset", String(1 - value))
-    updateOpacity(opacity.get())
-    updateProgress(progress.get())
-    const stopOpacity = opacity.on("change", updateOpacity)
-    const stopProgress = progress.on("change", updateProgress)
+    observeSize()
+    return () => {
+      resolution.removeEventListener("change", changeResolution)
+      resize.disconnect()
+    }
+  })
+  createEffect(() => [outline(), props.opacity, props.scrollYProgress, props.reconnecting, props.themeColor] as const, ([path, opacity, progress, reconnecting]) => {
+    if (!path || reconnecting) return
+    const context = canvas.getContext("2d")
+    if (!context) return
+    const width = path.width + 2 * padding
+    const height = path.height + 2 * padding
+    const color = getComputedStyle(canvas).color
+    canvas.width = Math.round(width * devicePixelRatio)
+    canvas.height = Math.round(height * devicePixelRatio)
+    context.scale(canvas.width / width, canvas.height / height)
+    context.translate(padding, padding)
+    context.strokeStyle = color
+    context.lineCap = "round"
+    context.setLineDash([path.length])
+
+    // Only the dash offset and opacity change on scroll. Keep the SVG out of
+    // the scroll loop so its inherited stroke styles never need recalculating.
+    const draw = () => {
+      const value = progress.get()
+      const alpha = opacity.get()
+      context.clearRect(-padding, -padding, width, height)
+      if (value <= 0 || alpha <= 0) return
+      context.lineDashOffset = (1 - value) * path.length
+      for (const [strokeWidth, strength] of strokes) {
+        context.lineWidth = strokeWidth
+        context.globalAlpha = alpha * strength
+        context.stroke(path.curve)
+      }
+    }
+    draw()
+    const stopOpacity = opacity.on("change", draw)
+    const stopProgress = progress.on("change", draw)
     return () => {
       stopOpacity()
       stopProgress()
     }
   })
   return (
-    <svg class="island-progress-svg pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
-      <g
-        ref={(node) => {
-          ring = node
-        }}
-        stroke-dasharray={props.reconnecting ? "0.2 0.8" : "1"}
-        stroke-dashoffset="1"
-        fill="none"
-        stroke="currentColor"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class={props.reconnecting ? "text-theme-400 island-reconnecting" : "text-theme-400"}
-      >
-        {(props.glow ? glowStrokes : outlineStroke).map(([width, opacity]) => (
-          <rect
-            x="0.5"
-            y="0.5"
-            style={{ width: "calc(100% - 1px)", height: "calc(100% - 1px)" }}
-            rx="20"
-            ry="20"
-            pathLength="1"
-            stroke-width={width}
-            stroke-opacity={opacity}
-          />
-        ))}
-      </g>
-    </svg>
+    <>
+      <canvas
+        ref={canvas}
+        hidden={props.reconnecting}
+        class="pointer-events-none absolute text-theme-400 will-change-transform"
+        style={{ inset: `-${padding}px`, width: size, height: size }}
+        aria-hidden="true"
+      />
+      {props.reconnecting && (
+        <svg class="island-progress-svg pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+          <g
+            stroke-dasharray="0.2 0.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            opacity={props.glow ? 0.35 : 0.8}
+            class="text-theme-400 island-reconnecting"
+          >
+            {strokes.map(([width, opacity]) => (
+              <path d={outline()?.d} pathLength="1" stroke-width={width} stroke-opacity={opacity} />
+            ))}
+          </g>
+        </svg>
+      )}
+    </>
   )
 }
 function TitleLabel(props: { visible: boolean, children?: import("@solidjs/web").JSX.Element }) {
@@ -108,7 +170,7 @@ export function TitleIslandProgress(props: HeaderProgressState & {
           props.handleScrollToTop(event)
       }}
     >
-      <ProgressRing reconnecting={!!props.reconnecting} opacity={props.opacity} scrollYProgress={props.scrollYProgress} />
+      <ProgressRing themeColor={props.themeColor} reconnecting={!!props.reconnecting} opacity={props.opacity} scrollYProgress={props.scrollYProgress} />
       <TitleLabel visible={props.isAtTop && !props.reconnecting}>
         <ThemeIcon class="size-5" color={props.themeColor} />
         {props.isNextLayer ? <WordmarkLogo class="island-progress-svg h-auto w-[4.5em] shrink-0 text-xl" /> : <NewsNowWordmarkLogo class="island-progress-svg h-auto w-[4.5em] shrink-0 text-xl" />}

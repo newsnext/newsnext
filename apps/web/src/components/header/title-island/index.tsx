@@ -34,7 +34,7 @@ export function TitleIsland(props: TitleIslandProps) {
         onActivate={() => {
           if (board()) void switchLayer(boardId(), progress.isNextLayer ? "now" : "next").catch(console.error)
         }}
-        outerDecoration={<TitleIslandProgressGlow reconnecting={daemonDisconnected()} opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />}
+        outerDecoration={<TitleIslandProgressGlow themeColor={themeColor()} reconnecting={daemonDisconnected()} opacity={progress.opacity} scrollYProgress={progress.scrollYProgress} />}
       >
         <TitleIslandProgress
           {...progress}

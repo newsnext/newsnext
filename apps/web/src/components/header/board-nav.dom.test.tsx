@@ -136,6 +136,24 @@ it("keeps the previous label anchored on upward drag and ignores a stale finish 
   expect(navigate).not.toHaveBeenCalled()
 })
 
+it("stops reading layout once a wheel gesture belongs to native scrolling", async () => {
+  const { root } = setup()
+  vi.useFakeTimers()
+  const top = vi.fn(() => 100)
+  Object.defineProperty(root, "scrollTop", { get: top })
+  const wheel = (deltaY: number) => root.dispatchEvent(new WheelEvent("wheel", { deltaY, bubbles: true }))
+  wheel(30)
+  top.mockClear()
+  top.mockReturnValue(300)
+  for (let i = 0; i < 20; i++) {
+    await vi.advanceTimersByTimeAsync(10)
+    wheel(30)
+  }
+  await vi.advanceTimersByTimeAsync(200)
+  expect(top).not.toHaveBeenCalled()
+  expect(navigate).not.toHaveBeenCalled()
+})
+
 it("ignores momentum reaching the bottom and switches once after a fresh wheel burst", async () => {
   const { root } = setup()
   vi.useFakeTimers()

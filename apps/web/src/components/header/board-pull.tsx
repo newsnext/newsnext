@@ -134,17 +134,19 @@ export function BoardPull(props: { previous: Board, next: Board, onOpen: (id: st
       if (event.deltaMode === 0 && !event.ctrlKey && !event.shiftKey
         && (sideways || (direction && Math.sign(event.deltaY) !== direction))
         && Math.max(Math.abs(event.deltaX), Math.abs(event.deltaY)) < wheelJitter) return
-      if (!timer) {
-        direction = Math.sign(event.deltaY)
-        blocked = !atEdge(direction) || !canStart(root, event)
-      }
+      const first = !timer
+      if (first) direction = Math.sign(event.deltaY)
       clearTimeout(timer)
       timer = setTimeout(release, wheelEndDelay)
-      if (event.ctrlKey || event.shiftKey || sideways || Math.sign(event.deltaY) !== direction || !atEdge(direction)) {
+      // Keep the idle deadline, but don't force layout as new card rows mount.
+      if (blocked) return
+      if (event.ctrlKey || event.shiftKey || sideways || Math.sign(event.deltaY) !== direction
+        || !atEdge(direction) || (first && !canStart(root, event))) {
         blocked = true
-        hide()
+        if (amount) hide()
+        return
       }
-      if (blocked || amount === 1) return
+      if (amount === 1) return
       const pixels = Math.abs(event.deltaY) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? wheelDistance : 1)
       update(amount + Math.min(pixels, wheelDistance / 2) / wheelDistance)
     }
