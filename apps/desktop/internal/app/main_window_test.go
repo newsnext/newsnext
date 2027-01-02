@@ -12,8 +12,11 @@ func TestMainWindowPresentation(t *testing.T) {
 	if opts.Width != 1300 || opts.Height != 840 || opts.MinWidth != 720 || opts.MinHeight != 480 || opts.StateKey != "main" {
 		t.Fatal("main window geometry or restoration key changed")
 	}
-	if !opts.Hidden || opts.URL != target || opts.TitleBarStyle != nativeTitleBar() || !opts.Page.SafariTabFocus {
-		t.Fatal("main window should start hidden with native controls and keyboard focus")
+	if opts.TitleBarStyle != mygo.TitleBarHiddenInset || opts.Frameless {
+		t.Fatal("main window should hide the title bar without forcing frameless mode")
+	}
+	if !opts.Hidden || opts.URL != target || !opts.Page.SafariTabFocus {
+		t.Fatal("main window should start hidden at the requested URL with keyboard focus")
 	}
 	if opts.Page.Untrusted || len(opts.Page.TrustedOrigins) != 0 || opts.Page.PreloadScript != "window.__NEWSNEXT_DESKTOP_HOST__ = true;" {
 		t.Fatal("desktop drag region needs the host marker and default MyGo origin policy")

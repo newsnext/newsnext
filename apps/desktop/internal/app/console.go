@@ -63,11 +63,11 @@ func (a *desktopApp) showConsole() {
 	c.snapshot = a.settingsSnapshot
 	c.history = &a.consoleHistory
 	mygo.App.Dock.Show()
-	w := mygo.NewWindow(mygo.WindowOptions{
-		Title: locales.ConsoleTitle(), Width: 820, Height: 520, MinWidth: 480, MinHeight: 300,
-		TitleBarStyle: nativeTitleBar(), UseContentSize: true, BackgroundColor: "light-dark(#f5f7f8, #14171b)",
-		StateKey: "console", Hidden: true, Content: ui.View(c.view),
-	})
+	opts := desktopWindowOptions("console", locales.ConsoleTitle(), nativeLightBackground)
+	opts.Width, opts.Height = 820, 520
+	opts.MinWidth, opts.MinHeight = 480, 300
+	opts.UseContentSize, opts.Content = true, ui.View(c.view)
+	w := mygo.NewWindow(opts)
 	a.consoleWindow = w
 	w.OnClosed(func() {
 		cancel()

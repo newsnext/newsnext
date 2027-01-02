@@ -1,7 +1,6 @@
 package app
 
 import (
-	"runtime"
 	"slices"
 	"strings"
 
@@ -64,13 +63,13 @@ func (a *desktopApp) showSettings() {
 	a.refreshCLIInstallation()
 	if a.settingsWindow == nil {
 		a.settings = newNativeSettings(a)
-		win := mygo.NewWindow(mygo.WindowOptions{
-			Title: locales.SettingsTitle(), Width: 760, Height: 560, UseContentSize: true,
-			MinWidth: 720, MinHeight: 420, DisableMaximize: true, DisableFullScreen: true,
-			TitleBarStyle: nativeTitleBar(), StateKey: "settings", Hidden: true,
-			Vibrancy:        mygo.VibrancySidebar,
-			BackgroundColor: "light-dark(" + settingsLightBackground + ", " + settingsDarkBackground + ")", Content: ui.View(a.settings.view),
-		})
+		opts := desktopWindowOptions("settings", locales.SettingsTitle(), settingsLightBackground)
+		opts.Width, opts.Height = 760, 560
+		opts.MinWidth, opts.MinHeight = 720, 420
+		opts.DisableMaximize, opts.DisableFullScreen = true, true
+		opts.Vibrancy = mygo.VibrancySidebar
+		opts.UseContentSize, opts.Content = true, ui.View(a.settings.view)
+		win := mygo.NewWindow(opts)
 		a.settingsWindow = win
 		win.OnReadyToShow(func() {
 			if a.settingsWindow == win && !a.quitting {
@@ -100,13 +99,6 @@ func (a *desktopApp) showSettings() {
 	}
 	a.settingsRequested = false
 	showNativeWindow(a.settingsWindow)
-}
-
-func nativeTitleBar() mygo.TitleBarStyle {
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
-		return mygo.TitleBarHiddenInset
-	}
-	return mygo.TitleBarDefault
 }
 
 func showNativeWindow(w *mygo.Window) {

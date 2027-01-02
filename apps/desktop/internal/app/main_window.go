@@ -45,15 +45,22 @@ func (a *desktopApp) destroyMainWindow() {
 	}
 }
 
-func mainWindowOptions(target string) mygo.WindowOptions {
+func desktopWindowOptions(stateKey, title, lightBackground string) mygo.WindowOptions {
 	return mygo.WindowOptions{
-		Title: "NewsNext", Width: 1300, Height: 840, MinWidth: 720, MinHeight: 480,
-		StateKey: "main", TitleBarStyle: nativeTitleBar(), URL: target, Hidden: true,
-		BackgroundColor: "light-dark(#ffffff, #14171b)",
-		// MyGo disables CSS drag regions in Untrusted mode. Keep the default
-		// origin policy and expose no application bindings to the page.
-		Page: mygo.PageOptions{SafariTabFocus: true, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"},
+		StateKey: stateKey, Title: title, Hidden: true, TitleBarStyle: mygo.TitleBarHiddenInset,
+		BackgroundColor: "light-dark(" + lightBackground + ", " + windowDarkBackground + ")",
 	}
+}
+
+func mainWindowOptions(target string) mygo.WindowOptions {
+	opts := desktopWindowOptions("main", "NewsNext", "#ffffff")
+	opts.Width, opts.Height = 1300, 840
+	opts.MinWidth, opts.MinHeight = 720, 480
+	opts.URL = target
+	// MyGo disables CSS drag regions in Untrusted mode. Keep the default
+	// origin policy and expose no application bindings to the page.
+	opts.Page = mygo.PageOptions{SafariTabFocus: true, PreloadScript: "window.__NEWSNEXT_DESKTOP_HOST__ = true;"}
+	return opts
 }
 
 func (a *desktopApp) showMainWindow(origin, target string, navigate bool) {

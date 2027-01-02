@@ -119,8 +119,9 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - Opening NewsNext from the tray or Dock focuses a single main window showing
   the daemon's Web UI. Closing hides the window and preserves the current Board.
   Start at 1300×840 with a 720×480 minimum and restore saved geometry.
-  Use the hidden-inset title bar on macOS and Windows. Reserve the Header's
-  top 24px for window dragging and reveal the window once ready.
+  Use the hidden-inset title bar for the main window, Settings and Console on
+  all desktop platforms. Reserve the Header's top 24px for window dragging and
+  reveal the window once ready.
   Open external links in the default browser. Keep Open in Browser in File.
 - Use a native mygo tray menu: Open NewsNext with the app icon; a separator;
   background-service status with Restart Server in its submenu;

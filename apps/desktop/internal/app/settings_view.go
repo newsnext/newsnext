@@ -15,7 +15,8 @@ import (
 const (
 	settingsBaseFontSize    float32 = 14
 	settingsLightBackground         = "#e9e9eb"
-	settingsDarkBackground          = "#14171b"
+	nativeLightBackground           = "#f5f7f8"
+	windowDarkBackground            = "#14171b"
 )
 
 func settingsText(key string) string {
@@ -684,10 +685,10 @@ func settingsTheme(dark bool, icon, font string, size int) *ui.Theme {
 	if dark {
 		theme = ui.DarkTheme()
 		theme.Danger = s.Hex("#fecaca")
-		theme.Background = s.Hex(settingsDarkBackground)
+		theme.Background = s.Hex(windowDarkBackground)
 	} else {
 		theme.Text = s.Hex("#18242b")
-		theme.Background = s.Hex("#f5f7f8")
+		theme.Background = s.Hex(nativeLightBackground)
 	}
 	theme.Accent = s.Hex(appIcon(icon).Hex)
 	theme.AccentText = s.RGBA(255, 255, 255, 1)

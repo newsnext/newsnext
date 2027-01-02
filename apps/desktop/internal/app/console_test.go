@@ -223,7 +223,12 @@ func TestConsoleCompactLayout(t *testing.T) {
 	c.disconnected.Set(true)
 	tester := ui.NewTester(c.view, 480, 300)
 	defer tester.Close()
-	for _, bar := range []ui.TitleBar{{Left: 78, ControlsLeft: 18, Bottom: 32, Height: 64}, {Left: 78, Height: 48}, {Right: 138, Height: 36}} {
+	for _, bar := range []ui.TitleBar{
+		{},
+		{Left: 78, ControlsLeft: 18, Bottom: 32, Height: 64},
+		{Left: 78, Height: 48},
+		{Right: 138, Height: 36},
+	} {
 		tester.SetTitleBar(bar)
 		tester.Frame()
 		title, ok := tester.Find(locales.ConsoleTitle())
