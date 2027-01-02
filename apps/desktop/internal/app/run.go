@@ -15,6 +15,7 @@ func Run() {
 		// The native shell has no browser bindings.
 		return
 	}
+	mygo.App.SetDMABUFRenderer(mygo.DMABUFRendererAuto)
 	ctx, cancel := context.WithCancel(context.Background())
 	a := newDesktopApp()
 	a.ctx, a.cancel = ctx, cancel

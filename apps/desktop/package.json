@@ -24,7 +24,7 @@
   "devDependencies": {
     "@newsnext/tooling": "workspace:*",
     "bun-types": "catalog:",
-    "mygo-cli": "1.0.0-beta.16",
+    "mygo-cli": "1.0.0-beta.20",
     "sharp": "0.35.6"
   }
 }
