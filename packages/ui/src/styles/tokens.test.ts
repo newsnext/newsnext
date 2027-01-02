@@ -33,7 +33,7 @@ it("builds the shared grid and continuous corner utilities from the same tokens 
   expect(css).toContain("--corner-scale: var(--squircle-scale);")
   const compact = css.replace(/\s/g, "")
   expect(compact).toContain("--curve-limit:calc(var(--control-inline)/2);")
-  expect(compact).toContain("--squircle-extent:min(50%,var(--curve-limit,50%),var(--curve-radius)*var(--squircle-scale));")
+  expect(compact).toContain("--squircle-extent:min(var(--curve-limit,50%),var(--curve-radius)*var(--squircle-scale));")
   expect(compact).toContain(`clip-path:${squirclePath("var(--squircle-extent)").replace(/\s/g, "")};`)
   expect(compact).toContain("and(not(corner-shape:squircle))")
   expect(compact).toContain(".clip-control:not(:focus-within,[aria-invalid=\"true\"]")
