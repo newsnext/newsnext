@@ -66,8 +66,7 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 | Card or dialog shell |   8px | Panel          | 24 → 16px     |
 | Panel                |   8px | Row or field   | 16 → 8px      |
 | Menu or select popup |   4px | Option         | 12 → 8px      |
-| Radar island         |   8px | Board folder   | 32 → 24px     |
-| Card drag island     |  12px | Folder / trash | 32 → 20px     |
+| Radar and card drag  |  12px | Folder / trash | 32 → 20px     |
 | Search dialog        |   4px | Preview shell  | 28 → 24px     |
 
 - Compose `CardShell`, `CardPanel` and `CardBackContent` from
@@ -1000,12 +999,13 @@ and [Widget host](WIDGET_GUIDELINE.md) for sandbox and execution contracts.
 - Radar uses a transparent launcher panel on desktop. Keep the
   hidden accessible title/description and opaque card backgrounds. Leave the space above
   the cards clear at rest and during horizontal swipes. Reveal the Board strip
-  only on upward drag, keeping its targets stationary. Use the expanded
-  island background behind the folders. Collapse it on cancellation.
+  only on upward drag. Reuse the main card drag island's Board strip, tint
+  and shadow. Keep up to four folders at full size with 12px gaps and
+  matching outer insets. Collapse the strip on cancellation.
   Show the current Board first. Preview up to eight cards in Board order
   using their source colors. Keep the full wrapping Board name in a tab
   joined to the opaque preview so it stays legible over any desktop.
-  Enlarge the hovered preview and make room for the incoming card at the
+  Keep the hovered preview stationary and make room for the incoming card at the
   start of its first row. Scroll targets
   at the edges while dragging. Highlight the Board under the pointer and create
   only on release over that Board. Canceled and missed drops reset

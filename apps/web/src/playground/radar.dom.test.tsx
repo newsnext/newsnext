@@ -41,17 +41,22 @@ it("changes card counts, resets selection and keeps sample creation offline", as
     expect(cards()).toHaveLength(1)
     expect(root.querySelector("button[aria-label='Next Radar suggestion']")).toBeNull()
     const strip = root.querySelector<HTMLElement>("[data-radar-strip]")!
-    expect(strip.querySelector(".dynamic-island-surface")).toBeTruthy()
+    expect(strip.querySelector("[data-shape-only] > .dynamic-island-surface")).toBeTruthy()
+    expect(strip.classList.contains("amber")).toBe(true)
     expect(strip.inert).toBe(true)
+    const scroll = strip.querySelector<HTMLElement>("[data-folder-scroll]")!
+    expect(scroll.parentElement!.style.getPropertyValue("--drag-inset")).toBe("12px")
+    expect(strip.querySelector("[data-card-trash]")).toBeNull()
     const [reading, research, later] = root.querySelectorAll<HTMLElement>("[data-board-folder]")
+    expect(strip.style.width).toBe(`${3 * Number.parseFloat(reading!.style.width) + 4 * 12}px`)
     expect(reading!.classList.contains("amber")).toBe(true)
     expect(research!.classList.contains("blue")).toBe(true)
     expect([reading, research, later].map(board => board!.querySelector("[data-folder-count]")?.textContent)).toEqual(["128", "2", "0"])
     expect([reading, research, later].map(board => board!.querySelectorAll("[data-folder-thumbnail]").length)).toEqual([8, 2, 0])
-    expect(research!.querySelector("[data-folder-preview] [data-folder-name]")?.textContent).toBe("Research")
+    expect(research!.querySelector("[data-folder-name]")?.textContent).toBe("Research")
     const first = research!.querySelector<HTMLElement>("[data-folder-thumbnail]")!
     const initial = first.style.transform
-    reading!.parentElement!.getBoundingClientRect = () => new DOMRect(100, 10, 300, 40)
+    scroll.getBoundingClientRect = () => new DOMRect(100, 10, 300, 40)
     reading!.getBoundingClientRect = () => new DOMRect(100, 10, 140, 40)
     research!.getBoundingClientRect = () => new DOMRect(260, 10, 140, 40)
     const header = root.querySelector<HTMLElement>("[data-radar-active] [data-card-header]")!
@@ -78,7 +83,7 @@ it("changes card counts, resets selection and keeps sample creation offline", as
     await settle()
     expect(reading!.hasAttribute("data-over")).toBe(true)
     research!.getBoundingClientRect = () => new DOMRect(260, 10, 140, 80)
-    reading!.parentElement!.getBoundingClientRect = () => new DOMRect(100, 10, 300, 80)
+    scroll.getBoundingClientRect = () => new DOMRect(100, 10, 300, 80)
     send("pointermove", 77, 320)
     await settle()
     expect(reading!.hasAttribute("data-over")).toBe(false)

@@ -24,7 +24,7 @@
 }
 
 [data-radar-strip] {
-  max-width: min(48rem, 100dvw - 1.5rem);
+  max-width: calc(100dvw - 32px);
   transition: opacity 150ms ease-out;
 }
 
@@ -39,23 +39,6 @@
   pointer-events: none;
 }
 
-[data-radar-strip] [data-folder-preview] {
-  transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
-}
-
-[data-radar-strip] :where([data-board-folder]:not([data-over])) > [data-folder-preview] {
-  transform: scale(0.94);
-}
-
-[data-radar-strip][inert] [data-folder-preview] {
-  transform: translateY(-12px) scale(0.8);
-}
-
-/* Measure the final slot even when the pointer is released mid-expansion. */
-[data-radar-closing="created"] :is([data-folder-preview], [data-folder-slot]) {
-  transition: none;
-}
-
 [data-radar-closing="created"] [data-radar-stack] {
   position: relative;
   z-index: 30;
@@ -68,7 +51,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-radar-strip],
-  [data-radar-strip] [data-folder-preview],
   [data-radar-strip] > .dynamic-island-shell {
     transition: none;
   }

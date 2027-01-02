@@ -5,6 +5,7 @@ import { flush, resolve } from "solid-js"
 import { beforeEach, expect, it, vi } from "bun:test"
 import { actions } from "@/lib/actions"
 import { RadarDeck } from "./radar-deck"
+import { RadarDeckView } from "./radar-deck-view"
 
 vi.mock("@/components/live-card", () => ({ LiveCard: () => <div>Preview</div> }))
 vi.mock("@/hooks/use-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -41,13 +42,51 @@ beforeEach(() => vi.clearAllMocks())
 function dragCard(root: HTMLElement, end: "drop" | "miss" | "cancel" = "drop") {
   const handle = root.querySelector<HTMLElement>("[data-radar-active]")!.firstElementChild!
   const board = root.querySelector<HTMLElement>("[data-board-folder]")!
-  board.parentElement!.getBoundingClientRect = board.getBoundingClientRect = () => new DOMRect(100, 10, 200, 40)
+  root.querySelector<HTMLElement>("[data-folder-scroll]")!.getBoundingClientRect = board.getBoundingClientRect = () => new DOMRect(100, 10, 200, 40)
   const send = (type: string, x: number, y: number) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: y }))
   send("pointerdown", 200, 90)
   send("pointermove", 200, 30)
   if (end === "miss") send("pointermove", 340, 30)
   send(end === "cancel" ? "pointercancel" : "pointerup", end === "miss" ? 340 : 200, 30)
 }
+
+it("fits four full folders and scrolls to a fifth Board during a drag", async () => {
+  const boards = Array.from({ length: 5 }, (_, index) => ({ id: String(index), name: String(index), color: "blue" as const, total: 0, preview: [] }))
+  const root = document.createElement("div")
+  document.body.append(root)
+  const onCreate = vi.fn(async () => {})
+  const dispose = render(() => <RadarDeckView suggestions={[suggestion]} boards={boards} onCreate={onCreate} onCreated={() => {}} Card={() => <div />} />, root)
+  try {
+    await settle()
+    const strip = root.querySelector<HTMLElement>("[data-radar-strip]")!
+    const scroll = strip.querySelector<HTMLElement>("[data-folder-scroll]")!
+    const folders = [...scroll.querySelectorAll<HTMLElement>("[data-board-folder]")]
+    const width = Number.parseFloat(folders[0]!.style.width)
+    const step = width + 12
+    const viewport = 4 * step - 12
+    expect(strip.style.width).toBe(`${viewport + 24}px`)
+    Object.defineProperties(scroll, { clientWidth: { value: viewport }, scrollWidth: { value: viewport + step } })
+    scroll.getBoundingClientRect = () => new DOMRect(0, 0, viewport, 150)
+    folders.forEach((folder, index) => {
+      folder.getBoundingClientRect = () => new DOMRect(index * step - scroll.scrollLeft, 0, width, 150)
+    })
+    const handle = root.querySelector("[data-radar-active]")!.firstElementChild!
+    const send = (type: string, clientY: number) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: viewport - 1, clientY }))
+    // Start with the fifth folder just beyond the right edge.
+    scroll.scrollLeft = 12
+    send("pointerdown", 220)
+    send("pointermove", 80)
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    flush()
+    expect(folders[4]!.hasAttribute("data-over")).toBe(true)
+    send("pointerup", 80)
+    await settle()
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ boardId: "4" }))
+  } finally {
+    dispose()
+    root.remove()
+  }
+})
 
 it("dismisses only after saving and prevents duplicates", async () => {
   const saved = Promise.withResolvers<typeof created>()

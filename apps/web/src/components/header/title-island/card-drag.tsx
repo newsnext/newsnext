@@ -11,8 +11,8 @@ import { SPACING } from "@newsnext/shared/theme"
 import { PhTrash } from "@newsnext/ui/components/icons"
 import { SquircleBox } from "@newsnext/ui/components/squircle"
 import { animateElement } from "@newsnext/ui/lib/animate"
-import { createEffect, createMemo, createSignal, For, onSettled } from "solid-js"
-import { BoardFolder, folderRowHeight, folderWidth, liveCardFolder } from "@/components/board-folder"
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js"
+import { BoardFolderStrip, folderRowHeight, folderStripInset, folderStripWidth, liveCardFolder } from "@/components/board-folder"
 import { animateCardPlacement } from "@/components/card-shell/drag-preview"
 import { readWidgetAppearanceSnapshots } from "@/components/next-layer/catalog/widget-appearance"
 import { useI18n } from "@/hooks/use-i18n"
@@ -22,45 +22,23 @@ import { boards as storeBoards } from "@/store/board"
 import { deleteBoardItem, moveBoardItem } from "@/store/board-item"
 import { TITLE_ISLAND_FEATURE_PRIORITY } from "./feature"
 
-const menuInset = 3 * SPACING
 const trashWidth = 24 * SPACING
 
 export function getCardDragMenuWidth(count: number) {
-  // Up to four folders, with a separate full-height trash target.
-  const width = count ? Math.min(count, 4) * (folderWidth + menuInset) + trashWidth : 128
-  return width + 2 * menuInset
+  return count ? folderStripWidth(count) + folderStripInset + trashWidth : 128 + 2 * folderStripInset
 }
 
 export function getCardDragMenuHeight(count: number, rowHeight = folderRowHeight) {
-  return (count ? rowHeight : 56) + 2 * menuInset
+  return (count ? rowHeight : 56) + 2 * folderStripInset
 }
 
-function BoardDropTarget(props: {
-  board: BoardFolderModel
-  incoming: BoardFolderItem
-  active: boolean
-}) {
-  const [element, setElement] = createSignal<HTMLDivElement | null>(null)
-  const i18n = useI18n()
-  createEffect(() => [element(), props.board.id] as const, ([node, boardId]) => {
-    if (!node)
-      return
-    return dropTargetForElements({
-      element: node,
-      canDrop: event => getSortableTarget(event.source.data) !== undefined,
-      getData: () => getCardDropTargetData({ kind: "board", boardId }),
-      getDropEffect: () => "move",
-    })
+function registerBoardDropTarget(element: HTMLDivElement, boardId: string) {
+  return dropTargetForElements({
+    element,
+    canDrop: event => getSortableTarget(event.source.data) !== undefined,
+    getData: () => getCardDropTargetData({ kind: "board", boardId }),
+    getDropEffect: () => "move",
   })
-  return (
-    <BoardFolder
-      elementRef={setElement}
-      board={props.board}
-      incoming={props.incoming}
-      over={props.active}
-      label={i18n.t("releaseToMoveToBoard", { board: props.board.name })}
-    />
-  )
 }
 
 export function CardDragTargets(props: {
@@ -79,9 +57,7 @@ export function CardDragTargets(props: {
     observer.observe(element)
     return () => observer.disconnect()
   })
-  const hasBoards = () => props.boards.length > 0
   const isOverTrash = () => props.destination?.kind === "trash"
-  const targetBoardId = () => props.destination?.kind === "board" ? props.destination.boardId : undefined
   createEffect(scroll, (element) => {
     if (!element)
       return
@@ -114,33 +90,31 @@ export function CardDragTargets(props: {
     })
   })
   return (
-    <div
-      class="flex size-full gap-(--drag-inset) p-(--drag-inset)"
-      style={{ "--drag-inset": `${menuInset}px`, "--radius-shell": "calc(var(--radius-island) - var(--drag-inset))" }}
-      onClick={event => event.stopPropagation()}
+    <BoardFolderStrip
+      ref={setScroll}
+      rowRef={setRow}
+      boards={props.boards}
+      incoming={props.incoming}
+      overBoardId={props.destination?.kind === "board" ? props.destination.boardId : undefined}
+      label={i18n.t("moveCardToBoard")}
+      dropTarget={{
+        label: board => i18n.t("releaseToMoveToBoard", { board: board.name }),
+        register: registerBoardDropTarget,
+      }}
     >
-      {hasBoards() && (
-        <div ref={setScroll} class="min-w-0 flex-1 overflow-auto scrollbar-hidden">
-          <div ref={setRow} class="flex w-max gap-(--drag-inset)" role="group" aria-label={i18n.t("moveCardToBoard")}>
-            <For each={props.boards} keyed={board => board.id}>
-              {board => <BoardDropTarget board={board()} incoming={props.incoming} active={targetBoardId() === board().id} />}
-            </For>
-          </div>
-        </div>
-      )}
       <SquircleBox
         ref={setTrash}
         radius="shell"
         role="group"
         aria-label={isOverTrash() ? i18n.t("releaseToDelete") : i18n.t("dropToDelete")}
         data-card-trash
-        style={hasBoards() ? { width: `${trashWidth}px` } : undefined}
+        style={props.boards.length ? { width: `${trashWidth}px` } : undefined}
         data-over={isOverTrash() ? "" : undefined}
         class="flex-center size-full shrink-0 bg-destructive/10 text-red-600 data-over:bg-red-600 data-over:text-primary-foreground dark:not-data-over:text-red-400"
       >
         <PhTrash class="pointer-events-none size-6 will-change-transform" />
       </SquircleBox>
-    </div>
+    </BoardFolderStrip>
   )
 }
 

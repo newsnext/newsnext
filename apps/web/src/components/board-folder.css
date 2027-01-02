@@ -1,11 +1,12 @@
 [data-board-folder] {
+  --folder: color-mix(in srgb, var(--color-theme-400) 16%, var(--background));
+  --folder-radius: calc(var(--radius-shell) * var(--corner-scale));
   color: var(--foreground);
   transition: opacity 160ms ease-out;
 }
 
-[data-folder-preview] {
-  --folder: color-mix(in srgb, var(--color-theme-400) 16%, var(--background));
-  --folder-radius: calc(var(--radius-shell) * var(--corner-scale));
+[data-board-folder][data-over] {
+  --folder: color-mix(in srgb, var(--color-theme-400) 36%, var(--background));
 }
 
 [data-folder-name] {
@@ -18,8 +19,7 @@
   transition: background-color 160ms ease-out;
 }
 
-/* A rounded corner casts the inverse curve inside this 14px square.
-   Keep the tab on the same raster path as its rounded body as it scales. */
+/* A rounded corner casts the inverse curve inside this 14px square. */
 [data-folder-name]::after {
   content: "";
   position: absolute;
@@ -42,10 +42,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-[data-over] > [data-folder-preview] {
-  --folder: color-mix(in srgb, var(--color-theme-400) 36%, var(--background));
-}
-
 [data-folder-thumbnail],
 [data-folder-slot] {
   position: absolute;
@@ -54,9 +50,10 @@
   height: 40px;
   border-radius: calc(max(0px, var(--radius-shell) - var(--inset-reading)) * var(--corner-scale));
   corner-shape: squircle;
-  transition:
-    transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1),
-    opacity 140ms ease-out;
+}
+
+[data-folder-thumbnail] {
+  transition: transform 220ms cubic-bezier(0.2, 0.85, 0.22, 1);
 }
 
 [data-folder-thumbnail],

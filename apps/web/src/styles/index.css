@@ -72,15 +72,6 @@
   }
 }
 
-/* Opaque fills keep the sticky controls legible over scrolling cards. */
-header {
-  --dynamic-island-base: color-mix(in srgb, var(--background) 92%, var(--color-theme-400));
-}
-
-header .island-pill {
-  background-color: var(--dynamic-island-base);
-}
-
 /* Keep the wordmarks and ring on separate layers. A zero-radius SVG filter
    avoids a cold partial raster stall on Chromium/Metal without softening the
    artwork. */

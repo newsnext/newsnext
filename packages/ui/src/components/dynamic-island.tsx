@@ -26,10 +26,10 @@ interface DynamicIslandProps {
 const compact = { width: 150, height: 40 }
 const expandedRadius = "calc(var(--radius-island) * var(--corner-scale))"
 
-// Static material for surfaces that own their own positioning and gestures.
+// Static drag surface for panels that own their positioning and gestures.
 export function DynamicIslandBackdrop() {
   return (
-    <div aria-hidden="true" data-state="large" class="dynamic-island-shell pointer-events-none absolute inset-0 curve-island">
+    <div aria-hidden="true" data-state="large" data-shape-only class="dynamic-island-shell pointer-events-none absolute inset-0 curve-island">
       <SquircleBox radius="island" class="dynamic-island-surface absolute inset-0" />
     </div>
   )

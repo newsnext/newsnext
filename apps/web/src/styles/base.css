@@ -23,6 +23,16 @@
   }
 }
 
+/* Use the same opaque Board tint behind the header and drag destinations. */
+header,
+.dynamic-island-shell[data-shape-only] {
+  --dynamic-island-base: color-mix(in srgb, var(--background) 92%, var(--color-theme-400));
+}
+
+header .island-pill {
+  background-color: var(--dynamic-island-base);
+}
+
 html[data-radar-panel],
 html[data-radar-panel] body {
   background: transparent;
